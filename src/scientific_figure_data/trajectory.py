@@ -32,6 +32,10 @@ def _track_status_counts(tracks: list[dict[str, Any]]) -> dict[str, int]:
 def _track_status_summary(tracks: list[dict[str, Any]]) -> dict[str, Any]:
     """Build all status indexes and counts from authoritative track records."""
     return {
+        "non_review_candidate_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] != "CANDIDATE_REVIEW"
+        ],
         "candidate_review_track_ids": [
             track["track_id"] for track in tracks
             if track["status"] == "CANDIDATE_REVIEW"
