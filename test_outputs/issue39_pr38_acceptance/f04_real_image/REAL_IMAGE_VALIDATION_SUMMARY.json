@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "result": "PASS",
+  "implementation_commit": "3f0951715fe7fd792817b1020c3dc69032148f18",
+  "source": {
+    "repository": "Tuzhidingdong/Figure_digitization",
+    "evidence_ref": "report/v5-local-acceptance-20261130",
+    "path": "test_outputs/v5_local_acceptance_20261130/baseline_reproduction/f04_run/01_original.png",
+    "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "image_size_px": [
+      460,
+      365
+    ],
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ]
+  },
+  "baseline": {
+    "track_ids": [
+      "TR01",
+      "TR02",
+      "TR03",
+      "TR04",
+      "TR05",
+      "TR06",
+      "TR07",
+      "TR08",
+      "TR09",
+      "TR10",
+      "TR11",
+      "TR12"
+    ],
+    "point_coordinate_count": 996,
+    "flow_diagnostics": {
+      "selected_node_count": 996,
+      "transition_edges": 25804,
+      "objective": 1125.92466
+    }
+  },
+  "current": {
+    "track_ids": [
+      "TR01",
+      "TR02",
+      "TR03",
+      "TR04",
+      "TR05",
+      "TR06",
+      "TR07",
+      "TR08",
+      "TR09",
+      "TR10",
+      "TR11",
+      "TR12"
+    ],
+    "point_coordinate_count": 996,
+    "track_status_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "UNRESOLVED_FRAGMENT_PATH": 7,
+      "REJECTED_WEAK_PATH": 3
+    },
+    "source_pixel_integrity": {
+      "status": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    },
+    "flow_diagnostics": {
+      "selected_node_count": 996,
+      "transition_edges": 25804,
+      "objective": 1125.92466
+    }
+  },
+  "reconciliation": {
+    "track_ids_identical": true,
+    "source_coordinates_identical": true,
+    "flow_diagnostics_identical": true,
+    "status_contract_reconciled": true,
+    "inventory_and_point_csv_statuses_reconciled": true
+  },
+  "artifacts": [
+    "current_v5_output/01_original.png",
+    "current_v5_output/02_candidate_mask.png",
+    "current_v5_output/03_reconstructed_trajectories.png",
+    "current_v5_output/04_all_series_overlay.png",
+    "current_v5_output/all_series_digitized.csv",
+    "current_v5_output/trajectory_inventory.csv",
+    "current_v5_output/trajectory_diagnostics.json",
+    "current_v5_output/index.html"
+  ]
+}

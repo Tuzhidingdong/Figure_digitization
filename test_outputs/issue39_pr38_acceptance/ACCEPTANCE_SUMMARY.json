@@ -1,0 +1,590 @@
+{
+  "issue": "https://github.com/Tuzhidingdong/Figure_digitization/issues/39",
+  "pr": "https://github.com/Tuzhidingdong/Figure_digitization/pull/38",
+  "test_only": true,
+  "pinned_sha": "3f0951715fe7fd792817b1020c3dc69032148f18",
+  "stacked_base": "d4bb910b2956dabc5a206ead89c9cc225a5ff0f9",
+  "ancestor_check_exit": 0,
+  "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+  "environment": {
+    "python": "3.13.9 Anaconda",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "ruff": "0.12.0 via python -m ruff",
+    "pytest": "8.4.2"
+  },
+  "commands": [
+    {
+      "name": "c01_env",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-c",
+        "import sys, platform; print(sys.version); print(platform.platform())"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:22:55.380942+00:00",
+      "utc_end": "2026-11-30T12:22:55.707817+00:00",
+      "duration_seconds": 0.327,
+      "exit_code": 0,
+      "stdout_bytes": 124,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c01_env.stdout.log",
+      "stderr_log": "logs/c01_env.stderr.log"
+    },
+    {
+      "name": "c02_compileall",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "compileall",
+        "-q",
+        "src",
+        "tests"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:22:55.708782+00:00",
+      "utc_end": "2026-11-30T12:22:56.578483+00:00",
+      "duration_seconds": 0.87,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c02_compileall.stdout.log",
+      "stderr_log": "logs/c02_compileall.stderr.log"
+    },
+    {
+      "name": "c03_pytest_reconstruction",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_trajectory_reconstruction.py",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:22:56.601231+00:00",
+      "utc_end": "2026-11-30T12:23:05.219899+00:00",
+      "duration_seconds": 8.619,
+      "exit_code": 0,
+      "stdout_bytes": 81,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c03_pytest_reconstruction.stdout.log",
+      "stderr_log": "logs/c03_pytest_reconstruction.stderr.log"
+    },
+    {
+      "name": "c04_pytest_association",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_trajectory_association.py",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:23:05.221099+00:00",
+      "utc_end": "2026-11-30T12:23:07.808067+00:00",
+      "duration_seconds": 2.587,
+      "exit_code": 0,
+      "stdout_bytes": 81,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c04_pytest_association.stdout.log",
+      "stderr_log": "logs/c04_pytest_association.stderr.log"
+    },
+    {
+      "name": "c05_pytest_full",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "pytest",
+        "-q",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:23:07.808938+00:00",
+      "utc_end": "2026-11-30T12:26:24.043755+00:00",
+      "duration_seconds": 196.235,
+      "exit_code": 0,
+      "stdout_bytes": 324,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c05_pytest_full.stdout.log",
+      "stderr_log": "logs/c05_pytest_full.stderr.log"
+    },
+    {
+      "name": "c06_ruff_trajectory",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "ruff",
+        "check",
+        "src/scientific_figure_data/trajectory.py",
+        "tests/test_trajectory_reconstruction.py"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:26:24.044553+00:00",
+      "utc_end": "2026-11-30T12:26:24.155599+00:00",
+      "duration_seconds": 0.111,
+      "exit_code": 0,
+      "stdout_bytes": 19,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c06_ruff_trajectory.stdout.log",
+      "stderr_log": "logs/c06_ruff_trajectory.stderr.log"
+    },
+    {
+      "name": "c07_ruff_association",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "ruff",
+        "check",
+        "src/scientific_figure_data/trajectory_association.py",
+        "tests/test_trajectory_association.py"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:26:24.156269+00:00",
+      "utc_end": "2026-11-30T12:26:24.258859+00:00",
+      "duration_seconds": 0.103,
+      "exit_code": 0,
+      "stdout_bytes": 19,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c07_ruff_association.stdout.log",
+      "stderr_log": "logs/c07_ruff_association.stderr.log"
+    },
+    {
+      "name": "c08_f04_validation",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "scripts/validate_v5_f04_real_image.py",
+        "--out",
+        "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130\\test_outputs\\issue39_pr38_acceptance\\f04_real_image"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:26:24.259599+00:00",
+      "utc_end": "2026-11-30T12:26:26.685075+00:00",
+      "duration_seconds": 2.425,
+      "exit_code": 0,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c08_f04_validation.stdout.log",
+      "stderr_log": "logs/c08_f04_validation.stderr.log"
+    },
+    {
+      "name": "c09_undeclared_status_test",
+      "argv": [
+        "D:\\Software\\Anacoda\\python.exe",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_trajectory_reconstruction.py",
+        "-k",
+        "undeclared_top_level_status",
+        "-p",
+        "no:cacheprovider"
+      ],
+      "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+      "utc_start": "2026-11-30T12:26:26.706326+00:00",
+      "utc_end": "2026-11-30T12:26:29.758173+00:00",
+      "duration_seconds": 3.052,
+      "exit_code": 0,
+      "stdout_bytes": 81,
+      "stderr_bytes": 0,
+      "stdout_log": "logs/c09_undeclared_status_test.stdout.log",
+      "stderr_log": "logs/c09_undeclared_status_test.stderr.log"
+    }
+  ],
+  "command_verdicts": {
+    "version_platform": "PASS",
+    "compileall": "PASS",
+    "pytest_reconstruction": "PASS",
+    "pytest_association": "PASS",
+    "pytest_full": "PASS",
+    "ruff_trajectory": "PASS",
+    "ruff_association": "PASS",
+    "f04_script": "PASS",
+    "undeclared_status_test": "PASS"
+  },
+  "test_counts": {
+    "reconstruction": 15,
+    "association": 11,
+    "full_total": 233,
+    "full_passed": 232,
+    "full_skipped": 1,
+    "undeclared_test": 1,
+    "failures": 0
+  },
+  "A_fail_closed": {
+    "verdict": "PASS",
+    "exact_probe_tracks": [
+      {
+        "track_id": "TR01",
+        "status": "CANDIDATE_REVIEW"
+      },
+      {
+        "track_id": "TR99",
+        "status": "UNDECLARED_TEST_STATUS"
+      }
+    ],
+    "counts_probe": {
+      "raised": true,
+      "exception": "ValueError",
+      "message": "Undeclared track status 'UNDECLARED_TEST_STATUS' for track 'TR99'; expected one of: CANDIDATE_REVIEW, REJECTED_WEAK_PATH, UNRESOLVED_FRAGMENT_PATH",
+      "mentions_status": true,
+      "mentions_track": true,
+      "fail_closed": true
+    },
+    "summary_probe": {
+      "raised": true,
+      "exception": "ValueError",
+      "message": "Undeclared track status 'UNDECLARED_TEST_STATUS' for track 'TR99'; expected one of: CANDIDATE_REVIEW, REJECTED_WEAK_PATH, UNRESOLVED_FRAGMENT_PATH",
+      "mentions_status": true,
+      "mentions_track": true,
+      "fail_closed": true
+    },
+    "supplemental_missing": {
+      "raised": true,
+      "exception": "KeyError",
+      "message": "'status'"
+    },
+    "supplemental_non_string": {
+      "raised": true,
+      "exception": "ValueError",
+      "message": "Undeclared track status 123 for track 'TRY'; expected one of: CANDIDATE_REVIEW, REJECTED_WEAK_PATH, UNRESOLVED_FRAGMENT_PATH"
+    },
+    "valid_three_status": {
+      "non_review_candidate_track_ids": [
+        "T2",
+        "T3"
+      ],
+      "candidate_review_track_ids": [
+        "T1"
+      ],
+      "rejected_candidate_track_ids": [
+        "T3"
+      ],
+      "unresolved_fragment_track_ids": [
+        "T2"
+      ],
+      "track_status_counts": {
+        "CANDIDATE_REVIEW": 1,
+        "UNRESOLVED_FRAGMENT_PATH": 1,
+        "REJECTED_WEAK_PATH": 1
+      },
+      "track_status_semantics": {
+        "CANDIDATE_REVIEW": "Eligible for human review; not accepted as a scientific measurement.",
+        "UNRESOLVED_FRAGMENT_PATH": "Retained evidence whose association or classification is unresolved; not rejected.",
+        "REJECTED_WEAK_PATH": "Insufficiently supported evidence excluded from human review."
+      }
+    },
+    "checked_in_test": "PASS (1/1, exit 0)"
+  },
+  "B_status_partition": {
+    "verdict": "PASS",
+    "checks": {
+      "statuses_declared": true,
+      "declared_keys": [
+        "CANDIDATE_REVIEW",
+        "REJECTED_WEAK_PATH",
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "observed": [
+        "CANDIDATE_REVIEW",
+        "REJECTED_WEAK_PATH",
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "pairwise_disjoint": true,
+      "union_all": true,
+      "non_review_equals_union": true,
+      "unresolved_not_rejected": true,
+      "counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 7,
+        "REJECTED_WEAK_PATH": 3
+      },
+      "artifact_counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 7,
+        "REJECTED_WEAK_PATH": 3
+      },
+      "counts_sum": 12,
+      "track_total": 12,
+      "inventory_match": true,
+      "point_csv_match": true,
+      "point_rows": 996,
+      "no_fourth_top_level_status": true
+    }
+  },
+  "C_pr35_regressions": {
+    "verdict": "PASS",
+    "four_path": {
+      "candidate_count": 4,
+      "styles": [
+        "SOLID_CANDIDATE",
+        "SOLID_CANDIDATE",
+        "DASHED_CANDIDATE",
+        "DASHED_CANDIDATE"
+      ],
+      "joined_count": 1,
+      "joined_gaps": [
+        [
+          23
+        ]
+      ],
+      "gap22_refusals": [
+        {
+          "left_fragment": 4,
+          "right_fragment": 5,
+          "eligible": false,
+          "refusal_reason": "INCOMPLETE_BOUNDARY_DASH_RUN",
+          "gap_columns": 22,
+          "geometry_error_px": 0.11,
+          "slope_delta": 0.00102,
+          "period_delta": 0.0,
+          "source_boundary_dash": {
+            "boundary_run_columns": 8,
+            "reference_run_columns": 18.0,
+            "boundary_run_ratio": 0.44444
+          },
+          "target_boundary_dash": {
+            "boundary_run_columns": 18,
+            "reference_run_columns": 18.0,
+            "boundary_run_ratio": 1.0
+          },
+          "minimum_boundary_run_ratio": 0.65,
+          "score": 0.11611
+        }
+      ],
+      "incomplete": [
+        {
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible": false
+        }
+      ],
+      "node_disjoint": true,
+      "source_disjoint": true,
+      "integrity": {
+        "status": "PASS",
+        "node_disjoint": true,
+        "generated_pixels": 0,
+        "interpolated_pixels": 0
+      }
+    },
+    "nearby": {
+      "candidates": 2,
+      "statuses": [
+        "GEOMETRIC_CONTINUATION_CONFIRMED",
+        "GEOMETRIC_CONTINUATION_CONFIRMED"
+      ],
+      "gaps": [
+        [
+          23
+        ],
+        [
+          23
+        ]
+      ],
+      "unique": "546/546"
+    },
+    "ambiguous": {
+      "merged": 0,
+      "ambiguous": 4,
+      "statuses": [
+        "AMBIGUOUS",
+        "AMBIGUOUS",
+        "AMBIGUOUS",
+        "AMBIGUOUS"
+      ],
+      "breaks": [
+        [],
+        [],
+        [],
+        []
+      ]
+    },
+    "internal_gap": {
+      "raised": true,
+      "message": "fragment sparse-source-stroke must be one contiguous source stroke; split internal x gaps into separately identified fragments",
+      "mentions_contiguous": true
+    },
+    "detector_disconnect": {
+      "loaded_after_trajectory_import": false,
+      "trajectory_mentions_helper": false,
+      "cli_mentions_helper": false
+    }
+  },
+  "f04_real_image": {
+    "verdict": "PASS",
+    "script_summary": {
+      "schema_version": "1.0",
+      "result": "PASS",
+      "implementation_commit": "3f0951715fe7fd792817b1020c3dc69032148f18",
+      "source": {
+        "repository": "Tuzhidingdong/Figure_digitization",
+        "evidence_ref": "report/v5-local-acceptance-20261130",
+        "path": "test_outputs/v5_local_acceptance_20261130/baseline_reproduction/f04_run/01_original.png",
+        "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+        "image_size_px": [
+          460,
+          365
+        ],
+        "plot_box": [
+          85,
+          51,
+          457,
+          327
+        ]
+      },
+      "baseline": {
+        "track_ids": [
+          "TR01",
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR08",
+          "TR09",
+          "TR10",
+          "TR11",
+          "TR12"
+        ],
+        "point_coordinate_count": 996,
+        "flow_diagnostics": {
+          "selected_node_count": 996,
+          "transition_edges": 25804,
+          "objective": 1125.92466
+        }
+      },
+      "current": {
+        "track_ids": [
+          "TR01",
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR08",
+          "TR09",
+          "TR10",
+          "TR11",
+          "TR12"
+        ],
+        "point_coordinate_count": 996,
+        "track_status_counts": {
+          "CANDIDATE_REVIEW": 2,
+          "UNRESOLVED_FRAGMENT_PATH": 7,
+          "REJECTED_WEAK_PATH": 3
+        },
+        "source_pixel_integrity": {
+          "status": "PASS",
+          "node_disjoint": true,
+          "generated_pixels": 0,
+          "interpolated_pixels": 0
+        },
+        "flow_diagnostics": {
+          "selected_node_count": 996,
+          "transition_edges": 25804,
+          "objective": 1125.92466
+        }
+      },
+      "reconciliation": {
+        "track_ids_identical": true,
+        "source_coordinates_identical": true,
+        "flow_diagnostics_identical": true,
+        "status_contract_reconciled": true,
+        "inventory_and_point_csv_statuses_reconciled": true
+      },
+      "artifacts": [
+        "current_v5_output/01_original.png",
+        "current_v5_output/02_candidate_mask.png",
+        "current_v5_output/03_reconstructed_trajectories.png",
+        "current_v5_output/04_all_series_overlay.png",
+        "current_v5_output/all_series_digitized.csv",
+        "current_v5_output/trajectory_inventory.csv",
+        "current_v5_output/trajectory_diagnostics.json",
+        "current_v5_output/index.html"
+      ]
+    },
+    "independent_audit": {
+      "points": 996,
+      "unique_coordinates": 996,
+      "duplicates": 0,
+      "points_outside_recomputed_mask": 0,
+      "rgb_mismatch": 0,
+      "verified_true": 996,
+      "integrity": {
+        "status": "PASS",
+        "node_disjoint": true,
+        "generated_pixels": 0,
+        "interpolated_pixels": 0
+      },
+      "flow": {
+        "node_disjoint": true,
+        "selected_node_count": 996,
+        "transition_edges": 25804,
+        "objective": 1125.92466
+      },
+      "status_counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 7,
+        "REJECTED_WEAK_PATH": 3
+      },
+      "html_bytes": 4578,
+      "html_external": 0,
+      "html_scripts": 0,
+      "html_imgs": 16,
+      "overlay_sizes": {
+        "01_original.png": [
+          460,
+          365
+        ],
+        "02_candidate_mask.png": [
+          460,
+          365
+        ],
+        "03_reconstructed_trajectories.png": [
+          460,
+          365
+        ],
+        "04_all_series_overlay.png": [
+          460,
+          365
+        ]
+      },
+      "combined_equals_all": true
+    },
+    "source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "dimensions": [
+      460,
+      365
+    ],
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ],
+    "status_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "UNRESOLVED_FRAGMENT_PATH": 7,
+      "REJECTED_WEAK_PATH": 3
+    }
+  },
+  "overall_verdicts": {
+    "sha_ancestry_isolation": "PASS",
+    "all_commands": "PASS",
+    "A_exact_fail_closed": "PASS",
+    "A_supplemental": "PASS",
+    "B_partition": "PASS",
+    "C_pr35_behavior": "PASS",
+    "f04_regression": "PASS"
+  },
+  "evidence_integrity": {
+    "sha256_manifest": "EVIDENCE_SHA256.txt",
+    "source_test_workflow_config_changes": "NONE"
+  },
+  "scope": "Review candidates are hypotheses only. No source edit, no retarget, no merge, no ready change, no issue close."
+}

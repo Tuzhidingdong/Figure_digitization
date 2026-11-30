@@ -1,0 +1,182 @@
+[
+  {
+    "name": "c01_env",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-c",
+      "import sys, platform; print(sys.version); print(platform.platform())"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:22:55.380942+00:00",
+    "utc_end": "2026-11-30T12:22:55.707817+00:00",
+    "duration_seconds": 0.327,
+    "exit_code": 0,
+    "stdout_bytes": 124,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c01_env.stdout.log",
+    "stderr_log": "logs/c01_env.stderr.log"
+  },
+  {
+    "name": "c02_compileall",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "compileall",
+      "-q",
+      "src",
+      "tests"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:22:55.708782+00:00",
+    "utc_end": "2026-11-30T12:22:56.578483+00:00",
+    "duration_seconds": 0.87,
+    "exit_code": 0,
+    "stdout_bytes": 0,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c02_compileall.stdout.log",
+    "stderr_log": "logs/c02_compileall.stderr.log"
+  },
+  {
+    "name": "c03_pytest_reconstruction",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_trajectory_reconstruction.py",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:22:56.601231+00:00",
+    "utc_end": "2026-11-30T12:23:05.219899+00:00",
+    "duration_seconds": 8.619,
+    "exit_code": 0,
+    "stdout_bytes": 81,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c03_pytest_reconstruction.stdout.log",
+    "stderr_log": "logs/c03_pytest_reconstruction.stderr.log"
+  },
+  {
+    "name": "c04_pytest_association",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_trajectory_association.py",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:23:05.221099+00:00",
+    "utc_end": "2026-11-30T12:23:07.808067+00:00",
+    "duration_seconds": 2.587,
+    "exit_code": 0,
+    "stdout_bytes": 81,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c04_pytest_association.stdout.log",
+    "stderr_log": "logs/c04_pytest_association.stderr.log"
+  },
+  {
+    "name": "c05_pytest_full",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:23:07.808938+00:00",
+    "utc_end": "2026-11-30T12:26:24.043755+00:00",
+    "duration_seconds": 196.235,
+    "exit_code": 0,
+    "stdout_bytes": 324,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c05_pytest_full.stdout.log",
+    "stderr_log": "logs/c05_pytest_full.stderr.log"
+  },
+  {
+    "name": "c06_ruff_trajectory",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "ruff",
+      "check",
+      "src/scientific_figure_data/trajectory.py",
+      "tests/test_trajectory_reconstruction.py"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:26:24.044553+00:00",
+    "utc_end": "2026-11-30T12:26:24.155599+00:00",
+    "duration_seconds": 0.111,
+    "exit_code": 0,
+    "stdout_bytes": 19,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c06_ruff_trajectory.stdout.log",
+    "stderr_log": "logs/c06_ruff_trajectory.stderr.log"
+  },
+  {
+    "name": "c07_ruff_association",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "ruff",
+      "check",
+      "src/scientific_figure_data/trajectory_association.py",
+      "tests/test_trajectory_association.py"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:26:24.156269+00:00",
+    "utc_end": "2026-11-30T12:26:24.258859+00:00",
+    "duration_seconds": 0.103,
+    "exit_code": 0,
+    "stdout_bytes": 19,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c07_ruff_association.stdout.log",
+    "stderr_log": "logs/c07_ruff_association.stderr.log"
+  },
+  {
+    "name": "c08_f04_validation",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "scripts/validate_v5_f04_real_image.py",
+      "--out",
+      "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130\\test_outputs\\issue39_pr38_acceptance\\f04_real_image"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:26:24.259599+00:00",
+    "utc_end": "2026-11-30T12:26:26.685075+00:00",
+    "duration_seconds": 2.425,
+    "exit_code": 0,
+    "stdout_bytes": 0,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c08_f04_validation.stdout.log",
+    "stderr_log": "logs/c08_f04_validation.stderr.log"
+  },
+  {
+    "name": "c09_undeclared_status_test",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_trajectory_reconstruction.py",
+      "-k",
+      "undeclared_top_level_status",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "cwd": "E:\\Zinc_batters_datas\\_worktrees\\pr38_local_acceptance_20261130",
+    "utc_start": "2026-11-30T12:26:26.706326+00:00",
+    "utc_end": "2026-11-30T12:26:29.758173+00:00",
+    "duration_seconds": 3.052,
+    "exit_code": 0,
+    "stdout_bytes": 81,
+    "stderr_bytes": 0,
+    "stdout_log": "logs/c09_undeclared_status_test.stdout.log",
+    "stderr_log": "logs/c09_undeclared_status_test.stderr.log"
+  }
+]

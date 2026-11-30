@@ -1,0 +1,48 @@
+{
+  "points": 996,
+  "unique_coordinates": 996,
+  "duplicates": 0,
+  "points_outside_recomputed_mask": 0,
+  "rgb_mismatch": 0,
+  "verified_true": 996,
+  "integrity": {
+    "status": "PASS",
+    "node_disjoint": true,
+    "generated_pixels": 0,
+    "interpolated_pixels": 0
+  },
+  "flow": {
+    "node_disjoint": true,
+    "selected_node_count": 996,
+    "transition_edges": 25804,
+    "objective": 1125.92466
+  },
+  "status_counts": {
+    "CANDIDATE_REVIEW": 2,
+    "UNRESOLVED_FRAGMENT_PATH": 7,
+    "REJECTED_WEAK_PATH": 3
+  },
+  "html_bytes": 4578,
+  "html_external": 0,
+  "html_scripts": 0,
+  "html_imgs": 16,
+  "overlay_sizes": {
+    "01_original.png": [
+      460,
+      365
+    ],
+    "02_candidate_mask.png": [
+      460,
+      365
+    ],
+    "03_reconstructed_trajectories.png": [
+      460,
+      365
+    ],
+    "04_all_series_overlay.png": [
+      460,
+      365
+    ]
+  },
+  "combined_equals_all": true
+}
