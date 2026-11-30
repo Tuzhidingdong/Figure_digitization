@@ -403,7 +403,6 @@ def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch)
     )
 
 
-
 def test_track_status_helpers_reject_undeclared_top_level_status():
     tracks = [
         {"track_id": "TR01", "status": "CANDIDATE_REVIEW"},
