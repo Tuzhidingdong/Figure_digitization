@@ -21,16 +21,25 @@ _TRACK_STATUS_SEMANTICS = {
 
 
 def _track_status_counts(tracks: list[dict[str, Any]]) -> dict[str, int]:
-    """Count tracks by their authoritative per-track status field."""
-    counts = {status: 0 for status in _TRACK_STATUS_SEMANTICS}
+    """Count tracks only when every authoritative status is declared."""
+    declared = ", ".join(sorted(_TRACK_STATUS_SEMANTICS))
     for track in tracks:
         status = track["status"]
-        counts[status] = counts.get(status, 0) + 1
+        if not isinstance(status, str) or status not in _TRACK_STATUS_SEMANTICS:
+            raise ValueError(
+                f"Undeclared track status {status!r} for track "
+                f"{track.get('track_id', '<missing>')!r}; expected one of: {declared}"
+            )
+
+    counts = {status: 0 for status in _TRACK_STATUS_SEMANTICS}
+    for track in tracks:
+        counts[track["status"]] += 1
     return counts
 
 
 def _track_status_summary(tracks: list[dict[str, Any]]) -> dict[str, Any]:
     """Build all status indexes and counts from authoritative track records."""
+    counts = _track_status_counts(tracks)
     return {
         "non_review_candidate_track_ids": [
             track["track_id"] for track in tracks
@@ -48,7 +57,7 @@ def _track_status_summary(tracks: list[dict[str, Any]]) -> dict[str, Any]:
             track["track_id"] for track in tracks
             if track["status"] == "UNRESOLVED_FRAGMENT_PATH"
         ],
-        "track_status_counts": _track_status_counts(tracks),
+        "track_status_counts": counts,
         "track_status_semantics": dict(_TRACK_STATUS_SEMANTICS),
     }
 
