@@ -35,6 +35,16 @@ pattern; irregular fragment collections remain
 `UNRESOLVED_FRAGMENT_PATH`. Short periodic candidates can therefore be
 reviewed without lowering the solid-line minimum point threshold.
 
+After bounded path selection, dashed fragments separated by a gap beyond the
+flow-link limit may be associated only when their endpoint geometry supports a
+continuation and the best match is reciprocal and unambiguous. Periodicity,
+colour and run width are supporting checks, not sufficient reasons to join.
+Confirmed joins remain explicit in diagnostics and are excluded from the
+within-fragment dash-gap regularity calculation while their original gap is
+preserved in the segments and `continuation_gaps_columns`. Competing matches
+remain separate with `UNRESOLVED_FRAGMENT_ASSOCIATION`; no source pixels are
+added, moved or assigned twice.
+
 ## Data integrity and limits
 
 No morphology, interpolation, smoothing or gap filling is applied. Every
@@ -52,5 +62,6 @@ pending.
 
 The synthetic test suite covers separate solid paths, dashed paths, crossings,
 legend swatches, blank plots, source-pixel integrity, short periodic dashes,
-irregular fragments, and node-disjoint global selection. Synthetic success is
+irregular fragments, long-gap dashed continuation, nearby distinct dashed
+paths, ambiguous continuation rejection, and node-disjoint global selection. Synthetic success is
 not evidence of successful extraction from an unseen real figure.
