@@ -7,6 +7,52 @@ from pathlib import Path
 from typing import Any
 
 
+_TRACK_STATUS_SEMANTICS = {
+    "CANDIDATE_REVIEW": (
+        "Eligible for human review; not accepted as a scientific measurement."
+    ),
+    "UNRESOLVED_FRAGMENT_PATH": (
+        "Retained evidence whose association or classification is unresolved; not rejected."
+    ),
+    "REJECTED_WEAK_PATH": (
+        "Insufficiently supported evidence excluded from human review."
+    ),
+}
+
+
+def _track_status_counts(tracks: list[dict[str, Any]]) -> dict[str, int]:
+    """Count tracks by their authoritative per-track status field."""
+    counts = {status: 0 for status in _TRACK_STATUS_SEMANTICS}
+    for track in tracks:
+        status = track["status"]
+        counts[status] = counts.get(status, 0) + 1
+    return counts
+
+
+def _track_status_summary(tracks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build all status indexes and counts from authoritative track records."""
+    return {
+        "non_review_candidate_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] != "CANDIDATE_REVIEW"
+        ],
+        "candidate_review_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] == "CANDIDATE_REVIEW"
+        ],
+        "rejected_candidate_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] == "REJECTED_WEAK_PATH"
+        ],
+        "unresolved_fragment_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] == "UNRESOLVED_FRAGMENT_PATH"
+        ],
+        "track_status_counts": _track_status_counts(tracks),
+        "track_status_semantics": dict(_TRACK_STATUS_SEMANTICS),
+    }
+
+
 def _box(width: int, height: int, values: tuple[float, float, float, float]):
     values = [float(v) for v in values]
     if max(abs(v) for v in values) <= 1.01:
@@ -488,35 +534,49 @@ def detect_monotonic_raster_trajectories(
 
     path = Path(image_path)
     if not path.is_file():
-        return {"status": "NEEDS_REVIEW", "reason": "SOURCE_IMAGE_UNAVAILABLE", "tracks": []}
+        return {
+            "status": "NEEDS_REVIEW", "reason": "SOURCE_IMAGE_UNAVAILABLE",
+            "tracks": [], **_track_status_summary([]),
+        }
     with Image.open(path) as source_image:
         image_width, image_height = source_image.size
         x0, y0, x1, y1 = _box(image_width, image_height, plot_box)
         if x1 <= x0 or y1 <= y0:
-            return {"status": "NEEDS_REVIEW", "reason": "INVALID_PLOT_BOX", "tracks": []}
+            return {
+                "status": "NEEDS_REVIEW", "reason": "INVALID_PLOT_BOX",
+                "tracks": [], **_track_status_summary([]),
+            }
         pixels = np.asarray(
             source_image.convert("RGB").crop((x0, y0, x1, y1)), dtype=np.uint8
         )
     region_height, region_width = pixels.shape[:2]
     if region_width < 32 or region_height < 16:
-        return {"status": "NEEDS_REVIEW", "reason": "PLOT_BOX_TOO_SMALL", "tracks": []}
+        return {
+            "status": "NEEDS_REVIEW", "reason": "PLOT_BOX_TOO_SMALL",
+            "tracks": [], **_track_status_summary([]),
+        }
     background, contrast, mask = _mask(pixels, min_contrast, boundary_exclusion_fraction)
     candidate_count = int(mask.sum())
     if candidate_count > max_candidate_pixels:
         return {
             "status": "NEEDS_REVIEW", "reason": "CANDIDATE_PIXEL_BUDGET_EXCEEDED",
             "candidate_pixel_count": candidate_count, "tracks": [],
+            **_track_status_summary([]),
         }
     if candidate_count < min_active_columns:
         return {
             "status": "NO_TRAJECTORY_CANDIDATES",
             "reason": "INSUFFICIENT_CONTRAST_PIXELS", "tracks": [],
+            **_track_status_summary([]),
         }
     nodes = _column_nodes(
         pixels, contrast, mask, x0, y0, max_nodes_per_column, max_run_height
     )
     if not nodes:
-        return {"status": "NO_TRAJECTORY_CANDIDATES", "reason": "NO_COLUMN_RUNS", "tracks": []}
+        return {
+            "status": "NO_TRAJECTORY_CANDIDATES", "reason": "NO_COLUMN_RUNS",
+            "tracks": [], **_track_status_summary([]),
+        }
 
     path_solutions, flow_diagnostics = _global_node_disjoint_paths(
         nodes, contrast, x0, y0,
@@ -531,9 +591,10 @@ def detect_monotonic_raster_trajectories(
             "candidate_pixel_count": candidate_count,
             "candidate_run_count": len(nodes), "flow_diagnostics": flow_diagnostics,
             "tracks": [],
+            **_track_status_summary([]),
         }
 
-    tracks, rejected = [], []
+    tracks = []
     minimum_solid_nodes = max(min_active_columns, round(region_width * 0.18))
     for track_index, solution in enumerate(path_solutions):
         path_nodes = solution["nodes"]
@@ -601,8 +662,6 @@ def detect_monotonic_raster_trajectories(
         record["segment_count"] = len(segments)
         record["point_count"] = sum(len(points) for points in segments)
         tracks.append(record)
-        if not eligible:
-            rejected.append(record["track_id"])
 
     review_count = sum(bool(track["eligible_for_review"]) for track in tracks)
     return {
@@ -614,7 +673,7 @@ def detect_monotonic_raster_trajectories(
         "candidate_pixel_count": candidate_count,
         "candidate_run_count": len(nodes),
         "review_candidate_count": review_count,
-        "rejected_candidate_track_ids": rejected,
+        **_track_status_summary(tracks),
         "tracks": tracks, "flow_diagnostics": flow_diagnostics,
         "parameters": {
             "max_tracks": max_tracks, "max_gap_columns": max_gap_columns,
@@ -662,6 +721,7 @@ def write_trajectory_artifacts(image_path: str | Path,
         raise FileExistsError(f"Refusing to overwrite non-empty directory: {output}")
     output.mkdir(parents=True, exist_ok=True)
     result = detect_monotonic_raster_trajectories(source_path, plot_box, **options)
+    result.update(_track_status_summary(result.get("tracks", [])))
     shutil.copy2(source_path, output / "01_original.png")
     with Image.open(source_path) as src:
         original = src.convert("RGB")
@@ -678,7 +738,7 @@ def write_trajectory_artifacts(image_path: str | Path,
     palette = [(255, 40, 150), (0, 160, 255), (255, 170, 0), (0, 190, 120),
                (160, 80, 255), (230, 60, 50), (30, 180, 180), (120, 90, 40)]
     combined = original.copy()
-    point_fields = ["track_id", "segment_index", "point_index", "pixel_x", "pixel_y",
+    point_fields = ["track_id", "status", "segment_index", "point_index", "pixel_x", "pixel_y",
                     "source_r", "source_g", "source_b", "source_run_width",
                     "mean_contrast", "peak_contrast", "source_pixel_verified"]
     inventory_fields = ["track_id", "status", "eligible_for_review", "point_count",
@@ -706,7 +766,7 @@ def write_trajectory_artifacts(image_path: str | Path,
                 verified = 0 <= x < width and 0 <= y < height and full_mask[y, x] > 0
                 rgb = record["source_rgb"]
                 writer.writerow({
-                    "track_id": track["track_id"],
+                    "track_id": track["track_id"], "status": track["status"],
                     "segment_index": segment_map.get((x, y), -1),
                     "point_index": point_index, "pixel_x": x, "pixel_y": y,
                     "source_r": rgb[0], "source_g": rgb[1], "source_b": rgb[2],
@@ -752,6 +812,7 @@ def write_trajectory_artifacts(image_path: str | Path,
         "output_dir": str(output), "source_image": str(source_path),
         "tracks_written": len(result.get("tracks", [])),
         "review_candidates": result.get("review_candidate_count", 0),
+        "track_status_counts": result["track_status_counts"],
     }
     (output / "trajectory_diagnostics.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
