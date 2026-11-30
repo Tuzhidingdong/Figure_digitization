@@ -387,6 +387,13 @@ def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch)
     assert diagnostics["non_review_candidate_track_ids"] == ["TR02", "TR03"]
     assert diagnostics["unresolved_fragment_track_ids"] == ["TR02"]
     assert diagnostics["rejected_candidate_track_ids"] == ["TR03"]
+    candidate_ids = set(diagnostics["candidate_review_track_ids"])
+    unresolved_ids = set(diagnostics["unresolved_fragment_track_ids"])
+    rejected_ids = set(diagnostics["rejected_candidate_track_ids"])
+    assert candidate_ids.isdisjoint(unresolved_ids)
+    assert candidate_ids.isdisjoint(rejected_ids)
+    assert unresolved_ids.isdisjoint(rejected_ids)
+    assert candidate_ids | unresolved_ids | rejected_ids == set(expected_by_track)
     assert "TR02" not in diagnostics["rejected_candidate_track_ids"]
     assert diagnostics["track_status_semantics"] == trajectory._TRACK_STATUS_SEMANTICS
     assert diagnostics["tracks"][1]["fragment_association"]["status"] == "AMBIGUOUS"
@@ -394,3 +401,17 @@ def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch)
         track["status"] in trajectory._TRACK_STATUS_SEMANTICS
         for track in diagnostics["tracks"]
     )
+
+
+
+def test_track_status_helpers_reject_undeclared_top_level_status():
+    tracks = [
+        {"track_id": "TR01", "status": "CANDIDATE_REVIEW"},
+        {"track_id": "TR99", "status": "UNDECLARED_TEST_STATUS"},
+    ]
+
+    with pytest.raises(ValueError, match="UNDECLARED_TEST_STATUS"):
+        trajectory._track_status_counts(tracks)
+
+    with pytest.raises(ValueError, match="UNDECLARED_TEST_STATUS"):
+        trajectory._track_status_summary(tracks)
