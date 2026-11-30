@@ -46,11 +46,19 @@ The per-track `tracks[].status` value is authoritative:
 - `REJECTED_WEAK_PATH`: the path has insufficient support and is excluded
   from human review.
 
-The top-level ID lists are exact indexes of those statuses:
+The status-specific ID lists are exact indexes of those statuses:
 `candidate_review_track_ids` contains only `CANDIDATE_REVIEW` IDs,
 `unresolved_fragment_track_ids` contains only `UNRESOLVED_FRAGMENT_PATH`
 IDs, and `rejected_candidate_track_ids` contains only
-`REJECTED_WEAK_PATH` IDs. `track_status_counts` counts every track by its
+`REJECTED_WEAK_PATH` IDs.
+
+For compatibility with consumers of the previous broad grouping,
+`non_review_candidate_track_ids` retains the old meaning: every track not
+eligible for review, including both unresolved and genuinely rejected tracks.
+It must not be interpreted as a rejection list; new consumers should use the
+three status-specific lists above.
+
+`track_status_counts` counts every track by its
 authoritative status; its values must sum to the number of entries in
 `tracks`. Any future status value is retained as its own count rather than
 silently folded into another category.
