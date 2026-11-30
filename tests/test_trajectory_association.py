@@ -12,7 +12,7 @@ def _fragment(fragment_id: str, x0: int, length: int, y_fn, *, rgb=(120, 120, 12
     return {
         "fragment_id": fragment_id,
         "points": [
-            {"x": x, "y": int(round(y_fn(x))), "width": width, "rgb": list(rgb),
+            {"x": x, "y": round(y_fn(x)), "width": width, "rgb": list(rgb),
              "source_marker": f"{fragment_id}:{x}"}
             for x in range(x0, x0 + length)
         ],

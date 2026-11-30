@@ -6,6 +6,7 @@ segments with original IDs and point records preserved verbatim.
 """
 from __future__ import annotations
 
+import itertools
 import math
 import statistics
 from collections import defaultdict
@@ -116,8 +117,8 @@ def _slope(points, end: bool, window: int) -> float:
 
 def _curvature(points, end: bool, window: int) -> float:
     sample = points[-window:] if end else points[:window]
-    slopes = [(b["y"] - a["y"]) / (b["x"] - a["x"]) for a, b in zip(sample, sample[1:])]
-    changes = [abs(b - a) for a, b in zip(slopes, slopes[1:])]
+    slopes = [(b["y"] - a["y"]) / (b["x"] - a["x"]) for a, b in itertools.pairwise(sample)]
+    changes = [abs(b - a) for a, b in itertools.pairwise(slopes)]
     return _median(changes) if changes else 0.0
 
 
@@ -339,7 +340,7 @@ def associate_fragments(
             "status": "UNRESOLVED_FRAGMENT_PATH", "segment_lengths_columns": [chain[0]["length"]],
             "gap_lengths_columns": [], "classification_rule": "no_accepted_continuation",
         }
-        evidence = [edge_map[(a, b)] for a, b in zip(chain_ids, chain_ids[1:])]
+        evidence = [edge_map[(a, b)] for a, b in itertools.pairwise(chain_ids)]
         groups.append({
             "track_id": f"FA{len(groups) + 1:03d}", "status": cls["status"],
             "association_status": "ASSOCIATED" if len(chain_ids) > 1 else "UNASSOCIATED",

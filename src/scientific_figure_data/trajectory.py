@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import csv
+import itertools
 import json
 import shutil
 from pathlib import Path
 from typing import Any
-
 
 _TRACK_STATUS_SEMANTICS = {
     "CANDIDATE_REVIEW": (
@@ -61,7 +61,7 @@ def _box(width: int, height: int, values: tuple[float, float, float, float]):
         values[2] *= width
         values[1] *= height
         values[3] *= height
-    x0, y0, x1, y1 = (int(round(v)) for v in values)
+    x0, y0, x1, y1 = (round(v) for v in values)
     return max(0, x0), max(0, y0), min(width, x1), min(height, y1)
 
 
@@ -118,8 +118,9 @@ def _best_path(nodes: list[dict], *, max_gap: int, max_slope: float,
                curve_cost: float, gap_cost: float, color_cost: float,
                width_cost: float, start_cost: float):
     import math
-    import numpy as np
     from bisect import bisect_left
+
+    import numpy as np
     if not nodes:
         return [], 0.0
     nodes = sorted(nodes, key=lambda n: (n["x"], n["y"]))
@@ -186,6 +187,7 @@ def _attach_local_tangents(nodes: list[dict], contrast, x0: int, y0: int,
                            radius: int = 2) -> None:
     """Estimate a local line tangent from the contrast structure tensor."""
     import math
+
     import numpy as np
 
     gy, gx = np.gradient(contrast.astype(np.float32))
@@ -385,7 +387,7 @@ def _global_node_disjoint_paths(
             continue
         score = (
             sum(float(ordered[index]["reward"]) for index in indices) - start_cost
-            - sum(edge_costs[(a, b)] for a, b in zip(indices, indices[1:]))
+            - sum(edge_costs[(a, b)] for a, b in itertools.pairwise(indices))
         )
         paths.append({"nodes": [ordered[index] for index in indices],
                       "objective": float(score)})
@@ -726,7 +728,7 @@ def _associate_dashed_path_fragments(
         group_nodes.sort(key=lambda node: (int(node["x"]), int(node["y"])))
         continuation_breaks = []
         join_gaps, geometry_errors, slope_deltas = [], [], []
-        for left_index, right_index in zip(group, group[1:]):
+        for left_index, right_index in itertools.pairwise(group):
             left_endpoint = max(
                 path_solutions[left_index]["nodes"], key=lambda node: int(node["x"])
             )
@@ -1058,7 +1060,7 @@ def detect_monotonic_raster_trajectories(
             "path_objective": round(float(solution["objective"]), 6),
             "path_score": round(float(solution["objective"]), 6),
             "median_source_rgb": [
-                int(round(float(np.median([node["rgb"][k] for node in path_nodes]))))
+                round(float(np.median([node["rgb"][k] for node in path_nodes])))
                 for k in range(3)
             ],
             **stats, "segments": segments,
@@ -1135,6 +1137,7 @@ def write_trajectory_artifacts(image_path: str | Path,
                                output_dir: str | Path, **options) -> dict:
     """Write offline overlays, point CSV, inventory, and source-pixel diagnostics."""
     import html
+
     import numpy as np
     from PIL import Image, ImageDraw
     source_path = Path(image_path).resolve()
