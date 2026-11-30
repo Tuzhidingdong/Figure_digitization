@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import csv
+import json
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -190,3 +193,107 @@ def test_global_path_selection_is_node_disjoint(tmp_path: Path):
     ]
     assert len(coordinates) == len(set(coordinates))
 
+
+
+
+def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch):
+    from scientific_figure_data import trajectory
+
+    image, draw = _canvas()
+    fixture_tracks = []
+    fixture_specs = [
+        ("TR01", "CANDIDATE_REVIEW", 120, (210, 30, 40)),
+        ("TR02", "UNRESOLVED_FRAGMENT_PATH", 160, (110, 110, 110)),
+        ("TR03", "REJECTED_WEAK_PATH", 200, (30, 80, 210)),
+    ]
+    for track_id, status, y, color in fixture_specs:
+        draw.point((100, y), fill=color)
+        point = {
+            "pixel_x": 100, "pixel_y": y, "source_rgb": list(color),
+            "source_run_width": 1, "mean_contrast": 100.0, "peak_contrast": 100.0,
+        }
+        fixture_tracks.append({
+            "track_id": track_id,
+            "status": status,
+            "eligible_for_review": status == "CANDIDATE_REVIEW",
+            "review_reason": "STATUS_FIXTURE",
+            "segments": [[[100, y]]],
+            "point_records": [point],
+            "source_points_are_mask_members": True,
+            "point_count": 1,
+            "segment_count": 1,
+            "x_range": [100, 100],
+            "y_range": [y, y],
+            "x_coverage_fraction": 0.1,
+            "active_column_fraction": 1.0,
+            "line_style_candidate": "SOLID_CANDIDATE",
+            "confidence": 0.5,
+            "path_score": 1.0,
+            "path_objective": 1.0,
+            "median_source_rgb": list(color),
+            "median_run_width": 1.0,
+            "run_width_cv": 0.0,
+            "gap_lengths_columns": [],
+            "segment_lengths_columns": [1],
+            "gap_cv": None,
+            "segment_length_cv": None,
+            "median_gap_columns": 0.0,
+            "median_segment_length_columns": 1.0,
+            "dash_periodicity_score": 0.0,
+        })
+
+    source = tmp_path / "status_fixture.png"
+    image.save(source)
+    expected_counts = {
+        "CANDIDATE_REVIEW": 1,
+        "UNRESOLVED_FRAGMENT_PATH": 1,
+        "REJECTED_WEAK_PATH": 1,
+    }
+    mocked_result = {
+        "status": "CANDIDATE_TRACKS_FOUND",
+        "review_candidate_count": 1,
+        "tracks": fixture_tracks,
+        "parameters": {"min_contrast": 12.0, "boundary_exclusion_fraction": 0.012},
+        "source_pixel_integrity": {
+            "status": "PASS", "generated_pixels": 0, "interpolated_pixels": 0,
+        },
+    }
+    monkeypatch.setattr(
+        trajectory, "detect_monotonic_raster_trajectories",
+        lambda *_args, **_kwargs: mocked_result,
+    )
+
+    output = tmp_path / "status_review"
+    result = trajectory.write_trajectory_artifacts(source, PLOT_BOX, output)
+
+    diagnostics = json.loads((output / "trajectory_diagnostics.json").read_text(
+        encoding="utf-8"
+    ))
+    with (output / "trajectory_inventory.csv").open(encoding="utf-8", newline="") as stream:
+        inventory = list(csv.DictReader(stream))
+    with (output / "all_series_digitized.csv").open(
+        encoding="utf-8", newline=""
+    ) as stream:
+        points = list(csv.DictReader(stream))
+
+    expected_by_track = {track_id: status for track_id, status, _, _ in fixture_specs}
+    inventory_statuses = {row["track_id"]: row["status"] for row in inventory}
+    point_statuses = {row["track_id"]: row["status"] for row in points}
+    json_statuses = {
+        track["track_id"]: track["status"] for track in diagnostics["tracks"]
+    }
+    observed_counts = dict(Counter(inventory_statuses.values()))
+
+    assert inventory_statuses == expected_by_track
+    assert point_statuses == expected_by_track
+    assert json_statuses == expected_by_track
+    assert diagnostics["track_status_counts"] == expected_counts
+    assert diagnostics["artifact_summary"]["track_status_counts"] == expected_counts
+    assert result["track_status_counts"] == expected_counts
+    assert observed_counts == expected_counts
+    assert sum(diagnostics["track_status_counts"].values()) == len(diagnostics["tracks"])
+    assert diagnostics["candidate_review_track_ids"] == ["TR01"]
+    assert diagnostics["unresolved_fragment_track_ids"] == ["TR02"]
+    assert diagnostics["rejected_candidate_track_ids"] == ["TR03"]
+    assert "TR02" not in diagnostics["rejected_candidate_track_ids"]
+    assert diagnostics["track_status_semantics"] == trajectory._TRACK_STATUS_SEMANTICS
