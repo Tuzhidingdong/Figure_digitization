@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "issue": 34,
-  "status": "CI_PENDING",
+  "status": "PASS",
   "frozen_base_sha": "438cfefa94efdb5e0014b8ddbaf0489848b3d1e7",
   "source_pr_heads": {
     "pr30": "cb6dfcce8a578f134c576156fe5083890a220ec9",
@@ -26,5 +26,83 @@
       ],
       "output_artifact_name": "v5-f04-real-image-validation"
     }
-  }
+  },
+  "implementation_branch": "fix/v5-dash-association-status-integration-20261130",
+  "implementation_head_sha": "57d52903661244b0fb1716114fbc1441efea4bc3",
+  "github_actions": {
+    "run_id": 46393124478,
+    "run_number": 744,
+    "conclusion": "success",
+    "url": "https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/46393124478",
+    "completed_at": "2026-11-30T09:45:43Z",
+    "matrix": {
+      "3.11": {
+        "compileall": "PASS",
+        "focused_ruff": "PASS",
+        "focused_reconstruction_pytest": "PASS (14 tests)",
+        "focused_association_pytest": "PASS (11 tests)",
+        "full_pytest": "PASS"
+      },
+      "3.12": {
+        "compileall": "PASS",
+        "focused_ruff": "PASS",
+        "focused_reconstruction_pytest": "PASS (14 tests)",
+        "focused_association_pytest": "PASS (11 tests)",
+        "full_pytest": "PASS"
+      },
+      "3.13": {
+        "compileall": "PASS",
+        "focused_ruff": "PASS",
+        "focused_reconstruction_pytest": "PASS (14 tests)",
+        "focused_association_pytest": "PASS (11 tests)",
+        "full_pytest": "PASS"
+      }
+    },
+    "rapidocr_3_10_compatibility": "PASS",
+    "f04_real_image": "PASS"
+  },
+  "f04_artifact": {
+    "artifact_id": 15365377213,
+    "name": "v5-f04-real-image-validation",
+    "file_count": 25,
+    "size_bytes": 1004987,
+    "zip_sha256": "c663eec9e27de358fed66ebdeaccf56509dfe407a3e63affd07c77bcfcb99936",
+    "url": "https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/46393124478/artifacts/15365377213",
+    "local_archive": "v5-f04-real-image-validation-57d5290.zip"
+  },
+  "f04_result": {
+    "source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "image_size_px": [
+      460,
+      365
+    ],
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ],
+    "baseline_current_track_ids_identical": true,
+    "baseline_current_point_coordinates_identical": true,
+    "point_coordinate_count": 996,
+    "flow_diagnostics_identical": true,
+    "flow": {
+      "selected_node_count": 996,
+      "transition_edges": 25804,
+      "objective": 1125.92466
+    },
+    "track_status_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "UNRESOLVED_FRAGMENT_PATH": 7,
+      "REJECTED_WEAK_PATH": 3
+    },
+    "source_pixel_integrity": {
+      "status": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    },
+    "inventory_and_point_csv_statuses_reconciled": true
+  },
+  "remaining_acceptance": "Independent user-local Windows acceptance remains pending; no implementation source changes are delegated."
 }
