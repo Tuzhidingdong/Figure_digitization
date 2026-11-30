@@ -1,6 +1,6 @@
 # Issue 34 — integrated V5 repair validation
 
-<badge>PASS · GitHub Actions Windows CI</badge>
+**Result: PASS — GitHub Actions Windows CI**
 
 ## Tested implementation
 

@@ -9,14 +9,15 @@
     "pr32": "e8f284a391f858119cc4914fc525bd0bf3fe5a21"
   },
   "checks": {
-    "compileall": "PENDING_GITHUB_ACTIONS",
-    "focused_reconstruction_pytest": "PENDING_GITHUB_ACTIONS",
-    "focused_association_pytest": "PENDING_GITHUB_ACTIONS",
-    "focused_ruff": "PENDING_GITHUB_ACTIONS",
-    "full_pytest": "PENDING_GITHUB_ACTIONS",
-    "windows_python_matrix": "PENDING_GITHUB_ACTIONS",
+    "compileall": "PASS (Python 3.11, 3.12, 3.13)",
+    "focused_reconstruction_pytest": "PASS (14 tests per Python version)",
+    "focused_association_pytest": "PASS (11 tests per Python version)",
+    "focused_ruff": "PASS (both touched-file Ruff commands, Python 3.11, 3.12, 3.13)",
+    "full_pytest": "PASS (Python 3.11, 3.12, 3.13)",
+    "windows_python_matrix": "PASS",
+    "rapidocr_3_10_compatibility": "PASS",
     "f04_p01_real_image": {
-      "status": "PENDING_GITHUB_ACTIONS",
+      "status": "PASS",
       "source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
       "plot_box": [
         85,
@@ -24,7 +25,8 @@
         457,
         327
       ],
-      "output_artifact_name": "v5-f04-real-image-validation"
+      "output_artifact_name": "v5-f04-real-image-validation",
+      "artifact_id": 15365377213
     }
   },
   "implementation_branch": "fix/v5-dash-association-status-integration-20261130",
