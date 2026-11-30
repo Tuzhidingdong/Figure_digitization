@@ -1,0 +1,63 @@
+[
+  {
+    "name": "c1_baseline_pytest",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_trajectory_reconstruction.py",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "exit_code": 1,
+    "duration_seconds": 10.698,
+    "bytes": 1858
+  },
+  {
+    "name": "baseline_f04_run_meta",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-c",
+      "import json,sys,time;from scientific_figure_data.cli import main;a=['trace-image',r'E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png','--plot-box','85','51','457','327','--out',r'E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\baseline_reproduction\\f04_run'];t=time.time();rc=main(a);print(json.dumps({'argv':a,'exit_code':rc,'duration_seconds':round(time.time()-t,3),'trajectory':__import__('scientific_figure_data.trajectory',fromlist=['x']).__file__},ensure_ascii=False,indent=2))"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 1.244,
+    "bytes": 375040
+  },
+  {
+    "name": "c2_historical_fixture",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\pr26_test_logs\\repro_failure.py"
+    ],
+    "exit_code": 0,
+    "duration_seconds": 1.241,
+    "bytes": 1931
+  },
+  {
+    "name": "c2_patch_apply",
+    "exit_code": 0,
+    "stderr": ""
+  },
+  {
+    "name": "c2_baseline_patched_single_test",
+    "argv": [
+      "D:\\Software\\Anacoda\\python.exe",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_trajectory_reconstruction.py::test_four_mixed_paths_are_independently_traced",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "exit_code": 1,
+    "duration_seconds": 3.62,
+    "bytes": 1904
+  },
+  {
+    "name": "c2_patch_reverse",
+    "exit_code": 0,
+    "stderr": ""
+  }
+]

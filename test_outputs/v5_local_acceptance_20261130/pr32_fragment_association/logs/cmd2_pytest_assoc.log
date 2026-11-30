@@ -1,0 +1,10 @@
+=== COMMAND: cmd2_pytest_assoc ===
+ARGV: python -m pytest -q tests/test_trajectory_association.py
+CWD: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32\src
+EXIT_CODE: 0
+DURATION_MS: 2796.267
+=== STDOUT BEGIN ===..........                                                               [100%]
+=== STDOUT END ===
+=== STDERR BEGIN ===
+=== STDERR END ===

@@ -1,0 +1,776 @@
+{
+  "associated": [
+    {
+      "nodes": [
+        {
+          "x": 10,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 11,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 12,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 13,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 20,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 21,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 22,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 23,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 30,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 31,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 32,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 33,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 40,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 41,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 42,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 43,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        }
+      ],
+      "objective": 10.0,
+      "continuation_breaks": [],
+      "fragment_association": {
+        "status": "AMBIGUOUS",
+        "candidate_fragment_indices": [
+          1,
+          3,
+          4
+        ],
+        "reason": "NO_RECIPROCAL_UNIQUE_GEOMETRIC_CONTINUATION"
+      }
+    },
+    {
+      "nodes": [
+        {
+          "x": 10,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 11,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 12,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 13,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 20,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 21,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 22,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 23,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 30,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 31,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 32,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 33,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 40,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 41,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 42,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 43,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        }
+      ],
+      "objective": 10.0,
+      "continuation_breaks": [],
+      "fragment_association": {
+        "status": "AMBIGUOUS",
+        "candidate_fragment_indices": [
+          2,
+          3,
+          4
+        ],
+        "reason": "NO_RECIPROCAL_UNIQUE_GEOMETRIC_CONTINUATION"
+      }
+    },
+    {
+      "nodes": [
+        {
+          "x": 64,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 65,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 66,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 67,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 74,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 75,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 76,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 77,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 84,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 85,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 86,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 87,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 94,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 95,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 96,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 97,
+          "y": 100,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        }
+      ],
+      "objective": 10.0,
+      "continuation_breaks": [],
+      "fragment_association": {
+        "status": "AMBIGUOUS",
+        "candidate_fragment_indices": [
+          3,
+          1,
+          2
+        ],
+        "reason": "NO_RECIPROCAL_UNIQUE_GEOMETRIC_CONTINUATION"
+      }
+    },
+    {
+      "nodes": [
+        {
+          "x": 64,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 65,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 66,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 67,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 74,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 75,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 76,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 77,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 84,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 85,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 86,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 87,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 94,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 95,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 96,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        },
+        {
+          "x": 97,
+          "y": 102,
+          "width": 1,
+          "rgb": [
+            110,
+            110,
+            110
+          ],
+          "reward": 1.5
+        }
+      ],
+      "objective": 10.0,
+      "continuation_breaks": [],
+      "fragment_association": {
+        "status": "AMBIGUOUS",
+        "candidate_fragment_indices": [
+          4,
+          1,
+          2
+        ],
+        "reason": "NO_RECIPROCAL_UNIQUE_GEOMETRIC_CONTINUATION"
+      }
+    }
+  ],
+  "diagnostics": {
+    "status": "AMBIGUOUS_ASSOCIATIONS_RETAINED",
+    "input_path_count": 4,
+    "merged_group_count": 0,
+    "merged_fragment_count": 0,
+    "ambiguous_fragment_count": 4,
+    "matches": []
+  }
+}

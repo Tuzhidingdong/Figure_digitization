@@ -1,0 +1,62 @@
+=== COMMAND: cmd4_ruff_assoc ===
+ARGV: python -m ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py
+CWD: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32\src
+EXIT_CODE: 1
+DURATION_MS: 128.25
+=== STDOUT BEGIN ===tests\test_trajectory_association.py:31:5: E731 Do not assign a `lambda` expression, use a `def`
+   |
+30 | def test_solid_curve_occlusion_fragments_are_associated_without_bridge_points():
+31 |     curve = lambda x: 80 + 0.2 * x
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731
+32 |     fragments = [
+33 |         _fragment("solid-left", 10, 28, curve),
+   |
+   = help: Rewrite `curve` as a `def`
+
+tests\test_trajectory_association.py:54:5: E731 Do not assign a `lambda` expression, use a `def`
+   |
+53 | def test_periodic_dashes_are_grouped_but_segment_boundaries_are_preserved():
+54 |     curve = lambda _x: 110
+   |     ^^^^^^^^^^^^^^^^^^^^^^ E731
+55 |     fragments = [
+56 |         _fragment(f"dash-{index}", x0, 18, curve)
+   |
+   = help: Rewrite `curve` as a `def`
+
+tests\test_trajectory_association.py:73:5: E731 Do not assign a `lambda` expression, use a `def`
+   |
+72 | def test_two_close_parallel_curves_remain_two_node_disjoint_tracks():
+73 |     curve_a = lambda x: 90 + 0.1 * x
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731
+74 |     curve_b = lambda x: 96 + 0.1 * x
+75 |     fragments = [
+   |
+   = help: Rewrite `curve_a` as a `def`
+
+tests\test_trajectory_association.py:74:5: E731 Do not assign a `lambda` expression, use a `def`
+   |
+72 | def test_two_close_parallel_curves_remain_two_node_disjoint_tracks():
+73 |     curve_a = lambda x: 90 + 0.1 * x
+74 |     curve_b = lambda x: 96 + 0.1 * x
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731
+75 |     fragments = [
+76 |         _fragment("a-left", 5, 20, curve_a),
+   |
+   = help: Rewrite `curve_b` as a `def`
+
+tests\test_trajectory_association.py:160:5: E731 Do not assign a `lambda` expression, use a `def`
+    |
+159 | def test_evidence_contains_features_competitors_and_provenance():
+160 |     curve = lambda x: 40 + 0.1 * x
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731
+161 |     result = associate_fragments([
+162 |         _fragment("first", 0, 20, curve),
+    |
+    = help: Rewrite `curve` as a `def`
+
+Found 5 errors.
+No fixes available (5 hidden fixes can be enabled with the `--unsafe-fixes` option).
+=== STDOUT END ===
+=== STDERR BEGIN ===
+=== STDERR END ===

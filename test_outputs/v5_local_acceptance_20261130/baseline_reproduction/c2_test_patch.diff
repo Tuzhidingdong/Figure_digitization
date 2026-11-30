@@ -1,0 +1,106 @@
+commit 87f5171d9fbf2e6bc16056e0f5442a526ac873a8
+Author: Tuzhidingdong <112394322+Tuzhidingdong@users.noreply.github.com>
+Date:   Mon Nov 30 14:54:40 2026 +0800
+
+    Add long-gap and ambiguous dash regressions
+
+diff --git a/tests/test_trajectory_reconstruction.py b/tests/test_trajectory_reconstruction.py
+index 2d63753..295768d 100644
+--- a/tests/test_trajectory_reconstruction.py
++++ b/tests/test_trajectory_reconstruction.py
+@@ -67,7 +67,9 @@ def test_four_mixed_paths_are_independently_traced(tmp_path: Path):
+               fill=(220, 30, 40), width=3)
+     draw.line([(x, int(300 - 100 * (x - 60) / 470)) for x in range(60, 531)],
+               fill=(110, 110, 110), width=3)
+-    _dash(draw, lambda x: 150 - 50 * (x - 60) / 470, (135, 135, 135))
++    _dash_with_one_extended_gap(
++        draw, lambda x: 150 - 50 * (x - 60) / 470, (135, 135, 135)
++    )
+     _dash(draw, lambda x: 180 + 40 * (x - 60) / 470, (160, 160, 160),
+           period=30, length=18)
+     path = tmp_path / "four_paths.png"
+@@ -79,6 +81,15 @@ def test_four_mixed_paths_are_independently_traced(tmp_path: Path):
+     assert sum(s.startswith("SOLID") for s in styles) == 2
+     assert sum(s == "DASHED_CANDIDATE" for s in styles) == 2
+     assert all(t["source_points_are_mask_members"] for t in candidates)
++    joined = [
++        track for track in candidates
++        if track["fragment_association"]["status"] == "GEOMETRIC_CONTINUATION_CONFIRMED"
++    ]
++    assert len(joined) == 1, result
++    assert joined[0]["continuation_gaps_columns"] == [23]
++    assert joined[0]["gap_lengths_columns"].count(23) == 1
++    assert result["flow_diagnostics"]["node_disjoint"] is True
++    assert result["source_nodes_node_disjoint"] is True
+     assert result["source_pixel_integrity"]["status"] == "PASS"
+     assert result["source_pixel_integrity"]["generated_pixels"] == 0
+     assert result["source_pixel_integrity"]["interpolated_pixels"] == 0
+@@ -190,3 +201,68 @@ def test_global_path_selection_is_node_disjoint(tmp_path: Path):
+     ]
+     assert len(coordinates) == len(set(coordinates))
+ 
++
++
++def _dash_with_one_extended_gap(draw, fn, color):
++    starts = [60, 88, 116, 144, 172, 200, 240, 268, 296, 324, 352, 380, 408, 436, 464, 492]
++    for left in starts:
++        draw.line(
++            [(x, int(fn(x))) for x in range(left, left + 17)],
++            fill=color, width=3,
++        )
++
++
++def test_nearby_distinct_dashed_paths_are_not_cross_associated(tmp_path: Path):
++    image, draw = _canvas()
++    _dash_with_one_extended_gap(
++        draw, lambda x: 180 + 0.03 * (x - 60), (115, 115, 115)
++    )
++    _dash_with_one_extended_gap(
++        draw, lambda x: 190 + 0.03 * (x - 60), (120, 120, 120)
++    )
++    path = tmp_path / "nearby_distinct_dashed_paths.png"
++    image.save(path)
++
++    result = _run(path)
++    candidates = [track for track in result["tracks"] if track["eligible_for_review"]]
++    assert len(candidates) == 2, result
++    assert all(
++        track["fragment_association"]["status"] == "GEOMETRIC_CONTINUATION_CONFIRMED"
++        for track in candidates
++    )
++    assert all(track["continuation_gaps_columns"] == [23] for track in candidates)
++    coordinates = [
++        (point["pixel_x"], point["pixel_y"])
++        for track in result["tracks"] for point in track["point_records"]
++    ]
++    assert len(coordinates) == len(set(coordinates))
++
++
++def test_ambiguous_dashed_fragment_association_remains_unresolved():
++    from scientific_figure_data.trajectory import _associate_dashed_path_fragments
++
++    def fragment(y: int, start: int) -> dict:
++        nodes = []
++        for left in (start, start + 10, start + 20, start + 30):
++            for x in range(left, left + 4):
++                nodes.append({
++                    "x": x, "y": y, "width": 1,
++                    "rgb": [110, 110, 110], "reward": 1.5,
++                })
++        return {"nodes": nodes, "objective": 10.0}
++
++    paths = [
++        fragment(100, 10),
++        fragment(102, 10),
++        fragment(100, 64),
++        fragment(102, 64),
++    ]
++    associated, diagnostics = _associate_dashed_path_fragments(paths, 160, 12)
++
++    assert diagnostics["merged_group_count"] == 0
++    assert diagnostics["ambiguous_fragment_count"] == 4
++    assert all(
++        item["fragment_association"]["status"] == "AMBIGUOUS"
++        for item in associated
++    )
++    assert all(not item["continuation_breaks"] for item in associated)

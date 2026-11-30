@@ -1,0 +1,53 @@
+﻿COMMAND: python analyze.py (regenerated after S2 split)
+CWD: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src
+EXIT_CODE: 0
+DURATION_SECONDS: 0.729
+===== STDOUT+STDERR =====
+{
+  "overall": "FAIL",
+  "verdicts": {
+    "C1": "PASS",
+    "C2": "FAIL",
+    "C3": "FAIL",
+    "C4": "FAIL",
+    "C5": "FAIL",
+    "S1": "PASS",
+    "S2a": "PASS",
+    "S2b": "FAIL",
+    "S3": "PASS",
+    "S4": "PASS",
+    "S5": "PASS",
+    "S6": "PASS",
+    "S7": "PASS",
+    "R1": "PASS",
+    "A1": "PASS",
+    "O1": "PASS"
+  },
+  "cmd_summaries": {
+    "cmd_1": null,
+    "cmd_2": null,
+    "cmd_3": null,
+    "cmd_4": {
+      "total": 13,
+      "passed": 12,
+      "failed": 1,
+      "skipped": 0,
+      "errors": 0,
+      "expected_failures": 0,
+      "unexpected_successes": 0,
+      "source": "derived from pytest -q progress dots (no final count line emitted)"
+    },
+    "cmd_5": {
+      "total": 220,
+      "passed": 218,
+      "failed": 1,
+      "skipped": 1,
+      "errors": 0,
+      "expected_failures": 0,
+      "unexpected_successes": 0,
+      "source": "derived from pytest -q progress dots (no final count line emitted)"
+    }
+  }
+}
+

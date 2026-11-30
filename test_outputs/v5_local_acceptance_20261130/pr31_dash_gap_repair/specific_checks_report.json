@@ -1,0 +1,1033 @@
+{
+  "schema": "pr31_specific_checks_v1",
+  "plot_box": [
+    35,
+    30,
+    565,
+    360
+  ],
+  "four_path": {
+    "image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\four_paths.png",
+    "review_candidate_count": 4,
+    "styles": [
+      "SOLID_CANDIDATE",
+      "SOLID_CANDIDATE",
+      "DASHED_CANDIDATE",
+      "DASHED_CANDIDATE"
+    ],
+    "all_source_points_are_mask_members": true,
+    "candidate_tracks": [
+      {
+        "track_id": "TR01",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "COHERENT_SOLID_PATH",
+        "line_style_candidate": "SOLID_CANDIDATE",
+        "point_count": 472,
+        "segment_count": 1,
+        "x_range": [
+          59,
+          530
+        ],
+        "y_range": [
+          109,
+          259
+        ],
+        "x_coverage_fraction": 0.8906,
+        "dash_periodicity_score": 0.0,
+        "gap_lengths_columns": [],
+        "segment_lengths_columns": [
+          472
+        ],
+        "confidence": 0.8678,
+        "continuation_gaps_columns": [],
+        "fragment_association": {
+          "status": "NOT_ASSOCIATED"
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR02",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "COHERENT_SOLID_PATH",
+        "line_style_candidate": "SOLID_CANDIDATE",
+        "point_count": 472,
+        "segment_count": 1,
+        "x_range": [
+          59,
+          530
+        ],
+        "y_range": [
+          199,
+          299
+        ],
+        "x_coverage_fraction": 0.8906,
+        "dash_periodicity_score": 0.0,
+        "gap_lengths_columns": [],
+        "segment_lengths_columns": [
+          472
+        ],
+        "confidence": 1.0,
+        "continuation_gaps_columns": [],
+        "fragment_association": {
+          "status": "NOT_ASSOCIATED"
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR03",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 280,
+        "segment_count": 16,
+        "x_range": [
+          59,
+          508
+        ],
+        "y_range": [
+          101,
+          149
+        ],
+        "x_coverage_fraction": 0.8491,
+        "dash_periodicity_score": 0.9266,
+        "gap_lengths_columns": [
+          10,
+          10,
+          10,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          10,
+          10,
+          10
+        ],
+        "segment_lengths_columns": [
+          18,
+          18,
+          18,
+          18,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          18,
+          18,
+          18
+        ],
+        "confidence": 0.9266,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            6,
+            3
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.0717
+          ],
+          "join_slope_delta": [
+            0.00235
+          ]
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR04",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 226,
+        "segment_count": 13,
+        "x_range": [
+          60,
+          437
+        ],
+        "y_range": [
+          179,
+          211
+        ],
+        "x_coverage_fraction": 0.7132,
+        "dash_periodicity_score": 0.8271,
+        "gap_lengths_columns": [
+          12,
+          11,
+          12,
+          12,
+          12,
+          12,
+          22,
+          12,
+          11,
+          12,
+          12,
+          12
+        ],
+        "segment_lengths_columns": [
+          18,
+          19,
+          18,
+          18,
+          18,
+          18,
+          8,
+          18,
+          18,
+          19,
+          18,
+          18,
+          18
+        ],
+        "confidence": 0.8271,
+        "continuation_gaps_columns": [
+          22
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            4,
+            5
+          ],
+          "join_gaps_columns": [
+            22
+          ],
+          "join_geometry_error_px": [
+            0.11
+          ],
+          "join_slope_delta": [
+            0.00102
+          ]
+        },
+        "source_points_are_mask_members": true
+      }
+    ],
+    "confirmed_association_count": 2,
+    "confirmed_associations": [
+      {
+        "track_id": "TR03",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 280,
+        "segment_count": 16,
+        "x_range": [
+          59,
+          508
+        ],
+        "y_range": [
+          101,
+          149
+        ],
+        "x_coverage_fraction": 0.8491,
+        "dash_periodicity_score": 0.9266,
+        "gap_lengths_columns": [
+          10,
+          10,
+          10,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          10,
+          10,
+          10
+        ],
+        "segment_lengths_columns": [
+          18,
+          18,
+          18,
+          18,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          18,
+          18,
+          18
+        ],
+        "confidence": 0.9266,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            6,
+            3
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.0717
+          ],
+          "join_slope_delta": [
+            0.00235
+          ]
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR04",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 226,
+        "segment_count": 13,
+        "x_range": [
+          60,
+          437
+        ],
+        "y_range": [
+          179,
+          211
+        ],
+        "x_coverage_fraction": 0.7132,
+        "dash_periodicity_score": 0.8271,
+        "gap_lengths_columns": [
+          12,
+          11,
+          12,
+          12,
+          12,
+          12,
+          22,
+          12,
+          11,
+          12,
+          12,
+          12
+        ],
+        "segment_lengths_columns": [
+          18,
+          19,
+          18,
+          18,
+          18,
+          18,
+          8,
+          18,
+          18,
+          19,
+          18,
+          18,
+          18
+        ],
+        "confidence": 0.8271,
+        "continuation_gaps_columns": [
+          22
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            4,
+            5
+          ],
+          "join_gaps_columns": [
+            22
+          ],
+          "join_geometry_error_px": [
+            0.11
+          ],
+          "join_slope_delta": [
+            0.00102
+          ]
+        },
+        "source_points_are_mask_members": true
+      }
+    ],
+    "unresolved_or_ambiguous_tracks": [],
+    "flow_diagnostics": {
+      "status": "PASS",
+      "flow_count": 7,
+      "path_count": 7,
+      "selected_node_count": 1486,
+      "transition_edges": 27750,
+      "objective": 2405.749277,
+      "node_disjoint": true,
+      "max_tracks": 10
+    },
+    "source_nodes_node_disjoint": true,
+    "source_pixel_integrity": {
+      "status": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    },
+    "fragment_association_diagnostics": {
+      "status": "PASS",
+      "input_path_count": 7,
+      "merged_group_count": 2,
+      "merged_fragment_count": 4,
+      "ambiguous_fragment_count": 0,
+      "matches": [
+        {
+          "left_fragment": 4,
+          "right_fragment": 5,
+          "index": 4,
+          "gap_columns": 22,
+          "geometry_error_px": 0.11,
+          "slope_delta": 0.00102,
+          "period_delta": 0.0,
+          "score": 0.11611
+        },
+        {
+          "left_fragment": 6,
+          "right_fragment": 3,
+          "index": 2,
+          "gap_columns": 23,
+          "geometry_error_px": 0.0717,
+          "slope_delta": 0.00235,
+          "period_delta": 0.0,
+          "score": 0.08579
+        }
+      ]
+    },
+    "all_tracks_brief": [
+      {
+        "track_id": "TR01",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "COHERENT_SOLID_PATH",
+        "line_style_candidate": "SOLID_CANDIDATE",
+        "point_count": 472,
+        "segment_count": 1,
+        "x_range": [
+          59,
+          530
+        ],
+        "y_range": [
+          109,
+          259
+        ],
+        "x_coverage_fraction": 0.8906,
+        "dash_periodicity_score": 0.0,
+        "gap_lengths_columns": [],
+        "segment_lengths_columns": [
+          472
+        ],
+        "confidence": 0.8678,
+        "continuation_gaps_columns": [],
+        "fragment_association": {
+          "status": "NOT_ASSOCIATED"
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR02",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "COHERENT_SOLID_PATH",
+        "line_style_candidate": "SOLID_CANDIDATE",
+        "point_count": 472,
+        "segment_count": 1,
+        "x_range": [
+          59,
+          530
+        ],
+        "y_range": [
+          199,
+          299
+        ],
+        "x_coverage_fraction": 0.8906,
+        "dash_periodicity_score": 0.0,
+        "gap_lengths_columns": [],
+        "segment_lengths_columns": [
+          472
+        ],
+        "confidence": 1.0,
+        "continuation_gaps_columns": [],
+        "fragment_association": {
+          "status": "NOT_ASSOCIATED"
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR03",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 280,
+        "segment_count": 16,
+        "x_range": [
+          59,
+          508
+        ],
+        "y_range": [
+          101,
+          149
+        ],
+        "x_coverage_fraction": 0.8491,
+        "dash_periodicity_score": 0.9266,
+        "gap_lengths_columns": [
+          10,
+          10,
+          10,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          10,
+          10,
+          10
+        ],
+        "segment_lengths_columns": [
+          18,
+          18,
+          18,
+          18,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          18,
+          18,
+          18
+        ],
+        "confidence": 0.9266,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            6,
+            3
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.0717
+          ],
+          "join_slope_delta": [
+            0.00235
+          ]
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR04",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 226,
+        "segment_count": 13,
+        "x_range": [
+          60,
+          437
+        ],
+        "y_range": [
+          179,
+          211
+        ],
+        "x_coverage_fraction": 0.7132,
+        "dash_periodicity_score": 0.8271,
+        "gap_lengths_columns": [
+          12,
+          11,
+          12,
+          12,
+          12,
+          12,
+          22,
+          12,
+          11,
+          12,
+          12,
+          12
+        ],
+        "segment_lengths_columns": [
+          18,
+          19,
+          18,
+          18,
+          18,
+          18,
+          8,
+          18,
+          18,
+          19,
+          18,
+          18,
+          18
+        ],
+        "confidence": 0.8271,
+        "continuation_gaps_columns": [
+          22
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            4,
+            5
+          ],
+          "join_gaps_columns": [
+            22
+          ],
+          "join_geometry_error_px": [
+            0.11
+          ],
+          "join_slope_delta": [
+            0.00102
+          ]
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR05",
+        "status": "UNRESOLVED_FRAGMENT_PATH",
+        "eligible_for_review": false,
+        "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+        "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+        "point_count": 36,
+        "segment_count": 2,
+        "x_range": [
+          480,
+          527
+        ],
+        "y_range": [
+          214,
+          218
+        ],
+        "x_coverage_fraction": 0.0906,
+        "dash_periodicity_score": 0.0,
+        "gap_lengths_columns": [
+          12
+        ],
+        "segment_lengths_columns": [
+          18,
+          18
+        ],
+        "confidence": 0.1798,
+        "continuation_gaps_columns": [],
+        "fragment_association": {
+          "status": "NOT_ASSOCIATED"
+        },
+        "source_points_are_mask_members": true
+      }
+    ]
+  },
+  "nearby_distinct_dashed": {
+    "image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\nearby_distinct_dashed_paths.png",
+    "review_candidate_count": 2,
+    "all_confirmed": true,
+    "all_gaps_23": true,
+    "coordinate_count": 546,
+    "unique_coordinate_count": 546,
+    "node_disjoint_coordinates": true,
+    "candidate_tracks": [
+      {
+        "track_id": "TR01",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 273,
+        "segment_count": 16,
+        "x_range": [
+          60,
+          508
+        ],
+        "y_range": [
+          179,
+          192
+        ],
+        "x_coverage_fraction": 0.8472,
+        "dash_periodicity_score": 0.963,
+        "gap_lengths_columns": [
+          11,
+          11,
+          11,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        "segment_lengths_columns": [
+          17,
+          17,
+          17,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "confidence": 0.963,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            3,
+            1
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.3805
+          ],
+          "join_slope_delta": [
+            0.0
+          ]
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR02",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 273,
+        "segment_count": 16,
+        "x_range": [
+          60,
+          508
+        ],
+        "y_range": [
+          189,
+          202
+        ],
+        "x_coverage_fraction": 0.8472,
+        "dash_periodicity_score": 0.963,
+        "gap_lengths_columns": [
+          11,
+          11,
+          11,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        "segment_lengths_columns": [
+          17,
+          17,
+          17,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "confidence": 0.963,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            4,
+            2
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.3805
+          ],
+          "join_slope_delta": [
+            0.0
+          ]
+        },
+        "source_points_are_mask_members": true
+      }
+    ],
+    "all_tracks_brief": [
+      {
+        "track_id": "TR01",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 273,
+        "segment_count": 16,
+        "x_range": [
+          60,
+          508
+        ],
+        "y_range": [
+          179,
+          192
+        ],
+        "x_coverage_fraction": 0.8472,
+        "dash_periodicity_score": 0.963,
+        "gap_lengths_columns": [
+          11,
+          11,
+          11,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        "segment_lengths_columns": [
+          17,
+          17,
+          17,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "confidence": 0.963,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            3,
+            1
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.3805
+          ],
+          "join_slope_delta": [
+            0.0
+          ]
+        },
+        "source_points_are_mask_members": true
+      },
+      {
+        "track_id": "TR02",
+        "status": "CANDIDATE_REVIEW",
+        "eligible_for_review": true,
+        "review_reason": "PERIODIC_DASH_PATTERN",
+        "line_style_candidate": "DASHED_CANDIDATE",
+        "point_count": 273,
+        "segment_count": 16,
+        "x_range": [
+          60,
+          508
+        ],
+        "y_range": [
+          189,
+          202
+        ],
+        "x_coverage_fraction": 0.8472,
+        "dash_periodicity_score": 0.963,
+        "gap_lengths_columns": [
+          11,
+          11,
+          11,
+          10,
+          11,
+          23,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11,
+          11
+        ],
+        "segment_lengths_columns": [
+          17,
+          17,
+          17,
+          18,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "confidence": 0.963,
+        "continuation_gaps_columns": [
+          23
+        ],
+        "fragment_association": {
+          "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+          "source_fragment_indices": [
+            4,
+            2
+          ],
+          "join_gaps_columns": [
+            23
+          ],
+          "join_geometry_error_px": [
+            0.3805
+          ],
+          "join_slope_delta": [
+            0.0
+          ]
+        },
+        "source_points_are_mask_members": true
+      }
+    ],
+    "fragment_association_diagnostics": {
+      "status": "PASS",
+      "input_path_count": 4,
+      "merged_group_count": 2,
+      "merged_fragment_count": 4,
+      "ambiguous_fragment_count": 0,
+      "matches": [
+        {
+          "left_fragment": 3,
+          "right_fragment": 1,
+          "index": 0,
+          "gap_columns": 23,
+          "geometry_error_px": 0.3805,
+          "slope_delta": 0.0,
+          "period_delta": 0.0,
+          "score": 0.38047
+        },
+        {
+          "left_fragment": 4,
+          "right_fragment": 2,
+          "index": 1,
+          "gap_columns": 23,
+          "geometry_error_px": 0.3805,
+          "slope_delta": 0.0,
+          "period_delta": 0.0,
+          "score": 0.38047
+        }
+      ]
+    }
+  },
+  "ambiguous": {
+    "merged_group_count": 0,
+    "ambiguous_fragment_count": 4,
+    "status": "AMBIGUOUS_ASSOCIATIONS_RETAINED",
+    "all_ambiguous": true,
+    "all_no_continuation_breaks": true,
+    "fragment_indices": [
+      [
+        1,
+        3,
+        4
+      ],
+      [
+        2,
+        3,
+        4
+      ],
+      [
+        3,
+        1,
+        2
+      ],
+      [
+        4,
+        1,
+        2
+      ]
+    ],
+    "diagnostics": {
+      "status": "AMBIGUOUS_ASSOCIATIONS_RETAINED",
+      "input_path_count": 4,
+      "merged_group_count": 0,
+      "merged_fragment_count": 0,
+      "ambiguous_fragment_count": 4,
+      "matches": []
+    }
+  }
+}

@@ -1,0 +1,18 @@
+﻿REAL IMAGE RUN METADATA (PR31 acceptance, Issue #33)
+recorded_utc: 2026-11-30T08:49:16.7011185Z
+cwd: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src
+python_exe: D:\Software\Anacoda\python.exe
+python_version: 3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]
+scientific_figure_data.__file__: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src\scientific_figure_data\__init__.py
+scientific_figure_data.cli.__file__: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src\scientific_figure_data\cli.py
+cli.main module: scientific_figure_data.cli
+runner: E:\Zinc_batters_datas\Figure_digitization\test_outputs\v5_local_acceptance_20261130\pr31_dash_gap_repair\cli_runner.py
+source_image: E:\Zinc_batters_datas\Figure_digitization\test_outputs\v2.1_real_paper_10.1002_adfm.75805_direct_root\curve_extraction_pilot_v1\panels\F04-P01\01_original.png
+source_image_sha256: 11A5632BA0E113C427A1DAD617E1C0F136B062E907C2055967095E684127BD73
+source_image_size_bytes: 55016
+image_dimensions: (460, 365) RGB
+output_dir: E:\Zinc_batters_datas\Figure_digitization\test_outputs\v5_local_acceptance_20261130\pr31_dash_gap_repair\f04_run
+command: python cli_runner.py trace-image <image> --plot-box 85 51 457 327 --out <evidence>\f04_run
+parameters_overridden: NONE (defaults only)
+git_head: c20dbf37a4249067b3f2b3313546507494f1bcb7

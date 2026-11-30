@@ -1,0 +1,42 @@
+[
+  {
+    "name": "cmd1_compileall",
+    "argv": "python -m compileall -q src tests",
+    "exit_code": 0,
+    "duration_ms": 113.662,
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "name": "cmd2_pytest_assoc",
+    "argv": "python -m pytest -q tests/test_trajectory_association.py",
+    "exit_code": 0,
+    "duration_ms": 2796.267,
+    "stdout": "..........                                                               [100%]\n",
+    "stderr": ""
+  },
+  {
+    "name": "cmd3_pytest_recon",
+    "argv": "python -m pytest -q tests/test_trajectory_reconstruction.py",
+    "exit_code": 1,
+    "duration_ms": 5575.92,
+    "stdout": "..F........                                                              [100%]\n================================== FAILURES ===================================\n_______________ test_four_mixed_paths_are_independently_traced ________________\n\ntmp_path = WindowsPath('C:/Users/Administrator/AppData/Local/Temp/pytest-of-Administrator/pytest-87/test_four_mixed_paths_are_inde0')\n\n    def test_four_mixed_paths_are_independently_traced(tmp_path: Path):\n        image, draw = _canvas()\n        draw.line([(x, int(260 - 150 * (x - 60) / 470)) for x in range(60, 531)],\n                  fill=(220, 30, 40), width=3)\n        draw.line([(x, int(300 - 100 * (x - 60) / 470)) for x in range(60, 531)],\n                  fill=(110, 110, 110), width=3)\n        _dash(draw, lambda x: 150 - 50 * (x - 60) / 470, (135, 135, 135))\n        _dash(draw, lambda x: 180 + 40 * (x - 60) / 470, (160, 160, 160),\n              period=30, length=18)\n        path = tmp_path / \"four_paths.png\"\n        image.save(path)\n        result = _run(path)\n        candidates = [t for t in result[\"tracks\"] if t[\"eligible_for_review\"]]\n>       assert len(candidates) == 4, result\nE       AssertionError: {'candidate_pixel_count': 5129, 'candidate_run_count': 1500, 'estimated_background_rgb': [255.0, 255.0, 255.0], 'experimental': True, ...}\nE       assert 5 == 4\nE        +  where 5 = len([{'active_column_fraction': 1.0, 'confidence': 0.8678, 'dash_periodicity_score': 0.0, 'eligible_for_review': True, ......ive_column_fraction': 0.6488, 'confidence': 0.8112, 'dash_periodicity_score': 0.947, 'eligible_for_review': True, ...}])\n\ntests\\test_trajectory_reconstruction.py:77: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/test_trajectory_reconstruction.py::test_four_mixed_paths_are_independently_traced\n",
+    "stderr": ""
+  },
+  {
+    "name": "cmd4_ruff_assoc",
+    "argv": "python -m ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py",
+    "exit_code": 1,
+    "duration_ms": 128.25,
+    "stdout": "tests\\test_trajectory_association.py:31:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n30 | def test_solid_curve_occlusion_fragments_are_associated_without_bridge_points():\n31 |     curve = lambda x: 80 + 0.2 * x\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n32 |     fragments = [\n33 |         _fragment(\"solid-left\", 10, 28, curve),\n   |\n   = help: Rewrite `curve` as a `def`\n\ntests\\test_trajectory_association.py:54:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n53 | def test_periodic_dashes_are_grouped_but_segment_boundaries_are_preserved():\n54 |     curve = lambda _x: 110\n   |     ^^^^^^^^^^^^^^^^^^^^^^ E731\n55 |     fragments = [\n56 |         _fragment(f\"dash-{index}\", x0, 18, curve)\n   |\n   = help: Rewrite `curve` as a `def`\n\ntests\\test_trajectory_association.py:73:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n72 | def test_two_close_parallel_curves_remain_two_node_disjoint_tracks():\n73 |     curve_a = lambda x: 90 + 0.1 * x\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n74 |     curve_b = lambda x: 96 + 0.1 * x\n75 |     fragments = [\n   |\n   = help: Rewrite `curve_a` as a `def`\n\ntests\\test_trajectory_association.py:74:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n72 | def test_two_close_parallel_curves_remain_two_node_disjoint_tracks():\n73 |     curve_a = lambda x: 90 + 0.1 * x\n74 |     curve_b = lambda x: 96 + 0.1 * x\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n75 |     fragments = [\n76 |         _fragment(\"a-left\", 5, 20, curve_a),\n   |\n   = help: Rewrite `curve_b` as a `def`\n\ntests\\test_trajectory_association.py:160:5: E731 Do not assign a `lambda` expression, use a `def`\n    |\n159 | def test_evidence_contains_features_competitors_and_provenance():\n160 |     curve = lambda x: 40 + 0.1 * x\n    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n161 |     result = associate_fragments([\n162 |         _fragment(\"first\", 0, 20, curve),\n    |\n    = help: Rewrite `curve` as a `def`\n\nFound 5 errors.\nNo fixes available (5 hidden fixes can be enabled with the `--unsafe-fixes` option).\n",
+    "stderr": ""
+  },
+  {
+    "name": "cmd5_ruff_broad",
+    "argv": "python -m ruff check --select E4,E7,E9,F821 src tests",
+    "exit_code": 1,
+    "duration_ms": 123.176,
+    "stdout": "tests\\test_trajectory_association.py:31:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n30 | def test_solid_curve_occlusion_fragments_are_associated_without_bridge_points():\n31 |     curve = lambda x: 80 + 0.2 * x\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n32 |     fragments = [\n33 |         _fragment(\"solid-left\", 10, 28, curve),\n   |\n   = help: Rewrite `curve` as a `def`\n\ntests\\test_trajectory_association.py:54:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n53 | def test_periodic_dashes_are_grouped_but_segment_boundaries_are_preserved():\n54 |     curve = lambda _x: 110\n   |     ^^^^^^^^^^^^^^^^^^^^^^ E731\n55 |     fragments = [\n56 |         _fragment(f\"dash-{index}\", x0, 18, curve)\n   |\n   = help: Rewrite `curve` as a `def`\n\ntests\\test_trajectory_association.py:73:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n72 | def test_two_close_parallel_curves_remain_two_node_disjoint_tracks():\n73 |     curve_a = lambda x: 90 + 0.1 * x\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n74 |     curve_b = lambda x: 96 + 0.1 * x\n75 |     fragments = [\n   |\n   = help: Rewrite `curve_a` as a `def`\n\ntests\\test_trajectory_association.py:74:5: E731 Do not assign a `lambda` expression, use a `def`\n   |\n72 | def test_two_close_parallel_curves_remain_two_node_disjoint_tracks():\n73 |     curve_a = lambda x: 90 + 0.1 * x\n74 |     curve_b = lambda x: 96 + 0.1 * x\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n75 |     fragments = [\n76 |         _fragment(\"a-left\", 5, 20, curve_a),\n   |\n   = help: Rewrite `curve_b` as a `def`\n\ntests\\test_trajectory_association.py:160:5: E731 Do not assign a `lambda` expression, use a `def`\n    |\n159 | def test_evidence_contains_features_competitors_and_provenance():\n160 |     curve = lambda x: 40 + 0.1 * x\n    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ E731\n161 |     result = associate_fragments([\n162 |         _fragment(\"first\", 0, 20, curve),\n    |\n    = help: Rewrite `curve` as a `def`\n\ntests\\test_trajectory_reconstruction.py:11:1: E402 Module level import not at top of file\n   |\n 9 |   ImageDraw = pytest.importorskip(\"PIL.ImageDraw\")\n10 |\n11 | / from scientific_figure_data.trajectory import (\n12 | |     detect_monotonic_raster_trajectories,\n13 | |     write_trajectory_artifacts,\n14 | | )\n   | |_^ E402\n15 |\n16 |   PLOT_BOX = (35, 30, 565, 360)\n   |\n\nFound 6 errors.\nNo fixes available (5 hidden fixes can be enabled with the `--unsafe-fixes` option).\n",
+    "stderr": ""
+  }
+]

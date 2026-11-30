@@ -1,0 +1,739 @@
+{
+  "source_artifacts": {
+    "trajectory_diagnostics.json": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr30_status_reconciliation\\f04_run\\trajectory_diagnostics.json",
+    "trajectory_inventory.csv": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr30_status_reconciliation\\f04_run\\trajectory_inventory.csv",
+    "all_series_digitized.csv": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr30_status_reconciliation\\f04_run\\all_series_digitized.csv"
+  },
+  "inspection": {
+    "diagnostics_top_level_keys": [
+      "status",
+      "method",
+      "experimental",
+      "plot_box",
+      "image_size",
+      "estimated_background_rgb",
+      "candidate_pixel_count",
+      "candidate_run_count",
+      "review_candidate_count",
+      "non_review_candidate_track_ids",
+      "candidate_review_track_ids",
+      "rejected_candidate_track_ids",
+      "unresolved_fragment_track_ids",
+      "track_status_counts",
+      "track_status_semantics",
+      "tracks",
+      "flow_diagnostics",
+      "parameters",
+      "source_pixel_integrity",
+      "note",
+      "artifact_summary"
+    ],
+    "status_like_scalar_keys": [
+      "review_candidate_count",
+      "status"
+    ],
+    "track_id_list_keys": [
+      "candidate_review_track_ids",
+      "non_review_candidate_track_ids",
+      "rejected_candidate_track_ids",
+      "unresolved_fragment_track_ids"
+    ],
+    "status_maps": {
+      "track_status_counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 7,
+        "REJECTED_WEAK_PATH": 3
+      },
+      "track_status_semantics": {
+        "CANDIDATE_REVIEW": "Eligible for human review; not accepted as a scientific measurement.",
+        "UNRESOLVED_FRAGMENT_PATH": "Retained evidence whose association or classification is unresolved; not rejected.",
+        "REJECTED_WEAK_PATH": "Insufficiently supported evidence excluded from human review."
+      }
+    },
+    "flow_diagnostics_status": "PASS",
+    "track_level_status_like_keys": [
+      "eligible_for_review",
+      "review_reason",
+      "source_pixel_policy",
+      "status"
+    ],
+    "inventory_status_columns": [
+      "status"
+    ],
+    "all_series_status_columns": [
+      "status"
+    ],
+    "all_series_status_column_present": true,
+    "track_keys": [
+      "track_id",
+      "status",
+      "eligible_for_review",
+      "review_reason",
+      "path_objective",
+      "path_score",
+      "median_source_rgb",
+      "point_count",
+      "segment_count",
+      "segment_lengths_columns",
+      "gap_lengths_columns",
+      "gap_cv",
+      "segment_length_cv",
+      "median_gap_columns",
+      "median_segment_length_columns",
+      "dash_periodicity_score",
+      "x_range",
+      "y_range",
+      "x_coverage_fraction",
+      "active_column_fraction",
+      "median_abs_curvature",
+      "median_run_width",
+      "run_width_cv",
+      "line_style_candidate",
+      "confidence",
+      "segments",
+      "point_records",
+      "source_points_are_mask_members",
+      "source_pixel_policy"
+    ],
+    "artifact_summary": {
+      "output_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr30_status_reconciliation\\f04_run",
+      "source_image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+      "tracks_written": 12,
+      "review_candidates": 2,
+      "track_status_counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 7,
+        "REJECTED_WEAK_PATH": 3
+      }
+    }
+  },
+  "track_status_counts": {
+    "CANDIDATE_REVIEW": 2,
+    "UNRESOLVED_FRAGMENT_PATH": 7,
+    "REJECTED_WEAK_PATH": 3
+  },
+  "artifact_summary_track_status_counts": {
+    "CANDIDATE_REVIEW": 2,
+    "UNRESOLVED_FRAGMENT_PATH": 7,
+    "REJECTED_WEAK_PATH": 3
+  },
+  "matrix": [
+    {
+      "track_id": "TR01",
+      "json_tracks_status": "CANDIDATE_REVIEW",
+      "json_tracks_eligible_for_review": true,
+      "json_tracks_review_reason": "COHERENT_SOLID_PATH",
+      "inventory_status": "CANDIDATE_REVIEW",
+      "inventory_eligible_for_review": "True",
+      "all_series_status_values": [
+        "CANDIDATE_REVIEW"
+      ],
+      "all_series_point_count": 297,
+      "membership": {
+        "candidate_review_track_ids": true,
+        "non_review_candidate_track_ids": false,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": false
+      },
+      "point_count_json": 297,
+      "point_count_inventory": "297"
+    },
+    {
+      "track_id": "TR02",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 141,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 141,
+      "point_count_inventory": "141"
+    },
+    {
+      "track_id": "TR03",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 140,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 140,
+      "point_count_inventory": "140"
+    },
+    {
+      "track_id": "TR04",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 83,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 83,
+      "point_count_inventory": "83"
+    },
+    {
+      "track_id": "TR05",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 76,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 76,
+      "point_count_inventory": "76"
+    },
+    {
+      "track_id": "TR06",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 57,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 57,
+      "point_count_inventory": "57"
+    },
+    {
+      "track_id": "TR07",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 56,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 56,
+      "point_count_inventory": "56"
+    },
+    {
+      "track_id": "TR08",
+      "json_tracks_status": "REJECTED_WEAK_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+      "inventory_status": "REJECTED_WEAK_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "REJECTED_WEAK_PATH"
+      ],
+      "all_series_point_count": 52,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": true,
+        "unresolved_fragment_track_ids": false
+      },
+      "point_count_json": 52,
+      "point_count_inventory": "52"
+    },
+    {
+      "track_id": "TR09",
+      "json_tracks_status": "UNRESOLVED_FRAGMENT_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "inventory_status": "UNRESOLVED_FRAGMENT_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "UNRESOLVED_FRAGMENT_PATH"
+      ],
+      "all_series_point_count": 38,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": true
+      },
+      "point_count_json": 38,
+      "point_count_inventory": "38"
+    },
+    {
+      "track_id": "TR10",
+      "json_tracks_status": "CANDIDATE_REVIEW",
+      "json_tracks_eligible_for_review": true,
+      "json_tracks_review_reason": "PERIODIC_DASH_PATTERN",
+      "inventory_status": "CANDIDATE_REVIEW",
+      "inventory_eligible_for_review": "True",
+      "all_series_status_values": [
+        "CANDIDATE_REVIEW"
+      ],
+      "all_series_point_count": 31,
+      "membership": {
+        "candidate_review_track_ids": true,
+        "non_review_candidate_track_ids": false,
+        "rejected_candidate_track_ids": false,
+        "unresolved_fragment_track_ids": false
+      },
+      "point_count_json": 31,
+      "point_count_inventory": "31"
+    },
+    {
+      "track_id": "TR11",
+      "json_tracks_status": "REJECTED_WEAK_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+      "inventory_status": "REJECTED_WEAK_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "REJECTED_WEAK_PATH"
+      ],
+      "all_series_point_count": 13,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": true,
+        "unresolved_fragment_track_ids": false
+      },
+      "point_count_json": 13,
+      "point_count_inventory": "13"
+    },
+    {
+      "track_id": "TR12",
+      "json_tracks_status": "REJECTED_WEAK_PATH",
+      "json_tracks_eligible_for_review": false,
+      "json_tracks_review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+      "inventory_status": "REJECTED_WEAK_PATH",
+      "inventory_eligible_for_review": "False",
+      "all_series_status_values": [
+        "REJECTED_WEAK_PATH"
+      ],
+      "all_series_point_count": 12,
+      "membership": {
+        "candidate_review_track_ids": false,
+        "non_review_candidate_track_ids": true,
+        "rejected_candidate_track_ids": true,
+        "unresolved_fragment_track_ids": false
+      },
+      "point_count_json": 12,
+      "point_count_inventory": "12"
+    }
+  ],
+  "checks": {
+    "lists_strictly_derived_from_per_track_status": {
+      "result": "PASS",
+      "detail": {
+        "candidate_review_track_ids": {
+          "actual": [
+            "TR01",
+            "TR10"
+          ],
+          "expected_from_status": [
+            "TR01",
+            "TR10"
+          ],
+          "set_equal": true,
+          "order_equal": true,
+          "counts_match": true
+        },
+        "unresolved_fragment_track_ids": {
+          "actual": [
+            "TR02",
+            "TR03",
+            "TR04",
+            "TR05",
+            "TR06",
+            "TR07",
+            "TR09"
+          ],
+          "expected_from_status": [
+            "TR02",
+            "TR03",
+            "TR04",
+            "TR05",
+            "TR06",
+            "TR07",
+            "TR09"
+          ],
+          "set_equal": true,
+          "order_equal": true,
+          "counts_match": true
+        },
+        "rejected_candidate_track_ids": {
+          "actual": [
+            "TR08",
+            "TR11",
+            "TR12"
+          ],
+          "expected_from_status": [
+            "TR08",
+            "TR11",
+            "TR12"
+          ],
+          "set_equal": true,
+          "order_equal": true,
+          "counts_match": true
+        },
+        "non_review_candidate_track_ids": {
+          "actual": [
+            "TR02",
+            "TR03",
+            "TR04",
+            "TR05",
+            "TR06",
+            "TR07",
+            "TR08",
+            "TR09",
+            "TR11",
+            "TR12"
+          ],
+          "expected_from_status": [
+            "TR02",
+            "TR03",
+            "TR04",
+            "TR05",
+            "TR06",
+            "TR07",
+            "TR08",
+            "TR09",
+            "TR11",
+            "TR12"
+          ],
+          "set_equal": true,
+          "order_equal": true,
+          "counts_match": true
+        }
+      }
+    },
+    "no_unresolved_track_in_rejected_list": {
+      "result": "PASS",
+      "detail": {
+        "unresolved": [
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR09"
+        ],
+        "rejected": [
+          "TR08",
+          "TR11",
+          "TR12"
+        ],
+        "intersection": []
+      }
+    },
+    "non_review_list_covers_all_non_review_tracks": {
+      "result": "PASS",
+      "detail": {
+        "non_review_list_count": 10,
+        "actual_non_review_tracks": [
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR08",
+          "TR09",
+          "TR11",
+          "TR12"
+        ],
+        "missing": [],
+        "extra": []
+      }
+    },
+    "all_counts_sum_to_12": {
+      "result": "PASS",
+      "detail": {
+        "track_status_counts": {
+          "CANDIDATE_REVIEW": 2,
+          "UNRESOLVED_FRAGMENT_PATH": 7,
+          "REJECTED_WEAK_PATH": 3
+        },
+        "track_status_counts_sum": 12,
+        "artifact_summary_track_status_counts": {
+          "CANDIDATE_REVIEW": 2,
+          "UNRESOLVED_FRAGMENT_PATH": 7,
+          "REJECTED_WEAK_PATH": 3
+        },
+        "artifact_summary_sum": 12,
+        "json_tracks_len": 12,
+        "inventory_rows": 12,
+        "recount_from_tracks": {
+          "CANDIDATE_REVIEW": 2,
+          "UNRESOLVED_FRAGMENT_PATH": 7,
+          "REJECTED_WEAK_PATH": 3
+        },
+        "top_level_status_count_matches_recount": true,
+        "artifact_summary_count_matches_recount": true
+      }
+    },
+    "status_consistent_across_json_inventory_and_series_csv": {
+      "result": "PASS",
+      "detail": [
+        {
+          "track_id": "TR01",
+          "consistent": true,
+          "json": "CANDIDATE_REVIEW",
+          "inventory": "CANDIDATE_REVIEW",
+          "series": [
+            "CANDIDATE_REVIEW"
+          ]
+        },
+        {
+          "track_id": "TR02",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR03",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR04",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR05",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR06",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR07",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR08",
+          "consistent": true,
+          "json": "REJECTED_WEAK_PATH",
+          "inventory": "REJECTED_WEAK_PATH",
+          "series": [
+            "REJECTED_WEAK_PATH"
+          ]
+        },
+        {
+          "track_id": "TR09",
+          "consistent": true,
+          "json": "UNRESOLVED_FRAGMENT_PATH",
+          "inventory": "UNRESOLVED_FRAGMENT_PATH",
+          "series": [
+            "UNRESOLVED_FRAGMENT_PATH"
+          ]
+        },
+        {
+          "track_id": "TR10",
+          "consistent": true,
+          "json": "CANDIDATE_REVIEW",
+          "inventory": "CANDIDATE_REVIEW",
+          "series": [
+            "CANDIDATE_REVIEW"
+          ]
+        },
+        {
+          "track_id": "TR11",
+          "consistent": true,
+          "json": "REJECTED_WEAK_PATH",
+          "inventory": "REJECTED_WEAK_PATH",
+          "series": [
+            "REJECTED_WEAK_PATH"
+          ]
+        },
+        {
+          "track_id": "TR12",
+          "consistent": true,
+          "json": "REJECTED_WEAK_PATH",
+          "inventory": "REJECTED_WEAK_PATH",
+          "series": [
+            "REJECTED_WEAK_PATH"
+          ]
+        }
+      ]
+    },
+    "eligible_for_review_strictly_from_status": {
+      "result": "PASS",
+      "detail": [
+        {
+          "track_id": "TR01",
+          "eligible": true,
+          "expected": true,
+          "consistent": true
+        },
+        {
+          "track_id": "TR02",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR03",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR04",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR05",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR06",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR07",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR08",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR09",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR10",
+          "eligible": true,
+          "expected": true,
+          "consistent": true
+        },
+        {
+          "track_id": "TR11",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        },
+        {
+          "track_id": "TR12",
+          "eligible": false,
+          "expected": false,
+          "consistent": true
+        }
+      ]
+    },
+    "every_track_id_present_in_at_least_one_status_list": {
+      "result": "PASS",
+      "detail": {
+        "listed": [
+          "TR01",
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR08",
+          "TR09",
+          "TR10",
+          "TR11",
+          "TR12"
+        ],
+        "tracks": [
+          "TR01",
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR08",
+          "TR09",
+          "TR10",
+          "TR11",
+          "TR12"
+        ]
+      }
+    }
+  },
+  "overall": "PASS"
+}

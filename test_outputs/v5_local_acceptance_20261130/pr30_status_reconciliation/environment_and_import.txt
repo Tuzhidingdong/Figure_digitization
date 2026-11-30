@@ -1,0 +1,57 @@
+Issue #33 Windows acceptance - PR30 test executor environment / import record
+==============================================================================
+
+Date (local): 2026-11-30
+Harness role: TEST EXECUTOR (read-only on worktree source/tests/config/skill/docs)
+
+Worktree (frozen SHA cb6dfcce8a578f134c576156fe5083890a220ec9):
+  E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr30
+  git rev-parse HEAD = cb6dfcce8a578f134c576156fe5083890a220ec9  (verified)
+  git status at start: only untracked src/scientific_figure_data/__pycache__/
+
+Evidence dir (only location where files were created by this executor):
+  E:\Zinc_batters_datas\Figure_digitization\test_outputs\v5_local_acceptance_20261130\pr30_status_reconciliation
+
+Python executable: D:\Software\Anacoda\python.exe
+  Python version:   3.13.9
+  Platform:         Windows-11-10.0.26200-SP0
+  Ruff version:     0.12.0  (invoked as `python -m ruff`)
+
+PYTHONPATH policy (applied in EVERY shell that launched Python):
+  Set-Location <pr30 worktree>
+  $env:PYTHONPATH = (Join-Path (Get-Location) 'src')
+  => E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr30\src
+
+Import path check (required):
+  python -c "import scientific_figure_data; print(scientific_figure_data.__file__)"
+  => E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr30\src\scientific_figure_data\__init__.py
+  Result: CORRECT (resolves inside pr30/src, NOT the old editable-install checkout).
+
+Actual module paths recorded at real-run import time (f04_run_meta.log / f04_run_meta.json):
+  scientific_figure_data          -> ...\pr30\src\scientific_figure_data\__init__.py
+  scientific_figure_data.cli      -> ...\pr30\src\scientific_figure_data\cli.py
+  scientific_figure_data.trajectory -> ...\pr30\src\scientific_figure_data\trajectory.py
+
+CLI invocation:
+  `sfd` is NOT on PATH. The real run called scientific_figure_data.cli:main(argv) through
+  the in-evidence-dir harness `_runner.py` (imports cli.main, calls main(sys.argv[1:])).
+  No console script or installed entry point was used.
+  argv passed to main (recorded in metadata):
+    trace-image <image> --plot-box 85 51 457 327 --out <evidence>\f04_run
+  Defaults were used for all optional parameters (--max-tracks 12, --max-gap-columns 12,
+  --max-abs-slope 6.0, --max-slope-change 1.5, --min-contrast 12.0,
+  --min-x-coverage 0.25, --min-active-columns 48).
+
+Real image:
+  ...\test_outputs\v2.1_real_paper_10.1002_adfm.75805_direct_root\curve_extraction_pilot_v1\panels\F04-P01\01_original.png
+  460x365, SHA256 11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73 (verified)
+
+Baseline output (read-only):
+  ...\test_outputs\v5_local_acceptance_20261130\baseline_reproduction\f04_run
+
+Notes:
+  - `-p no:cacheprovider` was added to the two pytest invocations to avoid writing a
+    .pytest_cache into the frozen worktree. Exact argv is recorded in each log header.
+  - `python -m compileall -q src tests` created __pycache__ directories in the worktree as
+    an unavoidable side effect; no tracked source/test/config file content was modified.
+  - No commits, pushes, merges, parameter changes, or changes to other worktrees/checkout.

@@ -1,0 +1,23 @@
+{
+  "python_executable": "D:\\Software\\Anacoda\\python.exe",
+  "python_version": "3.13.9",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "cwd": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30",
+  "PYTHONPATH": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30\\src",
+  "argv_passed_to_main": [
+    "trace-image",
+    "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "--plot-box",
+    "85",
+    "51",
+    "457",
+    "327",
+    "--out",
+    "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr30_status_reconciliation\\f04_run"
+  ],
+  "module_paths": {
+    "scientific_figure_data": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30\\src\\scientific_figure_data\\__init__.py",
+    "scientific_figure_data.cli": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30\\src\\scientific_figure_data\\cli.py",
+    "scientific_figure_data.trajectory": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30\\src\\scientific_figure_data\\trajectory.py"
+  }
+}

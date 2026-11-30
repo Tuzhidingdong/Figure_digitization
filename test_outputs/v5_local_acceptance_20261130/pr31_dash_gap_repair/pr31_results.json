@@ -1,0 +1,3964 @@
+{
+  "schema": "pr31_acceptance_results_v1",
+  "generated_utc": "2026-11-30T08:51:37.714463+00:00",
+  "worktree": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31",
+  "git_head": "c20dbf37a4249067b3f2b3313546507494f1bcb7",
+  "evidence_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair",
+  "python_exe": "D:\\Software\\Anacoda\\python.exe",
+  "python_version": "3.13.9",
+  "imports": {
+    "scientific_figure_data": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31\\src\\scientific_figure_data\\__init__.py",
+    "scientific_figure_data.cli": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31\\src\\scientific_figure_data\\cli.py",
+    "scientific_figure_data.trajectory": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31\\src\\scientific_figure_data\\trajectory.py"
+  },
+  "commands": {
+    "cmd_1": {
+      "command": "python -m compileall -q src tests",
+      "log_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\cmd_1.log",
+      "exit_code": 0,
+      "duration_seconds": 0.275,
+      "test_summary": null,
+      "first_failure_line": null,
+      "ruff_error_lines": []
+    },
+    "cmd_2": {
+      "command": "python -m ruff check src/scientific_figure_data/trajectory.py tests/test_trajectory_reconstruction.py",
+      "log_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\cmd_2.log",
+      "exit_code": 1,
+      "duration_seconds": 0.14,
+      "test_summary": null,
+      "first_failure_line": null,
+      "ruff_error_lines": [
+        "tests\\test_trajectory_reconstruction.py:11:1: E402 Module level import not at top of file"
+      ]
+    },
+    "cmd_3": {
+      "command": "python -m ruff check --select E4,E7,E9,F821 src tests",
+      "log_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\cmd_3.log",
+      "exit_code": 1,
+      "duration_seconds": 0.197,
+      "test_summary": null,
+      "first_failure_line": null,
+      "ruff_error_lines": [
+        "tests\\test_trajectory_reconstruction.py:11:1: E402 Module level import not at top of file"
+      ]
+    },
+    "cmd_4": {
+      "command": "python -m pytest -q tests/test_trajectory_reconstruction.py",
+      "log_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\cmd_4.log",
+      "exit_code": 1,
+      "duration_seconds": 6.086,
+      "test_summary": {
+        "total": 13,
+        "passed": 12,
+        "failed": 1,
+        "skipped": 0,
+        "errors": 0,
+        "expected_failures": 0,
+        "unexpected_successes": 0,
+        "source": "derived from pytest -q progress dots (no final count line emitted)"
+      },
+      "first_failure_line": "E       AssertionError: {'candidate_pixel_count': 5060, 'candidate_run_count': 1486, 'estimated_background_rgb': [255.0, 255.0, 255.0], 'experimental': True, ...}",
+      "ruff_error_lines": []
+    },
+    "cmd_5": {
+      "command": "python -m pytest -q",
+      "log_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\cmd_5.log",
+      "exit_code": 1,
+      "duration_seconds": 206.406,
+      "test_summary": {
+        "total": 220,
+        "passed": 218,
+        "failed": 1,
+        "skipped": 1,
+        "errors": 0,
+        "expected_failures": 0,
+        "unexpected_successes": 0,
+        "source": "derived from pytest -q progress dots (no final count line emitted)"
+      },
+      "first_failure_line": "E       AssertionError: {'candidate_pixel_count': 5060, 'candidate_run_count': 1486, 'estimated_background_rgb': [255.0, 255.0, 255.0], 'experimental': True, ...}",
+      "ruff_error_lines": []
+    }
+  },
+  "specific_checks": {
+    "schema": "pr31_specific_checks_v1",
+    "plot_box": [
+      35,
+      30,
+      565,
+      360
+    ],
+    "four_path": {
+      "image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\four_paths.png",
+      "review_candidate_count": 4,
+      "styles": [
+        "SOLID_CANDIDATE",
+        "SOLID_CANDIDATE",
+        "DASHED_CANDIDATE",
+        "DASHED_CANDIDATE"
+      ],
+      "all_source_points_are_mask_members": true,
+      "candidate_tracks": [
+        {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 472,
+          "segment_count": 1,
+          "x_range": [
+            59,
+            530
+          ],
+          "y_range": [
+            109,
+            259
+          ],
+          "x_coverage_fraction": 0.8906,
+          "dash_periodicity_score": 0.0,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            472
+          ],
+          "confidence": 0.8678,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR02",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 472,
+          "segment_count": 1,
+          "x_range": [
+            59,
+            530
+          ],
+          "y_range": [
+            199,
+            299
+          ],
+          "x_coverage_fraction": 0.8906,
+          "dash_periodicity_score": 0.0,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            472
+          ],
+          "confidence": 1.0,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR03",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 280,
+          "segment_count": 16,
+          "x_range": [
+            59,
+            508
+          ],
+          "y_range": [
+            101,
+            149
+          ],
+          "x_coverage_fraction": 0.8491,
+          "dash_periodicity_score": 0.9266,
+          "gap_lengths_columns": [
+            10,
+            10,
+            10,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            10,
+            10,
+            10
+          ],
+          "segment_lengths_columns": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            18,
+            18,
+            18
+          ],
+          "confidence": 0.9266,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              6,
+              3
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.0717
+            ],
+            "join_slope_delta": [
+              0.00235
+            ]
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR04",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 226,
+          "segment_count": 13,
+          "x_range": [
+            60,
+            437
+          ],
+          "y_range": [
+            179,
+            211
+          ],
+          "x_coverage_fraction": 0.7132,
+          "dash_periodicity_score": 0.8271,
+          "gap_lengths_columns": [
+            12,
+            11,
+            12,
+            12,
+            12,
+            12,
+            22,
+            12,
+            11,
+            12,
+            12,
+            12
+          ],
+          "segment_lengths_columns": [
+            18,
+            19,
+            18,
+            18,
+            18,
+            18,
+            8,
+            18,
+            18,
+            19,
+            18,
+            18,
+            18
+          ],
+          "confidence": 0.8271,
+          "continuation_gaps_columns": [
+            22
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              4,
+              5
+            ],
+            "join_gaps_columns": [
+              22
+            ],
+            "join_geometry_error_px": [
+              0.11
+            ],
+            "join_slope_delta": [
+              0.00102
+            ]
+          },
+          "source_points_are_mask_members": true
+        }
+      ],
+      "confirmed_association_count": 2,
+      "confirmed_associations": [
+        {
+          "track_id": "TR03",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 280,
+          "segment_count": 16,
+          "x_range": [
+            59,
+            508
+          ],
+          "y_range": [
+            101,
+            149
+          ],
+          "x_coverage_fraction": 0.8491,
+          "dash_periodicity_score": 0.9266,
+          "gap_lengths_columns": [
+            10,
+            10,
+            10,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            10,
+            10,
+            10
+          ],
+          "segment_lengths_columns": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            18,
+            18,
+            18
+          ],
+          "confidence": 0.9266,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              6,
+              3
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.0717
+            ],
+            "join_slope_delta": [
+              0.00235
+            ]
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR04",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 226,
+          "segment_count": 13,
+          "x_range": [
+            60,
+            437
+          ],
+          "y_range": [
+            179,
+            211
+          ],
+          "x_coverage_fraction": 0.7132,
+          "dash_periodicity_score": 0.8271,
+          "gap_lengths_columns": [
+            12,
+            11,
+            12,
+            12,
+            12,
+            12,
+            22,
+            12,
+            11,
+            12,
+            12,
+            12
+          ],
+          "segment_lengths_columns": [
+            18,
+            19,
+            18,
+            18,
+            18,
+            18,
+            8,
+            18,
+            18,
+            19,
+            18,
+            18,
+            18
+          ],
+          "confidence": 0.8271,
+          "continuation_gaps_columns": [
+            22
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              4,
+              5
+            ],
+            "join_gaps_columns": [
+              22
+            ],
+            "join_geometry_error_px": [
+              0.11
+            ],
+            "join_slope_delta": [
+              0.00102
+            ]
+          },
+          "source_points_are_mask_members": true
+        }
+      ],
+      "unresolved_or_ambiguous_tracks": [],
+      "flow_diagnostics": {
+        "status": "PASS",
+        "flow_count": 7,
+        "path_count": 7,
+        "selected_node_count": 1486,
+        "transition_edges": 27750,
+        "objective": 2405.749277,
+        "node_disjoint": true,
+        "max_tracks": 10
+      },
+      "source_nodes_node_disjoint": true,
+      "source_pixel_integrity": {
+        "status": "PASS",
+        "node_disjoint": true,
+        "generated_pixels": 0,
+        "interpolated_pixels": 0
+      },
+      "fragment_association_diagnostics": {
+        "status": "PASS",
+        "input_path_count": 7,
+        "merged_group_count": 2,
+        "merged_fragment_count": 4,
+        "ambiguous_fragment_count": 0,
+        "matches": [
+          {
+            "left_fragment": 4,
+            "right_fragment": 5,
+            "index": 4,
+            "gap_columns": 22,
+            "geometry_error_px": 0.11,
+            "slope_delta": 0.00102,
+            "period_delta": 0.0,
+            "score": 0.11611
+          },
+          {
+            "left_fragment": 6,
+            "right_fragment": 3,
+            "index": 2,
+            "gap_columns": 23,
+            "geometry_error_px": 0.0717,
+            "slope_delta": 0.00235,
+            "period_delta": 0.0,
+            "score": 0.08579
+          }
+        ]
+      },
+      "all_tracks_brief": [
+        {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 472,
+          "segment_count": 1,
+          "x_range": [
+            59,
+            530
+          ],
+          "y_range": [
+            109,
+            259
+          ],
+          "x_coverage_fraction": 0.8906,
+          "dash_periodicity_score": 0.0,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            472
+          ],
+          "confidence": 0.8678,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR02",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 472,
+          "segment_count": 1,
+          "x_range": [
+            59,
+            530
+          ],
+          "y_range": [
+            199,
+            299
+          ],
+          "x_coverage_fraction": 0.8906,
+          "dash_periodicity_score": 0.0,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            472
+          ],
+          "confidence": 1.0,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR03",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 280,
+          "segment_count": 16,
+          "x_range": [
+            59,
+            508
+          ],
+          "y_range": [
+            101,
+            149
+          ],
+          "x_coverage_fraction": 0.8491,
+          "dash_periodicity_score": 0.9266,
+          "gap_lengths_columns": [
+            10,
+            10,
+            10,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            10,
+            10,
+            10
+          ],
+          "segment_lengths_columns": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            18,
+            18,
+            18
+          ],
+          "confidence": 0.9266,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              6,
+              3
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.0717
+            ],
+            "join_slope_delta": [
+              0.00235
+            ]
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR04",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 226,
+          "segment_count": 13,
+          "x_range": [
+            60,
+            437
+          ],
+          "y_range": [
+            179,
+            211
+          ],
+          "x_coverage_fraction": 0.7132,
+          "dash_periodicity_score": 0.8271,
+          "gap_lengths_columns": [
+            12,
+            11,
+            12,
+            12,
+            12,
+            12,
+            22,
+            12,
+            11,
+            12,
+            12,
+            12
+          ],
+          "segment_lengths_columns": [
+            18,
+            19,
+            18,
+            18,
+            18,
+            18,
+            8,
+            18,
+            18,
+            19,
+            18,
+            18,
+            18
+          ],
+          "confidence": 0.8271,
+          "continuation_gaps_columns": [
+            22
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              4,
+              5
+            ],
+            "join_gaps_columns": [
+              22
+            ],
+            "join_geometry_error_px": [
+              0.11
+            ],
+            "join_slope_delta": [
+              0.00102
+            ]
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR05",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 36,
+          "segment_count": 2,
+          "x_range": [
+            480,
+            527
+          ],
+          "y_range": [
+            214,
+            218
+          ],
+          "x_coverage_fraction": 0.0906,
+          "dash_periodicity_score": 0.0,
+          "gap_lengths_columns": [
+            12
+          ],
+          "segment_lengths_columns": [
+            18,
+            18
+          ],
+          "confidence": 0.1798,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true
+        }
+      ]
+    },
+    "nearby_distinct_dashed": {
+      "image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\nearby_distinct_dashed_paths.png",
+      "review_candidate_count": 2,
+      "all_confirmed": true,
+      "all_gaps_23": true,
+      "coordinate_count": 546,
+      "unique_coordinate_count": 546,
+      "node_disjoint_coordinates": true,
+      "candidate_tracks": [
+        {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 273,
+          "segment_count": 16,
+          "x_range": [
+            60,
+            508
+          ],
+          "y_range": [
+            179,
+            192
+          ],
+          "x_coverage_fraction": 0.8472,
+          "dash_periodicity_score": 0.963,
+          "gap_lengths_columns": [
+            11,
+            11,
+            11,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11
+          ],
+          "segment_lengths_columns": [
+            17,
+            17,
+            17,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "confidence": 0.963,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              3,
+              1
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.3805
+            ],
+            "join_slope_delta": [
+              0.0
+            ]
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR02",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 273,
+          "segment_count": 16,
+          "x_range": [
+            60,
+            508
+          ],
+          "y_range": [
+            189,
+            202
+          ],
+          "x_coverage_fraction": 0.8472,
+          "dash_periodicity_score": 0.963,
+          "gap_lengths_columns": [
+            11,
+            11,
+            11,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11
+          ],
+          "segment_lengths_columns": [
+            17,
+            17,
+            17,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "confidence": 0.963,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              4,
+              2
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.3805
+            ],
+            "join_slope_delta": [
+              0.0
+            ]
+          },
+          "source_points_are_mask_members": true
+        }
+      ],
+      "all_tracks_brief": [
+        {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 273,
+          "segment_count": 16,
+          "x_range": [
+            60,
+            508
+          ],
+          "y_range": [
+            179,
+            192
+          ],
+          "x_coverage_fraction": 0.8472,
+          "dash_periodicity_score": 0.963,
+          "gap_lengths_columns": [
+            11,
+            11,
+            11,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11
+          ],
+          "segment_lengths_columns": [
+            17,
+            17,
+            17,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "confidence": 0.963,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              3,
+              1
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.3805
+            ],
+            "join_slope_delta": [
+              0.0
+            ]
+          },
+          "source_points_are_mask_members": true
+        },
+        {
+          "track_id": "TR02",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 273,
+          "segment_count": 16,
+          "x_range": [
+            60,
+            508
+          ],
+          "y_range": [
+            189,
+            202
+          ],
+          "x_coverage_fraction": 0.8472,
+          "dash_periodicity_score": 0.963,
+          "gap_lengths_columns": [
+            11,
+            11,
+            11,
+            10,
+            11,
+            23,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11,
+            11
+          ],
+          "segment_lengths_columns": [
+            17,
+            17,
+            17,
+            18,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17,
+            17
+          ],
+          "confidence": 0.963,
+          "continuation_gaps_columns": [
+            23
+          ],
+          "fragment_association": {
+            "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+            "source_fragment_indices": [
+              4,
+              2
+            ],
+            "join_gaps_columns": [
+              23
+            ],
+            "join_geometry_error_px": [
+              0.3805
+            ],
+            "join_slope_delta": [
+              0.0
+            ]
+          },
+          "source_points_are_mask_members": true
+        }
+      ],
+      "fragment_association_diagnostics": {
+        "status": "PASS",
+        "input_path_count": 4,
+        "merged_group_count": 2,
+        "merged_fragment_count": 4,
+        "ambiguous_fragment_count": 0,
+        "matches": [
+          {
+            "left_fragment": 3,
+            "right_fragment": 1,
+            "index": 0,
+            "gap_columns": 23,
+            "geometry_error_px": 0.3805,
+            "slope_delta": 0.0,
+            "period_delta": 0.0,
+            "score": 0.38047
+          },
+          {
+            "left_fragment": 4,
+            "right_fragment": 2,
+            "index": 1,
+            "gap_columns": 23,
+            "geometry_error_px": 0.3805,
+            "slope_delta": 0.0,
+            "period_delta": 0.0,
+            "score": 0.38047
+          }
+        ]
+      }
+    },
+    "ambiguous": {
+      "merged_group_count": 0,
+      "ambiguous_fragment_count": 4,
+      "status": "AMBIGUOUS_ASSOCIATIONS_RETAINED",
+      "all_ambiguous": true,
+      "all_no_continuation_breaks": true,
+      "fragment_indices": [
+        [
+          1,
+          3,
+          4
+        ],
+        [
+          2,
+          3,
+          4
+        ],
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          4,
+          1,
+          2
+        ]
+      ],
+      "diagnostics": {
+        "status": "AMBIGUOUS_ASSOCIATIONS_RETAINED",
+        "input_path_count": 4,
+        "merged_group_count": 0,
+        "merged_fragment_count": 0,
+        "ambiguous_fragment_count": 4,
+        "matches": []
+      }
+    }
+  },
+  "real_image_run": {
+    "image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ],
+    "output_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\f04_run",
+    "stdout_log": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\f04_run_stdout.log",
+    "meta_log": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\f04_run_meta.log",
+    "exit_code": 0,
+    "artifact_count": 20,
+    "artifacts": [
+      "01_original.png",
+      "02_candidate_mask.png",
+      "03_reconstructed_trajectories.png",
+      "04_all_series_overlay.png",
+      "all_series_digitized.csv",
+      "index.html",
+      "track_TR01_overlay.png",
+      "track_TR02_overlay.png",
+      "track_TR03_overlay.png",
+      "track_TR04_overlay.png",
+      "track_TR05_overlay.png",
+      "track_TR06_overlay.png",
+      "track_TR07_overlay.png",
+      "track_TR08_overlay.png",
+      "track_TR09_overlay.png",
+      "track_TR10_overlay.png",
+      "track_TR11_overlay.png",
+      "track_TR12_overlay.png",
+      "trajectory_diagnostics.json",
+      "trajectory_inventory.csv"
+    ]
+  },
+  "old_vs_new": {
+    "old_run": {
+      "path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\baseline_reproduction\\f04_run",
+      "artifact_summary": {
+        "output_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\baseline_reproduction\\f04_run",
+        "source_image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+        "tracks_written": 12,
+        "review_candidates": 2
+      },
+      "review_candidate_count": 2,
+      "review_candidate_ids": [
+        "TR01",
+        "TR10"
+      ],
+      "solid_candidate_count": 1,
+      "dashed_candidate_count": 1,
+      "candidate_tracks": [
+        {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 297,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            433
+          ],
+          "y_range": [
+            91,
+            142
+          ],
+          "x_coverage_fraction": 0.8065,
+          "active_column_fraction": 0.99,
+          "dash_periodicity_score": 0.0721,
+          "confidence": 0.97,
+          "path_objective": 528.424642,
+          "median_source_rgb": [
+            250,
+            120,
+            123
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            1,
+            2
+          ],
+          "segment_lengths_columns": [
+            66,
+            9,
+            222
+          ],
+          "median_gap_columns": 1.5,
+          "median_segment_length_columns": 66.0,
+          "gap_cv": 0.3333,
+          "segment_length_cv": 0.9094,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR10",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 31,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            181
+          ],
+          "y_range": [
+            95,
+            99
+          ],
+          "x_coverage_fraction": 0.129,
+          "active_column_fraction": 0.6458,
+          "dash_periodicity_score": 0.7506,
+          "confidence": 0.5631,
+          "path_objective": 23.527489,
+          "median_source_rgb": [
+            253,
+            174,
+            175
+          ],
+          "median_run_width": 3,
+          "gap_lengths_columns": [
+            8,
+            9
+          ],
+          "segment_lengths_columns": [
+            7,
+            12,
+            12
+          ],
+          "median_gap_columns": 8.5,
+          "median_segment_length_columns": 12.0,
+          "gap_cv": 0.0588,
+          "segment_length_cv": 0.2281,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        }
+      ],
+      "unresolved_or_rejected_paths": [
+        {
+          "track_id": "TR02",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 141,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR03",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 140,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR04",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 83,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR05",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 76,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR06",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 57,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR07",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 56,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR08",
+          "status": "REJECTED_WEAK_PATH",
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 52,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR09",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 38,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR11",
+          "status": "REJECTED_WEAK_PATH",
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 13,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR12",
+          "status": "REJECTED_WEAK_PATH",
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 12,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        }
+      ],
+      "flow_diagnostics": {
+        "status": "PASS",
+        "flow_count": 12,
+        "path_count": 12,
+        "selected_node_count": 996,
+        "transition_edges": 25804,
+        "objective": 1125.92466,
+        "node_disjoint": true,
+        "max_tracks": 12
+      }
+    },
+    "new_run": {
+      "path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\f04_run",
+      "artifact_summary": {
+        "output_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr31_dash_gap_repair\\f04_run",
+        "source_image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+        "tracks_written": 12,
+        "review_candidates": 2
+      },
+      "review_candidate_count": 2,
+      "review_candidate_ids": [
+        "TR01",
+        "TR10"
+      ],
+      "solid_candidate_count": 1,
+      "dashed_candidate_count": 1,
+      "candidate_tracks": [
+        {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 297,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            433
+          ],
+          "y_range": [
+            91,
+            142
+          ],
+          "x_coverage_fraction": 0.8065,
+          "active_column_fraction": 0.99,
+          "dash_periodicity_score": 0.0721,
+          "confidence": 0.97,
+          "path_objective": 528.424642,
+          "median_source_rgb": [
+            250,
+            120,
+            123
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            1,
+            2
+          ],
+          "segment_lengths_columns": [
+            66,
+            9,
+            222
+          ],
+          "median_gap_columns": 1.5,
+          "median_segment_length_columns": 66.0,
+          "gap_cv": 0.3333,
+          "segment_length_cv": 0.9094,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR10",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 31,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            181
+          ],
+          "y_range": [
+            95,
+            99
+          ],
+          "x_coverage_fraction": 0.129,
+          "active_column_fraction": 0.6458,
+          "dash_periodicity_score": 0.7506,
+          "confidence": 0.5631,
+          "path_objective": 23.527489,
+          "median_source_rgb": [
+            253,
+            174,
+            175
+          ],
+          "median_run_width": 3,
+          "gap_lengths_columns": [
+            8,
+            9
+          ],
+          "segment_lengths_columns": [
+            7,
+            12,
+            12
+          ],
+          "median_gap_columns": 8.5,
+          "median_segment_length_columns": 12.0,
+          "gap_cv": 0.0588,
+          "segment_length_cv": 0.2281,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      ],
+      "unresolved_or_rejected_paths": [
+        {
+          "track_id": "TR02",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 141,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR03",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 140,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR04",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 83,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR05",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 76,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR06",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 57,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR07",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 56,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR08",
+          "status": "REJECTED_WEAK_PATH",
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 52,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR09",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 38,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR11",
+          "status": "REJECTED_WEAK_PATH",
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 13,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        },
+        {
+          "track_id": "TR12",
+          "status": "REJECTED_WEAK_PATH",
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 12,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      ],
+      "flow_diagnostics": {
+        "status": "PASS",
+        "flow_count": 12,
+        "path_count": 12,
+        "selected_node_count": 996,
+        "transition_edges": 25804,
+        "objective": 1125.92466,
+        "node_disjoint": true,
+        "max_tracks": 12
+      },
+      "fragment_association_diagnostics": {
+        "status": "NO_ASSOCIATIONS_REQUIRED",
+        "input_path_count": 12,
+        "merged_group_count": 0,
+        "merged_fragment_count": 0,
+        "ambiguous_fragment_count": 0,
+        "matches": []
+      },
+      "source_nodes_node_disjoint": true,
+      "source_pixel_integrity": {
+        "status": "PASS",
+        "node_disjoint": true,
+        "generated_pixels": 0,
+        "interpolated_pixels": 0
+      }
+    },
+    "track_by_track": [
+      {
+        "track_id": "TR01",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 297,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            433
+          ],
+          "y_range": [
+            91,
+            142
+          ],
+          "x_coverage_fraction": 0.8065,
+          "active_column_fraction": 0.99,
+          "dash_periodicity_score": 0.0721,
+          "confidence": 0.97,
+          "path_objective": 528.424642,
+          "median_source_rgb": [
+            250,
+            120,
+            123
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            1,
+            2
+          ],
+          "segment_lengths_columns": [
+            66,
+            9,
+            222
+          ],
+          "median_gap_columns": 1.5,
+          "median_segment_length_columns": 66.0,
+          "gap_cv": 0.3333,
+          "segment_length_cv": 0.9094,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR01",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "COHERENT_SOLID_PATH",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 297,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            433
+          ],
+          "y_range": [
+            91,
+            142
+          ],
+          "x_coverage_fraction": 0.8065,
+          "active_column_fraction": 0.99,
+          "dash_periodicity_score": 0.0721,
+          "confidence": 0.97,
+          "path_objective": 528.424642,
+          "median_source_rgb": [
+            250,
+            120,
+            123
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            1,
+            2
+          ],
+          "segment_lengths_columns": [
+            66,
+            9,
+            222
+          ],
+          "median_gap_columns": 1.5,
+          "median_segment_length_columns": 66.0,
+          "gap_cv": 0.3333,
+          "segment_length_cv": 0.9094,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR02",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR02",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 141,
+          "segment_count": 26,
+          "x_range": [
+            217,
+            431
+          ],
+          "y_range": [
+            253,
+            308
+          ],
+          "x_coverage_fraction": 0.578,
+          "active_column_fraction": 0.6558,
+          "dash_periodicity_score": 0.0298,
+          "confidence": 0.1991,
+          "path_objective": 146.04075,
+          "median_source_rgb": [
+            145,
+            145,
+            145
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            9,
+            6,
+            1,
+            3,
+            1,
+            1,
+            1,
+            1,
+            3,
+            4,
+            5,
+            1,
+            4,
+            3,
+            3,
+            1,
+            1,
+            6,
+            1,
+            1,
+            4,
+            4,
+            1,
+            7,
+            2
+          ],
+          "segment_lengths_columns": [
+            37,
+            4,
+            7,
+            2,
+            6,
+            5,
+            1,
+            5,
+            1,
+            5,
+            1,
+            1,
+            1,
+            1,
+            8,
+            1,
+            6,
+            1,
+            18,
+            1,
+            1,
+            2,
+            5,
+            1,
+            11,
+            9
+          ],
+          "median_gap_columns": 3.0,
+          "median_segment_length_columns": 3.0,
+          "gap_cv": 0.7492,
+          "segment_length_cv": 1.3772,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR02",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 141,
+          "segment_count": 26,
+          "x_range": [
+            217,
+            431
+          ],
+          "y_range": [
+            253,
+            308
+          ],
+          "x_coverage_fraction": 0.578,
+          "active_column_fraction": 0.6558,
+          "dash_periodicity_score": 0.0298,
+          "confidence": 0.1991,
+          "path_objective": 146.04075,
+          "median_source_rgb": [
+            145,
+            145,
+            145
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            9,
+            6,
+            1,
+            3,
+            1,
+            1,
+            1,
+            1,
+            3,
+            4,
+            5,
+            1,
+            4,
+            3,
+            3,
+            1,
+            1,
+            6,
+            1,
+            1,
+            4,
+            4,
+            1,
+            7,
+            2
+          ],
+          "segment_lengths_columns": [
+            37,
+            4,
+            7,
+            2,
+            6,
+            5,
+            1,
+            5,
+            1,
+            5,
+            1,
+            1,
+            1,
+            1,
+            8,
+            1,
+            6,
+            1,
+            18,
+            1,
+            1,
+            2,
+            5,
+            1,
+            11,
+            9
+          ],
+          "median_gap_columns": 3.0,
+          "median_segment_length_columns": 3.0,
+          "gap_cv": 0.7492,
+          "segment_length_cv": 1.3772,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR03",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR03",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 140,
+          "segment_count": 24,
+          "x_range": [
+            217,
+            443
+          ],
+          "y_range": [
+            220,
+            258
+          ],
+          "x_coverage_fraction": 0.6102,
+          "active_column_fraction": 0.6167,
+          "dash_periodicity_score": 0.0493,
+          "confidence": 0.173,
+          "path_objective": 93.740968,
+          "median_source_rgb": [
+            251,
+            160,
+            159
+          ],
+          "median_run_width": 4.5,
+          "gap_lengths_columns": [
+            8,
+            8,
+            3,
+            1,
+            5,
+            1,
+            1,
+            7,
+            7,
+            2,
+            1,
+            2,
+            12,
+            2,
+            1,
+            7,
+            1,
+            1,
+            2,
+            3,
+            5,
+            6,
+            1
+          ],
+          "segment_lengths_columns": [
+            12,
+            13,
+            1,
+            2,
+            5,
+            11,
+            3,
+            3,
+            1,
+            4,
+            1,
+            12,
+            4,
+            1,
+            9,
+            11,
+            15,
+            1,
+            1,
+            1,
+            2,
+            7,
+            12,
+            8
+          ],
+          "median_gap_columns": 2.0,
+          "median_segment_length_columns": 4.0,
+          "gap_cv": 0.8137,
+          "segment_length_cv": 0.8096,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR03",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 140,
+          "segment_count": 24,
+          "x_range": [
+            217,
+            443
+          ],
+          "y_range": [
+            220,
+            258
+          ],
+          "x_coverage_fraction": 0.6102,
+          "active_column_fraction": 0.6167,
+          "dash_periodicity_score": 0.0493,
+          "confidence": 0.173,
+          "path_objective": 93.740968,
+          "median_source_rgb": [
+            251,
+            160,
+            159
+          ],
+          "median_run_width": 4.5,
+          "gap_lengths_columns": [
+            8,
+            8,
+            3,
+            1,
+            5,
+            1,
+            1,
+            7,
+            7,
+            2,
+            1,
+            2,
+            12,
+            2,
+            1,
+            7,
+            1,
+            1,
+            2,
+            3,
+            5,
+            6,
+            1
+          ],
+          "segment_lengths_columns": [
+            12,
+            13,
+            1,
+            2,
+            5,
+            11,
+            3,
+            3,
+            1,
+            4,
+            1,
+            12,
+            4,
+            1,
+            9,
+            11,
+            15,
+            1,
+            1,
+            1,
+            2,
+            7,
+            12,
+            8
+          ],
+          "median_gap_columns": 2.0,
+          "median_segment_length_columns": 4.0,
+          "gap_cv": 0.8137,
+          "segment_length_cv": 0.8096,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR04",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR04",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 83,
+          "segment_count": 17,
+          "x_range": [
+            217,
+            357
+          ],
+          "y_range": [
+            221,
+            283
+          ],
+          "x_coverage_fraction": 0.379,
+          "active_column_fraction": 0.5887,
+          "dash_periodicity_score": 0.0211,
+          "confidence": 0.1648,
+          "path_objective": 84.193591,
+          "median_source_rgb": [
+            249,
+            146,
+            147
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            3,
+            4,
+            1,
+            2,
+            6,
+            5,
+            6,
+            1,
+            1,
+            4,
+            2,
+            5,
+            3,
+            1,
+            11,
+            3
+          ],
+          "segment_lengths_columns": [
+            38,
+            1,
+            1,
+            2,
+            1,
+            9,
+            4,
+            1,
+            2,
+            1,
+            2,
+            6,
+            1,
+            2,
+            3,
+            1,
+            8
+          ],
+          "median_gap_columns": 3.0,
+          "median_segment_length_columns": 2.0,
+          "gap_cv": 0.7025,
+          "segment_length_cv": 1.7687,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR04",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 83,
+          "segment_count": 17,
+          "x_range": [
+            217,
+            357
+          ],
+          "y_range": [
+            221,
+            283
+          ],
+          "x_coverage_fraction": 0.379,
+          "active_column_fraction": 0.5887,
+          "dash_periodicity_score": 0.0211,
+          "confidence": 0.1648,
+          "path_objective": 84.193591,
+          "median_source_rgb": [
+            249,
+            146,
+            147
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            3,
+            4,
+            1,
+            2,
+            6,
+            5,
+            6,
+            1,
+            1,
+            4,
+            2,
+            5,
+            3,
+            1,
+            11,
+            3
+          ],
+          "segment_lengths_columns": [
+            38,
+            1,
+            1,
+            2,
+            1,
+            9,
+            4,
+            1,
+            2,
+            1,
+            2,
+            6,
+            1,
+            2,
+            3,
+            1,
+            8
+          ],
+          "median_gap_columns": 3.0,
+          "median_segment_length_columns": 2.0,
+          "gap_cv": 0.7025,
+          "segment_length_cv": 1.7687,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR05",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR05",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 76,
+          "segment_count": 17,
+          "x_range": [
+            217,
+            356
+          ],
+          "y_range": [
+            254,
+            308
+          ],
+          "x_coverage_fraction": 0.3763,
+          "active_column_fraction": 0.5429,
+          "dash_periodicity_score": 0.054,
+          "confidence": 0.1425,
+          "path_objective": 50.736867,
+          "median_source_rgb": [
+            168,
+            156,
+            158
+          ],
+          "median_run_width": 4.0,
+          "gap_lengths_columns": [
+            9,
+            4,
+            8,
+            6,
+            1,
+            4,
+            1,
+            4,
+            1,
+            5,
+            4,
+            1,
+            5,
+            8,
+            2,
+            1
+          ],
+          "segment_lengths_columns": [
+            12,
+            12,
+            1,
+            4,
+            2,
+            8,
+            2,
+            3,
+            1,
+            1,
+            1,
+            2,
+            2,
+            4,
+            2,
+            9,
+            10
+          ],
+          "median_gap_columns": 4.0,
+          "median_segment_length_columns": 2.0,
+          "gap_cv": 0.6614,
+          "segment_length_cv": 0.8718,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR05",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 76,
+          "segment_count": 17,
+          "x_range": [
+            217,
+            356
+          ],
+          "y_range": [
+            254,
+            308
+          ],
+          "x_coverage_fraction": 0.3763,
+          "active_column_fraction": 0.5429,
+          "dash_periodicity_score": 0.054,
+          "confidence": 0.1425,
+          "path_objective": 50.736867,
+          "median_source_rgb": [
+            168,
+            156,
+            158
+          ],
+          "median_run_width": 4.0,
+          "gap_lengths_columns": [
+            9,
+            4,
+            8,
+            6,
+            1,
+            4,
+            1,
+            4,
+            1,
+            5,
+            4,
+            1,
+            5,
+            8,
+            2,
+            1
+          ],
+          "segment_lengths_columns": [
+            12,
+            12,
+            1,
+            4,
+            2,
+            8,
+            2,
+            3,
+            1,
+            1,
+            1,
+            2,
+            2,
+            4,
+            2,
+            9,
+            10
+          ],
+          "median_gap_columns": 4.0,
+          "median_segment_length_columns": 2.0,
+          "gap_cv": 0.6614,
+          "segment_length_cv": 0.8718,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR06",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR06",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 57,
+          "segment_count": 14,
+          "x_range": [
+            279,
+            369
+          ],
+          "y_range": [
+            228,
+            283
+          ],
+          "x_coverage_fraction": 0.2446,
+          "active_column_fraction": 0.6264,
+          "dash_periodicity_score": 0.0695,
+          "confidence": 0.1371,
+          "path_objective": 37.689498,
+          "median_source_rgb": [
+            250,
+            161,
+            161
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            2,
+            1,
+            2,
+            6,
+            3,
+            2,
+            1,
+            3,
+            5,
+            3,
+            1,
+            2,
+            3
+          ],
+          "segment_lengths_columns": [
+            4,
+            1,
+            1,
+            4,
+            6,
+            4,
+            1,
+            6,
+            1,
+            2,
+            9,
+            1,
+            8,
+            9
+          ],
+          "median_gap_columns": 2.0,
+          "median_segment_length_columns": 4.0,
+          "gap_cv": 0.5518,
+          "segment_length_cv": 0.7278,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR06",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 57,
+          "segment_count": 14,
+          "x_range": [
+            279,
+            369
+          ],
+          "y_range": [
+            228,
+            283
+          ],
+          "x_coverage_fraction": 0.2446,
+          "active_column_fraction": 0.6264,
+          "dash_periodicity_score": 0.0695,
+          "confidence": 0.1371,
+          "path_objective": 37.689498,
+          "median_source_rgb": [
+            250,
+            161,
+            161
+          ],
+          "median_run_width": 4,
+          "gap_lengths_columns": [
+            2,
+            1,
+            2,
+            6,
+            3,
+            2,
+            1,
+            3,
+            5,
+            3,
+            1,
+            2,
+            3
+          ],
+          "segment_lengths_columns": [
+            4,
+            1,
+            1,
+            4,
+            6,
+            4,
+            1,
+            6,
+            1,
+            2,
+            9,
+            1,
+            8,
+            9
+          ],
+          "median_gap_columns": 2.0,
+          "median_segment_length_columns": 4.0,
+          "gap_cv": 0.5518,
+          "segment_length_cv": 0.7278,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR07",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR07",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 56,
+          "segment_count": 10,
+          "x_range": [
+            277,
+            357
+          ],
+          "y_range": [
+            246,
+            308
+          ],
+          "x_coverage_fraction": 0.2177,
+          "active_column_fraction": 0.6914,
+          "dash_periodicity_score": 0.0492,
+          "confidence": 0.1331,
+          "path_objective": 44.614685,
+          "median_source_rgb": [
+            158,
+            153,
+            153
+          ],
+          "median_run_width": 4.5,
+          "gap_lengths_columns": [
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            9,
+            3,
+            5
+          ],
+          "segment_lengths_columns": [
+            4,
+            1,
+            1,
+            5,
+            15,
+            2,
+            7,
+            5,
+            8,
+            8
+          ],
+          "median_gap_columns": 2.0,
+          "median_segment_length_columns": 5.0,
+          "gap_cv": 0.9104,
+          "segment_length_cv": 0.7152,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR07",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 56,
+          "segment_count": 10,
+          "x_range": [
+            277,
+            357
+          ],
+          "y_range": [
+            246,
+            308
+          ],
+          "x_coverage_fraction": 0.2177,
+          "active_column_fraction": 0.6914,
+          "dash_periodicity_score": 0.0492,
+          "confidence": 0.1331,
+          "path_objective": 44.614685,
+          "median_source_rgb": [
+            158,
+            153,
+            153
+          ],
+          "median_run_width": 4.5,
+          "gap_lengths_columns": [
+            2,
+            2,
+            1,
+            1,
+            1,
+            1,
+            9,
+            3,
+            5
+          ],
+          "segment_lengths_columns": [
+            4,
+            1,
+            1,
+            5,
+            15,
+            2,
+            7,
+            5,
+            8,
+            8
+          ],
+          "median_gap_columns": 2.0,
+          "median_segment_length_columns": 5.0,
+          "gap_cv": 0.9104,
+          "segment_length_cv": 0.7152,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR08",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR08",
+          "status": "REJECTED_WEAK_PATH",
+          "eligible_for_review": false,
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 52,
+          "segment_count": 3,
+          "x_range": [
+            158,
+            211
+          ],
+          "y_range": [
+            99,
+            182
+          ],
+          "x_coverage_fraction": 0.1452,
+          "active_column_fraction": 0.963,
+          "dash_periodicity_score": 0.1054,
+          "confidence": 0.6189,
+          "path_objective": 73.284757,
+          "median_source_rgb": [
+            117,
+            118,
+            117
+          ],
+          "median_run_width": 7.0,
+          "gap_lengths_columns": [
+            1,
+            1
+          ],
+          "segment_lengths_columns": [
+            3,
+            38,
+            11
+          ],
+          "median_gap_columns": 1.0,
+          "median_segment_length_columns": 11.0,
+          "gap_cv": 0.0,
+          "segment_length_cv": 0.8639,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR08",
+          "status": "REJECTED_WEAK_PATH",
+          "eligible_for_review": false,
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+          "point_count": 52,
+          "segment_count": 3,
+          "x_range": [
+            158,
+            211
+          ],
+          "y_range": [
+            99,
+            182
+          ],
+          "x_coverage_fraction": 0.1452,
+          "active_column_fraction": 0.963,
+          "dash_periodicity_score": 0.1054,
+          "confidence": 0.6189,
+          "path_objective": 73.284757,
+          "median_source_rgb": [
+            117,
+            118,
+            117
+          ],
+          "median_run_width": 7.0,
+          "gap_lengths_columns": [
+            1,
+            1
+          ],
+          "segment_lengths_columns": [
+            3,
+            38,
+            11
+          ],
+          "median_gap_columns": 1.0,
+          "median_segment_length_columns": 11.0,
+          "gap_cv": 0.0,
+          "segment_length_cv": 0.8639,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR09",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR09",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 38,
+          "segment_count": 8,
+          "x_range": [
+            134,
+            198
+          ],
+          "y_range": [
+            94,
+            177
+          ],
+          "x_coverage_fraction": 0.1747,
+          "active_column_fraction": 0.5846,
+          "dash_periodicity_score": 0.101,
+          "confidence": 0.1398,
+          "path_objective": 22.902221,
+          "median_source_rgb": [
+            200,
+            198,
+            198
+          ],
+          "median_run_width": 4.0,
+          "gap_lengths_columns": [
+            3,
+            4,
+            5,
+            7,
+            1,
+            6,
+            1
+          ],
+          "segment_lengths_columns": [
+            3,
+            5,
+            6,
+            8,
+            5,
+            3,
+            5,
+            3
+          ],
+          "median_gap_columns": 4.0,
+          "median_segment_length_columns": 5.0,
+          "gap_cv": 0.5617,
+          "segment_length_cv": 0.3451,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR09",
+          "status": "UNRESOLVED_FRAGMENT_PATH",
+          "eligible_for_review": false,
+          "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+          "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+          "point_count": 38,
+          "segment_count": 8,
+          "x_range": [
+            134,
+            198
+          ],
+          "y_range": [
+            94,
+            177
+          ],
+          "x_coverage_fraction": 0.1747,
+          "active_column_fraction": 0.5846,
+          "dash_periodicity_score": 0.101,
+          "confidence": 0.1398,
+          "path_objective": 22.902221,
+          "median_source_rgb": [
+            200,
+            198,
+            198
+          ],
+          "median_run_width": 4.0,
+          "gap_lengths_columns": [
+            3,
+            4,
+            5,
+            7,
+            1,
+            6,
+            1
+          ],
+          "segment_lengths_columns": [
+            3,
+            5,
+            6,
+            8,
+            5,
+            3,
+            5,
+            3
+          ],
+          "median_gap_columns": 4.0,
+          "median_segment_length_columns": 5.0,
+          "gap_cv": 0.5617,
+          "segment_length_cv": 0.3451,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR10",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR10",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 31,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            181
+          ],
+          "y_range": [
+            95,
+            99
+          ],
+          "x_coverage_fraction": 0.129,
+          "active_column_fraction": 0.6458,
+          "dash_periodicity_score": 0.7506,
+          "confidence": 0.5631,
+          "path_objective": 23.527489,
+          "median_source_rgb": [
+            253,
+            174,
+            175
+          ],
+          "median_run_width": 3,
+          "gap_lengths_columns": [
+            8,
+            9
+          ],
+          "segment_lengths_columns": [
+            7,
+            12,
+            12
+          ],
+          "median_gap_columns": 8.5,
+          "median_segment_length_columns": 12.0,
+          "gap_cv": 0.0588,
+          "segment_length_cv": 0.2281,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR10",
+          "status": "CANDIDATE_REVIEW",
+          "eligible_for_review": true,
+          "review_reason": "PERIODIC_DASH_PATTERN",
+          "line_style_candidate": "DASHED_CANDIDATE",
+          "point_count": 31,
+          "segment_count": 3,
+          "x_range": [
+            134,
+            181
+          ],
+          "y_range": [
+            95,
+            99
+          ],
+          "x_coverage_fraction": 0.129,
+          "active_column_fraction": 0.6458,
+          "dash_periodicity_score": 0.7506,
+          "confidence": 0.5631,
+          "path_objective": 23.527489,
+          "median_source_rgb": [
+            253,
+            174,
+            175
+          ],
+          "median_run_width": 3,
+          "gap_lengths_columns": [
+            8,
+            9
+          ],
+          "segment_lengths_columns": [
+            7,
+            12,
+            12
+          ],
+          "median_gap_columns": 8.5,
+          "median_segment_length_columns": 12.0,
+          "gap_cv": 0.0588,
+          "segment_length_cv": 0.2281,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR11",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR11",
+          "status": "REJECTED_WEAK_PATH",
+          "eligible_for_review": false,
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 13,
+          "segment_count": 1,
+          "x_range": [
+            409,
+            421
+          ],
+          "y_range": [
+            304,
+            308
+          ],
+          "x_coverage_fraction": 0.0349,
+          "active_column_fraction": 1.0,
+          "dash_periodicity_score": 0.0,
+          "confidence": 0.6943,
+          "path_objective": 11.31306,
+          "median_source_rgb": [
+            147,
+            147,
+            147
+          ],
+          "median_run_width": 3,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            13
+          ],
+          "median_gap_columns": 0.0,
+          "median_segment_length_columns": 13.0,
+          "gap_cv": null,
+          "segment_length_cv": null,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR11",
+          "status": "REJECTED_WEAK_PATH",
+          "eligible_for_review": false,
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 13,
+          "segment_count": 1,
+          "x_range": [
+            409,
+            421
+          ],
+          "y_range": [
+            304,
+            308
+          ],
+          "x_coverage_fraction": 0.0349,
+          "active_column_fraction": 1.0,
+          "dash_periodicity_score": 0.0,
+          "confidence": 0.6943,
+          "path_objective": 11.31306,
+          "median_source_rgb": [
+            147,
+            147,
+            147
+          ],
+          "median_run_width": 3,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            13
+          ],
+          "median_gap_columns": 0.0,
+          "median_segment_length_columns": 13.0,
+          "gap_cv": null,
+          "segment_length_cv": null,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      },
+      {
+        "track_id": "TR12",
+        "present_old": true,
+        "present_new": true,
+        "changed_field_count": 2,
+        "changed_fields": [
+          {
+            "field": "continuation_gaps_columns",
+            "old": null,
+            "new": []
+          },
+          {
+            "field": "fragment_association",
+            "old": null,
+            "new": {
+              "status": "NOT_ASSOCIATED"
+            }
+          }
+        ],
+        "old": {
+          "track_id": "TR12",
+          "status": "REJECTED_WEAK_PATH",
+          "eligible_for_review": false,
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 12,
+          "segment_count": 1,
+          "x_range": [
+            423,
+            434
+          ],
+          "y_range": [
+            253,
+            258
+          ],
+          "x_coverage_fraction": 0.0323,
+          "active_column_fraction": 1.0,
+          "dash_periodicity_score": 0.0,
+          "confidence": 0.6011,
+          "path_objective": 9.456132,
+          "median_source_rgb": [
+            250,
+            163,
+            168
+          ],
+          "median_run_width": 3.0,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            12
+          ],
+          "median_gap_columns": 0.0,
+          "median_segment_length_columns": 12.0,
+          "gap_cv": null,
+          "segment_length_cv": null,
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "MISSING",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": null,
+            "continuation_breaks": null
+          }
+        },
+        "new": {
+          "track_id": "TR12",
+          "status": "REJECTED_WEAK_PATH",
+          "eligible_for_review": false,
+          "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+          "line_style_candidate": "SOLID_CANDIDATE",
+          "point_count": 12,
+          "segment_count": 1,
+          "x_range": [
+            423,
+            434
+          ],
+          "y_range": [
+            253,
+            258
+          ],
+          "x_coverage_fraction": 0.0323,
+          "active_column_fraction": 1.0,
+          "dash_periodicity_score": 0.0,
+          "confidence": 0.6011,
+          "path_objective": 9.456132,
+          "median_source_rgb": [
+            250,
+            163,
+            168
+          ],
+          "median_run_width": 3.0,
+          "gap_lengths_columns": [],
+          "segment_lengths_columns": [
+            12
+          ],
+          "median_gap_columns": 0.0,
+          "median_segment_length_columns": 12.0,
+          "gap_cv": null,
+          "segment_length_cv": null,
+          "continuation_gaps_columns": [],
+          "fragment_association": {
+            "status": "NOT_ASSOCIATED"
+          },
+          "source_points_are_mask_members": true,
+          "association": {
+            "status": "NOT_ASSOCIATED",
+            "source_fragment_indices": null,
+            "candidate_fragment_indices": null,
+            "join_gaps_columns": null,
+            "join_geometry_error_px": null,
+            "join_slope_delta": null,
+            "continuation_gaps_columns": [],
+            "continuation_breaks": null
+          }
+        }
+      }
+    ],
+    "artifact_sha256_comparison": [
+      {
+        "artifact": "01_original.png",
+        "old_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+        "new_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+        "identical": true
+      },
+      {
+        "artifact": "02_candidate_mask.png",
+        "old_sha256": "cb3187f8cfd2e2520766fe70440907be0f148921664f1300fe98eaf1bd0ec1f6",
+        "new_sha256": "cb3187f8cfd2e2520766fe70440907be0f148921664f1300fe98eaf1bd0ec1f6",
+        "identical": true
+      },
+      {
+        "artifact": "03_reconstructed_trajectories.png",
+        "old_sha256": "259ce44593448988369cdca8f526f037671390d2a854b245335ed5d70aadfed8",
+        "new_sha256": "259ce44593448988369cdca8f526f037671390d2a854b245335ed5d70aadfed8",
+        "identical": true
+      },
+      {
+        "artifact": "04_all_series_overlay.png",
+        "old_sha256": "259ce44593448988369cdca8f526f037671390d2a854b245335ed5d70aadfed8",
+        "new_sha256": "259ce44593448988369cdca8f526f037671390d2a854b245335ed5d70aadfed8",
+        "identical": true
+      },
+      {
+        "artifact": "all_series_digitized.csv",
+        "old_sha256": "1f4fc63e5e61dc3cdb1d5630efbb29b54f597e6fe242a7c4cc204f313d6ce2ca",
+        "new_sha256": "1f4fc63e5e61dc3cdb1d5630efbb29b54f597e6fe242a7c4cc204f313d6ce2ca",
+        "identical": true
+      },
+      {
+        "artifact": "index.html",
+        "old_sha256": "419149559756e0e44d83b84542341746b7df52a5775129a64f76b06316556bdd",
+        "new_sha256": "419149559756e0e44d83b84542341746b7df52a5775129a64f76b06316556bdd",
+        "identical": true
+      },
+      {
+        "artifact": "trajectory_diagnostics.json",
+        "old_sha256": "e3cc36a7198aaaf08bb9830425ad5be01e7d29d25e2a2af3881890f43bc43fb9",
+        "new_sha256": "2c0348d6e9407bb9ca3a21678671a39c2d98a65238fc6b6dcd3077d2545f1dbe",
+        "identical": false
+      },
+      {
+        "artifact": "trajectory_inventory.csv",
+        "old_sha256": "dd5edfdfb04c76404326fb9afbe77df0e62e3a491a37e3e515441a99f2886924",
+        "new_sha256": "0c5e8ac76ca664819a77c29699e4d7a31e8cf0c3d454d7a2709eccf385e5d21b",
+        "identical": false
+      },
+      {
+        "artifact": "track_TR01_overlay.png",
+        "old_sha256": "ad33f0a62ee5c92d8aada00bfb96a8facf4ffc9f1eebc34f849d36b0fc6dd043",
+        "new_sha256": "ad33f0a62ee5c92d8aada00bfb96a8facf4ffc9f1eebc34f849d36b0fc6dd043",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR02_overlay.png",
+        "old_sha256": "86199307bb8cdd6c2007d4fb387cb6bbfa55d7e7b5931a60d41ed9c7bc546763",
+        "new_sha256": "86199307bb8cdd6c2007d4fb387cb6bbfa55d7e7b5931a60d41ed9c7bc546763",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR03_overlay.png",
+        "old_sha256": "01422cd775169e06279336292690faf6a99312c9f36979bdd4218815869031c1",
+        "new_sha256": "01422cd775169e06279336292690faf6a99312c9f36979bdd4218815869031c1",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR04_overlay.png",
+        "old_sha256": "05b6dae66e9b3a7ac1d0b10ec4efb49e43f40fa608fe5dc0ed92b2e2ba1c75f7",
+        "new_sha256": "05b6dae66e9b3a7ac1d0b10ec4efb49e43f40fa608fe5dc0ed92b2e2ba1c75f7",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR05_overlay.png",
+        "old_sha256": "78d9c9c6f738ebea8d8926bbc8e4090f19187ea9dbf69d2e71f83e90cd91c177",
+        "new_sha256": "78d9c9c6f738ebea8d8926bbc8e4090f19187ea9dbf69d2e71f83e90cd91c177",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR06_overlay.png",
+        "old_sha256": "c4779b5ed087d14179e1ab2a7eb2999fc52151c393d084c6c4b0d7afb2ab53c7",
+        "new_sha256": "c4779b5ed087d14179e1ab2a7eb2999fc52151c393d084c6c4b0d7afb2ab53c7",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR07_overlay.png",
+        "old_sha256": "2aff8510494253ba24e47c49be0dec91fc8603f04bccc178c32c912f655d1766",
+        "new_sha256": "2aff8510494253ba24e47c49be0dec91fc8603f04bccc178c32c912f655d1766",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR08_overlay.png",
+        "old_sha256": "682a8a9a5a65fb961777af4c508dc85d65955037260f7689534b858e2176a58d",
+        "new_sha256": "682a8a9a5a65fb961777af4c508dc85d65955037260f7689534b858e2176a58d",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR09_overlay.png",
+        "old_sha256": "892e89497e1faf34d8d3416d851b0e84907c2d09817abd9c67e9368e5647f6b6",
+        "new_sha256": "892e89497e1faf34d8d3416d851b0e84907c2d09817abd9c67e9368e5647f6b6",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR10_overlay.png",
+        "old_sha256": "77e8e881403d16b68114095132769d435a768ee9717ff901423a2ab1ec6262c1",
+        "new_sha256": "77e8e881403d16b68114095132769d435a768ee9717ff901423a2ab1ec6262c1",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR11_overlay.png",
+        "old_sha256": "50d62d76600c14e0c11a3162ef605ac1aaa5dbfe920017856c7a7c59ea9c676c",
+        "new_sha256": "50d62d76600c14e0c11a3162ef605ac1aaa5dbfe920017856c7a7c59ea9c676c",
+        "identical": true
+      },
+      {
+        "artifact": "track_TR12_overlay.png",
+        "old_sha256": "c36824c53620390397c5ff0bab6576a7f92d665de4cb2b27b7a8e965e047a292",
+        "new_sha256": "c36824c53620390397c5ff0bab6576a7f92d665de4cb2b27b7a8e965e047a292",
+        "identical": true
+      }
+    ],
+    "source_point_csv_identical": true,
+    "source_point_csv_row_count_old": 996,
+    "source_point_csv_row_count_new": 996,
+    "selected_source_nodes_or_coordinates_changed": false
+  },
+  "source_audit": {
+    "schema": "pr31_source_pixel_audit_v1",
+    "generated_utc": "2026-11-30T08:51:37.711625+00:00",
+    "source_image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "source_image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ],
+    "parameters_used": {
+      "min_contrast": 12.0,
+      "boundary_exclusion_fraction": 0.012,
+      "percentile": 92
+    },
+    "recomputed": {
+      "background_rgb": [
+        255.0,
+        255.0,
+        255.0
+      ],
+      "diagnostics_background_rgb": [
+        255.0,
+        255.0,
+        255.0
+      ],
+      "background_matches_diagnostics": true,
+      "crop_shape": [
+        276,
+        372
+      ],
+      "edge_band_columns_rows": 3,
+      "mask_pixel_count": 7600,
+      "diagnostics_candidate_pixel_count": 7600,
+      "mask_count_matches_diagnostics": true
+    },
+    "csv_point_count": 996,
+    "every_point_inside_recomputed_mask": true,
+    "points_outside_mask_count": 0,
+    "points_outside_mask_examples": [],
+    "rgb_matches_original_image_for_every_point": true,
+    "rgb_mismatch_count": 0,
+    "rgb_mismatch_examples": [],
+    "source_pixel_verified_true_for_every_point": true,
+    "verified_flag_failures": 0,
+    "duplicate_coordinate_count_overall": 0,
+    "duplicate_coordinate_count_within_tracks": 0,
+    "coordinate_values_shared_across_or_within_tracks": 0,
+    "zero_duplicate_coordinates": true,
+    "points_on_excluded_frame_band": 0,
+    "frame_hit_examples": [],
+    "zero_points_on_frame": true,
+    "status": "PASS"
+  },
+  "checks": [
+    {
+      "id": "C1",
+      "check": "compileall src tests",
+      "verdict": "PASS",
+      "evidence": "cmd_1.log"
+    },
+    {
+      "id": "C2",
+      "check": "ruff check trajectory.py + test_trajectory_reconstruction.py",
+      "verdict": "FAIL",
+      "evidence": "cmd_2.log: E402 module level import not at top of file (frozen test file)"
+    },
+    {
+      "id": "C3",
+      "check": "ruff check --select E4,E7,E9,F821 src tests",
+      "verdict": "FAIL",
+      "evidence": "cmd_3.log: same E402 in frozen test file"
+    },
+    {
+      "id": "C4",
+      "check": "pytest -q tests/test_trajectory_reconstruction.py",
+      "verdict": "FAIL",
+      "evidence": "cmd_4.log: 1 failed / 12 passed; test_four_mixed_paths_are_independently_traced"
+    },
+    {
+      "id": "C5",
+      "check": "pytest -q (full suite)",
+      "verdict": "FAIL",
+      "evidence": "cmd_5.log: 1 failed / 218 passed / 1 skipped; same test"
+    },
+    {
+      "id": "S1",
+      "check": "four-path fixture yields exactly 4 review candidates",
+      "verdict": "PASS",
+      "evidence": "four_path_result.json: 4 candidates"
+    },
+    {
+      "id": "S2a",
+      "check": "exactly one association across the 23-column gap exists",
+      "verdict": "PASS",
+      "evidence": "four_path_result.json: one confirmed association with gap 23 — source fragment 6 -> target fragment 3, final track TR03, geometry error 0.0717 px, slope delta 0.00235; gap_lengths_columns contains 23 exactly once."
+    },
+    {
+      "id": "S2b",
+      "check": "test assertion len(joined)==1 (exactly one confirmed association in total)",
+      "verdict": "FAIL",
+      "evidence": "four_path_result.json: a second confirmed association exists (source fragment 4 -> target fragment 5, final track TR04, gap 22, geometry error 0.11 px, slope delta 0.00102), so len(joined)==2, not 1. Sole failure in cmd_4.log and cmd_5.log."
+    },
+    {
+      "id": "S3",
+      "check": "two adjacent but distinct dashed paths are NOT merged",
+      "verdict": "PASS",
+      "evidence": "nearby_distinct_dashed_result.json: 2 independent confirmed tracks, each gap 23, 546/546 unique coordinates"
+    },
+    {
+      "id": "S4",
+      "check": "ambiguous associations remain unresolved",
+      "verdict": "PASS",
+      "evidence": "ambiguous_association_result.json: 4 fragments all AMBIGUOUS, ids [[1, 3, 4], [2, 3, 4], [3, 1, 2], [4, 1, 2]]"
+    },
+    {
+      "id": "S5",
+      "check": "flow_diagnostics.node_disjoint == true",
+      "verdict": "PASS",
+      "evidence": "four_path_result.json: True"
+    },
+    {
+      "id": "S6",
+      "check": "source-coordinate node disjoint from all_series_digitized.csv",
+      "verdict": "PASS",
+      "evidence": "source_audit.json: 996 points, 0 duplicates"
+    },
+    {
+      "id": "S7",
+      "check": "source_pixel_integrity PASS / 0 generated / 0 interpolated",
+      "verdict": "PASS",
+      "evidence": "four_path_result.json: {'status': 'PASS', 'node_disjoint': True, 'generated_pixels': 0, 'interpolated_pixels': 0}"
+    },
+    {
+      "id": "R1",
+      "check": "real-image run artifacts complete",
+      "verdict": "PASS",
+      "evidence": "f04_run: 20 artifacts, exit 0, SHA256 image verified"
+    },
+    {
+      "id": "A1",
+      "check": "independent 92nd-percentile source-pixel audit",
+      "verdict": "PASS",
+      "evidence": "source_audit.json"
+    },
+    {
+      "id": "O1",
+      "check": "selected source nodes/coordinates unchanged vs baseline",
+      "verdict": "PASS",
+      "evidence": "all_series_digitized.csv byte-identical between baseline and PR31"
+    }
+  ],
+  "overall": "FAIL"
+}

@@ -1,0 +1,27 @@
+==================== COMMAND LOG ====================
+argv            : python -m ruff check --select E4,E7,E9,F821 src tests
+cwd             : E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr30
+PYTHONPATH      : E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr30\src
+python_exe      : D:\Software\Anacoda\python.exe
+started_utc     : 2026-11-30T08:45:18.7003422Z
+duration_ms     : 317
+exit_code       : 1
+----- BEGIN stdout+stderr (merged) -----
+tests\test_trajectory_reconstruction.py:14:1: E402 Module level import not at top of file
+   |
+12 |   ImageDraw = pytest.importorskip("PIL.ImageDraw")
+13 |
+14 | / from scientific_figure_data.trajectory import (
+15 | |     detect_monotonic_raster_trajectories,
+16 | |     write_trajectory_artifacts,
+17 | | )
+   | |_^ E402
+18 |
+19 |   PLOT_BOX = (35, 30, 565, 360)
+   |
+
+Found 1 error.
+
+----- END stdout+stderr (merged) -----
+exit_code: 1
+duration_ms: 317

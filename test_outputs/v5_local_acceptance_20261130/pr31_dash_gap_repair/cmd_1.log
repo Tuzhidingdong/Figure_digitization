@@ -1,0 +1,11 @@
+﻿COMMAND: python -m compileall -q src tests
+DESCRIPTION: compileall src tests
+CWD: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src
+START_UTC: 2026-11-30T08:45:53.1180083Z
+EXIT_CODE: 0
+DURATION_SECONDS: 0.275
+===== STDOUT+STDERR BEGIN =====
+
+===== STDOUT+STDERR END =====
+

@@ -1,0 +1,19 @@
+{
+  "description": "Byte-for-byte identity verification between pr32 and baseline worktrees",
+  "algorithm": "SHA256",
+  "files": [
+    {
+      "file": "src/scientific_figure_data/trajectory.py",
+      "pr32_sha256": "303D16D83332261C669BB4E8E5198A66D92EFBFD0F7AA29FD34D60140D60C8CB",
+      "baseline_sha256": "303D16D83332261C669BB4E8E5198A66D92EFBFD0F7AA29FD34D60140D60C8CB",
+      "identical": true
+    },
+    {
+      "file": "tests/test_trajectory_reconstruction.py",
+      "pr32_sha256": "567C3C7C6A79282176FF0DDC4F86C4481732C9DC3B545F1FE396EDB4A087CEED",
+      "baseline_sha256": "567C3C7C6A79282176FF0DDC4F86C4481732C9DC3B545F1FE396EDB4A087CEED",
+      "identical": true
+    }
+  ],
+  "all_identical": true
+}

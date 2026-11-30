@@ -1,0 +1,60 @@
+{
+  "pr30_declared_semantics": {
+    "CANDIDATE_REVIEW": "Eligible for human review; not accepted as a scientific measurement.",
+    "UNRESOLVED_FRAGMENT_PATH": "Retained evidence whose association or classification is unresolved; not rejected.",
+    "REJECTED_WEAK_PATH": "Insufficiently supported evidence excluded from human review."
+  },
+  "pr31_emitted_status": "UNRESOLVED_FRAGMENT_ASSOCIATION",
+  "probe_tracks": [
+    {
+      "track_id": "TR01",
+      "status": "CANDIDATE_REVIEW"
+    },
+    {
+      "track_id": "TR02",
+      "status": "UNRESOLVED_FRAGMENT_PATH"
+    },
+    {
+      "track_id": "TR03",
+      "status": "UNRESOLVED_FRAGMENT_ASSOCIATION"
+    },
+    {
+      "track_id": "TR04",
+      "status": "REJECTED_WEAK_PATH"
+    }
+  ],
+  "pr30_summary_on_mixed_tracks": {
+    "non_review_candidate_track_ids": [
+      "TR02",
+      "TR03",
+      "TR04"
+    ],
+    "candidate_review_track_ids": [
+      "TR01"
+    ],
+    "rejected_candidate_track_ids": [
+      "TR04"
+    ],
+    "unresolved_fragment_track_ids": [
+      "TR02"
+    ],
+    "track_status_counts": {
+      "CANDIDATE_REVIEW": 1,
+      "UNRESOLVED_FRAGMENT_PATH": 1,
+      "REJECTED_WEAK_PATH": 1,
+      "UNRESOLVED_FRAGMENT_ASSOCIATION": 1
+    },
+    "track_status_semantics": {
+      "CANDIDATE_REVIEW": "Eligible for human review; not accepted as a scientific measurement.",
+      "UNRESOLVED_FRAGMENT_PATH": "Retained evidence whose association or classification is unresolved; not rejected.",
+      "REJECTED_WEAK_PATH": "Insufficiently supported evidence excluded from human review."
+    }
+  },
+  "conclusion": {
+    "unknown_status_in_counts": true,
+    "in_unresolved_fragment_track_ids": false,
+    "in_non_review_candidate_track_ids": true,
+    "in_rejected_candidate_track_ids": false,
+    "has_semantics": false
+  }
+}

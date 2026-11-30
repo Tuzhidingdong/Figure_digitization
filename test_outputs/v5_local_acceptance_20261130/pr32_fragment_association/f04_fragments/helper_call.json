@@ -1,0 +1,21 @@
+{
+  "call": "associate_fragments(fragments)",
+  "config": null,
+  "config_effective": {
+    "tangent_window": 6,
+    "max_gap_columns": 40,
+    "max_vertical_residual_px": 4.0,
+    "max_tangent_angle_deg": 28.0,
+    "max_curvature_delta": 0.75,
+    "max_rgb_distance": 55.0,
+    "max_relative_width_delta": 0.75,
+    "max_pair_cost": 0.62,
+    "min_best_cost_margin": 0.08,
+    "max_fragments": 500,
+    "max_candidate_pairs": 10000
+  },
+  "input_fragment_count": 80,
+  "exception": null,
+  "result_schema_version": "1.0",
+  "result_status": "PASS"
+}

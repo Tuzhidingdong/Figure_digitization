@@ -1,0 +1,21 @@
+﻿=== ENVIRONMENT / IMPORT RECORD (PR31 acceptance, Issue #33) ===
+recorded_utc: 2026-11-30T08:45:40.1528272Z
+cwd: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src
+python_exe: D:\Software\Anacoda\python.exe
+python_version_string: Python 3.13.9
+python_executable_path: D:\Software\Anacoda\python.exe
+python_version_info: 3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]
+platform: Windows-11-10.0.26200-SP0
+ruff_version: ruff 0.12.0
+pytest_version: pytest 8.4.2
+numpy_version: 2.2.6
+PIL_version: 12.0.0
+git_head: c20dbf37a4249067b3f2b3313546507494f1bcb7
+git_status_short: ?? src/scientific_figure_data/__pycache__/
+
+--- import checks ---
+scientific_figure_data.__file__: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src\scientific_figure_data\__init__.py
+scientific_figure_data.cli.__file__: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src\scientific_figure_data\cli.py
+scientific_figure_data.trajectory.__file__: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src\scientific_figure_data\trajectory.py
+cli.main callable: True scientific_figure_data.cli

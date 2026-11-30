@@ -1,0 +1,18 @@
+﻿=== ENVIRONMENT AND IMPORT RECORD (PR32 Windows acceptance) ===
+Working directory: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32\src
+Command: python -c import checks
+
+PYTHON EXE: D:\Software\Anacoda\python.exe
+PYTHON VERSION: 3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]
+MODULE FILE: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32\src\scientific_figure_data\__init__.py
+TRAJECTORY ASSOCIATION FILE: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32\src\scientific_figure_data\trajectory_association.py
+
+--- pytest version ---
+pytest 8.4.2
+
+--- ruff version ---
+ruff 0.12.0
+
+--- git SHA of pr32 worktree ---
+e8f284a391f858119cc4914fc525bd0bf3fe5a21

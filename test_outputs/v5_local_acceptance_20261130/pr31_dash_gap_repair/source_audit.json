@@ -1,0 +1,55 @@
+{
+  "schema": "pr31_source_pixel_audit_v1",
+  "generated_utc": "2026-11-30T08:51:37.711625+00:00",
+  "source_image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+  "source_image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+  "plot_box": [
+    85,
+    51,
+    457,
+    327
+  ],
+  "parameters_used": {
+    "min_contrast": 12.0,
+    "boundary_exclusion_fraction": 0.012,
+    "percentile": 92
+  },
+  "recomputed": {
+    "background_rgb": [
+      255.0,
+      255.0,
+      255.0
+    ],
+    "diagnostics_background_rgb": [
+      255.0,
+      255.0,
+      255.0
+    ],
+    "background_matches_diagnostics": true,
+    "crop_shape": [
+      276,
+      372
+    ],
+    "edge_band_columns_rows": 3,
+    "mask_pixel_count": 7600,
+    "diagnostics_candidate_pixel_count": 7600,
+    "mask_count_matches_diagnostics": true
+  },
+  "csv_point_count": 996,
+  "every_point_inside_recomputed_mask": true,
+  "points_outside_mask_count": 0,
+  "points_outside_mask_examples": [],
+  "rgb_matches_original_image_for_every_point": true,
+  "rgb_mismatch_count": 0,
+  "rgb_mismatch_examples": [],
+  "source_pixel_verified_true_for_every_point": true,
+  "verified_flag_failures": 0,
+  "duplicate_coordinate_count_overall": 0,
+  "duplicate_coordinate_count_within_tracks": 0,
+  "coordinate_values_shared_across_or_within_tracks": 0,
+  "zero_duplicate_coordinates": true,
+  "points_on_excluded_frame_band": 0,
+  "frame_hit_examples": [],
+  "zero_points_on_frame": true,
+  "status": "PASS"
+}

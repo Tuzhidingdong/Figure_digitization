@@ -1,0 +1,42 @@
+{
+  "baseline": {
+    "expected_sha": "438cfefa94efdb5e0014b8ddbaf0489848b3d1e7",
+    "worktree": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\baseline",
+    "head": "438cfefa94efdb5e0014b8ddbaf0489848b3d1e7",
+    "status": "?? src/scientific_figure_data/__pycache__/\n",
+    "python": "3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]\nE:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\baseline\\src\\scientific_figure_data\\__init__.py",
+    "stderr": "",
+    "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\baseline\\src",
+    "exit": 0
+  },
+  "pr30": {
+    "expected_sha": "cb6dfcce8a578f134c576156fe5083890a220ec9",
+    "worktree": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30",
+    "head": "cb6dfcce8a578f134c576156fe5083890a220ec9",
+    "status": "?? src/scientific_figure_data/__pycache__/\n",
+    "python": "3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]\nE:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30\\src\\scientific_figure_data\\__init__.py",
+    "stderr": "",
+    "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr30\\src",
+    "exit": 0
+  },
+  "pr31": {
+    "expected_sha": "c20dbf37a4249067b3f2b3313546507494f1bcb7",
+    "worktree": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31",
+    "head": "c20dbf37a4249067b3f2b3313546507494f1bcb7",
+    "status": "?? src/scientific_figure_data/__pycache__/\n",
+    "python": "3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]\nE:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31\\src\\scientific_figure_data\\__init__.py",
+    "stderr": "",
+    "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr31\\src",
+    "exit": 0
+  },
+  "pr32": {
+    "expected_sha": "e8f284a391f858119cc4914fc525bd0bf3fe5a21",
+    "worktree": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr32",
+    "head": "e8f284a391f858119cc4914fc525bd0bf3fe5a21",
+    "status": "?? src/scientific_figure_data/__pycache__/\n",
+    "python": "3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]\nE:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr32\\src\\scientific_figure_data\\__init__.py",
+    "stderr": "",
+    "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr32\\src",
+    "exit": 0
+  }
+}

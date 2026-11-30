@@ -1,0 +1,156 @@
+{
+  "issue": "#33 Windows acceptance - PR #32 fragment association test executor",
+  "worktree": "E:\\Zinc_batters_datas\\_worktrees\\v5_acceptance_20261130\\pr32",
+  "worktree_sha": "e8f284a391f858119cc4914fc525bd0bf3fe5a21",
+  "evidence_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v5_local_acceptance_20261130\\pr32_fragment_association",
+  "status_legend": [
+    "PASS",
+    "FAIL",
+    "BLOCKED",
+    "NOT_RUN"
+  ],
+  "overall_status": "MIXED",
+  "overall_note": "Environment, byte identity, compileall, association pytest, and the read-only F04 adapter PASS. Reconstruction pytest and both ruff gates FAIL on pre-existing lint/test issues outside the new helper module. No step was BLOCKED or NOT_RUN.",
+  "steps": [
+    {
+      "step": "0_environment_and_import",
+      "status": "PASS",
+      "detail": "Python D:\\Software\\Anacoda\\python.exe 3.13.9; PYTHONPATH=<pr32>/src; scientific_figure_data.__file__ and trajectory_association.__file__ both resolve inside pr32/src (see environment_and_import.txt)."
+    },
+    {
+      "step": "1_byte_identity_baseline_vs_pr32",
+      "status": "PASS",
+      "detail": "Both required files SHA256-identical across pr32 and baseline.",
+      "files": [
+        {
+          "file": "src/scientific_figure_data/trajectory.py",
+          "pr32_sha256": "303D16D83332261C669BB4E8E5198A66D92EFBFD0F7AA29FD34D60140D60C8CB",
+          "baseline_sha256": "303D16D83332261C669BB4E8E5198A66D92EFBFD0F7AA29FD34D60140D60C8CB",
+          "identical": true
+        },
+        {
+          "file": "tests/test_trajectory_reconstruction.py",
+          "pr32_sha256": "567C3C7C6A79282176FF0DDC4F86C4481732C9DC3B545F1FE396EDB4A087CEED",
+          "baseline_sha256": "567C3C7C6A79282176FF0DDC4F86C4481732C9DC3B545F1FE396EDB4A087CEED",
+          "identical": true
+        }
+      ]
+    },
+    {
+      "step": "2.1_compileall",
+      "status": "PASS",
+      "argv": "python -m compileall -q src tests",
+      "exit_code": 0,
+      "duration_ms": 113.662,
+      "summary": "Exit 0, no stdout/stderr (compileall -q)."
+    },
+    {
+      "step": "2.2_pytest_trajectory_association",
+      "status": "PASS",
+      "argv": "python -m pytest -q tests/test_trajectory_association.py",
+      "exit_code": 0,
+      "duration_ms": 2796.267,
+      "summary": "10 tests collected, 10 passed (progress '..........'); exit 0. No final summary line because pyproject addopts='-q' plus CLI '-q' = '-qq'."
+    },
+    {
+      "step": "2.3_pytest_trajectory_reconstruction",
+      "status": "FAIL",
+      "argv": "python -m pytest -q tests/test_trajectory_reconstruction.py",
+      "exit_code": 1,
+      "duration_ms": 5575.92,
+      "summary": "11 tests collected, 1 failed, 10 passed (progress '..F........'). FAILED tests/test_trajectory_reconstruction.py::test_four_mixed_paths_are_independently_traced at line 77: assert len(candidates)==4 produced 5 eligible candidates. The test file and trajectory.py are byte-identical to baseline; all other source .py files are identical too (only new trajectory_association.py differs), so this is a pre-existing detector/environment failure, not introduced by the adapter."
+    },
+    {
+      "step": "2.4_ruff_targeted",
+      "status": "FAIL",
+      "argv": "python -m ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py",
+      "exit_code": 1,
+      "duration_ms": 128.25,
+      "summary": "5 errors E731 (lambda assignment) in tests/test_trajectory_association.py lines 31, 54, 73, 74, 160. Zero findings in src/scientific_figure_data/trajectory_association.py."
+    },
+    {
+      "step": "2.5_ruff_broad_select",
+      "status": "FAIL",
+      "argv": "python -m ruff check --select E4,E7,E9,F821 src tests",
+      "exit_code": 1,
+      "duration_ms": 123.176,
+      "summary": "6 errors: the same 5 E731 in tests/test_trajectory_association.py plus 1 E402 (module-level import not at top) at tests/test_trajectory_reconstruction.py:11."
+    },
+    {
+      "step": "3_readonly_f04_fragment_adapter",
+      "status": "PASS",
+      "detail": {
+        "target_tracks": [
+          "TR02",
+          "TR03",
+          "TR04",
+          "TR05",
+          "TR06",
+          "TR07",
+          "TR09"
+        ],
+        "source_fragments": 116,
+        "helper_submitted_fragments": 80,
+        "single_point_fragments_not_submitted": 36,
+        "mapped_points": 591,
+        "unmapped_points": 0,
+        "duplicate_point_records": 0,
+        "helper_exception": null,
+        "groups": 63,
+        "accepted_associations": 17,
+        "refused_pairs": 1175,
+        "candidate_pairs": 1192,
+        "node_disjoint": true,
+        "all_groups_unresolved": true,
+        "point_provenance_preserved": true,
+        "four_curves_forced": false
+      }
+    },
+    {
+      "step": "4_deliverables_written",
+      "status": "PASS",
+      "detail": "logs/, environment_and_import.txt, byte_identity.json, commands_meta.json, f04_fragments/ (JSON+CSV+HTML), f04_association_results.json, PR32_F04_ADAPTER.md, pr32_results.json, PR32_SUMMARY.md."
+    }
+  ],
+  "constraints_compliance": {
+    "source_tests_config_skill_docs_modified": false,
+    "commits_pushes_merges": false,
+    "other_worktrees_or_original_checkout_modified": false,
+    "diagnostics_input_modified": false,
+    "detector_rerun_for_step3": false,
+    "tracked_files_changed_in_pr32": false,
+    "untracked_byproducts": [
+      "src/scientific_figure_data/__pycache__/",
+      "tests/__pycache__/"
+    ],
+    "untracked_byproducts_note": "Generated by the required compileall/pytest commands; not source edits."
+  },
+  "artifacts": [
+    "PR32_F04_ADAPTER.md",
+    "byte_identity.json",
+    "commands_meta.json",
+    "environment_and_import.txt",
+    "f04_adapter.py",
+    "f04_association_results.json",
+    "f04_fragments\\accepted_associations.csv",
+    "f04_fragments\\adapter_manifest.json",
+    "f04_fragments\\f04_association_results.json",
+    "f04_fragments\\f04_fragments_review.html",
+    "f04_fragments\\fragments.csv",
+    "f04_fragments\\groups.csv",
+    "f04_fragments\\helper_call.json",
+    "f04_fragments\\helper_full_result.json",
+    "f04_fragments\\points.csv",
+    "f04_fragments\\refused_associations.csv",
+    "f04_fragments\\unmapped_points.json",
+    "logs\\adapter_run.log",
+    "logs\\cmd1_compileall.log",
+    "logs\\cmd2_pytest_assoc.log",
+    "logs\\cmd3_pytest_recon.log",
+    "logs\\cmd4_ruff_assoc.log",
+    "logs\\cmd5_ruff_broad.log",
+    "make_report.py",
+    "make_summary.py",
+    "run_commands.py"
+  ]
+}

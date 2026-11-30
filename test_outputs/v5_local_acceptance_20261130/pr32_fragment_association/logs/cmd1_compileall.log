@@ -1,0 +1,9 @@
+=== COMMAND: cmd1_compileall ===
+ARGV: python -m compileall -q src tests
+CWD: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr32\src
+EXIT_CODE: 0
+DURATION_MS: 113.662
+=== STDOUT BEGIN ====== STDOUT END ===
+=== STDERR BEGIN ===
+=== STDERR END ===

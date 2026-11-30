@@ -1,0 +1,22 @@
+﻿COMMAND: python specific_checks.py (four-path / nearby / ambiguous reproductions)
+CWD: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31
+PYTHONPATH: E:\Zinc_batters_datas\_worktrees\v5_acceptance_20261130\pr31\src
+EXIT_CODE: 0
+DURATION_SECONDS: 1.278
+===== STDOUT+STDERR =====
+{
+  "four_path_candidates": 4,
+  "confirmed": 2,
+  "node_disjoint": true,
+  "source_node_disjoint": true,
+  "source_pixel_integrity": {
+    "status": "PASS",
+    "node_disjoint": true,
+    "generated_pixels": 0,
+    "interpolated_pixels": 0
+  },
+  "nearby_candidates": 2,
+  "nearby_node_disjoint": true,
+  "ambiguous_fragments": 4
+}
+
