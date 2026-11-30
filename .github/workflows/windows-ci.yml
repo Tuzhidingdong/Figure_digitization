@@ -10,6 +10,7 @@ on:
       - feat/p1-multicolor-dual-y-axis
       - feat/p1-pixel-geometry-color-families
       - feat/real-image-regression-diagnostics
+      - fix/v5-dash-association-status-integration-20261130
   pull_request:
     branches:
       - main
@@ -22,6 +23,7 @@ on:
       - feat/p1-pixel-geometry-color-families
       - feat/real-image-regression-diagnostics
       - feature/task-plan-v2.1
+      - feat/trajectory-reconstruction-v5-20261127
   workflow_dispatch:
 
 jobs:
@@ -50,7 +52,15 @@ jobs:
           [void][scriptblock]::Create($source)
       - name: Check imports and undefined names
         run: ruff check --select E4,E7,E9,F821 src tests
-      - name: Run tests
+      - name: Run focused trajectory Ruff checks
+        run: |
+          ruff check src/scientific_figure_data/trajectory.py tests/test_trajectory_reconstruction.py
+          ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py
+      - name: Run focused reconstruction tests
+        run: python -m pytest -q tests/test_trajectory_reconstruction.py
+      - name: Run focused fragment association tests
+        run: python -m pytest -q tests/test_trajectory_association.py
+      - name: Run full test suite
         run: python -m pytest -q
 
   rapidocr-310-compatibility:
@@ -66,3 +76,26 @@ jobs:
         run: python -m pip install -e ".[dev,images,ocr]" "rapidocr==3.10.0"
       - name: Validate RapidOCR 3.10.0 enum configuration
         run: python -m pytest -q tests/test_ocr_rapidocr.py
+
+
+  v5-f04-real-image-acceptance:
+    runs-on: windows-latest
+    steps:
+      - name: Check out implementation
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install image validation dependencies
+        run: python -m pip install -e ".[dev,images]"
+      - name: Run exact F04-P01 source-image validation
+        run: python scripts/validate_v5_f04_real_image.py --out test_outputs/v5_f04_real_image_validation
+      - name: Upload complete real-image evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5-f04-real-image-validation
+          path: test_outputs/v5_f04_real_image_validation/
+          if-no-files-found: warn

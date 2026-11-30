@@ -35,6 +35,57 @@ pattern; irregular fragment collections remain
 `UNRESOLVED_FRAGMENT_PATH`. Short periodic candidates can therefore be
 reviewed without lowering the solid-line minimum point threshold.
 
+After bounded path selection, dashed fragments separated by a gap beyond the
+flow-link limit may be associated only when their endpoint geometry supports a
+continuation and the best match is reciprocal and unambiguous. Periodicity,
+colour and run width are supporting checks, not sufficient reasons to join.
+Confirmed joins remain explicit in diagnostics and are excluded from the
+within-fragment dash-gap regularity calculation while their original gap is
+preserved in the segments and `continuation_gaps_columns`. Competing matches remain separate; ambiguity is recorded in
+`fragment_association.status == "AMBIGUOUS"`, while the authoritative track
+status remains `UNRESOLVED_FRAGMENT_PATH`. No source pixels are added, moved
+or assigned twice.
+
+After bounded path selection, dashed fragments separated by a gap
+beyond the flow-link limit may be associated only when endpoint geometry and
+reciprocal best-match evidence support a continuation. In addition, the
+terminal dash of the source fragment and the initial dash of the target
+fragment must each be at least 0.65 of that fragment's median interior dash
+length. A truncated boundary dash is evidence against continuation even when
+endpoint extrapolation is close. Such a pair is refused as
+`INCOMPLETE_BOUNDARY_DASH_RUN`; the incomplete fragment remains a separate
+unresolved path, not a review candidate. This uses each fragment's observed
+run-length distribution, not a fixed gap size, image identity, fixture
+coordinate, or fragment ID.
+
+## Track status and diagnostic field semantics
+
+The per-track `tracks[].status` field is authoritative and has exactly three
+values:
+
+- `CANDIDATE_REVIEW`: eligible for human review; not accepted as a scientific
+  measurement.
+- `UNRESOLVED_FRAGMENT_PATH`: evidence is retained, but association or
+  classification is unresolved. It is not rejected.
+- `REJECTED_WEAK_PATH`: evidence is insufficiently supported and excluded
+  from human review.
+
+Association ambiguity remains visible in
+`tracks[].fragment_association.status == "AMBIGUOUS"` and review metadata;
+the top-level track status remains `UNRESOLVED_FRAGMENT_PATH`. No separate
+top-level association status is emitted.
+
+The three status-specific ID lists are exact indexes of these values:
+`candidate_review_track_ids`, `unresolved_fragment_track_ids`, and
+`rejected_candidate_track_ids`. They classify each track exactly once.
+`non_review_candidate_track_ids` remains a compatibility grouping of
+unresolved plus rejected IDs; it is not a rejection list.
+
+`track_status_counts` and `artifact_summary.track_status_counts` count
+every track by authoritative status. JSON track records, ID lists, counts,
+inventory CSV, per-point status in `all_series_digitized.csv`, and the HTML
+inventory must agree. Counts sum to the number of tracks.
+
 ## Data integrity and limits
 
 No morphology, interpolation, smoothing or gap filling is applied. Every
@@ -52,5 +103,6 @@ pending.
 
 The synthetic test suite covers separate solid paths, dashed paths, crossings,
 legend swatches, blank plots, source-pixel integrity, short periodic dashes,
-irregular fragments, and node-disjoint global selection. Synthetic success is
+irregular fragments, long-gap dashed continuation, nearby distinct dashed
+paths, ambiguous continuation rejection, and node-disjoint global selection. Synthetic success is
 not evidence of successful extraction from an unseen real figure.
