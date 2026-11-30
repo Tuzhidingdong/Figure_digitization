@@ -1,0 +1,4 @@
+{
+  "error": "need >=2 refs per axis: run `digitize ticks` for each axis, or supply --x-ref/--y-ref for the one the localizer missed",
+  "kind": "usage"
+}

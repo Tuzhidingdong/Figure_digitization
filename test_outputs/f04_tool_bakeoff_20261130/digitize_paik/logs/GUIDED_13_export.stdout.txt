@@ -1,0 +1,7 @@
+{
+  "written": {
+    "json": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\export.json",
+    "csv": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\export_long.csv"
+  },
+  "n_series": 4
+}

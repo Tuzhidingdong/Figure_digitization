@@ -1,0 +1,27 @@
+﻿COMMAND: python -m digitize legend --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided_init.digitize --box 258,244,82,17
+EXIT_CODE: 0
+DURATION_MS: 2054
+--- STDOUT ---
+{
+  "swatches": [
+    {
+      "color": "#fcb3b2",
+      "px": 297.7,
+      "py": 252.6,
+      "area": 639,
+      "count": 8
+    },
+    {
+      "color": "#fccdca",
+      "px": 301.2,
+      "py": 246.0,
+      "area": 10,
+      "count": 1
+    }
+  ],
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided_init.digitize\\overlays\\legend.png",
+  "hint": "Map each color to a series name, then pass to `manifest --series` or `extract --seed-color`."
+}
+
+--- STDERR ---
+

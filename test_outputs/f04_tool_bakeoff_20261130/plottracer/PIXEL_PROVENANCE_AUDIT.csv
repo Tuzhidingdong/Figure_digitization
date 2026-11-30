@@ -1,0 +1,4 @@
+series_id,point_index,source_x,source_y,plot_x,plot_y,class,nearest_source_match,distance_px,note
+# NO EXPORT PRODUCED - AUTO and GUIDED were NOT_RUN/BLOCKED (see result.json and README.md). No points exist to classify.
+# Classification vocabulary required by the protocol (unused here): DIRECT_SOURCE_PIXEL / NEAREST_SOURCE_PIXEL_MATCH / INTERPOLATED / PREDICTED / RESAMPLED / MANUAL.
+# No overlay of digitized points was generated; logs/desktop_probe.png is an environment screenshot only, NOT a digitization overlay.

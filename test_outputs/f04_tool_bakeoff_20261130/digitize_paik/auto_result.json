@@ -1,0 +1,134 @@
+{
+  "verdict": "NOT_RUN / PARTIAL_BLOCKED",
+  "verdict_reason": "Auto setup detects the correct plot box, but the tool has no automatic series-discovery/extract command: extract requires a manual seed (--seed-color/--sample/--template). Using the auto palette colour as a seed produced one merged, jumping red trace, not four series. Greys are invisible to palette/legend (achromatic chroma filter). Automatic calibration is blocked: the localizer reports 10 x and 7 y label boxes while the figure has 5 and 4 labelled ticks, so --x-values/--y-values cannot be used without operator reading.",
+  "commit": "88be219f008c4be201c2340084b3013626e3c0de",
+  "input": {
+    "image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "size": [
+      460,
+      365
+    ],
+    "plot_box_half_open": [
+      85,
+      51,
+      457,
+      327
+    ]
+  },
+  "steps": {
+    "auto_single": {
+      "exit": 0,
+      "n_panels": 1,
+      "detected_plot_box_xywh": [
+        85,
+        51,
+        372,
+        276
+      ],
+      "n_x_labels_detected": 10,
+      "n_y_labels_detected": 7,
+      "note": "matches supplied box; label counts exceed real labelled ticks (5 x / 4 y)"
+    },
+    "palette": {
+      "exit": 0,
+      "colors": [
+        "#fdd8d7",
+        "#faabac",
+        "#f9999a",
+        "#fbc0c0",
+        "#fa8184",
+        "#f07374"
+      ],
+      "note": "all chromatic proposals are red shades; no grey/achromatic series found"
+    },
+    "legend_auto": {
+      "exit": 0,
+      "swatch_colors": [
+        "#fcb3b2",
+        "#fccdca"
+      ],
+      "note": "auto legend box [258,244,82,17] covers text only, not the swatch lines"
+    },
+    "calibrate_auto": {
+      "exit": 2,
+      "error": "need >=2 refs per axis: run `digitize ticks` for each axis, or supply --x-ref/--y-ref for the one the localizer missed"
+    },
+    "extract_palette_red": {
+      "exit": 0,
+      "seed_source": "AUTO_04 palette top colour #fdd8d7 (not hand-picked)",
+      "n_points": 313,
+      "sample_first_12": [
+        {
+          "i": 0,
+          "px": 134.0,
+          "py": 142.5
+        },
+        {
+          "i": 1,
+          "px": 135.0,
+          "py": 100.0
+        },
+        {
+          "i": 2,
+          "px": 136.0,
+          "py": 99.8
+        },
+        {
+          "i": 3,
+          "px": 137.0,
+          "py": 99.5
+        },
+        {
+          "i": 4,
+          "px": 138.0,
+          "py": 99.0
+        },
+        {
+          "i": 5,
+          "px": 139.0,
+          "py": 99.0
+        },
+        {
+          "i": 6,
+          "px": 140.0,
+          "py": 99.0
+        },
+        {
+          "i": 7,
+          "px": 141.0,
+          "py": 98.5
+        },
+        {
+          "i": 8,
+          "px": 142.0,
+          "py": 134.0
+        },
+        {
+          "i": 9,
+          "px": 143.0,
+          "py": 159.0
+        },
+        {
+          "i": 10,
+          "px": 144.0,
+          "py": 156.5
+        },
+        {
+          "i": 11,
+          "px": 145.0,
+          "py": 155.0
+        }
+      ],
+      "note": "single trace jumping between the two overlapping red curves; not a 4-series result"
+    }
+  },
+  "four_series_identity": "NOT_ACHIEVED",
+  "series_generated": [
+    "auto_palette_red (merged red trace)"
+  ],
+  "missing": [
+    "Modified Cu with Zn as separate curve",
+    "Normal Cu",
+    "Normal Cu with Zn"
+  ]
+}

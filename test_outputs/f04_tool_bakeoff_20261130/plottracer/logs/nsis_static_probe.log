@@ -1,0 +1,17 @@
+=== NSIS STATIC PROBE (no installer execution) ===
+FILE=C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\plottracer\plottracer_2.7.0_x64_curl.exe
+FIRST_BYTES_HEX=4D 5A 90 00 03 00 00 00 04 00 00 00 FF FF 00 00 B8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 D8 00 00 00
+MZ_SIGNATURE=MZ
+CONTAINS[Nullsoft.NSIS.exehead]=True
+CONTAINS[Nullsoft Install System]=True
+CONTAINS[requestedExecutionLevel]=True
+CONTAINS[asInvoker]=True
+CONTAINS[Uninstall]=False
+CONTAINS[Software\Microsoft\Windows\CurrentVersion\Uninstall]=False
+CONTAINS[Start Menu]=False
+CONTAINS[plottracer]=False
+CONTAINS[NullsoftInst]=True
+NOTE: embedded Win32 manifest declares assemblyIdentity name='Nullsoft.NSIS.exehead' and description 'Nullsoft Install System v3.04' -> asset is an NSIS installer, not a portable app.
+NOTE: manifest requestedExecutionLevel='asInvoker' -> no elevation requested, consistent with electron-builder nsis.perMachine=false (per-user install).
+NOTE: bsdtar (C:\Windows\system32\tar.exe) -tf on the NSIS exe failed (exit -1): no portable extraction path with available tools.
+NOTE: the installer payload is compressed (NSIS solid compression), so plain-text scans for 'Uninstall', 'plottracer', 'Start Menu' returned False. The install-dir/Start-Menu/uninstall-registry footprint claim is therefore based on electron-builder's NSIS output (documented, standard behaviour) and the verified NSIS identity, not on static string evidence from the compressed payload.

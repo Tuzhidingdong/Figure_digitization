@@ -1,0 +1,46 @@
+﻿COMMAND: python -m digitize auto C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\F04_original_copy.png --single --prefix auto_f04
+EXIT_CODE: 0
+DURATION_MS: 3040
+--- STDOUT ---
+{
+  "n_panels": 1,
+  "panels": [
+    {
+      "session": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\auto_f04_p0.digitize",
+      "plot_box": [
+        85,
+        51,
+        372,
+        276
+      ],
+      "n_x_labels": 10,
+      "n_y_labels": 7,
+      "x_positions": [
+        108.0,
+        145.0,
+        182.0,
+        219.5,
+        257.0,
+        294.0,
+        331.0,
+        368.5,
+        406.0,
+        443.0
+      ],
+      "y_positions": [
+        51.5,
+        90.0,
+        130.0,
+        169.5,
+        209.0,
+        248.0,
+        288.0
+      ],
+      "axes_overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\auto_f04_p0.digitize\\overlays\\axes.png"
+    }
+  ],
+  "next": "Per panel: open its axes_overlay, read the red (x) and blue (y) label values, then `digitize calibrate --session <S> --x-values \"...\" --y-values \"...\" --xscale linear|log10|categorical --yscale ...` (values in box-number order). Then `manifest --series`, `extract`, `values`, `verify`, `fit`."
+}
+
+--- STDERR ---
+

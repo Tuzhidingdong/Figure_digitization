@@ -1,0 +1,533 @@
+{
+  "verdict": "PARTIAL / NOT READY FOR ADOPTION",
+  "verdict_reason": "With manual seeds the CLI emits four named series, but the two red series are near-duplicate traces of a single merged red curve and the two grey series are contaminated by legend/frame pixels (direct-source ratios 0.24 and 0.13). The tool's verify reports flags=[] despite these defects. The dense helpers are library-only (no CLI command) and need manual seeds; trace_lines separates red solid/dashed by duty cycle (0.967 / 0.65) but both grey tracks read dashed-like (0.43 / 0.45) and are dominated by PREDICTED points.",
+  "commit": "88be219f008c4be201c2340084b3013626e3c0de",
+  "input": {
+    "image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "size": [
+      460,
+      365
+    ],
+    "plot_box_half_open": [
+      85,
+      51,
+      457,
+      327
+    ]
+  },
+  "calibration": {
+    "reprojection_rms_px": 0.6324754503245876,
+    "dropped_outliers": {
+      "x": 0,
+      "y": 0
+    },
+    "x_refs": [
+      {
+        "px_input": 145.0,
+        "px": 141.0,
+        "val": -0.9,
+        "snapped": true
+      },
+      {
+        "px_input": 219.5,
+        "px": 216.0,
+        "val": -0.6,
+        "snapped": true
+      },
+      {
+        "px_input": 294.0,
+        "px": 290.0,
+        "val": -0.3,
+        "snapped": true
+      },
+      {
+        "px_input": 368.5,
+        "px": 368.0,
+        "val": 0.0,
+        "snapped": true
+      },
+      {
+        "px_input": 443.0,
+        "px": 443.0,
+        "val": 0.3,
+        "snapped": true
+      }
+    ],
+    "y_refs": [
+      {
+        "py_input": 51.5,
+        "py": 51.0,
+        "val": 0.0,
+        "snapped": true
+      },
+      {
+        "py_input": 130.0,
+        "py": 130.0,
+        "val": -5.0,
+        "snapped": false
+      },
+      {
+        "py_input": 209.0,
+        "py": 209.0,
+        "val": -10.0,
+        "snapped": false
+      },
+      {
+        "py_input": 288.0,
+        "py": 288.0,
+        "val": -15.0,
+        "snapped": false
+      }
+    ]
+  },
+  "cli_extract_kind_line": {
+    "Modified_Cu": {
+      "seed_color": "#fb9697",
+      "n_points": 300,
+      "provenance_counts": {
+        "DIRECT_SOURCE_PIXEL": 54,
+        "NEAREST_SOURCE_PIXEL_MATCH": 245,
+        "INTERPOLATED": 0,
+        "PREDICTED": 1,
+        "RESAMPLED": 0,
+        "MANUAL": 0
+      },
+      "direct_source_ratio": 0.18,
+      "verify": {
+        "name": "Modified_Cu",
+        "kind": "line",
+        "n": 300,
+        "x_range": [
+          -0.9213894312527563,
+          0.26504377401272294
+        ],
+        "y_range": [
+          -5.791139240506334,
+          -2.5949367088607644
+        ],
+        "x_monotonic": true,
+        "median_rel_y_uncertainty": 0.0164,
+        "max_rel_y_uncertainty": 0.0171
+      }
+    },
+    "Modified_Cu_with_Zn": {
+      "seed_color": "#f6b4b8",
+      "n_points": 198,
+      "provenance_counts": {
+        "DIRECT_SOURCE_PIXEL": 115,
+        "NEAREST_SOURCE_PIXEL_MATCH": 82,
+        "INTERPOLATED": 0,
+        "PREDICTED": 1,
+        "RESAMPLED": 0,
+        "MANUAL": 0
+      },
+      "direct_source_ratio": 0.5808,
+      "verify": {
+        "name": "Modified_Cu_with_Zn",
+        "kind": "line",
+        "n": 198,
+        "x_range": [
+          -0.9213894312527563,
+          0.26504377401272294
+        ],
+        "y_range": [
+          -5.822784810126587,
+          -2.5949367088607644
+        ],
+        "x_monotonic": true,
+        "median_rel_y_uncertainty": 0.0159,
+        "max_rel_y_uncertainty": 0.0171
+      }
+    },
+    "Normal_Cu": {
+      "seed_color": "#a3a3a3",
+      "n_points": 136,
+      "provenance_counts": {
+        "DIRECT_SOURCE_PIXEL": 33,
+        "NEAREST_SOURCE_PIXEL_MATCH": 77,
+        "INTERPOLATED": 0,
+        "PREDICTED": 26,
+        "RESAMPLED": 0,
+        "MANUAL": 0
+      },
+      "direct_source_ratio": 0.2426,
+      "verify": {
+        "name": "Normal_Cu",
+        "kind": "line",
+        "n": 136,
+        "x_range": [
+          -0.9213894312527563,
+          -0.3103168104805698
+        ],
+        "y_range": [
+          -14.683544303797472,
+          -2.5949367088607644
+        ],
+        "x_monotonic": true,
+        "median_rel_y_uncertainty": 0.0137,
+        "max_rel_y_uncertainty": 0.0171
+      }
+    },
+    "Normal_Cu_with_Zn": {
+      "seed_color": "#d2d2d2",
+      "n_points": 180,
+      "provenance_counts": {
+        "DIRECT_SOURCE_PIXEL": 24,
+        "NEAREST_SOURCE_PIXEL_MATCH": 67,
+        "INTERPOLATED": 0,
+        "PREDICTED": 89,
+        "RESAMPLED": 0,
+        "MANUAL": 0
+      },
+      "direct_source_ratio": 0.1333,
+      "verify": {
+        "name": "Normal_Cu_with_Zn",
+        "kind": "line",
+        "n": 180,
+        "x_range": [
+          -0.9253574352837446,
+          0.26504377401272294
+        ],
+        "y_range": [
+          -13.544303797468359,
+          -2.5316455696202578
+        ],
+        "x_monotonic": true,
+        "median_rel_y_uncertainty": 0.0155,
+        "max_rel_y_uncertainty": 0.0175
+      }
+    }
+  },
+  "verify_flags": [],
+  "dense_auto_candidate_track_fill": {
+    "red_family": {
+      "n_candidate_columns": 372,
+      "n_nonempty_columns": 300,
+      "n_points_emitted": 300,
+      "n_interpolated": 0,
+      "n_none_after_fill": 72,
+      "tol_px": 10.0,
+      "frac": 0.25,
+      "sample": [
+        {
+          "px": 134.0,
+          "py": 91.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 135.0,
+          "py": 90.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 136.0,
+          "py": 47.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 137.0,
+          "py": 47.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 138.0,
+          "py": 47.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 139.0,
+          "py": 84.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 140.0,
+          "py": 83.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 141.0,
+          "py": 81.5,
+          "provenance": "PREDICTED"
+        }
+      ]
+    },
+    "grey_family": {
+      "n_candidate_columns": 372,
+      "n_nonempty_columns": 191,
+      "n_points_emitted": 301,
+      "n_interpolated": 110,
+      "n_none_after_fill": 71,
+      "tol_px": 10.0,
+      "frac": 0.25,
+      "sample": [
+        {
+          "px": 133.0,
+          "py": 232.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 134.0,
+          "py": 125.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 135.0,
+          "py": 124.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 136.0,
+          "py": 219.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 137.0,
+          "py": 213.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 138.0,
+          "py": 209.5,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 139.0,
+          "py": 204.0,
+          "provenance": "PREDICTED"
+        },
+        {
+          "px": 140.0,
+          "py": 199.5,
+          "provenance": "PREDICTED"
+        }
+      ]
+    }
+  },
+  "dense_guided_trace_lines_duty": {
+    "red_family": {
+      "status": "RUN",
+      "x_seed": 135,
+      "seed_rows": [
+        141.0,
+        98.5
+      ],
+      "bands_at_seed": [
+        [
+          98.5,
+          2.0
+        ],
+        [
+          141.0,
+          5.0
+        ]
+      ],
+      "gate": 10.0,
+      "y_lo": 53,
+      "y_hi": 325,
+      "x_lo": 87,
+      "x_hi": 455,
+      "tracks": {
+        "track0": {
+          "seed_row": 141.0,
+          "n_points": 369,
+          "n_predicted": 73,
+          "n_direct_or_nearest": 296,
+          "line_duty_cycle_x140_200": 0.967,
+          "style_hint": "solid-like",
+          "sample": [
+            {
+              "px": 87.0,
+              "py": 141.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 88.0,
+              "py": 141.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 89.0,
+              "py": 141.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 90.0,
+              "py": 141.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 91.0,
+              "py": 141.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 92.0,
+              "py": 141.0,
+              "provenance": "PREDICTED"
+            }
+          ]
+        },
+        "track1": {
+          "seed_row": 98.5,
+          "n_points": 369,
+          "n_predicted": 91,
+          "n_direct_or_nearest": 278,
+          "line_duty_cycle_x140_200": 0.65,
+          "style_hint": "dashed-like",
+          "sample": [
+            {
+              "px": 87.0,
+              "py": 111.88,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 88.0,
+              "py": 111.6,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 89.0,
+              "py": 111.32,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 90.0,
+              "py": 111.04,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 91.0,
+              "py": 110.76,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 92.0,
+              "py": 110.48,
+              "provenance": "PREDICTED"
+            }
+          ]
+        }
+      }
+    },
+    "grey_family": {
+      "status": "RUN",
+      "x_seed": 135,
+      "seed_rows": [
+        175.0,
+        275.0
+      ],
+      "bands_at_seed": [
+        [
+          100.0,
+          1.0
+        ],
+        [
+          175.0,
+          5.0
+        ],
+        [
+          275.0,
+          5.0
+        ],
+        [
+          284.5,
+          2.0
+        ]
+      ],
+      "gate": 10.0,
+      "y_lo": 53,
+      "y_hi": 325,
+      "x_lo": 87,
+      "x_hi": 455,
+      "tracks": {
+        "track0": {
+          "seed_row": 175.0,
+          "n_points": 369,
+          "n_predicted": 279,
+          "n_direct_or_nearest": 90,
+          "line_duty_cycle_x140_200": 0.433,
+          "style_hint": "dashed-like",
+          "sample": [
+            {
+              "px": 87.0,
+              "py": 175.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 88.0,
+              "py": 175.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 89.0,
+              "py": 175.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 90.0,
+              "py": 175.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 91.0,
+              "py": 175.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 92.0,
+              "py": 175.0,
+              "provenance": "PREDICTED"
+            }
+          ]
+        },
+        "track1": {
+          "seed_row": 275.0,
+          "n_points": 369,
+          "n_predicted": 279,
+          "n_direct_or_nearest": 90,
+          "line_duty_cycle_x140_200": 0.45,
+          "style_hint": "dashed-like",
+          "sample": [
+            {
+              "px": 87.0,
+              "py": 325.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 88.0,
+              "py": 325.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 89.0,
+              "py": 325.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 90.0,
+              "py": 325.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 91.0,
+              "py": 325.0,
+              "provenance": "PREDICTED"
+            },
+            {
+              "px": 92.0,
+              "py": 325.0,
+              "provenance": "PREDICTED"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "four_series_identity": {
+    "red_solid_vs_red_dashed": "RESOLVED by dense trace_lines + line_duty_cycle (0.967 solid-like vs 0.65 dashed-like); CLI colour segmentation merges them",
+    "grey_solid_vs_grey_dashed": "NOT RESOLVED (duty 0.43 and 0.45, both dashed-like; tracks collapse onto one curve)",
+    "overall": "NOT_ACHIEVED"
+  },
+  "interpolation_notice": "fill_gaps-generated points are tagged INTERPOLATED in PIXEL_PROVENANCE_AUDIT.csv and excluded from direct-source counts. dense_auto grey emitted 110 such points.",
+  "prediction_notice": "trace_lines emits a position at every column; columns with no accepted mask pixel are PREDICTED (momentum extrapolation), e.g. all columns before the seed column. Excluded from direct-source counts."
+}

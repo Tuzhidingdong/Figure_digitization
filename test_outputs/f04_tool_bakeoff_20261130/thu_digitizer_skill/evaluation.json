@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "bakeoff": {
+    "issue": 40,
+    "role": "TESTER",
+    "subject": "THU Digitizer Skill evaluated as a possible Agent workflow reference",
+    "evaluation_date": "2026-11-30",
+    "evidence_dir": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\f04_tool_bakeoff_20261130\\thu_digitizer_skill"
+  },
+  "source": {
+    "url": "https://github.com/Rimagination/thu-digitizer",
+    "default_branch": "main",
+    "commit_sha": "0700dfbd12b13aae681643786b383328833b0e1a",
+    "commit_author": "Bai Chuan <57791834+Rimagination@users.noreply.github.com>",
+    "commit_date": "2026-07-28 02:32:01 +0800",
+    "commit_subject": "Add contour and paper gallery cases (#13)",
+    "ls_remote_head_matches_clone": true,
+    "clone_path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\thu_digitizer\\thu-digitizer",
+    "tracked_file_count": 568,
+    "submodules": 0,
+    "worktree_status": "clean",
+    "network_error": null,
+    "fetch_note": "git clone emitted a PowerShell NativeCommandError because git's 'Cloning into ...' progress went to stderr; clone verified successful via rev-parse HEAD."
+  },
+  "license": {
+    "code_license": "MIT License",
+    "copyright": "Copyright (c) 2026 Rimagination",
+    "license_file_lines": "LICENSE:1-21",
+    "permissive": true,
+    "conditions": "Copyright and permission notice must be retained in all copies or substantial portions (LICENSE:5-13); 'AS IS' no warranty (LICENSE:15-21).",
+    "gallery_assets_license": "mixed / separate: mostly CC BY 4.0 (gallery/ATTRIBUTION.md:3), Oatman et al. (2026) CC BY-NC-ND 4.0 with modified images restricted to local evidence (ATTRIBUTION.md:5,47), at least one image with no clearly marked license (ATTRIBUTION.md:51)",
+    "reuse_constraint": "MIT workflow text/code is reusable with notice retention; do NOT copy or republish gallery images/assets. Verbatim quotes in this evidence set are short review excerpts with attribution.",
+    "acknowledged_external_tools": ["WebPlotDigitizer (comparison baseline)", "PyMuPDF", "NumPy", "Pillow", "Matplotlib", "SciPy", "OpenCV"]
+  },
+  "external_tools_and_services": {
+    "recorded": [
+      "Local Python scripts require numpy, pillow, pymupdf (README:87); some candidates/benchmarks also need OpenCV, Matplotlib, SciPy, OpenPyXL (README:112).",
+      "OCR is used only to propose labels; ticks verified against pixels/PDF geometry (SKILL.md:111).",
+      "Remote OCR / vision model service use is gated on explicit user approval (SKILL.md:8,29; adaptive-execution.md:53; report-and-evolution.md:47).",
+      "Strong-model profiles named GPT-5.6 Sol / Terra (SKILL.md:29; adaptive-execution.md:18)."
+    ],
+    "image_uploaded_by_us": false,
+    "gui_automation_required": false
+  },
+  "documented_capability_summary": {
+    "type": "local, evidence-bound agent workflow plus registered deterministic/candidate extractors",
+    "core_claims": [
+      "preflight router with FigureSpec; proposals never authorize numbers (SKILL.md:10-23)",
+      "original-raster coordinate invariant: SHA-256 + width/height locked, no resampled inputs (SKILL.md:33-37,310)",
+      "evidence bundle: CSV + JSON report + overlay/recreation + input hash + calibration (report-and-evolution.md:3-15)",
+      "two verified anchors per axis; log10 vs displayed_log10 distinction (SKILL.md:298; unified-routing.md:62-67)",
+      "coverage ledger with standard reason codes; residual audit may block but never add values (weak-model-execution.md:20-48)",
+      "non-invention / refusal: not_extracted is preferred over a guess (report-and-evolution.md:15)",
+      "continuous-curve continuity mode follows lowest-cost path, records gaps, does not interpolate blanks (SKILL.md:145-170)",
+      "maturity labels stable vs candidate vs benchmark_only; no promotion from a single image (research-quality-baseline.md:100-102)"
+    ],
+    "caveat": "These are claims made by the repository documentation. They are NOT independent measurements and were NOT reproduced on F04-P01 here."
+  },
+  "reusable_ideas": [
+    {
+      "id": "RI-1",
+      "idea": "Source-identity lock: record SHA-256, dimensions, page; refuse contract mismatch instead of rescaling.",
+      "source": "SKILL.md:33-37,310",
+      "fits_our_workflow": "Directly fits our evidence-first pipeline; we already hash F04-P01."
+    },
+    {
+      "id": "RI-2",
+      "idea": "Preflight/proposal vs verified-config separation; route gating by a machine-readable registry with explicit maturity.",
+      "source": "SKILL.md:10-23; references/unified-routing.md:49-60; scripts/extractor_registry.py",
+      "fits_our_workflow": "Useful as an Agent workflow pattern and as a maturity-labelling vocabulary."
+    },
+    {
+      "id": "RI-3",
+      "idea": "Evidence bundle: immutable CSV + JSON report + original-canvas overlay/recreation + calibration residuals + run ID.",
+      "source": "references/report-and-evolution.md:3-15; SKILL.md:51-58,115-116",
+      "fits_our_workflow": "Aligns with our provenance/evidence requirements."
+    },
+    {
+      "id": "RI-4",
+      "idea": "Coverage ledger + standard reason codes (occluded/fused/no_supported_geometry/ambiguous_geometry/source_contract_mismatch etc.).",
+      "source": "references/weak-model-execution.md:30-48; SKILL.md:114,308",
+      "fits_our_workflow": "Adopt as a reporting schema; do not collapse refusals into generic not_extracted."
+    },
+    {
+      "id": "RI-5",
+      "idea": "Residual audit / family-completeness check that may block authorization but never adds values; no expected counts passed to detectors.",
+      "source": "SKILL.md:114,230; references/weak-model-execution.md:20-24",
+      "fits_our_workflow": "Strong guard against false completion on F04-P01."
+    },
+    {
+      "id": "RI-6",
+      "idea": "Continuity-mode curve tracing with explicit jump/support/gap uncertainty; blank or occluded spans stay missing, never interpolated.",
+      "source": "SKILL.md:145-170",
+      "fits_our_workflow": "Relevant to continuous battery-cycling curves, but candidate-level; must validate."
+    },
+    {
+      "id": "RI-7",
+      "idea": "Legend exclusion regions recorded with reasons; refuse when legend cannot be separated from plotted geometry.",
+      "source": "SKILL.md:250,56,299; references/vector-pdf-chart-extraction.md:28-31",
+      "fits_our_workflow": "Useful template for handling legend swatches; must extend to dash-pattern mapping."
+    },
+    {
+      "id": "RI-8",
+      "idea": "Separate source-data validation artifact with explicit panel-to-metric/unit/statistic mapping; validation never overwrites extraction.",
+      "source": "references/official-source-data-validation.md:1-20,38-47,84-88; SKILL.md:60-68",
+      "fits_our_workflow": "Matches our instruction not to reuse prior V5 results as extraction priors."
+    },
+    {
+      "id": "RI-9",
+      "idea": "Claim discipline: validated_local_stable / candidate / benchmark_only / partial_visible / low_confidence; do not equate a workflow doc with a verified extractor.",
+      "source": "references/research-quality-baseline.md:100-102; SKILL.md:70,105,143,252",
+      "fits_our_workflow": "Directly supports the tester's mandate."
+    }
+  ],
+  "gaps": [
+    {
+      "id": "GAP-1",
+      "severity": "blocking_for_direct_adoption",
+      "title": "No documented solid-vs-dashed series-encoding distinction",
+      "detail": "Series identity is keyed by colour (--series name=#RRGGBB, SKILL.md:158,209-212) and a documented quality gate requires series colours to be distinct from other geometry (SKILL.md:304). Dash mentions are incidental: dashes are noise/reference lines to penalize (marker-line-candidate.md:16-28; candidate_digitize_marker_line.py:165-184; test_candidate_digitize_marker_line.py:54) or a recreation-only render style (recreate_line_figure.py:188,205-216). No detector decodes dash pattern as a series feature.",
+      "f04_p01_impact": "F04-P01 has two red series (solid/dashed) and two grey series (solid/dashed). Colour alone cannot separate them; colour-keyed routes would merge pairs. Must not assume separation."
+    },
+    {
+      "id": "GAP-2",
+      "severity": "blocking_for_direct_adoption",
+      "title": "Complex multi-line route has no implementation",
+      "detail": "scripts/extractor_registry.py:102-118 labels raster_complex_line_candidate as 'candidate_or_not_implemented_by_variant' with implementation = None; multi_line/time_series/roc/survival/scatter_with_fit are declared but not shipped as a dedicated extractor.",
+      "f04_p01_impact": "A four-series overlaid line chart with crossings/overlap has no turnkey route; SKILL.md:341-343 also warns about 'overlapping series'."
+    },
+    {
+      "id": "GAP-3",
+      "severity": "high",
+      "title": "Continuity mode is candidate, not promoted",
+      "detail": "SKILL.md:168-170: candidate until held-out raster benchmark and matched WebPlotDigitizer comparison pass promotion gates. research-quality-baseline.md:87-98 lists the promotion gates. Registry rates raster_line_color as stable but continuity variant as candidate within the same script.",
+      "f04_p01_impact": "Any numeric output would be candidate-level evidence requiring overlay/audit, not an accepted result."
+    },
+    {
+      "id": "GAP-4",
+      "severity": "high",
+      "title": "No F04-P01 validation performed here",
+      "detail": "No extraction executed; extraction_accuracy.status = NOT_RUN. The skill's gallery cases are different images/renderers and do not validate our zinc-battery figure (research-quality-baseline.md:61-69 forbids tuning on final test set and requires held-out strata).",
+      "f04_p01_impact": "Accuracy, legend separation, dash separation, and gap handling on our image are unknown."
+    },
+    {
+      "id": "GAP-5",
+      "severity": "medium",
+      "title": "Skill format and runtime assumptions differ from our harness",
+      "detail": "SKILL.md is an OpenAI-style Skill with agents/openai.yaml and named GPT-5.6 Sol/Terra strong-model profiles (SKILL.md:29; adaptive-execution.md:18). Our Agent must map these concepts to OpenCode; scripts assume a Windows/PowerShell Python environment with numpy/pillow/pymupdf and optional OpenCV/Matplotlib/SciPy/OpenPyXL (README:84-112).",
+      "f04_p01_impact": "Adoption means porting the workflow contract, not installing the Skill as-is."
+    },
+    {
+      "id": "GAP-6",
+      "severity": "medium",
+      "title": "Legend labels must be transcribed and mapped by hand",
+      "detail": "The workflow expects a human/agent to supply verified series colours, plot bounds and anchors; OCR only proposes labels (SKILL.md:111), and legend association is its own hard problem (research-quality-baseline.md:19,76). No automatic legend-label-to-dash-pattern binding is documented.",
+      "f04_p01_impact": "Our four legend labels are fixed input context for evaluation only; they must not be fed as an extraction prior to any extractor."
+    },
+    {
+      "id": "GAP-7",
+      "severity": "medium",
+      "title": "Gallery assets carry mixed/third-party licenses",
+      "detail": "gallery/ATTRIBUTION.md:3-5,47,51: mostly CC BY 4.0 but CC BY-NC-ND for Oatman et al., and at least one image with unclear license; source workbooks/images have their own provenance.",
+      "f04_p01_impact": "Do not vendor gallery images or data into our repo; reuse text/workflow only with MIT notice retention."
+    },
+    {
+      "id": "GAP-8",
+      "severity": "low",
+      "title": "Remote-service policy must be respected",
+      "detail": "Workflow forbids remote OCR/vision use without explicit user approval (SKILL.md:8; adaptive-execution.md:53; report-and-evolution.md:47).",
+      "f04_p01_impact": "This evaluation recorded external services but uploaded nothing; any future validation must keep F04-P01 local."
+    }
+  ],
+  "license_constraints": {
+    "code": "MIT: retain copyright + permission notice in copies/substantial portions; no warranty.",
+    "gallery": "Do not republish gallery images/data; mixed CC BY 4.0 / CC BY-NC-ND 4.0 / unspecified.",
+    "excerpts": "Short quotes with path+line attribution used only for review in this evidence dir."
+  },
+  "f04_p01_context_used_for_evaluation_only": {
+    "image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "dimensions": "460x365",
+    "plot_box": [85, 51, 457, 327],
+    "legend_labels": [
+      "Modified Cu — red solid",
+      "Modified Cu with Zn — red dashed",
+      "Normal Cu — grey solid",
+      "Normal Cu with Zn — grey dashed"
+    ],
+    "prior_v5_results_used": false,
+    "fed_as_extraction_prior": false
+  },
+  "extraction_accuracy": {
+    "status": "NOT_RUN",
+    "reason": "No upstream extraction script was executed on F04-P01; no CSV/report/overlay produced for our image. Evaluation is documentary only.",
+    "accuracy_metrics": null,
+    "dash_solid_separation_tested": false,
+    "legend_separation_tested": false,
+    "calibration_tested": false
+  },
+  "verdict": {
+    "reuse_decision": "COMBINATION_WITH_FURTHER_VALIDATION",
+    "direct_adoption": false,
+    "do_not_adopt_as_validated_extractor": true,
+    "recommendation": "Do NOT install or adopt the Skill directly. Borrow the workflow discipline (RI-1..RI-9) into our Agent/Skill as documented patterns only. Before any numeric reuse on F04-P01, we must independently implement/validate (a) solid-vs-dashed same-colour series separation, (b) four-series line handling with legend exclusion and crossing/overlap review, (c) two-anchor calibration against our plot box, and (d) an evidence bundle + coverage ledger + not_extracted refusal path. Keep extraction_accuracy = NOT_RUN until such a validation run is actually performed.",
+    "documented_capability_vs_tested_here": "Documented capabilities are quoted in SKILL_EXCERPTS.md; none were tested on F04-P01 in this evaluation. A workflow document is not a verified extractor."
+  }
+}

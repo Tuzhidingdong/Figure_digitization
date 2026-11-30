@@ -1,0 +1,220 @@
+{
+  "red_family": {
+    "status": "RUN",
+    "x_seed": 135,
+    "seed_rows": [
+      141.0,
+      98.5
+    ],
+    "bands_at_seed": [
+      [
+        98.5,
+        2.0
+      ],
+      [
+        141.0,
+        5.0
+      ]
+    ],
+    "gate": 10.0,
+    "y_lo": 53,
+    "y_hi": 325,
+    "x_lo": 87,
+    "x_hi": 455,
+    "tracks": {
+      "track0": {
+        "seed_row": 141.0,
+        "n_points": 369,
+        "n_predicted": 73,
+        "n_direct_or_nearest": 296,
+        "line_duty_cycle_x140_200": 0.967,
+        "style_hint": "solid-like",
+        "sample": [
+          {
+            "px": 87.0,
+            "py": 141.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 88.0,
+            "py": 141.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 89.0,
+            "py": 141.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 90.0,
+            "py": 141.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 91.0,
+            "py": 141.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 92.0,
+            "py": 141.0,
+            "provenance": "PREDICTED"
+          }
+        ]
+      },
+      "track1": {
+        "seed_row": 98.5,
+        "n_points": 369,
+        "n_predicted": 91,
+        "n_direct_or_nearest": 278,
+        "line_duty_cycle_x140_200": 0.65,
+        "style_hint": "dashed-like",
+        "sample": [
+          {
+            "px": 87.0,
+            "py": 111.88,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 88.0,
+            "py": 111.6,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 89.0,
+            "py": 111.32,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 90.0,
+            "py": 111.04,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 91.0,
+            "py": 110.76,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 92.0,
+            "py": 110.48,
+            "provenance": "PREDICTED"
+          }
+        ]
+      }
+    }
+  },
+  "grey_family": {
+    "status": "RUN",
+    "x_seed": 135,
+    "seed_rows": [
+      175.0,
+      275.0
+    ],
+    "bands_at_seed": [
+      [
+        100.0,
+        1.0
+      ],
+      [
+        175.0,
+        5.0
+      ],
+      [
+        275.0,
+        5.0
+      ],
+      [
+        284.5,
+        2.0
+      ]
+    ],
+    "gate": 10.0,
+    "y_lo": 53,
+    "y_hi": 325,
+    "x_lo": 87,
+    "x_hi": 455,
+    "tracks": {
+      "track0": {
+        "seed_row": 175.0,
+        "n_points": 369,
+        "n_predicted": 279,
+        "n_direct_or_nearest": 90,
+        "line_duty_cycle_x140_200": 0.433,
+        "style_hint": "dashed-like",
+        "sample": [
+          {
+            "px": 87.0,
+            "py": 175.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 88.0,
+            "py": 175.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 89.0,
+            "py": 175.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 90.0,
+            "py": 175.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 91.0,
+            "py": 175.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 92.0,
+            "py": 175.0,
+            "provenance": "PREDICTED"
+          }
+        ]
+      },
+      "track1": {
+        "seed_row": 275.0,
+        "n_points": 369,
+        "n_predicted": 279,
+        "n_direct_or_nearest": 90,
+        "line_duty_cycle_x140_200": 0.45,
+        "style_hint": "dashed-like",
+        "sample": [
+          {
+            "px": 87.0,
+            "py": 325.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 88.0,
+            "py": 325.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 89.0,
+            "py": 325.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 90.0,
+            "py": 325.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 91.0,
+            "py": 325.0,
+            "provenance": "PREDICTED"
+          },
+          {
+            "px": 92.0,
+            "py": 325.0,
+            "provenance": "PREDICTED"
+          }
+        ]
+      }
+    }
+  }
+}

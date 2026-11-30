@@ -1,0 +1,11 @@
+﻿COMMAND: python -m digitize calibrate --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided_init.digitize --auto
+EXIT_CODE: 2
+DURATION_MS: 2055
+--- STDOUT ---
+{
+  "error": "need >=2 refs per axis: run `digitize ticks` for each axis, or supply --x-ref/--y-ref for the one the localizer missed",
+  "kind": "usage"
+}
+
+--- STDERR ---
+

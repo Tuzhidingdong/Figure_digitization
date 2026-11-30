@@ -1,0 +1,17 @@
+=== GUI / INTERACTIVE DESKTOP CAPABILITY PROBE ===
+Purpose: determine whether the documented GUI workflow could be driven without dedicated GUI automation.
+
+[System.Windows.Forms.Screen]::PrimaryScreen.Bounds -> 1536x864
+CopyFromScreen to PNG succeeded -> logs/desktop_probe.png written (environment screenshot, NOT a PlotTracer screenshot).
+Add-Type -AssemblyName UIAutomationClient  -> available
+Add-Type -AssemblyName UIAutomationTypes   -> available
+
+Interpretation:
+- An interactive desktop and basic screen capture exist.
+- The tester toolset has NO screenshot/click/type GUI-automation tool, no Playwright/Electron driver
+  configured, and no access to the app's internal renderer state.
+- Driving open -> capture -> calibrate (click labelled ticks on both axes) -> mark legend ->
+  auto-extract -> correct -> export would require hand-written SendInput pixel clicking guided by
+  screenshots, with no reliable way to map image pixels to on-screen window coordinates or to
+  verify calibration. This is not the documented workflow and is not a dependable automation path.
+- Classified as NO_GUI_AUTOMATION (see README.md / result.json).

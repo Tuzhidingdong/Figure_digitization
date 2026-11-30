@@ -1,0 +1,35 @@
+﻿COMMAND: python -m digitize manifest --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided_init.digitize --plot-box 85,51,372,276
+EXIT_CODE: 0
+DURATION_MS: 2061
+--- STDOUT ---
+{
+  "image": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\F04_original_copy.png",
+  "image_size": [
+    460,
+    365
+  ],
+  "plot_type": "unknown",
+  "x": {
+    "name": "",
+    "unit": "",
+    "scale": "linear",
+    "categories": null
+  },
+  "y": {
+    "name": "",
+    "unit": "",
+    "scale": "linear",
+    "categories": null
+  },
+  "series": [],
+  "plot_box": [
+    85,
+    51,
+    372,
+    276
+  ],
+  "notes": ""
+}
+
+--- STDERR ---
+

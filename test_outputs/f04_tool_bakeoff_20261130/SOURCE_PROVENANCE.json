@@ -1,0 +1,37 @@
+{
+  "task": "Issue #40 local tool bake-off on F04-P01",
+  "image": {
+    "path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "sha256_expected": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_measured": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_match": true,
+    "bytes": 55016,
+    "dimensions_px": [460, 365],
+    "mode": "RGB"
+  },
+  "plot_box": {
+    "value": [85, 51, 457, 327],
+    "semantics": "half-open [x0, y0, x1, y1], top-left origin, as used by the project script"
+  },
+  "legend_labels_only_as_identification_hints": [
+    {"label": "Modified Cu", "color": "red", "style": "solid"},
+    {"label": "Modified Cu with Zn", "color": "red", "style": "dashed"},
+    {"label": "Normal Cu", "color": "grey", "style": "solid"},
+    {"label": "Normal Cu with Zn", "color": "grey", "style": "dashed"}
+  ],
+  "prohibited_priors_not_supplied_to_tools": [
+    "V5 TR01-TR12 track IDs",
+    "V5 candidate mask / overlays",
+    "V5 996 point CSV or diagnostics JSON",
+    "any prior manual series assignment or expected coordinates / ROI / RGB thresholds"
+  ],
+  "alternate_verified_copy": {
+    "source": "report/pr38-local-acceptance-20261130 branch",
+    "path": "test_outputs/issue39_pr38_acceptance/f04_real_image/01_original_source.png",
+    "note": "Available as independent copy; not needed because the preferred local path matched the expected SHA256 exactly."
+  },
+  "verification": {
+    "method": "PowerShell Get-FileHash -Algorithm SHA256; PIL Image.open for size/mode",
+    "result": "PASS"
+  }
+}

@@ -1,0 +1,11 @@
+﻿COMMAND: python -m digitize values --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided_init.digitize --all
+EXIT_CODE: 2
+DURATION_MS: 2046
+--- STDOUT ---
+{
+  "error": "no calibration; run `digitize calibrate` first",
+  "kind": "usage"
+}
+
+--- STDERR ---
+

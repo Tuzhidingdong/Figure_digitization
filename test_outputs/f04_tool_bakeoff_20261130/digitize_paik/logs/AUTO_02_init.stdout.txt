@@ -1,0 +1,31 @@
+{
+  "session": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided_init.digitize",
+  "image_size": [
+    460,
+    365
+  ],
+  "plot_box_candidate": [
+    85,
+    51,
+    372,
+    276
+  ],
+  "vertical_lines": [
+    85,
+    457
+  ],
+  "horizontal_lines": [
+    51,
+    327
+  ],
+  "legend_candidates": [
+    [
+      258,
+      244,
+      82,
+      17
+    ]
+  ],
+  "overview": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided_init.digitize\\overlays\\overview.png",
+  "next": "View the overview. Record what you see with `digitize manifest`. If a legend sits inside the axes, plan to `extract --exclude` it."
+}

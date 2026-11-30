@@ -1,0 +1,27 @@
+=== ENVIRONMENT RECORD (Issue #40 PlotTracer bake-off, TESTER) ===
+Collected: 2026-11-30 (local session)
+
+OS caption            : Microsoft Windows 11 Home (single-language build; Caption text is mojibake in this console)
+OS version string     : Microsoft Windows NT 10.0.26200.0
+OS build              : 10.0.26200
+OS architecture       : 64-bit (x64)
+PowerShell            : 5.1.26100.9444 (Desktop edition, .NET CLR 4.0.30319.42000)
+Machine               : DESKTOP-CBKV341
+Current user          : DESKTOP-CBKV341\Administrator
+Process elevated      : True (token is Administrator)
+SESSIONNAME           : Console
+[Environment]::UserInteractive : True
+Primary screen        : 1536x864 (interactive desktop present)
+GUI automation libs   : UIAutomationClient + UIAutomationTypes available in PowerShell 5.1
+Node                  : C:\Program Files\nodejs\node.exe
+npm / npx             : present (C:\Program Files\nodejs\npm.ps1 / npx.ps1)
+7-Zip                 : NOT found on PATH (no 7z.exe in standard Program Files paths)
+tar                   : C:\Windows\system32\tar.exe (bsdtar/libarchive)
+Working directory     : E:\Zinc_batters_datas\Figure_digitization
+
+NOTES
+- The process token IS elevated, but per the test protocol we did NOT use admin rights to install
+  anything and did not change PATH, registry, default apps, or security settings.
+- An interactive desktop exists, but NO dedicated GUI-automation tool is part of the tester toolset.
+  The only possible GUI driving would be hand-built SendInput/SendKeys + screenshot loops, which is
+  outside "the documented workflow" and not a reliable/automatable path for this workflow.

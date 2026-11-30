@@ -1,0 +1,56 @@
+=== INSTALLATION / LAUNCH FEASIBILITY FINDINGS ===
+
+Source: build/electron-builder-ui.yml (fetched 2026-11-30 from master, sha e24ecdfa...):
+  appId: io.katalystnord.plottracer
+  productName: plottracer
+  executableName: plottracer
+  asar: false
+  win:
+    target:
+      - nsis
+    artifactName: ${productName}_${version}_${arch}.${ext}
+  nsis:
+    oneClick: false
+    perMachine: false
+    allowToChangeInstallationDirectory: true
+  (no certificateFile / signingHashAlgorithms / azureSignTool under win -> unsigned)
+  mac: identity: null  (unsigned)
+
+Source: ui/electron-main.cjs (fetched, sha 7d772a2f...):
+  - const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron')
+  - createWindow(): new BrowserWindow({width:1400,height:900,...}), webPreferences preload,
+    contextIsolation:true, nodeIntegration:false, sandbox:true
+  - mainWindow.loadFile(path.join(__dirname,'dist','index.html'))
+  - No parsing of process.argv for import/calibrate/extract/export. No headless mode.
+  - app.commandLine.appendSwitch('disable-gpu'); no-sandbox only on Linux.
+
+Source: ui/electron-preload.cjs (sha df9e0833...):
+  contextBridge.exposeInMainWorld('electronAPI', {
+    openImage, openProject, saveFile, onCloseRequest, confirmClose,
+    notifyCloseGuardReady, readText, classifyFigure, detectChartElements,
+    getSettings, setSettings
+  })
+  -> all entry points are renderer/GUI driven; no programmatic digitisation API.
+
+Source: package.json (v2.7.0):
+  main: ui/electron-main.cjs
+  scripts: start/start -> npm run ui:start; ui:dist:win -> electron-builder --win --config build/electron-builder-ui.yml
+  devDependency playwright-core ^1.61.1 (used only by ui/__tests__/*.e2e.test.ts via WPD_E2E=1)
+  ui/electron-dev.cjs and ui/electron-start.cjs are explicitly NOT shipped (builder config excludes them).
+
+Source: README: "The mac and Windows builds are currently unsigned - ... Windows SmartScreen a
+More info -> Run anyway."
+
+CONCLUSION:
+1. INSTALL_REQUIRES_ADMIN_OR_PERSISTENT_SYSTEM_CHANGE
+   The official Windows asset is an NSIS installer. A normal install writes an installation
+   directory, a Start Menu shortcut and an HKCU uninstall registry entry (perMachine:false).
+   Even /S /D=<dir> still registers uninstall. Protocol forbids persistent system changes and
+   registry changes. Installer NOT run. No portable Windows zip is published.
+2. NO_GUI_AUTOMATION
+   Released app is GUI-only; documented workflow is interactive mouse clicks/drags. Tester
+   toolset has no GUI-automation tool / Electron driver. Source-tree Playwright harness is
+   dev-only, not shipped, needs a source build + new automation code -> out of scope.
+3. Unsigned binary adds a SmartScreen GUI step (secondary).
+
+No installation or launch was performed. AUTO=NOT_RUN/BLOCKED, GUIDED=NOT_RUN/BLOCKED.

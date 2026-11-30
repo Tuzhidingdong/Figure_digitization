@@ -1,0 +1,70 @@
+{
+  "series": "Modified_Cu_with_Zn",
+  "kind": "line",
+  "color": "#f6b4b8",
+  "n_points": 198,
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\overlays\\extraction.png",
+  "sample": [
+    {
+      "i": 0,
+      "px": 135.0,
+      "py": 143.0
+    },
+    {
+      "i": 1,
+      "px": 136.0,
+      "py": 142.0
+    },
+    {
+      "i": 2,
+      "px": 137.0,
+      "py": 141.0
+    },
+    {
+      "i": 3,
+      "px": 138.0,
+      "py": 139.0
+    },
+    {
+      "i": 4,
+      "px": 139.0,
+      "py": 137.5
+    },
+    {
+      "i": 5,
+      "px": 140.0,
+      "py": 136.5
+    },
+    {
+      "i": 6,
+      "px": 141.0,
+      "py": 135.0
+    },
+    {
+      "i": 7,
+      "px": 142.0,
+      "py": 133.5
+    },
+    {
+      "i": 8,
+      "px": 143.0,
+      "py": 132.5
+    },
+    {
+      "i": 9,
+      "px": 144.0,
+      "py": 132.0
+    },
+    {
+      "i": 10,
+      "px": 145.0,
+      "py": 128.0
+    },
+    {
+      "i": 11,
+      "px": 146.0,
+      "py": 128.5
+    }
+  ],
+  "next": "Inspect the overlay; fix with `digitize edit`, then `digitize values`."
+}

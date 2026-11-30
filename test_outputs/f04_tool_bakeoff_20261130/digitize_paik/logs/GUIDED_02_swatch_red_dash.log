@@ -1,0 +1,16 @@
+﻿COMMAND: python -m digitize swatch --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided_init.digitize --at 230,253
+EXIT_CODE: 0
+DURATION_MS: 2060
+--- STDOUT ---
+{
+  "color": "#f6b4b8",
+  "rgb": [
+    246.5,
+    180.0,
+    184.0
+  ],
+  "chroma": 25.731420516967773
+}
+
+--- STDERR ---
+

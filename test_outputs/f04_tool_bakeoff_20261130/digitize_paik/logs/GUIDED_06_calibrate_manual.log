@@ -1,0 +1,91 @@
+﻿COMMAND: python -m digitize calibrate --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided.digitize --x-ref px=145,val=-0.9 --x-ref px=219.5,val=-0.6 --x-ref px=294,val=-0.3 --x-ref px=368.5,val=0.0 --x-ref px=443,val=0.3 --y-ref py=51.5,val=0 --y-ref py=130,val=-5 --y-ref py=209,val=-10 --y-ref py=288,val=-15
+EXIT_CODE: 0
+DURATION_MS: 2058
+--- STDOUT ---
+{
+  "reprojection_rms_px": 0.6324754503245876,
+  "transform": {
+    "mode": "separable",
+    "scale_x": "linear",
+    "scale_y": "linear",
+    "params": {
+      "mx": 0.003968004030988225,
+      "bx": -1.4570699754361667,
+      "my": -0.06329113924050632,
+      "by": 3.227848101265817
+    },
+    "reprojection_rms_px": 0.6324754503245876,
+    "n_refs": 9,
+    "dropped": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\overlays\\calibration.png",
+  "x_refs": [
+    {
+      "px_input": 145.0,
+      "px": 141.0,
+      "val": -0.9,
+      "snapped": true
+    },
+    {
+      "px_input": 219.5,
+      "px": 216.0,
+      "val": -0.6,
+      "snapped": true
+    },
+    {
+      "px_input": 294.0,
+      "px": 290.0,
+      "val": -0.3,
+      "snapped": true
+    },
+    {
+      "px_input": 368.5,
+      "px": 368.0,
+      "val": 0.0,
+      "snapped": true
+    },
+    {
+      "px_input": 443.0,
+      "px": 443.0,
+      "val": 0.3,
+      "snapped": true
+    }
+  ],
+  "y_refs": [
+    {
+      "py_input": 51.5,
+      "py": 51.0,
+      "val": 0.0,
+      "snapped": true
+    },
+    {
+      "py_input": 130.0,
+      "py": 130.0,
+      "val": -5.0,
+      "snapped": false
+    },
+    {
+      "py_input": 209.0,
+      "py": 209.0,
+      "val": -10.0,
+      "snapped": false
+    },
+    {
+      "py_input": 288.0,
+      "py": 288.0,
+      "val": -15.0,
+      "snapped": false
+    }
+  ],
+  "dropped_outliers": {
+    "x": 0,
+    "y": 0
+  },
+  "note": "Inspect the green grid against the figure's."
+}
+
+--- STDERR ---
+

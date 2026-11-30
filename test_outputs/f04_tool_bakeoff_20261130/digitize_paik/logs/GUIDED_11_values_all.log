@@ -1,0 +1,200 @@
+﻿COMMAND: python -m digitize values --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided.digitize --all
+EXIT_CODE: 0
+DURATION_MS: 2064
+--- STDOUT ---
+{
+  "pixel_sigma": 0.7,
+  "series": [
+    {
+      "series": "Modified_Cu",
+      "n": 300,
+      "csv": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\series\\Modified_Cu.csv",
+      "sample": [
+        {
+          "x": -0.9214,
+          "y": -5.7911,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9174,
+          "y": -5.7595,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9135,
+          "y": -5.6646,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9095,
+          "y": -5.5696,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9055,
+          "y": -5.4747,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9015,
+          "y": -5.3797,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8976,
+          "y": -5.3165,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8936,
+          "y": -5.2215,
+          "y_err": 0.0443
+        }
+      ]
+    },
+    {
+      "series": "Modified_Cu_with_Zn",
+      "n": 198,
+      "csv": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\series\\Modified_Cu_with_Zn.csv",
+      "sample": [
+        {
+          "x": -0.9214,
+          "y": -5.8228,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9174,
+          "y": -5.7595,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9135,
+          "y": -5.6962,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9095,
+          "y": -5.5696,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9055,
+          "y": -5.4747,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9015,
+          "y": -5.4114,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8976,
+          "y": -5.3165,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8936,
+          "y": -5.2215,
+          "y_err": 0.0443
+        }
+      ]
+    },
+    {
+      "series": "Normal_Cu",
+      "n": 136,
+      "csv": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\series\\Normal_Cu.csv",
+      "sample": [
+        {
+          "x": -0.9214,
+          "y": -14.6203,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9174,
+          "y": -14.6835,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9135,
+          "y": -13.9557,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9095,
+          "y": -13.6076,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9055,
+          "y": -13.481,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9015,
+          "y": -13.481,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8976,
+          "y": -13.038,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8936,
+          "y": -6.9937,
+          "y_err": 0.0443
+        }
+      ]
+    },
+    {
+      "series": "Normal_Cu_with_Zn",
+      "n": 180,
+      "csv": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\series\\Normal_Cu_with_Zn.csv",
+      "sample": [
+        {
+          "x": -0.9254,
+          "y": -7.9589,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9214,
+          "y": -8.0063,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9174,
+          "y": -7.9114,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9135,
+          "y": -7.8797,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9095,
+          "y": -13.5443,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9055,
+          "y": -7.9114,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.9015,
+          "y": -12.943,
+          "y_err": 0.0443
+        },
+        {
+          "x": -0.8976,
+          "y": -7.0253,
+          "y_err": 0.0443
+        }
+      ]
+    }
+  ]
+}
+
+--- STDERR ---
+

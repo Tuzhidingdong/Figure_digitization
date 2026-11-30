@@ -1,0 +1,29 @@
+=== FIXED INPUT VERIFICATION (gate before use) ===
+Image path: E:\Zinc_batters_datas\Figure_digitization\test_outputs\v2.1_real_paper_10.1002_adfm.75805_direct_root\curve_extraction_pilot_v1\panels\F04-P01\01_original.png
+
+Required SHA256 : 11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73
+Measured SHA256 : 11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73
+MATCH           : TRUE
+File size       : 55016 bytes
+
+Required dimensions : 460 x 365 (top-left origin)
+Measured (GDI+)     : Width=460 Height=365
+Measured (PNG IHDR) : 00 00 01 CC (460) x 00 00 01 6D (365)
+MATCH               : TRUE
+
+First 32 bytes (hex): 89 50 4E 47 0D 0A 1A 0A 00 00 00 0D 49 48 44 52 00 00 01 CC 00 00 01 6D 08 02 00 00 00 05 F9 CD
+(8-byte PNG signature, 13-byte IHDR, bit depth 8, colour type 2 = truecolour RGB.)
+
+Note: an initial manual byte-shift parse reported 204x109 because PowerShell's -shl on a [byte]
+operand truncates to a byte. GDI+ System.Drawing.Image and a corrected int-cast parse both confirm 460x365.
+
+Plot box (given, half-open [x0,y0,x1,y1], top-left origin): (85, 51, 457, 327)
+Legend identification hints ONLY (NOT fed to any tool):
+  - Modified Cu            : red, solid
+  - Modified Cu with Zn    : red, dashed
+  - Normal Cu              : grey, solid
+  - Normal Cu with Zn      : grey, dashed
+No prior V5 results, TR01-TR12 IDs, 996 points, candidate masks, overlays, old CSV/JSON, or
+expected coordinates were provided to any tool.
+
+VERDICT: input gate PASSED; safe to proceed to tool assessment.

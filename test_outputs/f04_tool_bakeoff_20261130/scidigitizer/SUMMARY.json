@@ -1,0 +1,375 @@
+{
+  "total_rows": 2813,
+  "by_series": {
+    "AUTO/AUTO_RAW/candidate_1": {
+      "total": 313,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 302,
+        "INTERPOLATED": 11
+      },
+      "direct_ratio": 0.9648562300319489,
+      "uncertain_x_intervals": [
+        [
+          434,
+          444
+        ]
+      ]
+    },
+    "AUTO/AUTO_DISPLAYED/candidate_1": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED/GUIDED_RAW/g1_red_solid": {
+      "total": 301,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 301
+      },
+      "direct_ratio": 1,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED/GUIDED_DISPLAYED/g1_red_solid": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED/GUIDED_RAW/g2_red_dashed": {
+      "total": 265,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 224,
+        "NEAREST_SOURCE_PIXEL_MATCH": 22,
+        "INTERPOLATED": 19
+      },
+      "direct_ratio": 0.8452830188679246,
+      "uncertain_x_intervals": [
+        [
+          140,
+          149
+        ],
+        [
+          161,
+          169
+        ],
+        [
+          171,
+          171
+        ],
+        [
+          182,
+          188
+        ],
+        [
+          198,
+          198
+        ],
+        [
+          217,
+          223
+        ],
+        [
+          286,
+          291
+        ]
+      ]
+    },
+    "GUIDED/GUIDED_DISPLAYED/g2_red_dashed": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED/GUIDED_RAW/g3_grey_dashed": {
+      "total": 195,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 149,
+        "NEAREST_SOURCE_PIXEL_MATCH": 14,
+        "MANUAL": 1,
+        "INTERPOLATED": 8,
+        "PREDICTED": 23
+      },
+      "direct_ratio": 0.764102564102564,
+      "uncertain_x_intervals": [
+        [
+          258,
+          238
+        ],
+        [
+          205,
+          199.3824834980483
+        ],
+        [
+          191,
+          191
+        ],
+        [
+          175,
+          175
+        ],
+        [
+          159.2487139777545,
+          154.472602073092
+        ],
+        [
+          148.92511587224269,
+          144.52838186443395
+        ],
+        [
+          139.80301745201075,
+          136.01264316300333
+        ],
+        [
+          147.24388603989175,
+          147.24388603989175
+        ],
+        [
+          156.5,
+          156.5
+        ],
+        [
+          152.50124132480113,
+          152.50124132480113
+        ],
+        [
+          147.99777500712128,
+          147.99777500712128
+        ],
+        [
+          147.5,
+          147.5
+        ],
+        [
+          146.99910236452286,
+          146.99910236452286
+        ],
+        [
+          144,
+          144
+        ],
+        [
+          142.49835402543124,
+          142.49835402543124
+        ],
+        [
+          140.99988770204845,
+          140.99988770204845
+        ]
+      ]
+    },
+    "GUIDED/GUIDED_DISPLAYED/g3_grey_dashed": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED/GUIDED_RAW/g4_grey_solid": {
+      "total": 369,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 330,
+        "INTERPOLATED": 36,
+        "MANUAL": 2,
+        "NEAREST_SOURCE_PIXEL_MATCH": 1
+      },
+      "direct_ratio": 0.8943089430894309,
+      "uncertain_x_intervals": [
+        [
+          112,
+          133
+        ],
+        [
+          212,
+          214
+        ],
+        [
+          216,
+          221
+        ],
+        [
+          224,
+          226
+        ],
+        [
+          258,
+          262
+        ]
+      ]
+    },
+    "GUIDED/GUIDED_DISPLAYED/g4_grey_solid": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED/GUIDED_RAW/g2_red_dashed_pen": {
+      "total": 265,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 223,
+        "NEAREST_SOURCE_PIXEL_MATCH": 27,
+        "INTERPOLATED": 15
+      },
+      "direct_ratio": 0.8415094339622642,
+      "uncertain_x_intervals": [
+        [
+          140,
+          149
+        ],
+        [
+          161,
+          169
+        ],
+        [
+          171,
+          171
+        ],
+        [
+          183,
+          183
+        ],
+        [
+          217,
+          231
+        ],
+        [
+          286,
+          291
+        ]
+      ]
+    },
+    "GUIDED/GUIDED_DISPLAYED/g2_red_dashed_pen": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED_PEN/GUIDED_PEN_RAW/pen_grey_dashed": {
+      "total": 155,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 75,
+        "INTERPOLATED": 56,
+        "PREDICTED": 10,
+        "NEAREST_SOURCE_PIXEL_MATCH": 13,
+        "MANUAL": 1
+      },
+      "direct_ratio": 0.4838709677419355,
+      "uncertain_x_intervals": [
+        [
+          110,
+          133
+        ],
+        [
+          137,
+          139
+        ],
+        [
+          145,
+          148
+        ],
+        [
+          155,
+          159
+        ],
+        [
+          168,
+          175
+        ],
+        [
+          184,
+          188
+        ],
+        [
+          190,
+          190
+        ],
+        [
+          203,
+          203
+        ],
+        [
+          205,
+          205
+        ],
+        [
+          207,
+          207
+        ],
+        [
+          211,
+          212
+        ],
+        [
+          223,
+          225
+        ],
+        [
+          229,
+          249
+        ],
+        [
+          260,
+          260
+        ]
+      ]
+    },
+    "GUIDED_PEN/GUIDED_PEN_DISPLAYED/pen_grey_dashed": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    },
+    "GUIDED_PEN/GUIDED_PEN_RAW/pen_grey_solid": {
+      "total": 150,
+      "categories": {
+        "DIRECT_SOURCE_PIXEL": 86,
+        "NEAREST_SOURCE_PIXEL_MATCH": 4,
+        "INTERPOLATED": 58,
+        "MANUAL": 2
+      },
+      "direct_ratio": 0.5733333333333334,
+      "uncertain_x_intervals": [
+        [
+          212,
+          217
+        ],
+        [
+          220,
+          220
+        ],
+        [
+          224,
+          280
+        ]
+      ]
+    },
+    "GUIDED_PEN/GUIDED_PEN_DISPLAYED/pen_grey_solid": {
+      "total": 100,
+      "categories": {
+        "RESAMPLED": 100
+      },
+      "direct_ratio": null,
+      "uncertain_x_intervals": []
+    }
+  },
+  "category_definitions": {
+    "DIRECT_SOURCE_PIXEL": "exact rounded source pixel RGB matches tool-sampled target within tool-estimated colour threshold",
+    "NEAREST_SOURCE_PIXEL_MATCH": "no exact match, but matching source ink within 1.5 px",
+    "INTERPOLATED": "no source ink support, gap/interpolation flagged by tools geometry path",
+    "PREDICTED": "automaticGuidance / occlusionGuide / unsupported point generated by the tool",
+    "RESAMPLED": "display/export point produced by prepareTraceOutput sampling (not a measured source pixel)",
+    "MANUAL": "manually placed guide/seed point"
+  }
+}

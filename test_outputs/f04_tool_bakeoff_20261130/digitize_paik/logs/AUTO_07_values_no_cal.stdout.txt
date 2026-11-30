@@ -1,0 +1,4 @@
+{
+  "error": "no calibration; run `digitize calibrate` first",
+  "kind": "usage"
+}

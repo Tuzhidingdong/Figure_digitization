@@ -1,0 +1,38 @@
+﻿COMMAND: python -m digitize init C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\F04_original_copy.png --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided.digitize
+EXIT_CODE: 0
+DURATION_MS: 2045
+--- STDOUT ---
+{
+  "session": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize",
+  "image_size": [
+    460,
+    365
+  ],
+  "plot_box_candidate": [
+    85,
+    51,
+    372,
+    276
+  ],
+  "vertical_lines": [
+    85,
+    457
+  ],
+  "horizontal_lines": [
+    51,
+    327
+  ],
+  "legend_candidates": [
+    [
+      258,
+      244,
+      82,
+      17
+    ]
+  ],
+  "overview": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\overlays\\overview.png",
+  "next": "View the overview. Record what you see with `digitize manifest`. If a legend sits inside the axes, plan to `extract --exclude` it."
+}
+
+--- STDERR ---
+

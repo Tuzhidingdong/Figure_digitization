@@ -1,0 +1,50 @@
+=== CONSOLIDATED PREFLOG (Issue #40, PlotTracer 2.7.0) ===
+
+##### STEP: Get-Command plottracer #####
+NOT_FOUND_ON_PATH
+
+EXIT_CODE=0 DURATION_MS=129
+
+##### STEP: Check common install paths #####
+absent C:\Users\Administrator\AppData\Local\Programs\plottracer
+absent C:\Program Files\plottracer
+absent C:\Program Files (x86)\plottracer
+absent C:\Users\Administrator\AppData\Local\plottracer
+
+EXIT_CODE=0 DURATION_MS=29
+
+##### STEP: Image SHA256 #####
+11A5632BA0E113C427A1DAD617E1C0F136B062E907C2055967095E684127BD73
+
+EXIT_CODE=0 DURATION_MS=73
+
+##### STEP: Image GDI+ dimensions #####
+W=460 H=365
+
+EXIT_CODE=0 DURATION_MS=26
+
+##### STEP: OS version #####
+Microsoft Windows NT 10.0.26200.0
+
+
+Caption        : Microsoft Windows 11 家庭版 中文版
+Version        : 10.0.26200
+BuildNumber    : 26200
+OSArchitecture : 64 位
+
+
+
+
+
+EXIT_CODE=0 DURATION_MS=158
+
+##### STEP: PowerShell version #####
+PSVersion=5.1.26100.9444
+
+EXIT_CODE=0 DURATION_MS=17
+
+##### STEP: Elevation + interactive #####
+IsAdmin=True
+UserInteractive=True
+
+EXIT_CODE=0 DURATION_MS=21

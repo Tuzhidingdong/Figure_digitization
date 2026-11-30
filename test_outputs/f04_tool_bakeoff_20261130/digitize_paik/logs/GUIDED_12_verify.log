@@ -1,0 +1,78 @@
+﻿COMMAND: python -m digitize verify --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided.digitize
+EXIT_CODE: 0
+DURATION_MS: 2055
+--- STDOUT ---
+{
+  "reprojection_rms_px": 0.6324754503245876,
+  "series": [
+    {
+      "name": "Modified_Cu",
+      "kind": "line",
+      "n": 300,
+      "x_range": [
+        -0.9213894312527563,
+        0.26504377401272294
+      ],
+      "y_range": [
+        -5.791139240506334,
+        -2.5949367088607644
+      ],
+      "x_monotonic": true,
+      "median_rel_y_uncertainty": 0.0164,
+      "max_rel_y_uncertainty": 0.0171
+    },
+    {
+      "name": "Modified_Cu_with_Zn",
+      "kind": "line",
+      "n": 198,
+      "x_range": [
+        -0.9213894312527563,
+        0.26504377401272294
+      ],
+      "y_range": [
+        -5.822784810126587,
+        -2.5949367088607644
+      ],
+      "x_monotonic": true,
+      "median_rel_y_uncertainty": 0.0159,
+      "max_rel_y_uncertainty": 0.0171
+    },
+    {
+      "name": "Normal_Cu",
+      "kind": "line",
+      "n": 136,
+      "x_range": [
+        -0.9213894312527563,
+        -0.3103168104805698
+      ],
+      "y_range": [
+        -14.683544303797472,
+        -2.5949367088607644
+      ],
+      "x_monotonic": true,
+      "median_rel_y_uncertainty": 0.0137,
+      "max_rel_y_uncertainty": 0.0171
+    },
+    {
+      "name": "Normal_Cu_with_Zn",
+      "kind": "line",
+      "n": 180,
+      "x_range": [
+        -0.9253574352837446,
+        0.26504377401272294
+      ],
+      "y_range": [
+        -13.544303797468359,
+        -2.5316455696202578
+      ],
+      "x_monotonic": true,
+      "median_rel_y_uncertainty": 0.0155,
+      "max_rel_y_uncertainty": 0.0175
+    }
+  ],
+  "flags": [],
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\overlays\\verify.png"
+}
+
+--- STDERR ---
+

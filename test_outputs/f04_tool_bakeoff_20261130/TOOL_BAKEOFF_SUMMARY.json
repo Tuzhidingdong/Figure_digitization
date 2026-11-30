@@ -1,0 +1,137 @@
+{
+  "issue": "https://github.com/Tuzhidingdong/Figure_digitization/issues/40",
+  "task": "Local tester-only tool bake-off on F04-P01",
+  "test_only": true,
+  "input": {
+    "path": "E:\\Zinc_batters_datas\\Figure_digitization\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "dimensions": [
+      460,
+      365
+    ],
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ]
+  },
+  "verdict_summary": {
+    "any_tool_four_identities_correct": false,
+    "best_combination": "Paik box/axis+calibration + SciDigitizer guided red solid (and red dashed with review) + THU workflow discipline + external source-pixel provenance filter",
+    "missing_capability": "same-hue solid/dashed separation (especially grey), legend-safe auto discovery, full point traceability"
+  },
+  "tools": {
+    "plottracer_2_7_0": {
+      "version": "2.7.0",
+      "upstream_commit": "70e67d41909...",
+      "license": "AGPL-3.0",
+      "asset_url": "https://github.com/katalystnord/plottracer/releases/download/v2.7.0/plottracer_2.7.0_x64.exe",
+      "asset_bytes": 236681169,
+      "asset_sha256": "71a54b9ea18ad33b64530e7f1a8b95eb29b7ef2beb54df2d9121f7d8a0bbce7e",
+      "authenticode": "NotSigned",
+      "auto": "NOT_RUN/BLOCKED",
+      "guided": "NOT_RUN/BLOCKED",
+      "four_series": "NOT_EVALUATED_NO_EXPORT",
+      "blockers": [
+        "INSTALL_REQUIRES_ADMIN_OR_PERSISTENT_SYSTEM_CHANGE",
+        "NO_GUI_AUTOMATION",
+        "UNSIGNED_BINARY_SMARTSCREEN"
+      ],
+      "recommendation": "do_not_adopt_needs_further_validation"
+    },
+    "scidigitizer": {
+      "commit": "5985c3dd85135e9e92ad508a3c7bc7c2a4e03f77",
+      "tag": "v0.20.0-preview.3.24",
+      "license": "MIT",
+      "run_mode": "local headless Node ESM runComputeOperation",
+      "node": "26.13.0",
+      "auto": "FAIL_PARTIAL",
+      "auto_points": 313,
+      "auto_fabricated_tail_points": 12,
+      "auto_direct_ratio": 0.965,
+      "auto_four_series": false,
+      "guided": "PARTIAL",
+      "guided_direct_ratios": {
+        "red_solid": 1.0,
+        "red_dashed": 0.845,
+        "grey_dashed": 0.764,
+        "grey_solid": 0.894,
+        "pen_grey_dashed": 0.484,
+        "pen_grey_solid": 0.573
+      },
+      "four_series_identity": {
+        "red_solid": "high",
+        "red_dashed": "moderate_density_unreliable",
+        "grey_solid": "moderate_incomplete",
+        "grey_dashed": "low_incomplete"
+      },
+      "recommendation": "do_not_adopt_limited_combination"
+    },
+    "digitize_paik": {
+      "commit": "88be219f008c4be201c2340084b3013626e3c0de",
+      "license": "MIT",
+      "version": "0.1.0",
+      "dependency": "opencv-python-headless 4.14.0.94 in isolated temp target",
+      "auto": "NOT_RUN_PARTIAL_BLOCKED",
+      "auto_box": [
+        85,
+        51,
+        372,
+        276
+      ],
+      "auto_extract_points": 313,
+      "guided": "PARTIAL",
+      "cli_series_points": {
+        "Modified_Cu": 300,
+        "Modified_Cu_with_Zn": 198,
+        "Normal_Cu": 136,
+        "Normal_Cu_with_Zn": 180
+      },
+      "cli_direct_ratios": {
+        "Modified_Cu": 0.18,
+        "Modified_Cu_with_Zn": 0.581,
+        "Normal_Cu": 0.243,
+        "Normal_Cu_with_Zn": 0.133
+      },
+      "dense_auto_interpolated_points": 110,
+      "dense_guided_predicted_points": {
+        "grey_track0": 279,
+        "grey_track1": 369
+      },
+      "four_series_identity": false,
+      "recommendation": "do_not_adopt_component_reuse_only"
+    },
+    "thu_digitizer_skill": {
+      "commit": "0700dfbd12b13aae681643786b383328833b0e1a",
+      "license": "MIT",
+      "extraction_accuracy": "NOT_RUN",
+      "documented_capability_only": true,
+      "blocking_gaps": [
+        "no_solid_vs_dashed_series_encoding",
+        "complex_multiline_route_not_implemented"
+      ],
+      "recommendation": "do_not_directly_adopt_borrow_workflow_patterns"
+    }
+  },
+  "consolidated_pixel_provenance": {
+    "path": "PIXEL_PROVENANCE_AUDIT.csv",
+    "total_rows": 5706,
+    "by_category": {
+      "NO_EXPORT": 2,
+      "DIRECT_SOURCE_PIXEL": 2611,
+      "INTERPOLATED": 313,
+      "RESAMPLED": 800,
+      "NEAREST_SOURCE_PIXEL_MATCH": 624,
+      "MANUAL": 6,
+      "PREDICTED": 1350
+    }
+  },
+  "claims": {
+    "scientific_acceptance": "NOT_CLAIMED",
+    "no_algorithm_modified": true,
+    "no_pr_or_issue_state_change": true,
+    "no_unapproved_upload": true,
+    "no_admin_or_system_change": true
+  }
+}

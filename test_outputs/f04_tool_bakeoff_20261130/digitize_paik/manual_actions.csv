@@ -1,0 +1,11 @@
+step,action,value,derived
+G1,manual swatch point (legend solid red line sample),"(230,228)",swatch #fb9697
+G2,manual swatch point (legend dashed red line sample),"(230,253)",swatch #f6b4b8
+G3,manual swatch point (legend solid grey line sample),"(230,279)",swatch #a3a3a3
+G4,manual swatch point (legend dashed grey line sample),"(230,304)",swatch #d2d2d2
+G5,manual in-plot legend exclusion box (covers swatches + text),"213,220,240,95",pixel inspection
+G6,manual x tick read from image,"-0.9@145, -0.6@219.5, -0.3@294, 0.0@368.5, 0.3@443","auto snap moved to 141,216,290,368,443"
+G7,manual y tick read from image,"0@51.5, -5@130, -10@209, -15@288",snap moved 51.5->51
+G8,dense trace_lines seed column,x_seed=135,left region where curves separated
+G9,dense trace_lines seed rows (auto-selected from candidate_bands at seed col),"red=[141.0,98.5], grey=[175.0,275.0]",two densest separable bands
+G10,fixed dense parameters (not tuned),"frac=0.25, tol_px=10.0, gate=10.0, step=1, duty window x=140..200",tool defaults / its own test values

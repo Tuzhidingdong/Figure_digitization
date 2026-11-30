@@ -1,0 +1,77 @@
+﻿COMMAND: python -m digitize extract --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided.digitize --series Modified_Cu --kind line --seed-color #fb9697 --exclude 213,220,240,95
+EXIT_CODE: 0
+DURATION_MS: 3064
+--- STDOUT ---
+{
+  "series": "Modified_Cu",
+  "kind": "line",
+  "color": "#fb9697",
+  "n_points": 300,
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\overlays\\extraction.png",
+  "sample": [
+    {
+      "i": 0,
+      "px": 135.0,
+      "py": 142.5
+    },
+    {
+      "i": 1,
+      "px": 136.0,
+      "py": 142.0
+    },
+    {
+      "i": 2,
+      "px": 137.0,
+      "py": 140.5
+    },
+    {
+      "i": 3,
+      "px": 138.0,
+      "py": 139.0
+    },
+    {
+      "i": 4,
+      "px": 139.0,
+      "py": 137.5
+    },
+    {
+      "i": 5,
+      "px": 140.0,
+      "py": 136.0
+    },
+    {
+      "i": 6,
+      "px": 141.0,
+      "py": 135.0
+    },
+    {
+      "i": 7,
+      "px": 142.0,
+      "py": 133.5
+    },
+    {
+      "i": 8,
+      "px": 143.0,
+      "py": 132.0
+    },
+    {
+      "i": 9,
+      "px": 144.0,
+      "py": 131.0
+    },
+    {
+      "i": 10,
+      "px": 145.0,
+      "py": 130.0
+    },
+    {
+      "i": 11,
+      "px": 146.0,
+      "py": 128.5
+    }
+  ],
+  "next": "Inspect the overlay; fix with `digitize edit`, then `digitize values`."
+}
+
+--- STDERR ---
+

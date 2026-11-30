@@ -1,0 +1,140 @@
+{
+  "schema": "f04_tool_bakeoff_v1",
+  "issue": "#40",
+  "role": "TESTER",
+  "recorded_date": "2026-11-30",
+  "honesty_note": "AUTO and GUIDED were not executed. No export and no point data exist. No values were fabricated.",
+  "tool": {
+    "name": "PlotTracer",
+    "version": "2.7.0",
+    "tag": "v2.7.0",
+    "commit": "70e67d41909ff027997bc6ee87050657afeff8de",
+    "target_commitish": "master",
+    "published_at": "2026-11-09T13:04:13Z",
+    "author": "github-actions[bot]",
+    "repo": "https://github.com/katalystnord/plottracer",
+    "release_page": "https://github.com/katalystnord/plottracer/releases/tag/v2.7.0",
+    "release_api": "https://api.github.com/repos/katalystnord/plottracer/releases/tags/v2.7.0",
+    "license": "AGPL-3.0",
+    "license_notes": "Inherited from WebPlotDigitizer (Ankit Rohatgi, AGPL-3.0). Bundled: PaddleOCR PP-OCRv6 (Apache-2.0), ONNX Runtime (MIT), RF-DETR Nano (Apache-2.0), Ketcher-derived icons (Apache-2.0); StarryDigitizer format reader attributed MIT."
+  },
+  "fixed_input": {
+    "path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "sha256_required": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_measured": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_match": true,
+    "bytes": 55016,
+    "dimensions_required": "460x365",
+    "dimensions_measured": "460x365",
+    "dimensions_match": true,
+    "plot_box_half_open_top_left_origin": [85, 51, 457, 327],
+    "legend_hints_only_not_fed_to_tool": {
+      "Modified Cu": "red solid",
+      "Modified Cu with Zn": "red dashed",
+      "Normal Cu": "grey solid",
+      "Normal Cu with Zn": "grey dashed"
+    },
+    "prior_results_supplied_to_tool": false
+  },
+  "asset": {
+    "name": "plottracer_2.7.0_x64.exe",
+    "asset_id": 727515765,
+    "content_type": "application/x-msdos-program",
+    "download_url": "https://github.com/katalystnord/plottracer/releases/download/v2.7.0/plottracer_2.7.0_x64.exe",
+    "bytes_api_authoritative": 236681169,
+    "sha256_api_authoritative": "71a54b9ea18ad33b64530e7f1a8b95eb29b7ef2beb54df2d9121f7d8a0bbce7e",
+    "local_temp_dir": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\plottracer",
+    "local_files": [
+      "plottracer_2.7.0_x64.exe (partial, ~51.7 MB, from stopped Invoke-WebRequest)",
+      "plottracer_2.7.0_x64_curl.exe (COMPLETE, 236681169 bytes, SHA256 matches API)"
+    ],
+    "download_completed": true,
+    "local_bytes": 236681169,
+    "local_sha256": "71a54b9ea18ad33b64530e7f1a8b95eb29b7ef2beb54df2d9121f7d8a0bbce7e",
+    "local_sha256_matches_api": true,
+    "download_attempts": [
+      {
+        "method": "Invoke-WebRequest -UseBasicParsing -TimeoutSec 600",
+        "log": "logs/download.log",
+        "outcome": "very slow (~50 KB/s); deliberately stopped at ~21.9% to free bandwidth; partial file retained; shell exit 4294967295 (-1) after deliberate termination"
+      },
+      {
+        "method": "curl.exe -L -f -s -S --retry 3 --retry-delay 2",
+        "log": "logs/download_curl.log",
+        "outcome": "FAILED: curl: (18) end of response with 89880529 bytes missing; downloaded 146800640 bytes in 2540557 ms; local SHA256 88e1ea2752a60fc0b8fa1b791fa92ca2d431229fed82436186b5334d6eed48d4 (mismatch); exit 18"
+      },
+      {
+        "method": "curl.exe -L -f -s -S -C - --retry 2 --retry-delay 2 --max-time 900",
+        "log": "logs/download_resume.log",
+        "outcome": "SUCCESS: HTTP 206, resumed and fetched remaining 89880529 bytes at 5323380 B/s in 16974 ms; final file 236681169 bytes; SHA256 matches API exactly; exit 0"
+      }
+    ],
+    "signature": {
+      "expected": "unsigned per upstream README (Windows builds unsigned; SmartScreen warning)",
+      "authenticode_status": "NotSigned",
+      "signer_certificate": null,
+      "timestamp_certificate": null,
+      "pe_file_version": "2.7.0",
+      "pe_product_version": "2.7.0",
+      "pe_product_name": "plottracer",
+      "pe_company_name": "David Sandquist",
+      "log": "logs/asset_signature.log",
+      "static_probe": "logs/nsis_static_probe.log: embedded manifest 'Nullsoft.NSIS.exehead' / 'Nullsoft Install System v3.04', requestedExecutionLevel=asInvoker -> NSIS installer, no elevation requested"
+    }
+  },
+  "environment": {
+    "os": "Microsoft Windows 11 Home, build 10.0.26200, x64",
+    "powershell": "5.1.26100.9444 Desktop / CLR 4.0.30319.42000",
+    "elevated": true,
+    "user_interactive": true,
+    "session": "Console",
+    "primary_screen": "1536x864",
+    "existing_plottracer_installation": "none found (Get-Command NOT_FOUND; common install paths absent)",
+    "seven_zip_available": false,
+    "gui_automation_tool_available": false
+  },
+  "blockers": [
+    {
+      "code": "INSTALL_REQUIRES_ADMIN_OR_PERSISTENT_SYSTEM_CHANGE",
+      "detail": "Only official Windows artifact is an NSIS installer (electron-builder win.target=[nsis], oneClick=false, perMachine=false, allowToChangeInstallationDirectory=true). Running it writes install dir, Start Menu shortcut, and HKCU uninstall registry key. Protocol forbids persistent system changes/registry changes; installer was NOT run."
+    },
+    {
+      "code": "NO_GUI_AUTOMATION",
+      "detail": "Released app is GUI-only Electron with no CLI/headless digitisation path (ui/electron-main.cjs has no such argument handling). Documented workflow requires mouse clicks/drags for capture, calibration, legend, extraction, correction, export. Tester toolset has no GUI-automation tool/Electron driver. Source-tree Playwright e2e harness is dev-only, not shipped, requires source build, and would need new automation code — out of scope."
+    },
+    {
+      "code": "UNSIGNED_BINARY_SECONDARY",
+      "detail": "Windows build is unsigned per upstream README; first launch needs SmartScreen 'More info -> Run anyway' (additional GUI step)."
+    }
+  ],
+  "auto": {
+    "status": "NOT_RUN",
+    "blocked": true,
+    "blocker_codes": ["INSTALL_REQUIRES_ADMIN_OR_PERSISTENT_SYSTEM_CHANGE", "NO_GUI_AUTOMATION"],
+    "workflow_steps_executed": [],
+    "documented_workflow": ["open", "capture", "calibrate", "mark legend", "extract", "correct", "export"]
+  },
+  "guided": {
+    "status": "NOT_RUN",
+    "blocked": true,
+    "blocker_codes": ["INSTALL_REQUIRES_ADMIN_OR_PERSISTENT_SYSTEM_CHANGE", "NO_GUI_AUTOMATION"],
+    "manual_actions_recorded": [],
+    "note": "No human-in-the-loop operator and no GUI automation tool were available; no manual actions were performed."
+  },
+  "series_results": [],
+  "export_produced": false,
+  "export_paths": [],
+  "pixel_provenance": {
+    "audit_csv": "PIXEL_PROVENANCE_AUDIT.csv",
+    "point_count": 0,
+    "classification": "NONE — no export exists; no points to classify as DIRECT_SOURCE_PIXEL / NEAREST_SOURCE_PIXEL_MATCH / INTERPOLATED / PREDICTED / RESAMPLED / MANUAL",
+    "overlay_produced": false,
+    "overlay_note": "logs/desktop_probe.png is an environment screenshot, NOT a digitisation overlay."
+  },
+  "verdict": {
+    "auto": "NOT_RUN/BLOCKED",
+    "guided": "NOT_RUN/BLOCKED",
+    "recommendation": "do_not_adopt_as_is__needs_further_validation",
+    "rationale": "Capable audited AGPL GUI digitizer with v2.7.0 auto pathway, but under these constraints it cannot be installed (NSIS/persistent system changes) nor driven (no CLI/headless, no GUI automation). No quality/provenance claim can be made. Revisit only with an approved isolated sandbox + recorded human operator, a vendor headless hook, or an explicitly-labelled harness-based validation."
+  }
+}

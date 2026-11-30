@@ -1,0 +1,61 @@
+{
+  "image": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\F04_original_copy.png",
+  "image_size": [
+    460,
+    365
+  ],
+  "plot_type": "line",
+  "x": {
+    "name": "Potential",
+    "unit": "V",
+    "scale": "linear",
+    "categories": null
+  },
+  "y": {
+    "name": "Current",
+    "unit": "mA/cm2",
+    "scale": "linear",
+    "categories": null
+  },
+  "series": [
+    {
+      "name": "Modified_Cu",
+      "color": "#fb9697",
+      "kind": "line",
+      "marker": null,
+      "linestyle": "solid",
+      "note": ""
+    },
+    {
+      "name": "Modified_Cu_with_Zn",
+      "color": "#f6b4b8",
+      "kind": "line",
+      "marker": null,
+      "linestyle": "dashed",
+      "note": ""
+    },
+    {
+      "name": "Normal_Cu",
+      "color": "#a3a3a3",
+      "kind": "line",
+      "marker": null,
+      "linestyle": "solid",
+      "note": ""
+    },
+    {
+      "name": "Normal_Cu_with_Zn",
+      "color": "#d2d2d2",
+      "kind": "line",
+      "marker": null,
+      "linestyle": "dashed",
+      "note": ""
+    }
+  ],
+  "plot_box": [
+    85,
+    51,
+    372,
+    276
+  ],
+  "notes": ""
+}

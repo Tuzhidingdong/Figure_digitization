@@ -1,0 +1,70 @@
+{
+  "series": "auto_palette_red",
+  "kind": "line",
+  "color": "#fdd8d7",
+  "n_points": 313,
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided_init.digitize\\overlays\\extraction.png",
+  "sample": [
+    {
+      "i": 0,
+      "px": 134.0,
+      "py": 142.5
+    },
+    {
+      "i": 1,
+      "px": 135.0,
+      "py": 100.0
+    },
+    {
+      "i": 2,
+      "px": 136.0,
+      "py": 99.8
+    },
+    {
+      "i": 3,
+      "px": 137.0,
+      "py": 99.5
+    },
+    {
+      "i": 4,
+      "px": 138.0,
+      "py": 99.0
+    },
+    {
+      "i": 5,
+      "px": 139.0,
+      "py": 99.0
+    },
+    {
+      "i": 6,
+      "px": 140.0,
+      "py": 99.0
+    },
+    {
+      "i": 7,
+      "px": 141.0,
+      "py": 98.5
+    },
+    {
+      "i": 8,
+      "px": 142.0,
+      "py": 134.0
+    },
+    {
+      "i": 9,
+      "px": 143.0,
+      "py": 159.0
+    },
+    {
+      "i": 10,
+      "px": 144.0,
+      "py": 156.5
+    },
+    {
+      "i": 11,
+      "px": 145.0,
+      "py": 155.0
+    }
+  ],
+  "next": "Inspect the overlay; fix with `digitize edit`, then `digitize values`."
+}

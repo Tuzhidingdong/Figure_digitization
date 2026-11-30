@@ -1,0 +1,17 @@
+=== ASSET SIGNATURE / PE METADATA ===
+PATH=C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\plottracer\plottracer_2.7.0_x64_curl.exe
+BYTES=236681169
+SHA256=71a54b9ea18ad33b64530e7f1a8b95eb29b7ef2beb54df2d9121f7d8a0bbce7e
+CREATED_UTC=2026-11-30T13:51:39.2058282Z  MODIFIED_UTC=2026-11-30T14:34:28.6366712Z
+AUTHENTICODE_STATUS=NotSigned
+AUTHENTICODE_STATUS_MESSAGE=未对文件 C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\plottracer\plottracer_2.7.0_x64_curl.exe 进行数字签名。无法在当前系统上运行该脚本。有关运行脚本和设置执行策略的详细信息，请参阅 https:/go.microsoft.com/fwlink/?LinkID=135170 中的 about_Execution_Policies
+AUTHENTICODE_SIGNER=
+AUTHENTICODE_TIMESTAMP=
+FILE_VERSION=2.7.0
+PRODUCT_VERSION=2.7.0
+PRODUCT_NAME=plottracer
+FILE_DESCRIPTION=Offline scientific plot digitizer - calibration engine extracted from WebPlotDigitizer by Ankit Rohatgi (AGPL-3.0)
+COMPANY_NAME=David Sandquist
+LEGAL_COPYRIGHT=PlotTracer is based on WebPlotDigitizer ? Ankit Rohatgi (AGPL-3.0). Packaged by Katalyst Nord AB, Stockholm. 
+ORIGINAL_FILENAME=
+IS_PRIVATE_BUILD=False IS_DEBUG=False

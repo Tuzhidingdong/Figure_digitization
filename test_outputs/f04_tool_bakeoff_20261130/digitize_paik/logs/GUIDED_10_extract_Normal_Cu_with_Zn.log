@@ -1,0 +1,77 @@
+﻿COMMAND: python -m digitize extract --session C:\Users\Administrator\AppData\Local\Temp\opencode\bakeoff\digitize_paik\guided.digitize --series Normal_Cu_with_Zn --kind line --seed-color #d2d2d2 --exclude 213,220,240,95
+EXIT_CODE: 0
+DURATION_MS: 3069
+--- STDOUT ---
+{
+  "series": "Normal_Cu_with_Zn",
+  "kind": "line",
+  "color": "#d2d2d2",
+  "n_points": 180,
+  "overlay": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\bakeoff\\digitize_paik\\guided.digitize\\overlays\\extraction.png",
+  "sample": [
+    {
+      "i": 0,
+      "px": 134.0,
+      "py": 176.8
+    },
+    {
+      "i": 1,
+      "px": 135.0,
+      "py": 177.5
+    },
+    {
+      "i": 2,
+      "px": 136.0,
+      "py": 176.0
+    },
+    {
+      "i": 3,
+      "px": 137.0,
+      "py": 175.5
+    },
+    {
+      "i": 4,
+      "px": 138.0,
+      "py": 265.0
+    },
+    {
+      "i": 5,
+      "px": 139.0,
+      "py": 176.0
+    },
+    {
+      "i": 6,
+      "px": 140.0,
+      "py": 255.5
+    },
+    {
+      "i": 7,
+      "px": 141.0,
+      "py": 162.0
+    },
+    {
+      "i": 8,
+      "px": 142.0,
+      "py": 161.0
+    },
+    {
+      "i": 9,
+      "px": 143.0,
+      "py": 158.5
+    },
+    {
+      "i": 10,
+      "px": 144.0,
+      "py": 156.5
+    },
+    {
+      "i": 11,
+      "px": 145.0,
+      "py": 155.5
+    }
+  ],
+  "next": "Inspect the overlay; fix with `digitize edit`, then `digitize values`."
+}
+
+--- STDERR ---
+
