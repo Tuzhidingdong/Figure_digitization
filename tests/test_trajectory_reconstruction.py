@@ -292,6 +292,7 @@ def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch)
     assert observed_counts == expected_counts
     assert sum(diagnostics["track_status_counts"].values()) == len(diagnostics["tracks"])
     assert diagnostics["candidate_review_track_ids"] == ["TR01"]
+    assert diagnostics["non_review_candidate_track_ids"] == ["TR02", "TR03"]
     assert diagnostics["unresolved_fragment_track_ids"] == ["TR02"]
     assert diagnostics["rejected_candidate_track_ids"] == ["TR03"]
     assert "TR02" not in diagnostics["rejected_candidate_track_ids"]
