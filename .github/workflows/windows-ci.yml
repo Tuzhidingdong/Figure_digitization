@@ -11,6 +11,7 @@ on:
       - feat/p1-pixel-geometry-color-families
       - feat/real-image-regression-diagnostics
       - fix/v5-dash-association-status-integration-20261130
+      - fix/v5-status-fail-closed-20261130
   pull_request:
     branches:
       - main
