@@ -7,6 +7,28 @@ from pathlib import Path
 from typing import Any
 
 
+_TRACK_STATUS_SEMANTICS = {
+    "CANDIDATE_REVIEW": (
+        "Eligible for human review; not accepted as a scientific measurement."
+    ),
+    "UNRESOLVED_FRAGMENT_PATH": (
+        "Retained evidence whose association or classification is unresolved; not rejected."
+    ),
+    "REJECTED_WEAK_PATH": (
+        "Insufficiently supported evidence excluded from human review."
+    ),
+}
+
+
+def _track_status_counts(tracks: list[dict[str, Any]]) -> dict[str, int]:
+    """Count tracks by their authoritative per-track status field."""
+    counts = {status: 0 for status in _TRACK_STATUS_SEMANTICS}
+    for track in tracks:
+        status = track["status"]
+        counts[status] = counts.get(status, 0) + 1
+    return counts
+
+
 def _box(width: int, height: int, values: tuple[float, float, float, float]):
     values = [float(v) for v in values]
     if max(abs(v) for v in values) <= 1.01:
@@ -533,7 +555,7 @@ def detect_monotonic_raster_trajectories(
             "tracks": [],
         }
 
-    tracks, rejected = [], []
+    tracks = []
     minimum_solid_nodes = max(min_active_columns, round(region_width * 0.18))
     for track_index, solution in enumerate(path_solutions):
         path_nodes = solution["nodes"]
@@ -601,8 +623,6 @@ def detect_monotonic_raster_trajectories(
         record["segment_count"] = len(segments)
         record["point_count"] = sum(len(points) for points in segments)
         tracks.append(record)
-        if not eligible:
-            rejected.append(record["track_id"])
 
     review_count = sum(bool(track["eligible_for_review"]) for track in tracks)
     return {
@@ -614,7 +634,20 @@ def detect_monotonic_raster_trajectories(
         "candidate_pixel_count": candidate_count,
         "candidate_run_count": len(nodes),
         "review_candidate_count": review_count,
-        "rejected_candidate_track_ids": rejected,
+        "candidate_review_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] == "CANDIDATE_REVIEW"
+        ],
+        "rejected_candidate_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] == "REJECTED_WEAK_PATH"
+        ],
+        "unresolved_fragment_track_ids": [
+            track["track_id"] for track in tracks
+            if track["status"] == "UNRESOLVED_FRAGMENT_PATH"
+        ],
+        "track_status_counts": _track_status_counts(tracks),
+        "track_status_semantics": dict(_TRACK_STATUS_SEMANTICS),
         "tracks": tracks, "flow_diagnostics": flow_diagnostics,
         "parameters": {
             "max_tracks": max_tracks, "max_gap_columns": max_gap_columns,
@@ -678,7 +711,7 @@ def write_trajectory_artifacts(image_path: str | Path,
     palette = [(255, 40, 150), (0, 160, 255), (255, 170, 0), (0, 190, 120),
                (160, 80, 255), (230, 60, 50), (30, 180, 180), (120, 90, 40)]
     combined = original.copy()
-    point_fields = ["track_id", "segment_index", "point_index", "pixel_x", "pixel_y",
+    point_fields = ["track_id", "status", "segment_index", "point_index", "pixel_x", "pixel_y",
                     "source_r", "source_g", "source_b", "source_run_width",
                     "mean_contrast", "peak_contrast", "source_pixel_verified"]
     inventory_fields = ["track_id", "status", "eligible_for_review", "point_count",
@@ -706,7 +739,7 @@ def write_trajectory_artifacts(image_path: str | Path,
                 verified = 0 <= x < width and 0 <= y < height and full_mask[y, x] > 0
                 rgb = record["source_rgb"]
                 writer.writerow({
-                    "track_id": track["track_id"],
+                    "track_id": track["track_id"], "status": track["status"],
                     "segment_index": segment_map.get((x, y), -1),
                     "point_index": point_index, "pixel_x": x, "pixel_y": y,
                     "source_r": rgb[0], "source_g": rgb[1], "source_b": rgb[2],
@@ -752,6 +785,7 @@ def write_trajectory_artifacts(image_path: str | Path,
         "output_dir": str(output), "source_image": str(source_path),
         "tracks_written": len(result.get("tracks", [])),
         "review_candidates": result.get("review_candidate_count", 0),
+        "track_status_counts": _track_status_counts(result.get("tracks", [])),
     }
     (output / "trajectory_diagnostics.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
