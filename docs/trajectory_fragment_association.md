@@ -17,8 +17,9 @@ and source RGB. A fragment is exactly one contiguous observed source stroke;
 callers must split a track with an internal empty column into separately
 identified fragments before association. Empty columns are never counted as
 observed stroke length. Duplicate source coordinates across fragments are also
-rejected because association must preserve the detector's node-disjoint assignment. Each
-output segments entry contains the original fragment ID and a verbatim copy
+rejected because association must preserve the detector's node-disjoint
+assignment. Each output segments entry contains the original fragment ID and
+a verbatim copy
 of its original point records. A grouped track is therefore a list of source
 segments, never a flattened or interpolated point chain.
 

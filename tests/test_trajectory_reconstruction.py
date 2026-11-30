@@ -302,6 +302,10 @@ def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch)
         fixture_tracks.append({
             "track_id": track_id,
             "status": status,
+            "fragment_association": {
+                "status": "AMBIGUOUS"
+                if status == "UNRESOLVED_FRAGMENT_PATH" else "NOT_ASSOCIATED"
+            },
             "eligible_for_review": status == "CANDIDATE_REVIEW",
             "review_reason": "STATUS_FIXTURE",
             "segments": [[[100, y]]],
@@ -385,3 +389,8 @@ def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch)
     assert diagnostics["rejected_candidate_track_ids"] == ["TR03"]
     assert "TR02" not in diagnostics["rejected_candidate_track_ids"]
     assert diagnostics["track_status_semantics"] == trajectory._TRACK_STATUS_SEMANTICS
+    assert diagnostics["tracks"][1]["fragment_association"]["status"] == "AMBIGUOUS"
+    assert all(
+        track["status"] in trajectory._TRACK_STATUS_SEMANTICS
+        for track in diagnostics["tracks"]
+    )

@@ -41,9 +41,10 @@ continuation and the best match is reciprocal and unambiguous. Periodicity,
 colour and run width are supporting checks, not sufficient reasons to join.
 Confirmed joins remain explicit in diagnostics and are excluded from the
 within-fragment dash-gap regularity calculation while their original gap is
-preserved in the segments and `continuation_gaps_columns`. Competing matches
-remain separate with `UNRESOLVED_FRAGMENT_ASSOCIATION`; no source pixels are
-added, moved or assigned twice.
+preserved in the segments and `continuation_gaps_columns`. Competing matches remain separate; ambiguity is recorded in
+`fragment_association.status == "AMBIGUOUS"`, while the authoritative track
+status remains `UNRESOLVED_FRAGMENT_PATH`. No source pixels are added, moved
+or assigned twice.
 
 After bounded path selection, dashed fragments separated by a gap
 beyond the flow-link limit may be associated only when endpoint geometry and
