@@ -195,7 +195,6 @@ def test_global_path_selection_is_node_disjoint(tmp_path: Path):
 
 
 
-
 def test_status_diagnostics_and_csv_artifacts_agree(tmp_path: Path, monkeypatch):
     from scientific_figure_data import trajectory
 
