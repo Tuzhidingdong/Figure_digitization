@@ -362,27 +362,372 @@ def _global_node_disjoint_paths(
     }
 
 
-def _stats(path: list[dict], plot_width: int):
+def _endpoint_line_fit(nodes: list[dict], *, from_right: bool) -> tuple[float, float]:
+    """Fit a local endpoint tangent using original run-centre pixels."""
+    ordered = sorted(nodes, key=lambda node: int(node["x"]))
+    endpoint = ordered[-1] if from_right else ordered[0]
+    endpoint_x = float(endpoint["x"])
+    window = [
+        node for node in ordered
+        if abs(float(node["x"]) - endpoint_x) <= 36.0
+    ]
+    if len(window) < 2:
+        return 0.0, float(endpoint["y"])
+    mean_x = sum(float(node["x"]) for node in window) / len(window)
+    mean_y = sum(float(node["y"]) for node in window) / len(window)
+    variance = sum((float(node["x"]) - mean_x) ** 2 for node in window)
+    if variance <= 1e-9:
+        return 0.0, float(endpoint["y"])
+    covariance = sum(
+        (float(node["x"]) - mean_x) * (float(node["y"]) - mean_y)
+        for node in window
+    )
+    slope = covariance / variance
+    return slope, mean_y + slope * (endpoint_x - mean_x)
+
+
+def _dashed_fragment_match(
+    left_nodes: list[dict],
+    right_nodes: list[dict],
+    plot_width: int,
+    max_gap_columns: int,
+) -> dict | None:
+    """Return a geometric continuation match; colour/periodicity are supporting evidence."""
+    import math
+    import statistics
+
+    left = sorted(left_nodes, key=lambda node: int(node["x"]))
+    right = sorted(right_nodes, key=lambda node: int(node["x"]))
+    if not left or not right or int(left[-1]["x"]) >= int(right[0]["x"]):
+        return None
+
+    left_stats = _stats(left, plot_width)
+    right_stats = _stats(right, plot_width)
+    if (left_stats["line_style_candidate"] != "DASHED_CANDIDATE"
+            or right_stats["line_style_candidate"] != "DASHED_CANDIDATE"):
+        return None
+
+    gap_columns = int(right[0]["x"]) - int(left[-1]["x"]) - 1
+    left_period = (
+        left_stats["median_segment_length_columns"]
+        + left_stats["median_gap_columns"] + 1.0
+    )
+    right_period = (
+        right_stats["median_segment_length_columns"]
+        + right_stats["median_gap_columns"] + 1.0
+    )
+    max_join_gap = max(
+        2 * max_gap_columns,
+        math.ceil(1.25 * min(left_period, right_period)),
+    )
+    if gap_columns <= max_gap_columns or gap_columns > max_join_gap:
+        return None
+
+    period_delta = abs(left_period - right_period) / max(left_period, right_period, 1.0)
+    if period_delta > 0.45:
+        return None
+
+    left_width = float(left_stats["median_run_width"])
+    right_width = float(right_stats["median_run_width"])
+    width_delta = abs(left_width - right_width) / max(left_width, right_width, 1.0)
+    if width_delta > 0.80:
+        return None
+
+    left_rgb = [
+        statistics.median(float(node["rgb"][channel]) for node in left)
+        for channel in range(3)
+    ]
+    right_rgb = [
+        statistics.median(float(node["rgb"][channel]) for node in right)
+        for channel in range(3)
+    ]
+    color_delta = math.sqrt(sum(
+        (left_rgb[channel] - right_rgb[channel]) ** 2 for channel in range(3)
+    ) / 3.0) / 255.0
+    if color_delta > 0.28:
+        return None
+
+    left_slope, left_endpoint_y = _endpoint_line_fit(left, from_right=True)
+    right_slope, right_endpoint_y = _endpoint_line_fit(right, from_right=False)
+    slope_delta = abs(left_slope - right_slope)
+    if slope_delta > 0.20:
+        return None
+
+    dx = float(int(right[0]["x"]) - int(left[-1]["x"]))
+    forward_error = abs(left_endpoint_y + left_slope * dx - right_endpoint_y)
+    backward_error = abs(right_endpoint_y - right_slope * dx - left_endpoint_y)
+    geometry_error = max(forward_error, backward_error)
+    tolerance = max(3.0, 1.25 * max(left_width, right_width))
+    if geometry_error > tolerance:
+        return None
+
+    score = (
+        geometry_error + 6.0 * slope_delta + 1.5 * period_delta
+        + 0.5 * width_delta + 0.5 * color_delta
+    )
+    return {
+        "gap_columns": gap_columns,
+        "geometry_error_px": round(float(geometry_error), 4),
+        "slope_delta": round(float(slope_delta), 5),
+        "period_delta": round(float(period_delta), 5),
+        "score": round(float(score), 5),
+    }
+
+
+def _associate_dashed_path_fragments(
+    path_solutions: list[dict],
+    plot_width: int,
+    max_gap_columns: int,
+) -> tuple[list[dict], dict]:
+    """Join only reciprocal unique geometric continuations after bounded path selection.
+
+    Ambiguous associations remain separate and are explicitly marked unresolved.
+    The original flow graph, node budget, edge budget and source nodes are untouched.
+    """
+    count = len(path_solutions)
+    if count < 2:
+        return [
+            {
+                **solution,
+                "continuation_breaks": [],
+                "fragment_association": {"status": "NOT_ASSOCIATED"},
+            }
+            for solution in path_solutions
+        ], {
+            "status": "NO_ASSOCIATIONS_REQUIRED",
+            "input_path_count": count,
+            "merged_group_count": 0,
+            "merged_fragment_count": 0,
+            "ambiguous_fragment_count": 0,
+            "matches": [],
+        }
+
+    left_options: dict[int, list[dict]] = {}
+    right_options: dict[int, list[dict]] = {}
+    for left_index, left_solution in enumerate(path_solutions):
+        for right_index, right_solution in enumerate(path_solutions):
+            if left_index == right_index:
+                continue
+            match = _dashed_fragment_match(
+                left_solution["nodes"], right_solution["nodes"],
+                plot_width, max_gap_columns,
+            )
+            if match is None:
+                continue
+            left_options.setdefault(left_index, []).append({
+                "index": right_index, **match,
+            })
+            right_options.setdefault(right_index, []).append({
+                "index": left_index, **match,
+            })
+
+    def best_unique(options: list[dict]) -> tuple[dict | None, bool, float]:
+        if not options:
+            return None, True, 0.0
+        ranked = sorted(options, key=lambda item: (item["score"], item["index"]))
+        margin = max(2.5, 0.50 * ranked[0]["score"])
+        if len(ranked) > 1 and ranked[1]["score"] - ranked[0]["score"] < margin:
+            return ranked[0], False, margin
+        return ranked[0], True, margin
+
+    left_best: dict[int, int] = {}
+    right_best: dict[int, int] = {}
+    ambiguous: set[int] = set()
+    ambiguity_neighbors: dict[int, set[int]] = {}
+
+    for left_index, options in left_options.items():
+        best, unique, margin = best_unique(options)
+        if best is None:
+            continue
+        if unique:
+            left_best[left_index] = int(best["index"])
+        else:
+            ambiguous.add(left_index)
+            near = {
+                int(option["index"]) for option in options
+                if float(option["score"]) <= float(best["score"]) + margin
+            }
+            ambiguity_neighbors.setdefault(left_index, set()).update(near)
+            for neighbor in near:
+                ambiguous.add(neighbor)
+                ambiguity_neighbors.setdefault(neighbor, set()).add(left_index)
+
+    for right_index, options in right_options.items():
+        best, unique, margin = best_unique(options)
+        if best is None:
+            continue
+        if unique:
+            right_best[right_index] = int(best["index"])
+        else:
+            ambiguous.add(right_index)
+            near = {
+                int(option["index"]) for option in options
+                if float(option["score"]) <= float(best["score"]) + margin
+            }
+            ambiguity_neighbors.setdefault(right_index, set()).update(near)
+            for neighbor in near:
+                ambiguous.add(neighbor)
+                ambiguity_neighbors.setdefault(neighbor, set()).add(right_index)
+
+    links: dict[int, int] = {}
+    link_metrics: dict[tuple[int, int], dict] = {}
+    for left_index, right_index in left_best.items():
+        if right_best.get(right_index) != left_index:
+            ambiguous.update((left_index, right_index))
+            if right_index in right_best:
+                ambiguous.add(right_best[right_index])
+            continue
+        if left_index in ambiguous or right_index in ambiguous:
+            continue
+        links[left_index] = right_index
+        match = next(
+            item for item in left_options[left_index]
+            if int(item["index"]) == right_index
+        )
+        link_metrics[(left_index, right_index)] = match
+
+    for right_index, left_index in right_best.items():
+        if left_best.get(left_index) != right_index:
+            ambiguous.update((right_index, left_index))
+            if left_index in left_best:
+                ambiguous.add(left_best[left_index])
+
+    links = {
+        left_index: right_index
+        for left_index, right_index in links.items()
+        if left_index not in ambiguous and right_index not in ambiguous
+    }
+    predecessor = {right_index: left_index for left_index, right_index in links.items()}
+
+    groups: list[list[int]] = []
+    visited: set[int] = set()
+    for start in range(count):
+        if start in predecessor or start in visited:
+            continue
+        group, current = [], start
+        while current not in visited:
+            group.append(current)
+            visited.add(current)
+            if current not in links:
+                break
+            current = links[current]
+        groups.append(group)
+    for index in range(count):
+        if index not in visited:
+            groups.append([index])
+
+    associated: list[dict] = []
+    matches = []
+    merged_group_count = 0
+    merged_fragment_count = 0
+    for group in groups:
+        group_nodes = [
+            node for index in group for node in path_solutions[index]["nodes"]
+        ]
+        group_nodes.sort(key=lambda node: (int(node["x"]), int(node["y"])))
+        continuation_breaks = []
+        join_gaps, geometry_errors, slope_deltas = [], [], []
+        for left_index, right_index in zip(group, group[1:]):
+            left_endpoint = max(
+                path_solutions[left_index]["nodes"], key=lambda node: int(node["x"])
+            )
+            right_endpoint = min(
+                path_solutions[right_index]["nodes"], key=lambda node: int(node["x"])
+            )
+            continuation_breaks.append((
+                int(left_endpoint["x"]), int(right_endpoint["x"])
+            ))
+            metrics = link_metrics[(left_index, right_index)]
+            join_gaps.append(int(metrics["gap_columns"]))
+            geometry_errors.append(float(metrics["geometry_error_px"]))
+            slope_deltas.append(float(metrics["slope_delta"]))
+            matches.append({
+                "left_fragment": left_index + 1,
+                "right_fragment": right_index + 1,
+                **metrics,
+            })
+
+        if len(group) > 1:
+            merged_group_count += 1
+            merged_fragment_count += len(group)
+            association = {
+                "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+                "source_fragment_indices": [index + 1 for index in group],
+                "join_gaps_columns": join_gaps,
+                "join_geometry_error_px": geometry_errors,
+                "join_slope_delta": slope_deltas,
+            }
+        elif group[0] in ambiguous:
+            index = group[0]
+            neighbors = sorted(ambiguity_neighbors.get(index, set()))
+            association = {
+                "status": "AMBIGUOUS",
+                "candidate_fragment_indices": [index + 1] + [
+                    neighbor + 1 for neighbor in neighbors
+                ],
+                "reason": "NO_RECIPROCAL_UNIQUE_GEOMETRIC_CONTINUATION",
+            }
+        else:
+            association = {"status": "NOT_ASSOCIATED"}
+
+        associated.append({
+            "nodes": group_nodes,
+            "objective": sum(
+                float(path_solutions[index]["objective"]) for index in group
+            ),
+            "continuation_breaks": continuation_breaks,
+            "fragment_association": association,
+        })
+
+    associated.sort(key=lambda item: (
+        -len(item["nodes"]), item["nodes"][0]["x"], item["nodes"][0]["y"]
+    ))
+    return associated, {
+        "status": (
+            "AMBIGUOUS_ASSOCIATIONS_RETAINED" if ambiguous
+            else "PASS" if matches else "NO_ASSOCIATIONS_REQUIRED"
+        ),
+        "input_path_count": count,
+        "merged_group_count": merged_group_count,
+        "merged_fragment_count": merged_fragment_count,
+        "ambiguous_fragment_count": len(ambiguous),
+        "matches": matches,
+    }
+
+
+def _stats(
+    path: list[dict],
+    plot_width: int,
+    *,
+    continuation_breaks: set[tuple[int, int]] | None = None,
+):
     import math
     import statistics
 
     path = sorted(path, key=lambda node: node["x"])
     xs, ys = [node["x"] for node in path], [node["y"] for node in path]
     widths = [node["width"] for node in path]
-    gaps = [max(0, xs[index] - xs[index - 1] - 1)
-            for index in range(1, len(xs))]
+    continuation_breaks = continuation_breaks or set()
     lengths, current = [], 1
-    for gap in gaps:
+    all_positive_gaps, periodic_gaps, continuation_gaps = [], [], []
+    for index in range(1, len(xs)):
+        gap = max(0, int(xs[index]) - int(xs[index - 1]) - 1)
         if gap:
             lengths.append(current)
             current = 1
+            all_positive_gaps.append(gap)
+            boundary = (int(xs[index - 1]), int(xs[index]))
+            if boundary in continuation_breaks:
+                continuation_gaps.append(gap)
+            else:
+                periodic_gaps.append(gap)
         else:
             current += 1
     lengths.append(current)
-    positive_gaps = [gap for gap in gaps if gap]
+
     gap_cv = (
-        statistics.pstdev(positive_gaps) / statistics.mean(positive_gaps)
-        if len(positive_gaps) > 1 else None
+        statistics.pstdev(periodic_gaps) / statistics.mean(periodic_gaps)
+        if len(periodic_gaps) > 1 else None
     )
     length_cv = (
         statistics.pstdev(lengths) / statistics.mean(lengths)
@@ -395,7 +740,7 @@ def _stats(path: list[dict], plot_width: int):
     median_curvature = statistics.median(curvature) if curvature else 0.0
     mean_width = statistics.mean(widths)
     width_cv = statistics.pstdev(widths) / mean_width if mean_width else 0.0
-    median_gap = statistics.median(positive_gaps) if positive_gaps else 0.0
+    median_gap = statistics.median(periodic_gaps) if periodic_gaps else 0.0
     median_segment_length = statistics.median(lengths)
     segments = len(lengths)
     dash_pattern = (
@@ -405,9 +750,9 @@ def _stats(path: list[dict], plot_width: int):
         and 0.20 <= median_gap / max(1.0, median_segment_length) <= 1.8
     )
     small_gaps = (
-        segments <= 3 and len(positive_gaps) <= 2
-        and (not positive_gaps
-             or max(positive_gaps) <= max(2, round(plot_width * 0.02)))
+        segments <= 3 and len(periodic_gaps) <= 2
+        and (not periodic_gaps
+             or max(periodic_gaps) <= max(2, round(plot_width * 0.02)))
     )
     if dash_pattern:
         style = "DASHED_CANDIDATE"
@@ -421,7 +766,7 @@ def _stats(path: list[dict], plot_width: int):
     dash_periodicity = 0.0
     if dash_pattern:
         dash_periodicity = math.exp(-float(gap_cv)) * math.exp(-float(length_cv))
-    elif positive_gaps and length_cv is not None and gap_cv is not None:
+    elif periodic_gaps and length_cv is not None and gap_cv is not None:
         dash_periodicity = (
             0.25 * math.exp(-float(gap_cv)) * math.exp(-float(length_cv))
         )
@@ -447,7 +792,8 @@ def _stats(path: list[dict], plot_width: int):
     )
     return {
         "point_count": len(path), "segment_count": segments,
-        "segment_lengths_columns": lengths, "gap_lengths_columns": positive_gaps,
+        "segment_lengths_columns": lengths, "gap_lengths_columns": all_positive_gaps,
+        "continuation_gaps_columns": continuation_gaps,
         "gap_cv": round(gap_cv, 4) if gap_cv is not None else None,
         "segment_length_cv": round(length_cv, 4) if length_cv is not None else None,
         "median_gap_columns": round(float(median_gap), 3),
@@ -462,7 +808,6 @@ def _stats(path: list[dict], plot_width: int):
         "line_style_candidate": style,
         "confidence": round(raw_confidence * structure_factor, 4),
     }
-
 
 def detect_monotonic_raster_trajectories(
     image_path: str | Path, plot_box: tuple[float, float, float, float], *,
@@ -533,11 +878,24 @@ def detect_monotonic_raster_trajectories(
             "tracks": [],
         }
 
+    path_solutions, fragment_association_diagnostics = _associate_dashed_path_fragments(
+        path_solutions, region_width, max_gap_columns
+    )
+
     tracks, rejected = [], []
     minimum_solid_nodes = max(min_active_columns, round(region_width * 0.18))
     for track_index, solution in enumerate(path_solutions):
         path_nodes = solution["nodes"]
-        stats = _stats(path_nodes, region_width)
+        continuation_breaks = {
+            tuple(boundary) for boundary in solution.get("continuation_breaks", [])
+        }
+        stats = _stats(
+            path_nodes, region_width, continuation_breaks=continuation_breaks
+        )
+        fragment_association = solution.get(
+            "fragment_association", {"status": "NOT_ASSOCIATED"}
+        )
+        ambiguous_association = fragment_association.get("status") == "AMBIGUOUS"
         style = stats["line_style_candidate"]
         solid_style = style in {
             "SOLID_CANDIDATE", "SOLID_WITH_OCCLUSION_CANDIDATE"
@@ -553,8 +911,11 @@ def detect_monotonic_raster_trajectories(
             and stats["active_column_fraction"] >= min_dashed_active_fraction
             and stats["dash_periodicity_score"] >= 0.30
         )
-        eligible = solid_eligible or dashed_eligible
-        if eligible:
+        eligible = (solid_eligible or dashed_eligible) and not ambiguous_association
+        if ambiguous_association:
+            status = "UNRESOLVED_FRAGMENT_ASSOCIATION"
+            reason = "AMBIGUOUS_GEOMETRIC_CONTINUATION"
+        elif eligible:
             status = "CANDIDATE_REVIEW"
             reason = "COHERENT_SOLID_PATH" if solid_eligible else "PERIODIC_DASH_PATTERN"
         elif style == "DISCONTINUOUS_UNRESOLVED":
@@ -577,6 +938,8 @@ def detect_monotonic_raster_trajectories(
             "track_id": f"TR{track_index + 1:02d}",
             "status": status, "eligible_for_review": bool(eligible),
             "review_reason": reason,
+            "fragment_association": fragment_association,
+            "continuation_gaps_columns": stats["continuation_gaps_columns"],
             "path_objective": round(float(solution["objective"]), 6),
             "path_score": round(float(solution["objective"]), 6),
             "median_source_rgb": [
@@ -605,6 +968,11 @@ def detect_monotonic_raster_trajectories(
             rejected.append(record["track_id"])
 
     review_count = sum(bool(track["eligible_for_review"]) for track in tracks)
+    source_coordinates = [
+        (point["pixel_x"], point["pixel_y"])
+        for track in tracks for point in track["point_records"]
+    ]
+    source_nodes_disjoint = len(source_coordinates) == len(set(source_coordinates))
     return {
         "status": "CANDIDATE_TRACKS_FOUND" if review_count else "NO_CONFIDENT_TRAJECTORY_CANDIDATES",
         "method": "GLOBAL_NODE_DISJOINT_MIN_COST_FLOW_WITH_LOCAL_TANGENTS",
@@ -616,6 +984,8 @@ def detect_monotonic_raster_trajectories(
         "review_candidate_count": review_count,
         "rejected_candidate_track_ids": rejected,
         "tracks": tracks, "flow_diagnostics": flow_diagnostics,
+        "fragment_association_diagnostics": fragment_association_diagnostics,
+        "source_nodes_node_disjoint": source_nodes_disjoint,
         "parameters": {
             "max_tracks": max_tracks, "max_gap_columns": max_gap_columns,
             "max_abs_slope": max_abs_slope, "slope_step": slope_step,
@@ -633,9 +1003,11 @@ def detect_monotonic_raster_trajectories(
             "boundary_exclusion_fraction": boundary_exclusion_fraction,
         },
         "source_pixel_integrity": {
-            "status": "PASS" if all(
-                track["source_points_are_mask_members"] for track in tracks
+            "status": "PASS" if (
+                source_nodes_disjoint
+                and all(track["source_points_are_mask_members"] for track in tracks)
             ) else "FAIL",
+            "node_disjoint": source_nodes_disjoint,
             "generated_pixels": 0, "interpolated_pixels": 0,
         },
         "note": (
@@ -689,6 +1061,7 @@ def write_trajectory_artifacts(image_path: str | Path,
                         "gap_lengths_columns", "segment_lengths_columns", "gap_cv",
                         "segment_length_cv", "median_gap_columns",
                         "median_segment_length_columns", "dash_periodicity_score",
+                        "continuation_gaps_columns", "fragment_association",
                         "review_reason", "path_objective"]
     rows = []
     with (output / "all_series_digitized.csv").open("w", encoding="utf-8", newline="") as stream:
@@ -739,6 +1112,12 @@ def write_trajectory_artifacts(image_path: str | Path,
                 "median_gap_columns": track.get("median_gap_columns"),
                 "median_segment_length_columns": track.get("median_segment_length_columns"),
                 "dash_periodicity_score": track.get("dash_periodicity_score"),
+                "continuation_gaps_columns": json.dumps(
+                    track.get("continuation_gaps_columns", [])
+                ),
+                "fragment_association": json.dumps(
+                    track.get("fragment_association", {})
+                ),
                 "review_reason": track.get("review_reason"),
                 "path_objective": track.get("path_objective"),
             })
