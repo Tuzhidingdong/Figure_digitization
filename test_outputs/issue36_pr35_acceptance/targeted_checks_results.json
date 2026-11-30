@@ -1,0 +1,160 @@
+{
+  "association_disconnected_from_detector": {
+    "loaded_after_importing_trajectory": false,
+    "trajectory_source_mentions_helper": false,
+    "cli_source_mentions_helper": false
+  },
+  "A_four_path": {
+    "candidate_count": 4,
+    "candidate_styles": [
+      "SOLID_CANDIDATE",
+      "SOLID_CANDIDATE",
+      "DASHED_CANDIDATE",
+      "DASHED_CANDIDATE"
+    ],
+    "all_mask_members": true,
+    "joined_count": 1,
+    "joined_gaps": [
+      [
+        23
+      ]
+    ],
+    "false_gap22_count": 1,
+    "false_gap22_details": [
+      {
+        "left_fragment": 4,
+        "right_fragment": 5,
+        "eligible": false,
+        "refusal_reason": "INCOMPLETE_BOUNDARY_DASH_RUN",
+        "gap_columns": 22,
+        "geometry_error_px": 0.11,
+        "slope_delta": 0.00102,
+        "period_delta": 0.0,
+        "source_boundary_dash": {
+          "boundary_run_columns": 8,
+          "reference_run_columns": 18.0,
+          "boundary_run_ratio": 0.44444
+        },
+        "target_boundary_dash": {
+          "boundary_run_columns": 18,
+          "reference_run_columns": 18.0,
+          "boundary_run_ratio": 1.0
+        },
+        "minimum_boundary_run_ratio": 0.65,
+        "score": 0.11611
+      }
+    ],
+    "incomplete_count": 1,
+    "incomplete_statuses": [
+      "UNRESOLVED_FRAGMENT_PATH"
+    ],
+    "incomplete_eligible": [
+      false
+    ],
+    "flow_node_disjoint": true,
+    "source_nodes_node_disjoint": true,
+    "pixel_integrity": {
+      "status": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    }
+  },
+  "B_nearby": {
+    "candidate_count": 2,
+    "association_statuses": [
+      "GEOMETRIC_CONTINUATION_CONFIRMED",
+      "GEOMETRIC_CONTINUATION_CONFIRMED"
+    ],
+    "continuation_gaps": [
+      [
+        23
+      ],
+      [
+        23
+      ]
+    ],
+    "coordinate_count": 546,
+    "unique_coordinates": 546,
+    "flow_node_disjoint": true
+  },
+  "B_ambiguous": {
+    "merged_group_count": 0,
+    "ambiguous_fragment_count": 4,
+    "association_statuses": [
+      "AMBIGUOUS",
+      "AMBIGUOUS",
+      "AMBIGUOUS",
+      "AMBIGUOUS"
+    ],
+    "continuation_breaks": [
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "C_status_contract": {
+    "all_statuses_declared": true,
+    "status_values": [
+      "CANDIDATE_REVIEW",
+      "REJECTED_WEAK_PATH",
+      "UNRESOLVED_FRAGMENT_PATH"
+    ],
+    "declared": [
+      "CANDIDATE_REVIEW",
+      "REJECTED_WEAK_PATH",
+      "UNRESOLVED_FRAGMENT_PATH"
+    ],
+    "lists_pairwise_disjoint": true,
+    "union_equals_all_tracks": true,
+    "unresolved_in_unresolved_list": true,
+    "unresolved_not_in_rejected": true,
+    "non_review_equals_union": true,
+    "top_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "UNRESOLVED_FRAGMENT_PATH": 7,
+      "REJECTED_WEAK_PATH": 3
+    },
+    "artifact_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "UNRESOLVED_FRAGMENT_PATH": 7,
+      "REJECTED_WEAK_PATH": 3
+    },
+    "counts_match_tracks": true,
+    "counts_sum": 12,
+    "track_total": 12,
+    "inventory_matches": true,
+    "point_csv_matches": true,
+    "point_rows": 996
+  },
+  "C_undeclared_status_probe": {
+    "raised": false,
+    "result": {
+      "non_review_candidate_track_ids": [
+        "TR99"
+      ],
+      "candidate_review_track_ids": [],
+      "rejected_candidate_track_ids": [],
+      "unresolved_fragment_track_ids": [],
+      "track_status_counts": {
+        "CANDIDATE_REVIEW": 0,
+        "UNRESOLVED_FRAGMENT_PATH": 0,
+        "REJECTED_WEAK_PATH": 0,
+        "UNDECLARED_TEST_STATUS": 1
+      },
+      "track_status_semantics": {
+        "CANDIDATE_REVIEW": "Eligible for human review; not accepted as a scientific measurement.",
+        "UNRESOLVED_FRAGMENT_PATH": "Retained evidence whose association or classification is unresolved; not rejected.",
+        "REJECTED_WEAK_PATH": "Insufficiently supported evidence excluded from human review."
+      }
+    },
+    "fail_closed": false,
+    "detail": "no exception; creates undeclared count bucket and omits track from all three status lists"
+  },
+  "D_internal_gap": {
+    "raised": true,
+    "message": "fragment sparse-source-stroke must be one contiguous source stroke; split internal x gaps into separately identified fragments",
+    "mentions_contiguous": true
+  }
+}
