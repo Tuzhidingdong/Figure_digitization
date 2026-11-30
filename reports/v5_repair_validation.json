@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "issue": 34,
+  "status": "CI_PENDING",
+  "frozen_base_sha": "438cfefa94efdb5e0014b8ddbaf0489848b3d1e7",
+  "source_pr_heads": {
+    "pr30": "cb6dfcce8a578f134c576156fe5083890a220ec9",
+    "pr31": "c20dbf37a4249067b3f2b3313546507494f1bcb7",
+    "pr32": "e8f284a391f858119cc4914fc525bd0bf3fe5a21"
+  },
+  "checks": {
+    "compileall": "PENDING_GITHUB_ACTIONS",
+    "focused_reconstruction_pytest": "PENDING_GITHUB_ACTIONS",
+    "focused_association_pytest": "PENDING_GITHUB_ACTIONS",
+    "focused_ruff": "PENDING_GITHUB_ACTIONS",
+    "full_pytest": "PENDING_GITHUB_ACTIONS",
+    "windows_python_matrix": "PENDING_GITHUB_ACTIONS",
+    "f04_p01_real_image": {
+      "status": "PENDING_GITHUB_ACTIONS",
+      "source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+      "plot_box": [
+        85,
+        51,
+        457,
+        327
+      ],
+      "output_artifact_name": "v5-f04-real-image-validation"
+    }
+  }
+}
