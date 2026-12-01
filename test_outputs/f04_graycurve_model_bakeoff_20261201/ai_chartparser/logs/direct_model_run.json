@@ -1,0 +1,48 @@
+{
+  "tool": "AI-ChartParser / ChartParser (ywking)",
+  "head_sha": "1ce7ee206b4b97fefdce265fbab22de6373988a7",
+  "weights": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue41\\ai_chartparser\\weights\\epoch-19.pth",
+  "weights_sha256": "06f8cd58e9a46e1a66a13bb6c982671ade3b903eec6c430adfc45378ebdeba87",
+  "weights_size_bytes": 949941190,
+  "image": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+  "torch_version": "2.7.1+cu118",
+  "cuda_available": true,
+  "python_version": "3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]",
+  "started_at": "2026-12-01T16:58:43.554659",
+  "finished_at": "2026-12-01T16:58:53.940516",
+  "duration_sec": 10.385857,
+  "exit_code": 0,
+  "stdout_lines": [
+    "torch 2.7.1+cu118 cuda=True python=3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]",
+    "device=cuda",
+    "cfg det_class=8 num_seg_class=2 key_points_class=1",
+    "checkpoint keys: ['epoch', 'model', 'state_dict', 'optimizer']",
+    "model loaded and set to eval",
+    "image shape (365, 460, 3)",
+    "tensor shape (1, 3, 512, 512) dtype=torch.float32",
+    "forward OK in 1.611s; num outputs=3",
+    "  out[0] list/tuple len=2",
+    "  out[1] list/tuple len=3",
+    "  out[2] tensor shape=(1, 2, 512, 512) dtype=torch.float32",
+    "saved ll_seg mask: curve_prob shape=(512, 512), foreground pixels=12357",
+    "exit_code=0 duration_sec=10.386"
+  ],
+  "stderr_traceback": null,
+  "model_loaded": true,
+  "forward_ok": true,
+  "outputs": {
+    "out_2": {
+      "shape": [
+        1,
+        2,
+        512,
+        512
+      ],
+      "dtype": "torch.float32"
+    },
+    "ll_seg_mask_pixels": 12357,
+    "ll_seg_mask_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\f04_graycurve_model_bakeoff_20261201\\ai_chartparser\\raw_outputs\\ll_seg_curve_mask.png"
+  },
+  "blocker": null,
+  "inference_sec": 1.610969066619873
+}

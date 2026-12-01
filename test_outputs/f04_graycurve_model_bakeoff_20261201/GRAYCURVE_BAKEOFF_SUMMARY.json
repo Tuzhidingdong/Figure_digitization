@@ -1,0 +1,92 @@
+{
+  "task": "Issue #41 Local validation - grayscale curve digitizers on F04-P01",
+  "tester_role": "independent tester only, no algorithm development",
+  "evidence_dir": "test_outputs/f04_graycurve_model_bakeoff_20261201",
+  "input_image": {
+    "path": "test_outputs/v2.1_real_paper_10.1002_adfm.75805_direct_root/curve_extraction_pilot_v1/panels/F04-P01/01_original.png",
+    "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_match": true,
+    "dimensions_px": [460, 365],
+    "mode": "RGB"
+  },
+  "plot_box": [85, 51, 457, 327],
+  "target_series": [
+    {"label": "Normal Cu", "color": "gray", "style": "solid"},
+    {"label": "Normal Cu with Zn", "color": "gray", "style": "dashed"}
+  ],
+  "tools": {
+    "ai_chartparser": {
+      "repo": "https://github.com/ywking/ChartParser",
+      "head_sha": "1ce7ee206b4b97fefdce265fbab22de6373988a7",
+      "license": "NONE (no LICENSE file in repo)",
+      "deps": "torch 2.7.1+cu118, CUDA available, Python 3.13.9 (README pins 3.7/torch1.7/torchvision0.8 - major mismatch)",
+      "weights": "epoch-19.pth (949,941,190 bytes) from Google Drive link in README; no upstream checksum published",
+      "auto": "BLOCKED - official demo raises ModuleNotFoundError: No module named 'tools2'; demo cannot be imported/run",
+      "guided": "NOT_RUN - no documented guided interactive mode",
+      "direct_model_forward": "ran successfully under torch 2.7.1+CUDA (1.61s), produced single curve/background mask",
+      "two_gray_separation": "NOT ACHIEVED - single merged curve/background mask, no solid-vs-dashed head",
+      "direct_source_ratio": 0.0,
+      "model_predicted_ratio": 1.0,
+      "precision_vs_source": 0.158,
+      "recall_vs_source": 0.283,
+      "provenance_class": "MODEL_PREDICTED",
+      "recommendation": "DO NOT ADOPT",
+      "blocker": "Demo non-functional as-shipped (missing tools2); merged mask; cannot separate gray solid vs gray dashed"
+    },
+    "plotdigitizer_anadb": {
+      "repo": "https://github.com/anadb/PlotDigitizer",
+      "head_sha": "91a68a02b3b1983f42eac8d719babe6e68629a65",
+      "version": "0.1.0",
+      "license": "NONE (no LICENSE file)",
+      "deps": "Pillow, numpy, scipy, matplotlib, pytesseract, opencv-python-headless (+fastapi/uvicorn for web GUI)",
+      "gray_mechanism": "8 gray value bins (v=0.25-0.90); bins with >60% column overlap merged into one series; no dashed-vs-solid pattern analysis",
+      "auto": "ran, exit 0 - detected 5 curves (3 gray bins v094/v115/v136 + 2 colored), two-gray separation NOT achieved",
+      "guided": "ran, exit 0 - produced exactly 2 gray curves via --color 115,115,115 (solid-like) and --color 136,136,136 (dashed-like), tol 25",
+      "two_gray_separation": "YES in GUIDED only, but requires F04-specific hardcoded target RGB - NOT automatic/generic",
+      "direct_source_ratio_auto": 0.0,
+      "direct_source_ratio_guided": 0.0,
+      "provenance_class": "MODEL_PREDICTED(spline)",
+      "recommendation": "do-not-adopt for automatic two-gray-curve recovery; needs-validation for manual-guided use",
+      "caveat": "Tesseract OCR engine not installed; axes default to normalized [0,1] not real units"
+    },
+    "kato_wacv2022": {
+      "paper": "Kato et al., 'Parsing Line Chart Images Using Linear Programming', WACV 2022, pp. 2109-2118",
+      "reference_repo": "https://github.com/rakutentech/chart-synthesizer (commit 865fe73659d56ed69a2317018d34e0adc658e244)",
+      "license": "Apache License 2.0 (synthetic-data generator)",
+      "code_exists": false,
+      "weights_available": false,
+      "weights_downloadable": false,
+      "io_interface_documented": false,
+      "runs_on_real_image": false,
+      "runs_on_synthetic_only": true,
+      "verdict": "NOT_AVAILABLE",
+      "recommendation": "do-not-adopt",
+      "missing_assets": [
+        "Complete inference code (image -> parsed line chart)",
+        "Pretrained model weights (semantic segmentation network)",
+        "Min-cost-flow / linear programming solver integration",
+        "Documented input/output interface",
+        "Runnable command on real photo/scanned chart image",
+        "Downloadable weights with checksums"
+      ]
+    }
+  },
+  "consolidated_pixel_provenance": {
+    "total_rows": 10,
+    "by_tool": {
+      "AI-ChartParser": 2,
+      "PlotDigitizer (anadb)": 7,
+      "Kato WACV 2022": 2
+    },
+    "by_provenance_class": {
+      "MODEL_PREDICTED": 8,
+      "MODEL_PREDICTED(spline)": 2
+    },
+    "direct_source_ratio_range": "0.000 - 3.250",
+    "counts_exceed_100_percent": "PlotDigitizer direct_source_px can exceed 500 output points because source points are distinct image pixels while output points are spline-resampled positions"
+  },
+  "overall_verdict": "DO NOT ADOPT any evaluated tool for automatic two-gray-curve recovery on F04-P01",
+  "successful_gray_separation": "NONE in automatic mode; PlotDigitizer GUIDED achieves separation only via F04-specific hardcoded target RGB",
+  "recommendation": "Needs further development; none of the three evaluated tools can be directly reused for reliable gray solid vs gray dashed separation on F04-P01",
+  "scope": "Software/tool capability comparison on real figure image; not scientific acceptance; no algorithm code modified; no model trained; no parameter search performed to fit F04"
+}

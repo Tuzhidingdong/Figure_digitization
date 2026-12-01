@@ -1,0 +1,10 @@
+tool,mode,series_label,curve_style,source_px_in_plot_box,model_output_px,output_points,direct_source_px,overlap_px,model_only_px,source_only_px,direct_source_ratio,model_predicted_ratio,provenance_class,separable_vs_target,notes
+AI-ChartParser,AUTO,Normal Cu,gray solid,2086,3740,0,591,591,3149,1495,0.000,1.000,MODEL_PREDICTED,NO,"Single curve/background mask (num_seg_class=2); no solid-vs-dashed head; cannot separate gray solid from gray dashed."
+AI-ChartParser,AUTO,Normal Cu with Zn,gray dashed,2086,3740,0,591,591,3149,1495,0.000,1.000,MODEL_PREDICTED,NO,"Same merged mask as Normal Cu; model cannot distinguish the two gray series."
+PlotDigitizer (anadb),GUIDED,Normal Cu (hint RGB115),gray solid,1164,0,500,1164,1164,0,0,2.328,MODEL_PREDICTED(spline),YES,"GUIDED only via hardcoded --color 115,115,115 (F04-specific); not automatic/generic."
+PlotDigitizer (anadb),GUIDED,Normal Cu with Zn (hint RGB136),gray dashed,1625,0,500,1625,1625,0,0,3.250,MODEL_PREDICTED(spline),YES,"GUIDED only via hardcoded --color 136,136,136 (F04-specific); not automatic/generic."
+PlotDigitizer (anadb),AUTO,curve_gray_v094,gray,11,0,500,11,11,0,0,0.022,0.000,MODEL_PREDICTED(spline),NO,"Gray bin merged; ambiguous, likely legend/text, not a target curve."
+PlotDigitizer (anadb),AUTO,curve_gray_v115,gray,270,0,500,270,270,0,0,0.540,0.000,MODEL_PREDICTED(spline),NO,"Gray bin merged; ambiguous, likely legend/text, not a target curve."
+PlotDigitizer (anadb),AUTO,curve_gray_v136,gray,574,0,500,574,574,0,0,1.148,0.000,MODEL_PREDICTED(spline),NO,"Gray bin merged; ambiguous, likely legend/text, not a target curve."
+Kato WACV 2022,N/A (not run),Normal Cu,gray solid,0,0,0,0,0,0,0,0.000,0.000,MODEL_PREDICTED,NO,"No complete inference implementation or pretrained weights exist; synthetic-data generator only."
+Kato WACV 2022,N/A (not run),Normal Cu with Zn,gray dashed,0,0,0,0,0,0,0,0.000,0.000,MODEL_PREDICTED,NO,"No complete inference implementation or pretrained weights exist; synthetic-data generator only."

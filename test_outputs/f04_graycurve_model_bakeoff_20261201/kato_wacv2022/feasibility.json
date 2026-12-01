@@ -1,0 +1,83 @@
+{
+  "bakeoff": "issue41",
+  "tester_role": "feasibility_check_only",
+  "method": "Kato et al. 'Parsing Line Chart Images Using Linear Programming' (WACV 2022)",
+  "evidence_dir": "E:/Zinc_batters_datas/Figure_digitization/test_outputs/f04_graycurve_model_bakeoff_20261201/kato_wacv2022",
+  "clone_dir": "C:/Users/Administrator/AppData/Local/Temp/opencode/issue41/kato_wacv2022/chart-synthesizer",
+  "evaluation_date": "2026-12-01",
+
+  "paper": {
+    "title": "Parsing Line Chart Images Using Linear Programming",
+    "authors": ["Hajime Kato", "Mitsuru Nakazawa", "Hsuan-Kung Yang", "Mark Chen", "Bjorn Stenger"],
+    "venue": "WACV 2022",
+    "pages": "2109-2118",
+    "pdf_url": "https://openaccess.thecvf.com/content/WACV2022/papers/Kato_Parsing_Line_Chart_Images_Using_Linear_Programming_WACV_2022_paper.pdf",
+    "landing_page_url": "https://openaccess.thecvf.com/content/WACV2022/html/Kato_Parsing_Line_Chart_Images_Using_Linear_Programming_WACV_2022_paper.html",
+    "supplemental_url": "https://openaccess.thecvf.com/content/WACV2022/supplemental/Kato_Parsing_Line_Chart_WACV_2022_supplemental.zip",
+    "pdf_downloaded": false,
+    "note": "Paper is a method description; read availability confirmed via HTML landing page. Not an implementation artifact."
+  },
+
+  "reference_repo": {
+    "name": "chart-synthesizer",
+    "owner": "rakutentech",
+    "clone_url": "https://github.com/rakutentech/chart-synthesizer.git",
+    "commit_sha": "865fe73659d56ed69a2317018d34e0adc658e244",
+    "commit_date": "2021-10-28T16:47:46+09:00",
+    "commit_message": "Initial commit",
+    "license": "Apache License 2.0",
+    "stars": 7,
+    "forks": 1,
+    "releases": 0,
+    "tags": 0,
+    "is_synthetic_data_generator": true,
+    "is_inference_implementation": false,
+    "note": "README explicitly states: 'This repository contains scripts to synthesize ... charts as pairs of images (PNG) and their annotations (JSON), which are used for the WACV2022 paper.'"
+  },
+
+  "assets": {
+    "code_exists": false,
+    "weights_available": false,
+    "weights_downloadable": false,
+    "io_interface_documented": false,
+    "runs_on_real_image": false,
+    "runs_on_synthetic_only": true,
+    "synthetic_generator_only": true,
+    "min_cost_flow_solver": false,
+    "segmentation_network_code": false,
+    "training_script": false,
+    "pretrained_weights_url": null,
+    "weights_checksum": null,
+    "cli_entry_point": null
+  },
+
+  "missing_assets": [
+    "Complete inference code (image -> parsed line chart)",
+    "Pretrained model weights (semantic segmentation network)",
+    "Min-cost-flow / linear programming solver integration",
+    "Documented input/output interface (image size, calibration, output format)",
+    "Runnable command on real photo/scanned chart image",
+    "Downloadable weights with checksums",
+    "License review for third-party weights (N/A - no weights found)"
+  ],
+
+  "real_image_readiness": {
+    "can_run_on_F04_P01_today": false,
+    "F04_P01_image_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "F04_P01_dimensions": "460x365",
+    "F04_P01_plot_box": [85, 51, 457, 327],
+    "target_series": ["Normal Cu (gray solid)", "Normal Cu with Zn (gray dashed)"],
+    "blocker": "No inference implementation or pretrained weights exist; chart-synthesizer only generates synthetic charts."
+  },
+
+  "license": {
+    "chart_synthesizer": "Apache License 2.0",
+    "paper": "Copyright retained by authors / CVF open access",
+    "compatibility_concern": "None identified for chart-synthesizer (Apache 2.0 is permissive). No weights license to review because no weights exist."
+  },
+
+  "verdict": "NOT_AVAILABLE",
+  "verdict_reason": "No complete inference implementation, no pretrained weights, no documented real-image I/O interface, and no runnable command exist for the Kato WACV 2022 method. Only synthetic-data generation scripts are publicly available (chart-synthesizer).",
+
+  "recommendation": "do-not-adopt",
+  "recommendation_detail": "The chart-synthesizer scripts could be reused as a synthetic data source for benchmarking, but the Kato WACV 2022 inference pipeline (segmentation + graph + min-cost-flow) would need to be developed from scratch or sourced from another implementation before engineering validation on F04-P01."

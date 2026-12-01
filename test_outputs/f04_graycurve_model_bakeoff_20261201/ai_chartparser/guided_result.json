@@ -1,0 +1,14 @@
+{
+  "tool": "AI-ChartParser / ChartParser (ywking)",
+  "head_sha": "1ce7ee206b4b97fefdce265fbab22de6373988a7",
+  "mode": "GUIDED",
+  "verdict": "NOT_RUN",
+  "reason": "The tool has no documented supported 'guided' interactive inference mode. The README's documented CLI flow (`python tools/demo.py --source ...`) maps to the `detect()` function, but `tools/demo.py`'s `__main__` block does NOT call `detect()`; it unconditionally runs `single_img_demo()` on hardcoded images (default `pictures/20.png`) and ignores `--source/--device/--save-dir`. Combined with the AUTO BLOCKER (missing `tools2` module -> demo cannot even be imported), no guided/manual run was possible or performed.",
+  "exit_code": null,
+  "duration_sec": null,
+  "manual_actions_recorded": [],
+  "prompts_params": [],
+  "classification": "NOT_RUN (no guided mode supported; official demo blocked by missing 'tools2' module).",
+  "two_gray_curve_separation_result": "NOT ACHIEVED.",
+  "pixel_provenance": "N/A (no run). See PIXEL_PROVENANCE_AUDIT.csv and supplementary direct_model_run for model capability assessment."
+}

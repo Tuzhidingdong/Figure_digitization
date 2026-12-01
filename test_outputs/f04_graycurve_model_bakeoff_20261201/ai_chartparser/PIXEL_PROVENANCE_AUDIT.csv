@@ -1,0 +1,3 @@
+series,curve_style,label_source,direct_source_px_in_plot,model_predicted_px_in_plot,model_mask_components,overlap_model_source,model_precision_vs_source,model_recall_vs_source,direct_source_ratio,model_predicted_ratio,class,separable_by_model
+Normal Cu,gray solid,legend (post-hoc only),2086,3740,57,591,0.158,0.2833,0.0,1.0,MODEL_PREDICTED,"NO - single curve/background mask, no solid-vs-dashed head"
+Normal Cu with Zn,gray dashed,legend (post-hoc only),2086,3740,57,591,0.158,0.2833,0.0,1.0,MODEL_PREDICTED,"NO - single curve/background mask, no solid-vs-dashed head"

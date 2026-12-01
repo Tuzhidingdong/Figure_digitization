@@ -1,0 +1,6 @@
+series_label,mode,target_gray,color_tolerance,direct_source_px,columns_spanned,col_fraction_of_canvas,output_points,direct_source_ratio,provenance_class
+curve_hint00_rgb115115115,"GUIDED --color 115,115,115",115,25,1164,371,0.9946,500,2.328,MODEL_PREDICTED(spline)
+curve_hint01_rgb136136136,"GUIDED --color 136,136,136",136,25,1625,224,0.6005,500,3.25,MODEL_PREDICTED(spline)
+curve_gray_v094,AUTO gray bin v094,95,8,11,10,0.0268,500,0.022,MODEL_PREDICTED(spline)
+curve_gray_v115,AUTO gray bin v115,116,8,270,108,0.2895,500,0.54,MODEL_PREDICTED(spline)
+curve_gray_v136,AUTO gray bin v136,136,8,574,138,0.37,500,1.148,MODEL_PREDICTED(spline)
