@@ -1,0 +1,17 @@
+{
+  "attempted": true,
+  "tool": "plotdigitizer-gui",
+  "command": [
+    "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv\\Scripts\\plotdigitizer-gui.exe",
+    "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png"
+  ],
+  "utc": "2026-12-02T04:14:45.519533+00:00",
+  "result": "FAILED_TO_START",
+  "exit_code": null,
+  "observed": "Process exited before 8s; no window confirmed. stderr shows PySide6 QtWidgets DLL load failure.",
+  "stderr_log": "stderr.log",
+  "stdout_log": "stdout.log",
+  "screenshots": [],
+  "exports": [],
+  "limitations": "GUI could not be started in this environment due to Qt/PySide6 DLL load failure. No GUI export or screenshot could be produced. CLI evidence is provided separately."
+}

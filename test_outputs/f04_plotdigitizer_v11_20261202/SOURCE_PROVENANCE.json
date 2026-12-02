@@ -1,0 +1,17 @@
+{
+  "source_image_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+  "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+  "sha256_expected": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+  "sha256_match": true,
+  "width": 460,
+  "height": 365,
+  "size_match": true,
+  "plot_box_xyxy_half_open": [
+    85,
+    51,
+    457,
+    327
+  ],
+  "origin": "image top-left, x right, y down",
+  "verified_at_utc": "2026-12-02T04:14:24.657205+00:00"
+}

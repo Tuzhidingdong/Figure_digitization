@@ -1,0 +1,20 @@
+{
+  "name": "cli_auto_separation",
+  "argv": [
+    "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv\\Scripts\\plotdigitizer.exe",
+    "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "-o",
+    "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\f04_plotdigitizer_v11_20261202\\cli_auto\\F04-P01.csv",
+    "--json",
+    "--device",
+    "cpu"
+  ],
+  "utc_start": "2026-12-02T03:52:36.183539+00:00",
+  "utc_end": "2026-12-02T03:52:38.095713+00:00",
+  "duration_seconds": 1.912,
+  "exit_code": 0,
+  "stdout_log": "stdout.log",
+  "stderr_log": "stderr.log",
+  "csv_exists": true,
+  "json_exists": true
+}

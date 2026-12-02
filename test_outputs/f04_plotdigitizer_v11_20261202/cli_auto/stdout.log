@@ -1,0 +1,11 @@
+device: CPU (NumPy)
+
+01_original.png  (1134 ms on cpu)
+  frame      : x 85.0..457.0, y 51.0..327.5 (confidence 1.00)
+  x axis     : 1.14162 .. -0.356041  [linear] (confidence 0.95)
+  y axis     : -16.0732 .. 5.16577  [linear] (confidence 0.79)
+  Series 1  :  102 points  #f99c9d  curve    x 0.9443..-0.3037
+  Series 2  :  109 points  #808384  curve    x 0.9443..-0.2473
+  Series 3  :  147 points  #f87b7e  curve    x 0.9363..-0.2554
+  Series 4  :   79 points  #a4a4a4  curve    x 0.8799..-0.2473
+  -> E:\Zinc_batters_datas\Figure_digitization\test_outputs\f04_plotdigitizer_v11_20261202\cli_auto\F04-P01.csv

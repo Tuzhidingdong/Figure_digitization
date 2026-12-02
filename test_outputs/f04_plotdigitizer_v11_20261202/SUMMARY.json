@@ -1,0 +1,214 @@
+{
+  "issue": 42,
+  "tool": "shashwotpaudel/plotdigitizer",
+  "branch": "separate-same-colour-curves",
+  "commit": "f94b58b0b54ea552248d80daaef76b193e547259",
+  "official_release": false,
+  "input": {
+    "source_image_path": "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+    "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_expected": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_match": true,
+    "width": 460,
+    "height": 365,
+    "size_match": true,
+    "plot_box_xyxy_half_open": [
+      85,
+      51,
+      457,
+      327
+    ],
+    "origin": "image top-left, x right, y down",
+    "verified_at_utc": "2026-12-02T04:14:24.657205+00:00"
+  },
+  "environment": {
+    "os": "win32",
+    "python": "3.13.9 | packaged by Anaconda, Inc. | (main, Oct 21 2025, 19:09:58) [MSC v.1929 64 bit (AMD64)]",
+    "python_executable": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv\\Scripts\\python.exe"
+  },
+  "install": {
+    "isolated_venv": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv",
+    "install_command": "python -m pip install -e <clone>",
+    "install_exit_code": 0,
+    "packages_key": {
+      "plotdigitizer": "1.1",
+      "numpy": "2.4.4",
+      "opencv-python-headless": "4.14.0.94",
+      "matplotlib": "3.11.2",
+      "PySide6-Essentials": "6.12.1"
+    }
+  },
+  "runs": {
+    "cli_auto": {
+      "name": "cli_auto_separation",
+      "argv": [
+        "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv\\Scripts\\plotdigitizer.exe",
+        "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+        "-o",
+        "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\f04_plotdigitizer_v11_20261202\\cli_auto\\F04-P01.csv",
+        "--json",
+        "--device",
+        "cpu"
+      ],
+      "utc_start": "2026-12-02T03:52:36.183539+00:00",
+      "utc_end": "2026-12-02T03:52:38.095713+00:00",
+      "duration_seconds": 1.912,
+      "exit_code": 0,
+      "stdout_log": "stdout.log",
+      "stderr_log": "stderr.log",
+      "csv_exists": true,
+      "json_exists": true
+    },
+    "cli_no_separate_control": {
+      "name": "cli_no_separate_control",
+      "argv": [
+        "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv\\Scripts\\plotdigitizer.exe",
+        "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png",
+        "-o",
+        "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\f04_plotdigitizer_v11_20261202\\cli_no_separate_control\\F04-P01.csv",
+        "--json",
+        "--device",
+        "cpu",
+        "--no-separate"
+      ],
+      "utc_start": "2026-12-02T03:52:38.099310+00:00",
+      "utc_end": "2026-12-02T03:52:39.559090+00:00",
+      "duration_seconds": 1.46,
+      "exit_code": 0,
+      "stdout_log": "stdout.log",
+      "stderr_log": "stderr.log",
+      "csv_exists": true,
+      "json_exists": true
+    },
+    "gui": {
+      "attempted": true,
+      "command": [
+        "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\issue42\\plotdigitizer\\.venv\\Scripts\\plotdigitizer-gui.exe",
+        "E:\\Zinc_batters_datas\\Figure_digitization\\test_outputs\\v2.1_real_paper_10.1002_adfm.75805_direct_root\\curve_extraction_pilot_v1\\panels\\F04-P01\\01_original.png"
+      ],
+      "result": "FAILED_TO_START",
+      "error": "ImportError: DLL load failed while importing QtWidgets: ?????????????",
+      "stderr_log": "gui/stderr.log",
+      "stdout_log": "gui/stdout.log"
+    }
+  },
+  "series_auto": [
+    {
+      "name": "Series 1",
+      "tool_color": "#f99c9d",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 102,
+      "x_range": [
+        -0.30370801550519144,
+        0.9443493956068626
+      ]
+    },
+    {
+      "name": "Series 2",
+      "tool_color": "#808384",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 109,
+      "x_range": [
+        -0.24734413242271147,
+        0.9443493956068626
+      ]
+    },
+    {
+      "name": "Series 3",
+      "tool_color": "#f87b7e",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 147,
+      "x_range": [
+        -0.2553961157202087,
+        0.9362974123093655
+      ]
+    },
+    {
+      "name": "Series 4",
+      "tool_color": "#a4a4a4",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 79,
+      "x_range": [
+        -0.24734413242271147,
+        0.8799335292268856
+      ]
+    }
+  ],
+  "series_control_no_separate": [
+    {
+      "name": "Series 1",
+      "tool_color": "#f99c9d",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 138,
+      "x_range": [
+        -0.30370801550519144,
+        0.9443493956068626
+      ]
+    },
+    {
+      "name": "Series 2",
+      "tool_color": "#a4a4a4",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 122,
+      "x_range": [
+        -0.24734413242271147,
+        0.9443493956068626
+      ]
+    },
+    {
+      "name": "Series 3",
+      "tool_color": "#808384",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 104,
+      "x_range": [
+        -0.24734413242271147,
+        0.9443493956068626
+      ]
+    },
+    {
+      "name": "Series 4",
+      "tool_color": "#f87b7e",
+      "tool_style": "",
+      "mode": "curve",
+      "n_points": 145,
+      "x_range": [
+        -0.2553961157202087,
+        0.9362974123093655
+      ]
+    }
+  ],
+  "coordinate_types": {
+    "csv_json_export": "calibrated data coordinates (x,y) from tool calibration; not raw image pixels",
+    "internal_pixel_points": "tool-internal extracted pixel coordinates (col,row) available via pipeline object, not exported by CLI CSV/JSON",
+    "provenance": "No direct-source-pixel proof. Internal pixel_points are algorithm-extracted trace positions; audit CSV includes heuristic NEAREST_SOURCE_PIXEL_MATCH/PREDICTED labels only."
+  },
+  "warnings": [
+    "x axis: ignored 1 tick label(s) that did not fit the scale - check them before exporting",
+    "y axis: ignored 1 tick label(s) that did not fit the scale - check them before exporting"
+  ],
+  "comparison_auto_vs_no_separate": {
+    "same_series_count": true,
+    "auto_colors": [
+      "#f99c9d",
+      "#808384",
+      "#f87b7e",
+      "#a4a4a4"
+    ],
+    "control_colors": [
+      "#f99c9d",
+      "#a4a4a4",
+      "#808384",
+      "#f87b7e"
+    ],
+    "notes": "Both produced 4 series with similar gray/red color bins; styles empty in export. AUTO and control point counts differ slightly. No explicit solid/dashed style labels exported."
+  },
+  "target_identity_assessment": "UNCERTAIN/NOT_CONFIRMED - tool exported 4 series but no solid-vs-dashed style labels; gray series separation cannot be confirmed as Normal Cu solid vs Normal Cu with Zn dashed from outputs alone.",
+  "final_recommendation": "needs_further_validation"
+}

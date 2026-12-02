@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\Administrator\AppData\Local\Temp\opencode\issue42\plotdigitizer\.venv\Scripts\plotdigitizer-gui.exe\__main__.py", line 5, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "C:\Users\Administrator\AppData\Local\Temp\opencode\issue42\plotdigitizer\src\plotdigitizer\ui\app.py", line 51, in main
+    from PySide6.QtWidgets import QApplication
+ImportError: DLL load failed while importing QtWidgets: 找不到指定的程序。
