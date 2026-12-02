@@ -1,8 +1,8 @@
-# Plot Digitizer v1.1 same-colour separation test ? F04-P01 (Issue #42)
+# Plot Digitizer v1.1 same-colour separation test — F04-P01 (Issue #42)
 
 ## Conclusion (honest)
 
-**Final recommendation: ?????? / not ready for direct reuse for this F04-P01 grayscale-solid-vs-dashed task.**
+**Final recommendation: 需进一步验证 / not ready for direct reuse for this F04-P01 grayscale-solid-vs-dashed task.**
 
 - **GUI**: attempted, **FAILED_TO_START** in this environment (PySide6 QtWidgets DLL load failure). No GUI export/screenshot produced.
 - **CLI AUTO (`separate-same-colour-curves` default)**: ran successfully (exit 0). Produced 4 series with 2 red-like and 2 gray-like colors. **No solid/dashed style labels were exported** (`style` empty for all series). Therefore, identity of the two gray series as "Normal Cu (gray solid)" vs "Normal Cu with Zn (gray dashed)" **cannot be confirmed from tool outputs alone**.
@@ -28,10 +28,10 @@
 - No V5/TR01-TR12/996-point/Issue #40 outputs, masks, overlays, trajectories, or human coordinates were used as priors.
 
 Target identities for audit (not confirmed by tool):
-1. Modified Cu ? red solid
-2. Modified Cu with Zn ? red dashed
-3. Normal Cu ? gray solid
-4. Normal Cu with Zn ? gray dashed
+1. Modified Cu — red solid
+2. Modified Cu with Zn — red dashed
+3. Normal Cu — gray solid
+4. Normal Cu with Zn — gray dashed
 
 ## Environment / install
 
@@ -48,7 +48,7 @@ Target identities for audit (not confirmed by tool):
 
 - Command: `plotdigitizer-gui "<F04-P01 original>"`
 - Result: **FAILED_TO_START**
-- Stderr: `ImportError: DLL load failed while importing QtWidgets: ?????????????`
+- Stderr: `ImportError: DLL load failed while importing QtWidgets: [DLL load error text was corrupted in the original report; see gui/stderr.log]`
 - Artifacts: `gui/run_record.json`, `gui/stdout.log`, `gui/stderr.log`, `gui/README.md`
 - No GUI screenshots/exports possible because GUI did not start. Not silently skipped.
 
@@ -129,4 +129,4 @@ Control comparison:
 
 ## Final recommendation
 
-**?????? (needs further validation).** Not direct reuse for automatic grayscale solid/dashed separation on F04-P01. The CLI runs and produces 4 series, but exported metadata does not confirm gray solid vs gray dashed identity, GUI could not be validated here, and coordinates are not direct-source-pixel provenance. Any reuse would require manual identity verification and pixel-provenance validation on target figures.
+**需进一步验证 (needs further validation).** Not direct reuse for automatic grayscale solid/dashed separation on F04-P01. The CLI runs and produces 4 series, but exported metadata does not confirm gray solid vs gray dashed identity, GUI could not be validated here, and coordinates are not direct-source-pixel provenance. Any reuse would require manual identity verification and pixel-provenance validation on target figures.

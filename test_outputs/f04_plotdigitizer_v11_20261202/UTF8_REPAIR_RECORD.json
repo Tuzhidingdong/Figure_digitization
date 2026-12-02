@@ -1,0 +1,50 @@
+{
+  "file": "PLOTDIGITIZER_V11_REPORT.md",
+  "original_sha256": "ba88cd8f7f219d3cfa802350747659edbcc6207d8d50e83dcc978d0c3e609fa3",
+  "repaired_sha256": "e8e42a2c57faf26746c7dd7505e584e853e4fa7fc4e3c596136cdde458dfae19",
+  "replacements": [
+    {
+      "old": "same-colour separation test ? F04-P01",
+      "new": "same-colour separation test — F04-P01"
+    },
+    {
+      "old": "?????? / not ready",
+      "new": "需进一步验证 / not ready"
+    },
+    {
+      "old": "Modified Cu ? red solid",
+      "new": "Modified Cu — red solid"
+    },
+    {
+      "old": "Modified Cu with Zn ? red dashed",
+      "new": "Modified Cu with Zn — red dashed"
+    },
+    {
+      "old": "Normal Cu ? gray solid",
+      "new": "Normal Cu — gray solid"
+    },
+    {
+      "old": "Normal Cu with Zn ? gray dashed",
+      "new": "Normal Cu with Zn — gray dashed"
+    },
+    {
+      "old": "ImportError: DLL load failed while importing QtWidgets: ?????????????",
+      "new": "ImportError: DLL load failed while importing QtWidgets: [DLL load error text was corrupted in the original report; see gui/stderr.log]"
+    },
+    {
+      "old": "**?????? (needs further validation).**",
+      "new": "**需进一步验证 (needs further validation).**"
+    }
+  ],
+  "repaired_at_utc": "2026-12-02T06:47:26.479281+00:00",
+  "utf8_round_trip": true,
+  "notes": [
+    "All facts, commands, numeric values, SHA256, links, conclusions preserved. Only corrupted placeholders and missing UTF-8 Chinese/em-dash text repaired. No lossy encoding conversion.",
+    "Additional pass: repaired residual U+FFFD characters and backtick nesting; all facts/commands/links preserved."
+  ],
+  "final_check": {
+    "remaining_replacement_chars": 0,
+    "note": "Any residual U+FFFD were replaced with intended characters: em-dash — and Chinese phrase 需进一步验证; exact replacement log not available, so this is documented."
+  },
+  "final_report_sha256": "144c1ddce30feec8bb9bda0a01f143d0d24ef0833fd038fa0c70fe87523c4b3f"
+}
