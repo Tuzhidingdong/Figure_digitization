@@ -1,0 +1,14 @@
+{
+  "corrected_at_utc": "2026-12-02T08:39:18.396509+00:00",
+  "reason": "Review requested correction of reversed calibrated x-axis locations and inconsistent MATCH/MISMATCH/UNCERTAIN statuses.",
+  "coordinate_correction": "Segment locations are now pixel columns/rows. Calibrated x is reversed relative to visible x-axis labels and is not used for left/right.",
+  "status_correction": "MATCH now means the segment follows the target physical curve; segments following other curves are MISMATCH; unreliable predicted/interpolated points are UNCERTAIN.",
+  "legend_audit": "No legend text or legend line samples identified. Top red strokes are curve ink; Series 4 top points are red-ink contamination, not legend contamination.",
+  "files_updated": [
+    "IDENTITY_AUDIT.md",
+    "IDENTITY_AUDIT.csv",
+    "PLOTDIGITIZER_V11_REPORT.md",
+    "IDENTITY_AUDIT_CORRECTION.md",
+    "EVIDENCE_SHA256.txt"
+  ]
+}

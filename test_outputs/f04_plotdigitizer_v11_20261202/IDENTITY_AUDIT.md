@@ -1,69 +1,65 @@
-# F04-P01 Plot Digitizer v1.1 AUTO Series Identity Audit
+# F04-P01 Plot Digitizer v1.1 AUTO Series Identity Audit (corrected)
 
-This audit re-verifies the four AUTO series identities using only the original F04-P01 image and the tool's exported data/pixel points. No manual tracing, seed, threshold, or project-prior curve was used.
+This audit corrects the coordinate direction and segment-status inconsistencies identified in review. It uses only the original F04-P01 image and the tool's exported data/pixel points. No manual tracing, seed, threshold, project-prior curve, or point editing was used.
 
 ## Source re-verification
+- Path: `E:\Zinc_batters_datas\Figure_digitization\test_outputs\v2.1_real_paper_10.1002_adfm.75805_direct_root\curve_extraction_pilot_v1\panels\F04-P01\01_original.png`
+- SHA256: `11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73` (match=True)
+- Size: 460 x 365
+- Plot box (xyxy, half-open, origin top-left): `(85, 51, 457, 327)`
+- Re-verification artifact: `IDENTITY_AUDIT_SOURCE_CHECK.png`, `IDENTITY_AUDIT_SOURCE_PROVENANCE_RECHECK.json`
 
-- SHA256: `11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73`
-- Size: 460×365
-- Plot box: `(85,51,457,327)`
-- Artifacts: `IDENTITY_AUDIT_SOURCE_CHECK.png`, `IDENTITY_AUDIT_SOURCE_PROVENANCE_RECHECK.json`
+## Coordinate correction
+- All segment locations below are reported as **original-image pixel columns/rows** (`col,row`), not calibrated data coordinates.
+- The tool's fitted x calibration (`x axis: 1.14162 .. -0.356041` from frame x=85..457) decreases left-to-right and is inconsistent with the visible x-axis labels, which increase left-to-right from approximately `-0.9` at x?140 to approximately `+1.8` at x?452.
+- Therefore `cli_auto/F04-P01.json` calibrated x values must not be used to define left/right. The CSV/JSON remain calibrated data coordinates, but audit locations use pixel columns.
 
-## Target identities
+## Physical curve mapping used for identity
+- Red solid curve: top red ink from approximately `(411,91)` down-left to `(137,138)` ? target `Modified Cu` (red solid).
+- Red dashed curve: bottom red ink at rows 221-233, columns 260-368 ? target `Modified Cu with Zn` (red dashed).
+- Gray solid curve: steep gray ink from approximately `(210,99)` down-left to `(135,284)` ? target `Normal Cu` (gray solid).
+- Gray dashed curve: bottom gray ink at rows 271-309, columns 218-432 ? target `Normal Cu with Zn` (gray dashed).
 
-1. Modified Cu — red solid
-2. Modified Cu with Zn — red dashed
-3. Normal Cu — gray solid
-4. Normal Cu with Zn — gray dashed
+## MATCH / MISMATCH / UNCERTAIN definition
+- `MATCH`: the extracted segment follows the target physical curve in the original image (same color and line style).
+- `MISMATCH`: the extracted segment follows a different physical curve or non-target ink.
+- `UNCERTAIN`: no reliable correspondence to original ink; includes predicted, interpolated, spurious, or unclassified segments.
 
-## Important limitation
-The tool exported `style` empty for all series and its CLI output described every series as `curve`. Therefore the tool did not explicitly label solid vs dashed in the exported metadata. Identity below is inferred from positions, colors, and the original figure's curve shapes.
+## Per-series, per-segment findings (pixel columns/rows)
 
-## Per-series, per-segment findings
-
-### Series 1 (#f99c9d) — target: Modified Cu (red solid)
-
-| Segment | Status | Explanation | Confidence |
-|---|---|---|---|
-| x 0.944..0.663 (right) | **MATCH** | Follows top red curve from near upper-right; color/position consistent with Modified Cu (red solid). | MEDIUM |
-| x 0.606..-0.304 (left/mid) | **MISMATCH** | Drops from ~+1.8 to ~-10.4 and follows lower red dashed region, not continuing the upper solid curve; cross-curve jump around x≈0.66. | MEDIUM |
-
-### Series 2 (#808384) — target: Normal Cu (gray solid)
-
-| Segment | Status | Explanation | Confidence |
-|---|---|---|---|
-| x 0.944..0.630 (right) | **MATCH** | Follows upper gray solid curve; dark-gray color and monotonic rise to plateau. | MEDIUM |
-| x 0.606..0.469 (mid) | **MISMATCH** | Jumps down to ~-12.3 plateau, then continues lower gray region; not continuous with upper solid curve. | MEDIUM |
-| x 0.429..-0.247 (left/mid) | **MATCH** | Follows lower gray dashed curve. | MEDIUM |
-
-### Series 3 (#f87b7e) — target: Modified Cu with Zn (red dashed)
-
-| Segment | Status | Explanation | Confidence |
-|---|---|---|---|
-| x 0.936..0.461 (right/mid) | **MATCH** | Follows upper red curve; color consistent with red series; likely solid Modified Cu, not red dashed in this segment. | MEDIUM |
-| x 0.437..-0.255 (mid/left) | **UNCERTAIN** | Contains many small oscillations between ~+1.9 and ~-8; may include red dashed curve, text/legend ink, or spurious segments; not reliably a single physical curve. | LOW |
-
-### Series 4 (#a4a4a4) — target: Normal Cu with Zn (gray dashed)
-
-| Segment | Status | Explanation | Confidence |
-|---|---|---|---|
-| x 0.880..0.759 (right) | **MATCH** | Starts upper gray region; likely upper gray solid/dashed junction. | LOW |
-| x 0.614..0.461 (mid) | **MATCH** | Plateau near +1.7..+2.0, consistent with upper gray solid curve. | MEDIUM |
-| x 0.437..-0.247 (left/mid) | **MISMATCH** | Drops to ~-8..-14 and follows lower gray region, not continuous with upper plateau; cross-curve jump. | MEDIUM |
+| Series | Tool color | Target identity | Pixel segment (cols, rows) | Status | Explanation | Confidence |
+|---|---|---|---|---|---|---|
+| Series 1 | #f99c9d | Modified Cu (red solid) | cols 134-204, rows 94-119 | MATCH | Follows the top red solid curve. | MEDIUM |
+| Series 1 | #f99c9d | Modified Cu (red solid) | cols 218-444, rows 225-254 | MISMATCH | Follows the bottom red dashed curve, not the target red solid curve. | MEDIUM |
+| Series 2 | #808384 | Normal Cu (gray solid) | cols 134-213, rows 98-285 | MATCH | Follows the steep gray solid curve. | MEDIUM |
+| Series 2 | #808384 | Normal Cu (gray solid) | cols 218-430, rows 271-309 | MISMATCH | Follows the bottom gray dashed curve, not the target gray solid curve. | MEDIUM |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | cols 154-432, rows 91-118 | MISMATCH | Follows the top red solid curve, not the target red dashed curve. | MEDIUM |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | cols 136-366, rows 120-200 | UNCERTAIN | Median nearest-ink distance is large (red ~37.5 px); points are not reliably on original red ink and include predicted/interpolated or spurious positions. | LOW |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | cols 284-288, rows 228-228 | MATCH | Follows the bottom red dashed curve. | MEDIUM |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | cols 216-272, rows 91-96 | MISMATCH | Points lie on/near the top red solid strokes (nearest red ink ~1 px, gray ink ~2.5 px); not the target gray dashed curve. | MEDIUM |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | cols 150-180, rows 121-141 | MISMATCH | Follows the steep gray solid curve, not the target gray dashed curve. | MEDIUM |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | cols 260-430, rows 228-306 | MATCH | Follows the bottom gray dashed curve. | MEDIUM |
 
 ## Summary conclusions
-
-- **Series 1 (red #f99c9d)**: starts as the upper red solid curve but then jumps to the lower red dashed region; not a continuous trace of one physical curve. Identity **MISMATCH** overall.
-- **Series 2 (dark gray #808384)**: traces upper gray solid curve on the right, then jumps to lower gray region on the left; not a continuous trace of Normal Cu gray solid. Identity **MISMATCH** overall.
-- **Series 3 (red #f87b7e)**: follows upper red curve on right/mid but contains a noisy/oscillatory segment that may mix dashed curve, legend text, and other ink; identity **UNCERTAIN/MISMATCH** overall.
-- **Series 4 (light gray #a4a4a4)**: follows upper gray plateau on right/mid, then jumps to lower gray region on left; not a continuous trace of Normal Cu with Zn gray dashed. Identity **MISMATCH** overall.
+- `Series 1` (`#f99c9d`): mixed. The left segment matches `Modified Cu` (red solid), but the right segment follows `Modified Cu with Zn` (red dashed). Overall **MISMATCH**.
+- `Series 2` (`#808384`): mixed. The upper/left segment matches `Normal Cu` (gray solid), but the lower/right segment follows `Normal Cu with Zn` (gray dashed). Overall **MISMATCH**.
+- `Series 3` (`#f87b7e`): mostly follows the non-target top red solid curve, includes an unreliable predicted/interpolated middle segment, and only two points reach the target bottom red dashed curve. Overall **UNCERTAIN/MISMATCH**.
+- `Series 4` (`#a4a4a4`): mixed. The top points are contaminated by red solid ink, the middle follows the non-target gray solid curve, and only the lower segment follows `Normal Cu with Zn` (gray dashed). Overall **MISMATCH**.
 
 ## Gray solid vs gray dashed
-The two gray series are color-binned separately, but **their identities as gray solid vs gray dashed cannot be reliably confirmed** because both contain cross-curve jumps and the tool did not export line-style metadata. Marked **UNCERTAIN**.
+The two gray series are color-binned separately, but their identities as `Normal Cu` (gray solid) versus `Normal Cu with Zn` (gray dashed) are **not reliably confirmed**. Series 2 and Series 4 both contain segments that follow the other gray curve, and Series 4 contains red-ink contamination. Status: **UNCERTAIN**.
 
 ## Tool success vs physical curve tracking
-- The tool **did** output four series (success as a raw extraction).
-- It **did not** correctly trace four independent physical curves end-to-end: each series exhibits at least one cross-curve jump or missing long segment.
+- The tool did output four series (`AUTO` ran successfully).
+- The tool did not correctly trace four independent physical curves end-to-end. Every series contains at least one mismatched, contaminated, or unreliable segment.
 
-## Overlay mapping notes
-See `AUDIT_OVERLAY_IDENTITY.md` and `IDENTITY_AUDIT_OVERLAY.png`. The overlay draws the tool's `pixel_points` in a new human-assigned color (blue/green/magenta/cyan) distinct from the tool's original colors (red/gray). Original extracted points were not moved or modified.
+## Legend contamination audit
+- No legend text or legend line samples were identified outside the plot box. Outside-plot dark components are axis labels/ticks only.
+- Inside the plot box, the top horizontal red strokes at columns 216-412, rows 91-96 are part of the top red solid curve ink (contiguous with the diagonal red ink at columns 137-182, rows 102-138 through anti-aliased/gapped stroke segments), not legend entries.
+- `Series 4` points at columns 216-272, rows 91-96 lie on/near those red strokes. This is color/series misassignment or extraction contamination, not legend contamination.
+- `Series 3` middle points at columns 136-366, rows 120-200 are not reliably on original red ink and are treated as predicted/interpolated rather than legend strokes.
+
+## Overlay mapping
+- `IDENTITY_AUDIT_OVERLAY.png` starts from the original source image and draws the tool's `pixel_points` in human audit colors (blue/green/magenta/cyan), distinct from tool colors.
+- No extracted points were moved, resampled, deleted, or edited; only color-coded rendering and legend annotation were added.
+- Pixel-column ranges in this CSV/MD are the authoritative segment locations.

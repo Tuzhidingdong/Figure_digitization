@@ -96,18 +96,29 @@ Control comparison:
 - No solid/dashed style labels exported.
 - Control does not provide evidence that AUTO correctly separated gray solid vs gray dashed; it only shows both modes produce 4 color-binned series.
 
-## Identity / separation audit
+## Identity / separation audit (corrected)
 
-| Target curve | Expected | AUTO evidence | Confirmed? |
-|---|---|---|---|
-| Modified Cu | red solid | red-like series present (#f99c9d or #f87b7e), style empty | **UNCERTAIN** |
-| Modified Cu with Zn | red dashed | red-like series present, style empty | **UNCERTAIN** |
-| Normal Cu | gray solid | gray-like series present (#808384 or #a4a4a4), style empty | **UNCERTAIN** |
-| Normal Cu with Zn | gray dashed | gray-like series present, style empty | **UNCERTAIN** |
+Coordinate note: segment locations are original-image pixel columns/rows. The tool's calibrated x transform decreases left-to-right and is inconsistent with the visible x-axis labels, so calibrated x values are not used for left/right.
 
-- No series was manually labeled/seeded/edited. No project priors used.
-- The tool did not expose a reliable solid-vs-dashed identity in exported metadata for these 4 series. A visual overlay was generated (`cli_auto/audit_overlay.png`) but it is an audit aid, not identity proof.
-- Missing/uncertain: identity mapping, dashed-gap handling, crossing/near-contact behavior, and whether gray series are split by style or by other heuristics. These are **not resolved** by this run.
+| Series | Tool color | Target identity | Pixel segment (cols, rows) | Status |
+|---|---|---|---|---|
+| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-119 | MATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 218-444, 225-254 | MISMATCH |
+| Series 2 | #808384 | Normal Cu (gray solid) | 134-213, 98-285 | MATCH |
+| Series 2 | #808384 | Normal Cu (gray solid) | 218-430, 271-309 | MISMATCH |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 154-432, 91-118 | MISMATCH |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-366, 120-200 | UNCERTAIN |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228 | MATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | MISMATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 121-141 | MISMATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-430, 228-306 | MATCH |
+
+- `MATCH` means the segment follows the target physical curve. `MISMATCH` means it follows another physical curve or non-target ink. `UNCERTAIN` means no reliable correspondence to original ink.
+- The tool did not expose a reliable solid-vs-dashed identity in exported metadata; all exported `style` fields are empty.
+- No series was manually labeled, seeded, edited, threshold-tuned, or guided by project priors.
+- A visual overlay is an audit aid only: `cli_auto/audit_overlay.png` and `IDENTITY_AUDIT_OVERLAY.png`.
+- No legend text or legend line samples were identified. The top red strokes are curve ink; Series 4's top points are red-ink contamination, not legend contamination.
+- Missing/uncertain: exact dashed-gap handling, near-contact behavior, and whether Series 3's middle points are predicted/interpolated. These are **not resolved** by this run.
 
 ## Coordinate / pixel provenance
 
