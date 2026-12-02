@@ -96,28 +96,36 @@ Control comparison:
 - No solid/dashed style labels exported.
 - Control does not provide evidence that AUTO correctly separated gray solid vs gray dashed; it only shows both modes produce 4 color-binned series.
 
-## Identity / separation audit (corrected)
+## Identity / separation audit (corrected, second review)
 
 Coordinate note: segment locations are original-image pixel columns/rows. The tool's calibrated x transform decreases left-to-right and is inconsistent with the visible x-axis labels, so calibrated x values are not used for left/right.
 
-| Series | Tool color | Target identity | Pixel segment (cols, rows) | Status |
-|---|---|---|---|---|
-| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-119 | MATCH |
-| Series 1 | #f99c9d | Modified Cu (red solid) | 218-444, 225-254 | MISMATCH |
-| Series 2 | #808384 | Normal Cu (gray solid) | 134-213, 98-285 | MATCH |
-| Series 2 | #808384 | Normal Cu (gray solid) | 218-430, 271-309 | MISMATCH |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 154-432, 91-118 | MISMATCH |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-366, 120-200 | UNCERTAIN |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228 | MATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 121-141 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-430, 228-306 | MATCH |
+Physical curves identified in the source image:
+- Red solid curve: top red ink from approximately `(411,91)` to `(137,138)`.
+- Red dashed curve: bottom red ink at rows 221-233, columns 219-370.
+- Gray solid curve: steep gray ink from approximately `(210,99)` to `(135,284)`.
+- Gray dashed curve: bottom gray ink at rows 271-309, columns 218-432.
+
+| Series | Tool color | Target identity | Pixel segment (cols, rows) | Points | Status |
+|---|---|---|---|---:|---|
+| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-119 | 18 | MATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 228-324, 225-240 | 23 | MISMATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 218-444, 241-254 | 58 | UNCERTAIN |
+| Series 2 | #808384 | Normal Cu (gray solid) | 134-213, 98-285 | 71 | MATCH |
+| Series 2 | #808384 | Normal Cu (gray solid) | 218-430, 271-309 | 38 | MISMATCH |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 154-432, 91-118 | 98 | MISMATCH |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-366, 120-200 | 47 | UNCERTAIN |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228 | 2 | MATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | 12 | MISMATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 121-141 | 4 | MISMATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-286, 228-277 | 11 | UNCERTAIN |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 288-430, 284-306 | 48 | MATCH |
 
 - `MATCH` means the segment follows the target physical curve. `MISMATCH` means it follows another physical curve or non-target ink. `UNCERTAIN` means no reliable correspondence to original ink.
 - The tool did not expose a reliable solid-vs-dashed identity in exported metadata; all exported `style` fields are empty.
 - No series was manually labeled, seeded, edited, threshold-tuned, or guided by project priors.
 - A visual overlay is an audit aid only: `cli_auto/audit_overlay.png` and `IDENTITY_AUDIT_OVERLAY.png`.
-- No legend text or legend line samples were identified. The top red strokes are curve ink; Series 4's top points are red-ink contamination, not legend contamination.
+- Legend check: no legend text components were identified inside or outside the plot box. The components at rows 221-233 and 271-309 are physical dashed curves, not legend entries. No point is classified as `LEGEND_CONTAMINATION`.
 - Missing/uncertain: exact dashed-gap handling, near-contact behavior, and whether Series 3's middle points are predicted/interpolated. These are **not resolved** by this run.
 
 ## Coordinate / pixel provenance
