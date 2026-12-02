@@ -1,23 +1,24 @@
 {
   "verified_source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
   "source_match": true,
-  "note": "New audit image overlays AUTO extracted pixel positions onto source image. Human audit colors are distinct from tool colors to avoid confusing tool output with manual labels. No points moved.",
+  "note": "Third-review corrected overlay. Orange = extracted points inside the in-plot legend box (LEGEND_CONTAMINATION); blue/green/magenta/cyan = per-series physical points; yellow rectangle = legend box (cols 216-455, rows 218-310). No points moved.",
+  "legend_box_xyxy_halfopen": [
+    216,
+    218,
+    455,
+    310
+  ],
   "artifacts": [
     "IDENTITY_AUDIT_OVERLAY.png",
-    "IDENTITY_AUDIT_PANEL_left.png",
-    "IDENTITY_AUDIT_PANEL_middle.png",
-    "IDENTITY_AUDIT_PANEL_right.png",
-    "IDENTITY_AUDIT_SERIES1_SEG1.png",
-    "IDENTITY_AUDIT_SERIES1_SEG2.png",
-    "IDENTITY_AUDIT_SERIES1_SEG3.png",
-    "IDENTITY_AUDIT_SERIES2_SEG1.png",
-    "IDENTITY_AUDIT_SERIES2_SEG2.png",
-    "IDENTITY_AUDIT_SERIES2_SEG3.png",
-    "IDENTITY_AUDIT_SERIES3_SEG1.png",
-    "IDENTITY_AUDIT_SERIES3_SEG2.png",
-    "IDENTITY_AUDIT_SERIES3_SEG3.png",
-    "IDENTITY_AUDIT_SERIES4_SEG1.png",
-    "IDENTITY_AUDIT_SERIES4_SEG2.png",
-    "IDENTITY_AUDIT_SERIES4_SEG3.png"
+    "IDENTITY_AUDIT_LEGEND_CROP.png",
+    "IDENTITY_AUDIT_SERIES1_SEG_RED.png",
+    "IDENTITY_AUDIT_SERIES1_SEG_LEGEND.png",
+    "IDENTITY_AUDIT_SERIES2_SEG_GRAY.png",
+    "IDENTITY_AUDIT_SERIES2_SEG_LEGEND.png",
+    "IDENTITY_AUDIT_SERIES3_SEG_RED.png",
+    "IDENTITY_AUDIT_SERIES3_SEG_OFF.png",
+    "IDENTITY_AUDIT_SERIES4_SEG_GRAY.png",
+    "IDENTITY_AUDIT_SERIES4_SEG_RED.png",
+    "IDENTITY_AUDIT_SERIES4_SEG_LEGEND.png"
   ]
 }

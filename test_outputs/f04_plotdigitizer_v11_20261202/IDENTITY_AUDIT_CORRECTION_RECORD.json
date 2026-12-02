@@ -1,14 +1,78 @@
 {
-  "corrected_at_utc": "2026-12-02T13:06:53.007888+00:00",
-  "reason": "Second review requested explicit legend-row handling and reclassification of extracted points intersecting supposed legend strokes/text.",
-  "coordinate_correction": "Segment locations remain original-image pixel columns/rows.",
-  "legend_check": "No legend text or legend line samples were identified. Components at rows 221-233 and 271-309 are physical dashed curves, not legend entries. No point is classified as LEGEND_CONTAMINATION.",
-  "status_correction": "Bottom segments are split into on-curve and off-curve portions. Series 3's two-point bottom segment is MATCH but is not a continuous trace.",
+  "corrected_at_utc": "2026-12-02T15:00:03.794730+00:00",
+  "review_number": 3,
+  "reason": "Reviewer correctly identified that the legend is drawn inside the plot box; the prior audit wrongly treated the in-plot legend rows as physical dashed curves.",
+  "coordinates": "Original-image pixel columns/rows.",
+  "legend_box_xyxy_halfopen": [
+    216,
+    218,
+    455,
+    310
+  ],
+  "legend_rows": [
+    {
+      "row": 1,
+      "sample": "red solid",
+      "text": "Modified Cu",
+      "bands": "y220-235"
+    },
+    {
+      "row": 2,
+      "sample": "red dashed",
+      "text": "Modified Cu with Zn",
+      "bands": "y245-260"
+    },
+    {
+      "row": 3,
+      "sample": "gray solid",
+      "text": "Normal Cu",
+      "bands": "y270-285"
+    },
+    {
+      "row": 4,
+      "sample": "gray dashed",
+      "text": "Normal Cu with Zn",
+      "bands": "y295-309"
+    }
+  ],
+  "point_reclassification": {
+    "Series 1": {
+      "legend": 83,
+      "physical_red": 17,
+      "off": 2,
+      "total": 102
+    },
+    "Series 2": {
+      "legend": 67,
+      "physical_gray": 37,
+      "physical_red": 3,
+      "off": 2,
+      "total": 109
+    },
+    "Series 3": {
+      "legend": 2,
+      "physical_red": 107,
+      "off": 38,
+      "total": 147
+    },
+    "Series 4": {
+      "legend": 63,
+      "physical_gray": 4,
+      "physical_red": 12,
+      "total": 79
+    }
+  },
+  "overall_result": "FAIL/PARTIAL (legend contamination dominant in Series 1/2/4; solid-vs-dashed unresolved)",
   "files_updated": [
     "IDENTITY_AUDIT.md",
     "IDENTITY_AUDIT.csv",
     "PLOTDIGITIZER_V11_REPORT.md",
     "IDENTITY_AUDIT_CORRECTION.md",
+    "IDENTITY_AUDIT_CORRECTION_RECORD.json",
+    "IDENTITY_AUDIT_OVERLAY.png",
+    "IDENTITY_AUDIT_LEGEND_CROP.png",
+    "IDENTITY_AUDIT_SERIES*_SEG_*.png",
+    "IDENTITY_AUDIT_OVERLAY_RECORD.json",
     "EVIDENCE_SHA256.txt"
   ]
 }

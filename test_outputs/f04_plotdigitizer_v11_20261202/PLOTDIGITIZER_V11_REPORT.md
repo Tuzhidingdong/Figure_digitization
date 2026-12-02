@@ -96,38 +96,49 @@ Control comparison:
 - No solid/dashed style labels exported.
 - Control does not provide evidence that AUTO correctly separated gray solid vs gray dashed; it only shows both modes produce 4 color-binned series.
 
-## Identity / separation audit (corrected, second review)
+## Identity / separation audit (corrected, third review)
 
 Coordinate note: segment locations are original-image pixel columns/rows. The tool's calibrated x transform decreases left-to-right and is inconsistent with the visible x-axis labels, so calibrated x values are not used for left/right.
 
-Physical curves identified in the source image:
-- Red solid curve: top red ink from approximately `(411,91)` to `(137,138)`.
-- Red dashed curve: bottom red ink at rows 221-233, columns 219-370.
-- Gray solid curve: steep gray ink from approximately `(210,99)` to `(135,284)`.
-- Gray dashed curve: bottom gray ink at rows 271-309, columns 218-432.
+### Legend is inside the plot box (key correction)
+The legend is drawn inside the plot box, bottom-right. Four rows, each a line/curve sample followed by its label:
 
+| Row | Sample | Text | Bands |
+|---|---|---|---|
+| 1 | red solid | Modified Cu | y220-235 |
+| 2 | red dashed | Modified Cu with Zn | y245-260 |
+| 3 | gray solid | Normal Cu | y270-285 |
+| 4 | gray dashed | Normal Cu with Zn | y295-309 |
+
+Legend bounding box (half-open, origin top-left): columns 216-455, rows 218-310. The earlier 'bottom dashed curves' at rows 221-233 and 271-309 were actually this legend; that classification is retracted.
+
+### Physical curves
+- Red physical curves: columns 134-433, rows 90-143.
+- Gray physical curve: columns 134-288, rows 91-282 (descending).
+
+### Per-series classification
 | Series | Tool color | Target identity | Pixel segment (cols, rows) | Points | Status |
 |---|---|---|---|---:|---|
-| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-119 | 18 | MATCH |
-| Series 1 | #f99c9d | Modified Cu (red solid) | 228-324, 225-240 | 23 | MISMATCH |
-| Series 1 | #f99c9d | Modified Cu (red solid) | 218-444, 241-254 | 58 | UNCERTAIN |
-| Series 2 | #808384 | Normal Cu (gray solid) | 134-213, 98-285 | 71 | MATCH |
-| Series 2 | #808384 | Normal Cu (gray solid) | 218-430, 271-309 | 38 | MISMATCH |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 154-432, 91-118 | 98 | MISMATCH |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-366, 120-200 | 47 | UNCERTAIN |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228 | 2 | MATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-141 | 17 | MATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 136-138, 118-119 | 2 | UNCERTAIN |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 218-444, 224-254 | 83 | LEGEND_CONTAMINATION |
+| Series 2 | #808384 | Normal Cu (gray solid) | 134-206, 100-282 | 37 | MATCH |
+| Series 2 | #808384 | Normal Cu (gray solid) | 218-220, 217-217 | 2 | UNCERTAIN |
+| Series 2 | #808384 | Normal Cu (gray solid) | 208-212, 99-99 | 3 | MISMATCH |
+| Series 2 | #808384 | Normal Cu (gray solid) | 222-430, 275-306 | 67 | LEGEND_CONTAMINATION |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-432, 91-139 | 107 | MATCH |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 260-366, 138-199 | 38 | UNCERTAIN |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228-228 | 2 | LEGEND_CONTAMINATION |
 | Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | 12 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 121-141 | 4 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-286, 228-277 | 11 | UNCERTAIN |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 288-430, 284-306 | 48 | MATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 120-141 | 4 | MATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-430, 228-306 | 63 | LEGEND_CONTAMINATION |
 
-- `MATCH` means the segment follows the target physical curve. `MISMATCH` means it follows another physical curve or non-target ink. `UNCERTAIN` means no reliable correspondence to original ink.
-- The tool did not expose a reliable solid-vs-dashed identity in exported metadata; all exported `style` fields are empty.
-- No series was manually labeled, seeded, edited, threshold-tuned, or guided by project priors.
-- A visual overlay is an audit aid only: `cli_auto/audit_overlay.png` and `IDENTITY_AUDIT_OVERLAY.png`.
-- Legend check: no legend text components were identified inside or outside the plot box. The components at rows 221-233 and 271-309 are physical dashed curves, not legend entries. No point is classified as `LEGEND_CONTAMINATION`.
-- Missing/uncertain: exact dashed-gap handling, near-contact behavior, and whether Series 3's middle points are predicted/interpolated. These are **not resolved** by this run.
-
+- `MATCH` follows physical ink of the target colour; `MISMATCH` follows the wrong colour's ink; `UNCERTAIN` has no reliable ink correspondence; `LEGEND_CONTAMINATION` falls inside the in-plot legend box.
+- Series 1: 83/102 points (81%) on legend; Series 2: 67/109 (61%); Series 4: 63/79 (80%). Series 3 mostly stays on physical red ink (107/147).
+- The tool did not separate the physical gray solid vs gray dashed curves; both gray series trace the gray legend text instead.
+- No solid/dashed style is exported (`style` empty). Target solid-vs-dashed identity is **not demonstrated**.
+- No series was manually labeled, seeded, edited, or guided by project priors. No extracted points were moved or edited.
+- Overlay evidence: `IDENTITY_AUDIT_OVERLAY.png` (orange = legend points, yellow box = legend region), `IDENTITY_AUDIT_LEGEND_CROP.png`.
 ## Coordinate / pixel provenance
 
 - **CSV/JSON exports**: calibrated data coordinates (x,y) after axis calibration. Not raw image pixels.
