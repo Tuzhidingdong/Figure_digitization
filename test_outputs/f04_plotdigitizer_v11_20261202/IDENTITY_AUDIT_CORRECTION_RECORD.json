@@ -1,7 +1,7 @@
 {
-  "corrected_at_utc": "2026-12-02T15:00:03.794730+00:00",
-  "review_number": 3,
-  "reason": "Reviewer correctly identified that the legend is drawn inside the plot box; the prior audit wrongly treated the in-plot legend rows as physical dashed curves.",
+  "corrected_at_utc": "2026-12-03T03:25:42.110708+00:00",
+  "review_number": 4,
+  "reason": "Reviewer identified remaining logical gap: (1) Series 3's 107 points marked MATCH for red-dashed target were only colour matches (status changed to COLOR_MATCH_STYLE_UNRESOLVED); (2) need to explicitly characterize second gray curve and Series 4's 4 points; (3) Series 1 and Series 3 confirmed non-overlapping (median distance 43 px).",
   "coordinates": "Original-image pixel columns/rows.",
   "legend_box_xyxy_halfopen": [
     216,

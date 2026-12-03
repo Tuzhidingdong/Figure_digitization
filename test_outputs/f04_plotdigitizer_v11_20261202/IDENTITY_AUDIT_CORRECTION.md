@@ -1,8 +1,26 @@
 # IDENTITY_AUDIT_CORRECTION.md
 
-## Third-review correction
+## Fourth-review correction
 
-The reviewer's second finding was **correct**: the legend is drawn inside the plot box, and the earlier audit misclassified the legend as 'physical dashed curves'. This third correction retracts that error.
+The reviewer's third finding identified a remaining logical gap: Series 3's 107 points were marked `MATCH` for the red-dashed target but were only colour matches. This fourth correction addresses that.
+
+### What was wrong
+- Series 3's 107 points at cols 136-432, rows 91-139 were marked `MATCH` for the red-dashed target.
+- These points trace physical red ink (colour match) but the target is specifically red-dashed; the red dashed physical trajectory is a separate dashed line above the continuous lower red trajectory.
+- A colour-only match is not a match to the target red-dashed identity.
+
+### What was fixed
+- Status changed from `MATCH` to `COLOR_MATCH_STYLE_UNRESOLVED`.
+- Added separate dimensions for (a) physical-ink correspondence, (b) colour correspondence, (c) line-style/curve identity.
+- Series 1 and Series 3 confirmed non-overlapping (median distance 43 px in physical region).
+- Second gray curve: my pixel-level analysis does not confirm a second lighter-gray dashed curve in the physical region. Series 4's 4 points (cols 150-180, rows 120-141) are too sparse and ambiguous to assign to any gray curve.
+
+### Key findings
+- Series 3: `COLOR_MATCH_STYLE_UNRESOLVED` (107 points trace physical red ink but dashed identity unresolved).
+- Series 1 and Series 3 track different red curves (median distance 43 px).
+- No evidence of a second gray curve in the physical region.
+- Series 4's 4 points are too sparse/ambiguous to assign to any gray curve.
+- Overall result: **FAIL/PARTIAL** (no complete identity reliably separated).
 
 ### What was wrong
 - The second-review audit claimed rows 221-233 (red) and 271-309 (gray) were physical dashed curves.

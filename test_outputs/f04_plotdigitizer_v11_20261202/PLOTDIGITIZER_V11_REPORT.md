@@ -96,7 +96,7 @@ Control comparison:
 - No solid/dashed style labels exported.
 - Control does not provide evidence that AUTO correctly separated gray solid vs gray dashed; it only shows both modes produce 4 color-binned series.
 
-## Identity / separation audit (corrected, third review)
+## Identity / separation audit (corrected, fourth review)
 
 Coordinate note: segment locations are original-image pixel columns/rows. The tool's calibrated x transform decreases left-to-right and is inconsistent with the visible x-axis labels, so calibrated x values are not used for left/right.
 
@@ -112,11 +112,14 @@ The legend is drawn inside the plot box, bottom-right. Four rows, each a line/cu
 
 Legend bounding box (half-open, origin top-left): columns 216-455, rows 218-310. The earlier 'bottom dashed curves' at rows 221-233 and 271-309 were actually this legend; that classification is retracted.
 
-### Physical curves
-- Red physical curves: columns 134-433, rows 90-143.
-- Gray physical curve: columns 134-288, rows 91-282 (descending).
+### Physical curves (fourth review)
+- Red physical curves: (a) continuous lower red trajectory (cols 134-204, rows 94-141) and (b) dashed upper red trajectory (cols 259-432, rows 91-99). These are two distinct red curves; Series 1 and Series 3 do not overlap (median distance 43 px in the physical region).
+- Gray physical curve: descending from (288,91) to (137,272), columns 134-288, rows 91-282. My pixel-level analysis identifies ONE gray curve in this region. The reviewer's claim of a second lighter-gray dashed curve is not confirmed: the area cols 150-180, rows 120-141 (where Series 4's 4 points fall) is predominantly empty (mean RGB 244,242,242) with no visible gray ink. Series 4's 4 points are too sparse and ambiguous to assign to any gray curve.
 
-### Per-series classification
+### Per-series classification (fourth review)
+
+Three dimensions are evaluated per segment: (a) physical-ink correspondence, (b) colour correspondence, (c) line-style/curve identity.
+
 | Series | Tool color | Target identity | Pixel segment (cols, rows) | Points | Status |
 |---|---|---|---|---:|---|
 | Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-141 | 17 | MATCH |
@@ -126,17 +129,19 @@ Legend bounding box (half-open, origin top-left): columns 216-455, rows 218-310.
 | Series 2 | #808384 | Normal Cu (gray solid) | 218-220, 217-217 | 2 | UNCERTAIN |
 | Series 2 | #808384 | Normal Cu (gray solid) | 208-212, 99-99 | 3 | MISMATCH |
 | Series 2 | #808384 | Normal Cu (gray solid) | 222-430, 275-306 | 67 | LEGEND_CONTAMINATION |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-432, 91-139 | 107 | MATCH |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-432, 91-139 | 107 | COLOR_MATCH_STYLE_UNRESOLVED |
 | Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 260-366, 138-199 | 38 | UNCERTAIN |
 | Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228-228 | 2 | LEGEND_CONTAMINATION |
 | Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | 12 | MISMATCH |
 | Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 120-141 | 4 | MATCH |
 | Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-430, 228-306 | 63 | LEGEND_CONTAMINATION |
 
+- `COLOR_MATCH_STYLE_UNRESOLVED` (new): colour correspondence present, but line-style/curve identity cannot be confirmed (Series 3's 107 points trace physical red ink but the target is red-dashed; the red dashed trajectory is a separate dashed line above the continuous lower red trajectory).
 - `MATCH` follows physical ink of the target colour; `MISMATCH` follows the wrong colour's ink; `UNCERTAIN` has no reliable ink correspondence; `LEGEND_CONTAMINATION` falls inside the in-plot legend box.
-- Series 1: 83/102 points (81%) on legend; Series 2: 67/109 (61%); Series 4: 63/79 (80%). Series 3 mostly stays on physical red ink (107/147).
-- The tool did not separate the physical gray solid vs gray dashed curves; both gray series trace the gray legend text instead.
-- No solid/dashed style is exported (`style` empty). Target solid-vs-dashed identity is **not demonstrated**.
+- Series 1: 83/102 points (81%) on legend; Series 2: 67/109 (61%); Series 4: 63/79 (80%). Series 3: 107 points `COLOR_MATCH_STYLE_UNRESOLVED` (colour match but dashed identity unresolved), 38 off-curve, 2 legend.
+- Series 1 and Series 3 track different red curves (median distance 43 px in physical region); no duplication.
+- Gray: my analysis identifies ONE gray curve. The reviewer's claim of a second lighter-gray dashed curve is not confirmed; Series 4's 4 points (cols 150-180, rows 120-141) are too sparse/ambiguous to assign to any gray curve.
+- No solid/dashed style is exported (`style` empty). Target solid-vs-dashed identity is **not demonstrated** for any series.
 - No series was manually labeled, seeded, edited, or guided by project priors. No extracted points were moved or edited.
 - Overlay evidence: `IDENTITY_AUDIT_OVERLAY.png` (orange = legend points, yellow box = legend region), `IDENTITY_AUDIT_LEGEND_CROP.png`.
 ## Coordinate / pixel provenance
