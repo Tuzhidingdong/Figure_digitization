@@ -1,36 +1,34 @@
 # IDENTITY_AUDIT_CORRECTION.md
 
-## Fifth-review correction (second gray curve restored)
+## Sixth-review correction (disjoint index-based accounting)
 
-### What was wrong in the fourth review
-- The fourth review stated there is only ONE gray physical curve and used a rectangular-window mean RGB (244,242,242 over cols 150-180, rows 120-141) to dismiss the reviewer's second gray curve.
-- That method is invalid: most pixels in a rectangular window are white background, so the mean is near white even when a thin dashed curve passes through it.
-- That statement is **retracted**.
+### Problem reported
+The fifth-review table used bounding boxes only. Series 4's `lightGrayDashed` group (cols 150-248, rows 92-141) had a bounding rectangle that geometrically contained the `darkGraySolid` group (cols 178-180, rows 121-128), so the table looked like it double-counted 2 points. The groups were disjoint, but the presentation was not traceable.
 
-### What is now established
-There are FOUR physical trajectories, confirmed by per-row ink runs and spatial separation:
-1. Red solid (Modified Cu): cols 134-433, rows 90-143 - continuous arc.
-2. Red dashed (Modified Cu with Zn): cols 134-201, rows 93-99 - separate left arc with gaps.
-3. Gray solid, dark (Normal Cu): cols 120-458, rows 50-353 - continuous dark curve.
-4. Gray dashed, light (Normal Cu with Zn): cols 134-288, rows 91-177 - separate light strand between the red and dark-gray curves, with gaps.
+### Fix
+Every group is now reported with the **original point indices** from `cli_auto/internal_series_pixel_points.json`. Each point is assigned to exactly one group, and the counts sum exactly to the raw array lengths (102 / 109 / 147 / 79).
 
-Spatial proof that the light strand is a separate curve and not anti-aliasing of the dark curve: at row 120 the three strands sit at col 151 (red), col 165 (light gray) and col 183 (dark gray), i.e. ~18 px apart.
+### Series 4 disjoint partition
+| Group | Point indices | n |
+|---|---|---:|
+| lightGrayDashed | 0-1, 9-10 | 4 |
+| darkGraySolid | 2-3 | 2 |
+| redSolid | 4-8, 11-13, 19-20 | 10 |
+| LEGEND_CONTAMINATION | 14-18, 21-78 | 63 |
+| **total** | 0-78 | **79** |
 
-### Series 4 candidate points (per-point evidence)
-| Point | red solid | red dashed | gray solid (dark) | gray dashed (light) | Nearest |
-|---|---:|---:|---:|---:|---|
-| (150,141) | 11.2 | 43.7 | 19.9 | 0.0 | lightGrayDashed |
-| (152,137.5) | 10.5 | 40.5 | 19.5 | 0.5 | lightGrayDashed |
-| (178,127.5) | 20.7 | 31.5 | 0.5 | 14.5 | darkGraySolid |
-| (180,120.67) | 15.8 | 24.7 | 2.0 | 11.4 | darkGraySolid |
+### Ambiguous points idx 9, 10
+| idx | (col,row) | red solid | light-gray dashed |
+|---|---|---:|---:|
+| 9 | (246.0,92.0) | 1.0 | 0.0 |
+| 10 | (248.0,92.0) | 1.0 | 0.0 |
 
-Two of the four points lie on the light-gray dashed curve; two lie on the dark-gray solid curve.
+These sit in the top convergence zone (cols 200-300, rows 88-102) where the red arc and light-gray strand are adjacent and anti-aliased. Assigned to light-gray dashed by the nearest-curve rule. Alternative reading (assign to red): **2 light-gray dashed + 2 dark-gray solid + 12 red + 63 legend = 79**. Both readings recorded; conclusion unchanged.
 
-### Reclassification
-- Series 3: 107 points all on the red SOLID curve -> `MISMATCH` (was `COLOR_MATCH_STYLE_UNRESOLVED`).
-- Series 1: split into 12 points on red dashed (`MISMATCH`), 5 on red solid (`MATCH`), 2 off-curve (`UNCERTAIN`).
-- Series 2: 40 points on the dark-gray solid curve (`MATCH`), 67 legend.
-- Series 4: 4 points on the light-gray dashed curve (`MATCH`, partial), 2 on dark-gray solid (`MISMATCH`), 10 on red ink (`MISMATCH`), 63 legend.
+### Mask rule correction
+masks restricted to interior data window x in [100,450), y in [85,320) (plot frame/borders and y-axis tick labels at x<120 excluded), legend box excluded; gray solid = gray pixels with r<160; gray dashed = gray pixels with r>=180 more than 6 px from any dark-gray pixel.
+
+Dark-gray solid extent corrected from `cols 120-458, rows 50-353` (which was the plot frame/axes) to `cols 134-223, rows 96-284`.
 
 ### Conclusion
-**FAIL/PARTIAL.** The four physical trajectories are now correctly mapped, but the tool traced only fragments: Series 2 captured the gray solid curve partially, Series 4 captured only 4 points of the gray dashed curve, Series 3 traced the wrong red curve, and Series 1/2/4 are dominated by legend contamination. None of the four complete identities was reliably separated.
+**FAIL/PARTIAL**, unchanged. The correction is about traceable, disjoint accounting, not a different verdict.

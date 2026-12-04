@@ -96,51 +96,52 @@ Control comparison:
 - No solid/dashed style labels exported.
 - Control does not provide evidence that AUTO correctly separated gray solid vs gray dashed; it only shows both modes produce 4 color-binned series.
 
-## Identity / separation audit (corrected, fifth review)
+## Identity / separation audit (corrected, sixth review)
 
 Coordinate note: segment locations are original-image pixel columns/rows. Calibrated x is not used for left/right.
 
-### Correction from the fourth review
+### Correction from the fifth review
+Bounding-box-only accounting is replaced by explicit original point indices; every group is disjoint and the counts sum exactly to the raw array lengths.
 
-The fourth review's statement that only ONE gray physical curve exists is **retracted**. It was based on a rectangular-window mean RGB, which cannot disprove a thin dashed curve (most window pixels are background). The source image contains **four** physical trajectories.
+### Mask rule
+masks restricted to interior data window x in [100,450), y in [85,320) (plot frame/borders and y-axis tick labels at x<120 excluded), legend box excluded; gray solid = gray pixels with r<160; gray dashed = gray pixels with r>=180 more than 6 px from any dark-gray pixel.
 
 ### Physical curve map (four trajectories)
 
 | # | Curve | Target identity | Extent (cols, rows) |
 |---|---|---|---|
-| 1 | Red solid | Modified Cu | cols 134-433, rows 90-143 |
-| 2 | Red dashed | Modified Cu with Zn | cols 134-201, rows 93-99 |
-| 3 | Gray solid (dark) | Normal Cu | cols 120-458, rows 50-353 |
-| 4 | Gray dashed (light) | Normal Cu with Zn | cols 134-288, rows 91-177 |
+| 1 | Red solid | Modified Cu | cols 134-433, 90-143 |
+| 2 | Red dashed | Modified Cu with Zn | cols 134-201, 93-99 |
+| 3 | Gray solid (dark) | Normal Cu | cols 134-223, 96-284 |
+| 4 | Gray dashed (light) | Normal Cu with Zn | cols 134-288, 91-177 |
 
-The light-gray strand is a separate curve, not anti-aliasing: at row 120 the strands are at col 151 (red), col 165 (light gray) and col 183 (dark gray).
+Dark-gray solid extent no longer includes the plot frame/axes.
 
-### Per-series classification
+### Disjoint per-series partitioning
 
-| Series | Tool color | Target identity | Pixel segment (cols, rows) | Points | Status |
-|---|---|---|---|---:|---|
-| Series 1 | #f99c9d | Modified Cu (red solid) | 152-196, 94-99 | 12 | MISMATCH |
-| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 95-141 | 5 | MATCH |
-| Series 1 | #f99c9d | Modified Cu (red solid) | 136-138, 118-119 | 2 | UNCERTAIN |
-| Series 1 | #f99c9d | Modified Cu (red solid) | legend box 216-455, 218-310 | 83 | LEGEND_CONTAMINATION |
-| Series 2 | #808384 | Normal Cu (gray solid) | 134-212, 99-282 | 40 | MATCH |
-| Series 2 | #808384 | Normal Cu (gray solid) | 218-220, 217-217 | 2 | UNCERTAIN |
-| Series 2 | #808384 | Normal Cu (gray solid) | legend box 216-455, 218-310 | 67 | LEGEND_CONTAMINATION |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-432, 91-139 | 107 | MISMATCH |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 260-366, 138-199 | 38 | UNCERTAIN |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | legend box 216-455, 218-310 | 2 | LEGEND_CONTAMINATION |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-248, 92-141 | 4 | MATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 178-180, 120-127 | 2 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | 10 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | legend box 216-455, 218-310 | 63 | LEGEND_CONTAMINATION |
+| Series | Group | Point indices | n | Status |
+|---|---|---|---:|---|
+| Series 1 | redSolid | 0, 15-18 | 5 | MATCH |
+| Series 1 | UNCERTAIN | 1-2 | 2 | UNCERTAIN |
+| Series 1 | redDashed | 3-14 | 12 | MISMATCH |
+| Series 1 | LEGEND_CONTAMINATION | 19-101 | 83 | LEGEND_CONTAMINATION |
+| Series 2 | darkGraySolid | 0-39 | 40 | MATCH |
+| Series 2 | UNCERTAIN | 40-41 | 2 | UNCERTAIN |
+| Series 2 | LEGEND_CONTAMINATION | 42-108 | 67 | LEGEND_CONTAMINATION |
+| Series 3 | redSolid | 0-60, 67-68, 79-82, 98-102, 109-110, 114-146 | 107 | MISMATCH |
+| Series 3 | UNCERTAIN | 61-66, 69-72, 75-78, 83-97, 103-108, 111-113 | 38 | UNCERTAIN |
+| Series 3 | LEGEND_CONTAMINATION | 73-74 | 2 | LEGEND_CONTAMINATION |
+| Series 4 | lightGrayDashed | 0-1, 9-10 | 4 | MATCH |
+| Series 4 | darkGraySolid | 2-3 | 2 | MISMATCH |
+| Series 4 | redSolid | 4-8, 11-13, 19-20 | 10 | MISMATCH |
+| Series 4 | LEGEND_CONTAMINATION | 14-18, 21-78 | 63 | LEGEND_CONTAMINATION |
 
-- Series 3's 107 physical points all lie on the red SOLID curve (nearest red-solid distance 0-0.5 px); its target is red dashed, so this is a `MISMATCH` (was `COLOR_MATCH_STYLE_UNRESOLVED`).
+- Series 4 indices 9 and 10 are 1.0 px from red solid and 0.0 px from light-gray dashed (top convergence zone). Assigned to light-gray dashed by the nearest-curve rule; the alternative assignment to red gives 2 + 2 + 12 + 63 = 79 and does not change the conclusion.
+- Series 3's 107 physical points all lie on the red SOLID arc (0-0.5 px); target is red dashed -> `MISMATCH`.
 - Series 1 splits into 12 points on red dashed (`MISMATCH`), 5 on red solid (`MATCH`), 2 off-curve (`UNCERTAIN`).
-- Series 4: 4 points on the light-gray dashed curve (partial `MATCH`), 2 on dark-gray solid (`MISMATCH`), 10 on red ink (`MISMATCH`), 63 legend.
-- Series 4 candidate points: (150,141) and (152,137.5) are on the light-gray dashed curve (0.0-0.5 px); (178,127.5) and (180,120.67) are on the dark-gray solid curve (0.5-2.0 px).
-- `LEGEND_CONTAMINATION` retained for all points inside the legend box (cols 216-455, rows 218-310).
-- No extracted points were moved, resampled, deleted, or edited. No algorithm changes, no re-digitization.
-- Evidence: `IDENTITY_AUDIT_CURVEMAP.png`, `IDENTITY_AUDIT_OVERLAY.png`, `IDENTITY_AUDIT_S4_POINT_*.png`, `IDENTITY_AUDIT_SERIES1_JUMP.png`.
+- `LEGEND_CONTAMINATION` retained for all points inside the legend box.
+- No extracted points were moved, resampled, deleted, or edited. No algorithm changes or re-digitization.
+- Evidence: `IDENTITY_AUDIT_CURVEMAP.png`, `IDENTITY_AUDIT_S4_POINT_*.png`, `IDENTITY_AUDIT_SERIES1_JUMP.png`.
 ## Coordinate / pixel provenance
 
 - **CSV/JSON exports**: calibrated data coordinates (x,y) after axis calibration. Not raw image pixels.

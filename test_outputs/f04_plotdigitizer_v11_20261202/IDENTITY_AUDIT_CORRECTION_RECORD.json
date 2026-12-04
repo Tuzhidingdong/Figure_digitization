@@ -1,132 +1,86 @@
 {
-  "corrected_at_utc": "2026-12-04T02:41:08.824232+00:00",
-  "review_number": 5,
-  "reason": "Fourth review wrongly rejected the second gray physical curve using a rectangular-window mean RGB. Method invalid; statement retracted. Four physical trajectories restored.",
+  "corrected_at_utc": "2026-12-04T03:38:56.259717+00:00",
+  "review_number": 6,
+  "reason": "Fifth-review table used bounding boxes only, so Series 4 groups appeared to double-count. Groups were disjoint but not traceable.",
+  "fix": "All groups now reported with original point indices; counts sum exactly to raw array lengths.",
+  "mask_rule": "masks restricted to interior data window x in [100,450), y in [85,320) (plot frame/borders and y-axis tick labels at x<120 excluded), legend box excluded; gray solid = gray pixels with r<160; gray dashed = gray pixels with r>=180 more than 6 px from any dark-gray pixel",
   "physical_curves": {
     "redSolid": {
-      "cols": [
-        134,
-        433,
-        90,
-        143
-      ],
+      "extent": "134-433, 90-143",
       "px": 798
     },
     "redDashed": {
-      "cols": [
-        134,
-        201,
-        93,
-        99
-      ],
+      "extent": "134-201, 93-99",
       "px": 77
     },
-    "graySolidDark": {
-      "cols": [
-        120,
-        458,
-        50,
-        353
-      ],
-      "px": 3913
+    "darkGraySolid": {
+      "extent": "134-223, 96-284",
+      "px": 314
     },
-    "grayDashedLight": {
-      "cols": [
-        134,
-        288,
-        91,
-        177
-      ],
+    "lightGrayDashed": {
+      "extent": "134-288, 91-177",
       "px": 98
     }
   },
-  "series4_candidate_points": [
-    {
-      "point": [
-        150,
-        141
-      ],
-      "red_solid": 11.2,
-      "red_dashed": 43.7,
-      "gray_solid_dark": 19.9,
-      "gray_dashed_light": 0.0,
-      "nearest": "lightGrayDashed"
+  "series4_disjoint_partition": {
+    "lightGrayDashed": {
+      "indices": "0-1, 9-10",
+      "n": 4
     },
-    {
-      "point": [
-        152,
-        137.5
-      ],
-      "red_solid": 10.5,
-      "red_dashed": 40.5,
-      "gray_solid_dark": 19.5,
-      "gray_dashed_light": 0.5,
-      "nearest": "lightGrayDashed"
+    "darkGraySolid": {
+      "indices": "2-3",
+      "n": 2
     },
-    {
-      "point": [
-        178,
-        127.5
-      ],
-      "red_solid": 20.7,
-      "red_dashed": 31.5,
-      "gray_solid_dark": 0.5,
-      "gray_dashed_light": 14.5,
-      "nearest": "darkGraySolid"
+    "redSolid": {
+      "indices": "4-8, 11-13, 19-20",
+      "n": 10
     },
-    {
-      "point": [
-        180,
-        120.67
-      ],
-      "red_solid": 15.8,
-      "red_dashed": 24.7,
-      "gray_solid_dark": 2.0,
-      "gray_dashed_light": 11.4,
-      "nearest": "darkGraySolid"
-    }
-  ],
-  "series_reclassification": {
-    "Series 1": {
-      "red_dashed": 12,
-      "red_solid": 5,
-      "off": 2,
-      "legend": 83,
-      "total": 102
-    },
-    "Series 2": {
-      "gray_solid_dark": 40,
-      "off": 2,
-      "legend": 67,
-      "total": 109
-    },
-    "Series 3": {
-      "red_solid": 107,
-      "off": 38,
-      "legend": 2,
-      "total": 147,
-      "note": "target is red dashed -> MISMATCH"
-    },
-    "Series 4": {
-      "gray_dashed_light": 4,
-      "gray_solid_dark": 2,
-      "red_solid": 10,
-      "legend": 63,
-      "total": 79
+    "LEGEND_CONTAMINATION": {
+      "indices": "14-18, 21-78",
+      "n": 63
     }
   },
-  "series1_vs_series3": "non-overlapping (median nearest distance 43 px in physical region)",
-  "overall_result": "FAIL/PARTIAL - none of the four complete identities reliably separated",
+  "series4_total": 79,
+  "series4_ambiguous_points": [
+    {
+      "idx": 9,
+      "point": [
+        246.0,
+        92.0
+      ],
+      "dist_red_solid": 1.0,
+      "dist_light_gray_dashed": 0.0
+    },
+    {
+      "idx": 10,
+      "point": [
+        248.0,
+        92.0
+      ],
+      "dist_red_solid": 1.0,
+      "dist_light_gray_dashed": 0.0
+    }
+  ],
+  "series4_alternative_partition_if_9_10_assigned_to_red": {
+    "lightGrayDashed": 2,
+    "darkGraySolid": 2,
+    "redSolid": 12,
+    "LEGEND_CONTAMINATION": 63,
+    "total": 79
+  },
+  "series_partition_totals": {
+    "Series 1": 102,
+    "Series 2": 109,
+    "Series 3": 147,
+    "Series 4": 79
+  },
+  "overall_result": "FAIL/PARTIAL (unchanged)",
   "files_updated": [
     "IDENTITY_AUDIT.md",
     "IDENTITY_AUDIT.csv",
     "PLOTDIGITIZER_V11_REPORT.md",
     "IDENTITY_AUDIT_CORRECTION.md",
     "IDENTITY_AUDIT_CORRECTION_RECORD.json",
-    "IDENTITY_AUDIT_OVERLAY.png",
-    "IDENTITY_AUDIT_CURVEMAP.png",
-    "IDENTITY_AUDIT_S4_POINT_*.png",
-    "IDENTITY_AUDIT_SERIES1_JUMP.png",
     "IDENTITY_AUDIT_OVERLAY_RECORD.json",
     "EVIDENCE_SHA256.txt"
   ]

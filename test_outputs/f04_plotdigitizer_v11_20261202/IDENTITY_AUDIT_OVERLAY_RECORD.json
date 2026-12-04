@@ -1,13 +1,14 @@
 {
   "verified_source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
   "source_match": true,
-  "note": "Fifth-review corrected overlay. Four physical trajectories mapped (red solid, red dashed, gray solid dark, gray dashed light). Orange = legend-contaminated points; blue/green/magenta/orange = per-series physical points; yellow box = legend region.",
+  "note": "Sixth-review overlay. Four physical trajectories; orange = legend-contaminated points; blue/green/magenta/orange = per-series physical points; yellow box = legend region.",
   "legend_box_xyxy_halfopen": [
     216,
     218,
     455,
     310
   ],
+  "mask_rule": "masks restricted to interior data window x in [100,450), y in [85,320) (plot frame/borders and y-axis tick labels at x<120 excluded), legend box excluded; gray solid = gray pixels with r<160; gray dashed = gray pixels with r>=180 more than 6 px from any dark-gray pixel",
   "artifacts": [
     "IDENTITY_AUDIT_OVERLAY.png",
     "IDENTITY_AUDIT_CURVEMAP.png",
