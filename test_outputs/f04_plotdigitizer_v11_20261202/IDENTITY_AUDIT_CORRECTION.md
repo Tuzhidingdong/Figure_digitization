@@ -1,47 +1,36 @@
 # IDENTITY_AUDIT_CORRECTION.md
 
-## Fourth-review correction
+## Fifth-review correction (second gray curve restored)
 
-The reviewer's third finding identified a remaining logical gap: Series 3's 107 points were marked `MATCH` for the red-dashed target but were only colour matches. This fourth correction addresses that.
+### What was wrong in the fourth review
+- The fourth review stated there is only ONE gray physical curve and used a rectangular-window mean RGB (244,242,242 over cols 150-180, rows 120-141) to dismiss the reviewer's second gray curve.
+- That method is invalid: most pixels in a rectangular window are white background, so the mean is near white even when a thin dashed curve passes through it.
+- That statement is **retracted**.
 
-### What was wrong
-- Series 3's 107 points at cols 136-432, rows 91-139 were marked `MATCH` for the red-dashed target.
-- These points trace physical red ink (colour match) but the target is specifically red-dashed; the red dashed physical trajectory is a separate dashed line above the continuous lower red trajectory.
-- A colour-only match is not a match to the target red-dashed identity.
+### What is now established
+There are FOUR physical trajectories, confirmed by per-row ink runs and spatial separation:
+1. Red solid (Modified Cu): cols 134-433, rows 90-143 - continuous arc.
+2. Red dashed (Modified Cu with Zn): cols 134-201, rows 93-99 - separate left arc with gaps.
+3. Gray solid, dark (Normal Cu): cols 120-458, rows 50-353 - continuous dark curve.
+4. Gray dashed, light (Normal Cu with Zn): cols 134-288, rows 91-177 - separate light strand between the red and dark-gray curves, with gaps.
 
-### What was fixed
-- Status changed from `MATCH` to `COLOR_MATCH_STYLE_UNRESOLVED`.
-- Added separate dimensions for (a) physical-ink correspondence, (b) colour correspondence, (c) line-style/curve identity.
-- Series 1 and Series 3 confirmed non-overlapping (median distance 43 px in physical region).
-- Second gray curve: my pixel-level analysis does not confirm a second lighter-gray dashed curve in the physical region. Series 4's 4 points (cols 150-180, rows 120-141) are too sparse and ambiguous to assign to any gray curve.
+Spatial proof that the light strand is a separate curve and not anti-aliasing of the dark curve: at row 120 the three strands sit at col 151 (red), col 165 (light gray) and col 183 (dark gray), i.e. ~18 px apart.
 
-### Key findings
-- Series 3: `COLOR_MATCH_STYLE_UNRESOLVED` (107 points trace physical red ink but dashed identity unresolved).
-- Series 1 and Series 3 track different red curves (median distance 43 px).
-- No evidence of a second gray curve in the physical region.
-- Series 4's 4 points are too sparse/ambiguous to assign to any gray curve.
-- Overall result: **FAIL/PARTIAL** (no complete identity reliably separated).
+### Series 4 candidate points (per-point evidence)
+| Point | red solid | red dashed | gray solid (dark) | gray dashed (light) | Nearest |
+|---|---:|---:|---:|---:|---|
+| (150,141) | 11.2 | 43.7 | 19.9 | 0.0 | lightGrayDashed |
+| (152,137.5) | 10.5 | 40.5 | 19.5 | 0.5 | lightGrayDashed |
+| (178,127.5) | 20.7 | 31.5 | 0.5 | 14.5 | darkGraySolid |
+| (180,120.67) | 15.8 | 24.7 | 2.0 | 11.4 | darkGraySolid |
 
-### What was wrong
-- The second-review audit claimed rows 221-233 (red) and 271-309 (gray) were physical dashed curves.
-- In fact those rows contain the in-plot legend: a line/curve sample followed by a text label, repeated for four entries.
-- As a result, the tool's lower-portion points were labeled MATCH/MISMATCH/UNCERTAIN against non-existent 'bottom dashed curves'.
+Two of the four points lie on the light-gray dashed curve; two lie on the dark-gray solid curve.
 
-### Corrected legend detection
-- Legend bounding box: columns 216-455, rows 218-310.
-- Row 1: red solid sample + 'Modified Cu' (y~220-235).
-- Row 2: red dashed samples + 'Modified Cu with Zn' (y~245-260).
-- Row 3: gray solid sample + 'Normal Cu' (y~270-285).
-- Row 4: gray dashed sample (faint) + 'Normal Cu with Zn' (y~295-309).
-- Any extracted point inside the legend box is now classified `LEGEND_CONTAMINATION`.
+### Reclassification
+- Series 3: 107 points all on the red SOLID curve -> `MISMATCH` (was `COLOR_MATCH_STYLE_UNRESOLVED`).
+- Series 1: split into 12 points on red dashed (`MISMATCH`), 5 on red solid (`MATCH`), 2 off-curve (`UNCERTAIN`).
+- Series 2: 40 points on the dark-gray solid curve (`MATCH`), 67 legend.
+- Series 4: 4 points on the light-gray dashed curve (`MATCH`, partial), 2 on dark-gray solid (`MISMATCH`), 10 on red ink (`MISMATCH`), 63 legend.
 
-### Corrected physical curves
-- Red physical curves: columns 134-433, rows 90-143 (top region).
-- Gray physical curve: columns 134-288, rows 91-282 (descending).
-
-### Result
-- Series 1: 83/102 points legend contamination (81%).
-- Series 2: 67/109 points legend contamination (61%).
-- Series 4: 63/79 points legend contamination (80%).
-- Series 3: mostly physical red ink (107/147) but solid-vs-dashed unresolved.
-- Overall result is **FAIL/PARTIAL**, now correctly attributed to legend contamination plus unresolved solid-vs-dashed identity.
+### Conclusion
+**FAIL/PARTIAL.** The four physical trajectories are now correctly mapped, but the tool traced only fragments: Series 2 captured the gray solid curve partially, Series 4 captured only 4 points of the gray dashed curve, Series 3 traced the wrong red curve, and Series 1/2/4 are dominated by legend contamination. None of the four complete identities was reliably separated.

@@ -1,4 +1,4 @@
-# F04-P01 Plot Digitizer v1.1 AUTO Series Identity Audit (corrected, third review)
+# F04-P01 Plot Digitizer v1.1 AUTO Series Identity Audit (corrected, fifth review)
 
 This audit uses only the original F04-P01 image and the tool's exported data/pixel points. No manual tracing, seed, threshold tuning, project-prior curve, or point editing was used.
 
@@ -8,75 +8,90 @@ This audit uses only the original F04-P01 image and the tool's exported data/pix
 - Size: 460 x 365
 - Plot box (xyxy, half-open, origin top-left): `(85, 51, 457, 327)`
 
-## Coordinate correction
-- All segment locations are original-image pixel columns/rows.
-- The tool's fitted x calibration decreases left-to-right and is inconsistent with the visible x-axis labels, so calibrated x values are not used for left/right audit locations.
+## Error corrected from the fourth review
+The fourth review claimed only ONE gray curve exists in the physical region and used a rectangular-window mean RGB (near white) to dismiss the second curve. **That statement is retracted.** The reviewer was correct: the source image contains a second, separate gray trajectory. A window mean RGB cannot disprove a curve because most pixels in any rectangular window are background.
 
-## Legend location (corrected - this is the key correction)
-The legend is drawn **inside** the plot box, in the bottom-right corner. This was the reviewer's point and it is confirmed. The legend contains four rows of a line/curve sample followed by its text label:
+## Physical curve map (four trajectories, restored)
+Segment masks were rebuilt by per-row ink runs plus spatial separation, not window means.
 
-| Row | Sample | Text | Closest pixel bands |
-|---|---|---|---|
-| 1 | red solid | Modified Cu | sample x218-254 y228-230; text x259-446 y220-235 |
-| 2 | red dashed | Modified Cu with Zn | dashes x218-249 y253-255; text x259-446 y245-260 |
-| 3 | gray solid | Normal Cu | sample x218-254 y278-280; text x259-395 y270-285 |
-| 4 | gray dashed | Normal Cu with Zn | text x259-432 y295-309 (dash sample faint) |
+| # | Curve | Target identity | Extent (cols, rows) | Evidence |
+|---|---|---|---|---|
+| 1 | Red solid | Modified Cu | cols 134-433, rows 90-143 | continuous arc; exactly one ink run per row over rows 99-143 |
+| 2 | Red dashed | Modified Cu with Zn | cols 134-201, rows 93-99 | separate left arc with isolated runs/gaps (e.g. row 96 has runs 151-160 and 171-179 with a gap at 161-170) |
+| 3 | Gray solid (dark) | Normal Cu | cols 120-458, rows 50-353 | continuous dark (r<160) descending curve |
+| 4 | Gray dashed (light) | Normal Cu with Zn | cols 134-288, rows 91-177 | separate LIGHT strand spatially between the red and dark-gray curves, with gaps; at row 120 the three strands are red x=151, light x=165, dark x=183 (spatially distinct, not anti-aliasing of one line) |
 
-The legend bounding box used for point classification is columns 216-455, rows 218-310 (half-open, origin top-left). Every extracted point inside this box is classified `LEGEND_CONTAMINATION`.
+Evidence image: `IDENTITY_AUDIT_CURVEMAP.png` (red solid, orange = red dashed, dark = gray solid, blue = light gray dashed, plus extracted points).
 
-## Physical curves (corrected, fourth review)
-The physical data curves are confined to the top-left of the plot box:
-- Red physical curves: (a) continuous lower red trajectory (cols 134-204, rows 94-141) and (b) dashed upper red trajectory (cols 259-432, rows 91-99). These are two distinct red curves; Series 1 and Series 3 do not overlap (median distance 43 px in the physical region).
-- Gray physical curve: descending from (288,91) to (137,272), columns 134-288, rows 91-282. My pixel-level analysis identifies ONE gray curve in this region. The reviewer's claim of a second lighter-gray dashed curve is not confirmed by my analysis: the area cols 150-180, rows 120-141 (where Series 4's 4 points fall) is predominantly empty (mean RGB 244,242,242) with no visible gray ink. Series 4's 4 points are too sparse and ambiguous to assign to any gray curve.
-- The earlier audit's claim that rows 221-233 and 271-309 are 'physical dashed curves' was **wrong**: those rows are the in-plot legend.
+## Legend (unchanged)
+Legend is inside the plot box, bottom-right: columns 216-455, rows 218-310, four rows (red solid / red dashed / gray solid / gray dashed samples plus text). Points inside this box remain `LEGEND_CONTAMINATION`.
 
-## Status definitions (fourth review: separate dimensions)
-Each segment is now evaluated along three dimensions:
-- **Physical-ink correspondence**: does the segment follow any physical ink in the image?
-- **Colour correspondence**: does the ink colour match the target series colour (red vs gray)?
-- **Line-style / curve identity**: does the segment match the target solid-vs-dashed identity?
+## Evaluation dimensions
+Three dimensions per segment: (a) physical-ink correspondence, (b) colour correspondence, (c) line-style / curve identity (solid vs dashed, and which of the four physical trajectories).
 
-Status values:
-- `MATCH`: physical-ink + colour correspondence; line-style identity still unresolved (tool exports no style).
-- `COLOR_MATCH_STYLE_UNRESOLVED`: colour correspondence present, but line-style/curve identity cannot be confirmed (e.g. Series 3's 107 points trace physical red ink but the target is specifically red-dashed; the red dashed trajectory is a separate dashed line above the continuous lower red trajectory).
-- `MISMATCH`: physical-ink correspondence present, but wrong colour (e.g. gray series on red ink).
-- `UNCERTAIN`: no reliable ink correspondence (predicted/interpolated/off-curve).
-- `LEGEND_CONTAMINATION`: point falls inside the in-plot legend box (text/line samples), not on a physical curve.
+Status values: `MATCH` (on the target physical curve), `MISMATCH` (on a different physical curve or wrong colour ink), `UNCERTAIN` (no reliable ink correspondence), `LEGEND_CONTAMINATION` (inside legend box).
 
 ## Per-series, per-segment findings (pixel columns/rows)
 
 | Series | Tool color | Target identity | Pixel segment (cols, rows) | Points | Status |
 |---|---|---|---|---:|---|
-| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 94-141 | 17 | MATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 152-196, 94-99 | 12 | MISMATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | 134-204, 95-141 | 5 | MATCH |
 | Series 1 | #f99c9d | Modified Cu (red solid) | 136-138, 118-119 | 2 | UNCERTAIN |
-| Series 1 | #f99c9d | Modified Cu (red solid) | 218-444, 224-254 | 83 | LEGEND_CONTAMINATION |
-| Series 2 | #808384 | Normal Cu (gray solid) | 134-206, 100-282 | 37 | MATCH |
+| Series 1 | #f99c9d | Modified Cu (red solid) | legend box 216-455, 218-310 | 83 | LEGEND_CONTAMINATION |
+| Series 2 | #808384 | Normal Cu (gray solid) | 134-212, 99-282 | 40 | MATCH |
 | Series 2 | #808384 | Normal Cu (gray solid) | 218-220, 217-217 | 2 | UNCERTAIN |
-| Series 2 | #808384 | Normal Cu (gray solid) | 208-212, 99-99 | 3 | MISMATCH |
-| Series 2 | #808384 | Normal Cu (gray solid) | 222-430, 275-306 | 67 | LEGEND_CONTAMINATION |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-432, 91-139 | 107 | COLOR_MATCH_STYLE_UNRESOLVED |
+| Series 2 | #808384 | Normal Cu (gray solid) | legend box 216-455, 218-310 | 67 | LEGEND_CONTAMINATION |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 136-432, 91-139 | 107 | MISMATCH |
 | Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 260-366, 138-199 | 38 | UNCERTAIN |
-| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | 284-288, 228-228 | 2 | LEGEND_CONTAMINATION |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | 12 | MISMATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-180, 120-141 | 4 | MATCH |
-| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 260-430, 228-306 | 63 | LEGEND_CONTAMINATION |
+| Series 3 | #f87b7e | Modified Cu with Zn (red dashed) | legend box 216-455, 218-310 | 2 | LEGEND_CONTAMINATION |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 150-248, 92-141 | 4 | MATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 178-180, 120-127 | 2 | MISMATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | 216-272, 91-96 | 10 | MISMATCH |
+| Series 4 | #a4a4a4 | Normal Cu with Zn (gray dashed) | legend box 216-455, 218-310 | 63 | LEGEND_CONTAMINATION |
+
+## Series 4 candidate points: per-point nearest-ink evidence
+Per-point nearest distance in pixels to each physical curve mask (0 = on ink).
+
+| Point (col,row) | red solid | red dashed | gray solid (dark) | gray dashed (light) | Nearest |
+|---|---:|---:|---:|---:|---|
+| (150,141) | 11.2 | 43.7 | 19.9 | 0.0 | lightGrayDashed (0.0 px) |
+| (152,137.5) | 10.5 | 40.5 | 19.5 | 0.5 | lightGrayDashed (0.5 px) |
+| (178,127.5) | 20.7 | 31.5 | 0.5 | 14.5 | darkGraySolid (0.5 px) |
+| (180,120.67) | 15.8 | 24.7 | 2.0 | 11.4 | darkGraySolid (2.0 px) |
+
+- Two of the four candidate points ((150,141) and (152,137.5)) lie ON the light-gray dashed curve (0.0-0.5 px).
+- The other two ((178,127.5) and (180,120.67)) lie on the dark-gray SOLID curve (0.5-2.0 px), not on the dashed curve.
+- Crops: `IDENTITY_AUDIT_S4_POINT_*.png`.
+
+## Series 1 coordinate jump
+Series 1's physical-region points split cleanly:
+- (198,95), (200,96), (202,96), (204,96) on the red solid arc (0-1 px).
+- (192,94), (194,94), (196,94), (178,95), (180,95), (156,96), (158,96), (172,96), (152,96), (154,96), (174,99), (176,99) on the red DASHED curve (0-3 px).
+- (134,142) on the red solid arc's lower end (0.5 px).
+- (136,119), (138,118) are ~11 px from any red ink: a spurious jump, `UNCERTAIN`.
+- Crop: `IDENTITY_AUDIT_SERIES1_JUMP.png`.
+
+## Series 1 vs Series 3
+Series 1 and Series 3 do not overlap in the physical region (median nearest distance 43 px). They are not duplicated tracks of one curve.
 
 ## Summary conclusions
-- `Series 1` (`#f99c9d`): 17 points on a physical red curve; 83 points (81%) on the in-plot red legend. Overall **LEGEND_CONTAMINATION dominant / FAIL**.
-- `Series 2` (`#808384`): 37 points on the physical gray curve; 67 points (61%) on the in-plot gray legend. Overall **LEGEND_CONTAMINATION dominant / FAIL**.
-- `Series 3` (`#f87b7e`): 107 points trace physical red ink (colour match) but line-style identity is `COLOR_MATCH_STYLE_UNRESOLVED` — the target is red-dashed but the points follow the continuous lower red trajectory; the red dashed physical trajectory is a separate dashed line above it. 38 off-curve, 2 on legend text. Overall **COLOR_MATCH_STYLE_UNRESOLVED**.
-- `Series 4` (`#a4a4a4`): 63 points (80%) on the in-plot legend (mostly 'Normal Cu with Zn' text); only 4 on a physical gray curve and 12 on the wrong (red) ink. Overall **LEGEND_CONTAMINATION dominant / FAIL**.
+- `Series 1` (`#f99c9d`, target Modified Cu red solid): 12 on redDashed; 5 on redSolid; 2 on OFF; 83 legend. Overall **MISMATCH (12 of 19 physical points on the wrong red curve; 83% legend)**.
+- `Series 2` (`#808384`, target Normal Cu gray solid): 40 on darkGraySolid; 2 on OFF; 67 legend. Overall **PARTIAL (40 points correctly on the gray solid curve, but 61% legend)**.
+- `Series 3` (`#f87b7e`, target Modified Cu with Zn red dashed): 107 on redSolid; 38 on OFF; 2 legend. Overall **MISMATCH (all 107 physical points on the red solid curve, target is red dashed)**.
+- `Series 4` (`#a4a4a4`, target Normal Cu with Zn gray dashed): 4 on lightGrayDashed; 2 on darkGraySolid; 10 on redSolid; 63 legend. Overall **FAIL (only 4 points on the light-gray dashed target; 2 on dark-gray solid; 10 on red ink; 63 legend)**.
 
 ## Gray solid vs gray dashed
-Not reliably distinguished. `Series 2` and `Series 4` both trace the gray **legend** text rather than two separate physical gray curves. My pixel-level analysis identifies ONE gray curve in the physical region (descending from (288,91) to (137,272)). The reviewer's claim of a second lighter-gray dashed curve is not confirmed: the area cols 150-180, rows 120-141 (where Series 4's 4 points fall) is predominantly empty (mean RGB 244,242,242) with no visible gray ink. Series 4's 4 points are too sparse and ambiguous to assign to any gray curve. Status: **UNCERTAIN (not demonstrated)**.
+Two distinct physical gray trajectories exist and are now mapped: the dark-gray SOLID curve (cols 120-458, rows 50-353) and the light-gray DASHED curve (cols 134-288, rows 91-177). The tool did NOT separate them: Series 2 traced the dark solid curve and also 67 legend points; Series 4 produced only 4 points on the light-gray dashed curve, 2 on the dark solid curve, 10 on red ink and 63 legend points. The light-gray dashed curve (`Normal Cu with Zn`) was only fragmentarily captured (4 points). Status: **not reliably separated / FAIL**.
 
 ## Tool success vs physical curve tracking
-- The tool did output four series (`AUTO` ran successfully).
-- The tool did **not** correctly trace four independent physical curves end-to-end. It traced the in-plot legend text as if those glyphs were lower dashed curves, and it did not demonstrate solid-vs-dashed separation.
-- This is a **legend-contamination failure**, not merely a colour-separation failure.
+- The tool produced four series (`AUTO` exit 0).
+- It did not correctly trace four independent physical curves end-to-end.
+- Series 1, Series 2 and Series 4 are dominated by in-plot LEGEND contamination.
+- Series 3 traced the wrong red curve (solid instead of dashed) for its target identity.
+- No series was manually labeled, seeded, edited, or guided by project priors. No extracted points were moved or edited.
 
 ## Overlay mapping
-- `IDENTITY_AUDIT_OVERLAY.png`: original image + all extracted points. Orange = legend-contaminated points; blue/green/magenta/cyan = per-series physical points. Yellow box = legend region.
-- `IDENTITY_AUDIT_LEGEND_CROP.png`: zoom on the legend region showing extracted points falling on legend text/samples.
-- Per-series crops: `IDENTITY_AUDIT_SERIES*_SEG_*.png`.
-- No extracted points were moved, resampled, deleted, or edited.
+- `IDENTITY_AUDIT_OVERLAY.png` / `IDENTITY_AUDIT_CURVEMAP.png`: orange = legend-contaminated points; blue/green/magenta/orange = per-series physical points; yellow box = legend region; small dots = physical curve masks.
+- `IDENTITY_AUDIT_S4_POINT_*.png`: 29x29 crops around each Series 4 candidate point, 8x zoom.
+- `IDENTITY_AUDIT_SERIES1_JUMP.png`: cols 128-220, rows 88-110, showing Series 1's split.
