@@ -216,16 +216,33 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
     # several colored capacity traces and is expected to be eligible for
     # automatic hue-family extraction; keep this evidence compact and derived
     # from the detected panel geometry rather than hard-coded source pixels.
+    def is_upper_right_plot(panel):
+        frame_box = panel.get("plot_frame_bbox_pixels") or panel.get("bbox")
+        return (
+            isinstance(frame_box, list)
+            and len(frame_box) == 4
+            and frame_box[0] >= segmentation["image_size"][0] * 0.60
+            and frame_box[1] < segmentation["image_size"][1] * 0.25
+        )
+
     panel_c = next(
-        (
-            panel for panel in panel_map.values()
-            if panel.get("bbox")
-            and panel["bbox"][0] >= segmentation["image_size"][0] * 0.60
-            and panel["bbox"][1] < segmentation["image_size"][1] * 0.25
-        ),
+        (panel for panel in panel_map.values() if is_upper_right_plot(panel)),
         None,
     )
-    panel_c_diagnostic = {"status": "PANEL_C_NOT_FOUND"}
+    panel_candidates = [
+        {
+            "panel_id": item.get("panel_id"),
+            "bbox": item.get("bbox"),
+            "plot_frame_bbox_pixels": item.get("plot_frame_bbox_pixels"),
+            "ocr_tick_labels_included": item.get("ocr_tick_labels_included", 0),
+            "score": item.get("plot_frame_score"),
+        }
+        for item in panel_map.values()
+    ]
+    panel_c_diagnostic = {
+        "status": "PANEL_C_NOT_FOUND",
+        "panel_candidates": panel_candidates,
+    }
     if panel_c is not None:
         from scientific_figure_data.plot_region import (
             detect_chromatic_color_families, detect_plot_box,
@@ -242,6 +259,7 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
             else {"status": "PLOT_BOX_UNRESOLVED", "families": []}
         )
         panel_c_diagnostic = {
+            "panel_candidates": panel_candidates,
             "panel_bbox": panel_c["bbox"],
             "ocr_tick_labels_included": panel_c.get("ocr_tick_labels_included", 0),
             "plot_detection": panel_c_plot,
@@ -268,6 +286,7 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
     assert panel_c_diagnostic.get("family_detection", {}).get("family_count", 0) >= 2, panel_c_diagnostic
     assert panel_c_diagnostic.get("family_detection", {}).get("truncated") is False, panel_c_diagnostic
     assert panel_c_diagnostic.get("ocr_tick_labels_included", 0) >= 4, panel_c_diagnostic
+    assert panel_c["bbox"][2] > panel_c["plot_frame_bbox_pixels"][2], panel_c_diagnostic
 
     # Exercise the actual Chem-Literature 1.1 package contract, not the
     # simplified standalone figure_inventory.json test layout.

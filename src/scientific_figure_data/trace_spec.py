@@ -25,6 +25,69 @@ def is_supported_monotonic_x_label(value: str | None) -> bool:
     return any(term in text for term in MONOTONIC_X_TERMS)
 
 
+def generate_vector_geometry_trace_specification(
+    plot_bbox_pdf: tuple[float, float, float, float],
+    vector_candidate: Any,
+    source_pdf_sha256: str | None = None,
+    x_calibration: AxisCalibration | None = None,
+    y_calibration: AxisCalibration | None = None,
+) -> dict[str, Any]:
+    """Create a conservative native-PDF geometry contract without a raster image."""
+    if not isinstance(plot_bbox_pdf, (list, tuple)) or len(plot_bbox_pdf) != 4:
+        return {"status": "NEEDS_REVIEW", "reason": "PDF_PLOT_REGION_UNRESOLVED"}
+    try:
+        bbox = [float(value) for value in plot_bbox_pdf]
+    except (TypeError, ValueError, OverflowError):
+        return {"status": "NEEDS_REVIEW", "reason": "INVALID_PDF_PLOT_REGION"}
+    if bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
+        return {"status": "NEEDS_REVIEW", "reason": "INVALID_PDF_PLOT_REGION"}
+
+    def calibrated(axis):
+        return (
+            isinstance(axis, AxisCalibration)
+            and axis.status == "CALIBRATED_NUMERIC"
+            and len(axis.anchors) >= 2
+        )
+
+    x_ready, y_ready = calibrated(x_calibration), calibrated(y_calibration)
+    specification = {
+        "schema_version": "1.0",
+        "specification_type": "NATIVE_VECTOR_PATH_GEOMETRY",
+        "numeric_mapping_status": (
+            "CALIBRATED_NUMERIC" if x_ready and y_ready
+            else "PARTIALLY_CALIBRATED" if x_ready or y_ready
+            else "PDF_GEOMETRY_ONLY"
+        ),
+        "geometry_only_allowed": True,
+        "coordinate_system": "PDF_PAGE_POINTS",
+        "plot_bbox_pdf": bbox,
+        "vector_bbox_pdf": [float(value) for value in vector_candidate.bbox_pdf],
+        "vector_object_index": int(vector_candidate.object_index),
+        "vector_subpath_index": int(vector_candidate.subpath_index),
+        "point_provenance": str(vector_candidate.point_provenance),
+        "point_count": int(vector_candidate.segment_count),
+        "stroke_rgba": (
+            list(vector_candidate.stroke_rgba)
+            if vector_candidate.stroke_rgba is not None else None
+        ),
+        "dash_pattern_pdf": (
+            list(vector_candidate.dash_pattern_pdf)
+            if vector_candidate.dash_pattern_pdf is not None else None
+        ),
+        "line_width_pdf": vector_candidate.stroke_width_pdf,
+        "source_pdf_sha256": source_pdf_sha256,
+        "trace_semantics_status": "NOT_ESTABLISHED",
+        "x_calibration": calibration_to_dict(x_calibration) if x_ready else None,
+        "y_calibration": calibration_to_dict(y_calibration) if y_ready else None,
+        "provisional": True,
+    }
+    return {
+        "status": "READY",
+        "specification": specification,
+        "reason": "NATIVE_VECTOR_GEOMETRY_AVAILABLE_AXIS_OR_TRACE_SEMANTICS_REMAIN_SEPARATE",
+    }
+
+
 def generate_trace_specification(
     image_path: Path,
     plot_box: tuple[int, int, int, int] | None,
@@ -57,16 +120,56 @@ def generate_trace_specification(
     if x1 <= x0 or y1 <= y0:
         return {"status": "NEEDS_REVIEW", "reason": "INVALID_PLOT_REGION"}
     ordered_label = is_supported_monotonic_x_label(x_axis_label)
-    if not ordered_label and family not in {"TIME_SERIES", "SPECTRUM"} and not allow_unlabelled_manual_override:
+    allowed_color_statuses = {
+        "UNIQUE_CHROMATIC_FAMILY", "UNIQUE_ACHROMATIC_FAMILY",
+    }
+    has_unique_color = (
+        isinstance(color_detection, dict)
+        and color_detection.get("status") in allowed_color_statuses
+        and isinstance(color_detection.get("color_rgb"), (list, tuple))
+        and len(color_detection.get("color_rgb")) == 3
+    )
+    ordered_family = family in {"TIME_SERIES", "SPECTRUM"}
+    if allow_geometry_only and (
+        (not ordered_label and not ordered_family and not allow_unlabelled_manual_override)
+        or not has_unique_color
+    ):
+        return {
+            "status": "READY",
+            "specification": {
+                "schema_version": "1.0",
+                "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+                "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+                "geometry_only_allowed": True,
+                "source_image_sha256": sha256_file(image_path),
+                "plot_box_pixels": [x0, y0, x1, y1],
+                "coordinate_system": "PANEL_IMAGE_PIXELS",
+                "trace_identification_status": "NOT_ESTABLISHED",
+                "color_family_status": (
+                    color_detection.get("status") if isinstance(color_detection, dict)
+                    else "NOT_EVALUATED"
+                ),
+                "x_calibration": None,
+                "y_calibration": None,
+                "axis_calibration_evidence_available": {
+                    "x": x_calibration is not None,
+                    "y": y_calibration is not None,
+                },
+                "chart_family": family,
+                "x_axis_label": x_axis_label,
+                "path_order": "UNRESOLVED_UNTIL_TRACE_ASSOCIATION",
+                "generated_from": ["AUTOMATIC_PLOT_REGION_CANDIDATE"],
+                "provisional": True,
+            },
+            "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+        }
+    if not ordered_label and not ordered_family and not allow_unlabelled_manual_override:
         return {
             "status": "NEEDS_REVIEW",
             "reason": "X_AXIS_SEMANTICS_DO_NOT_ESTABLISH_MONOTONIC_ORDER",
             "x_axis_label": x_axis_label,
         }
-    allowed_color_statuses = {
-        "UNIQUE_CHROMATIC_FAMILY", "UNIQUE_ACHROMATIC_FAMILY",
-    }
-    if not isinstance(color_detection, dict) or color_detection.get("status") not in allowed_color_statuses:
+    if not has_unique_color:
         return {
             "status": "NEEDS_REVIEW",
             "reason": "UNIQUE_SINGLE_TRACE_FAMILY_NOT_ESTABLISHED",
