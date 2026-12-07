@@ -1224,6 +1224,14 @@ def test_pdf_vector_path_is_mapped_into_crop_pixels_and_calibrated_in_original_o
     assert [point.pixel_x for point in record.points] == [point[0] for point in mapped]
     assert record.points[0].x == pytest.approx(-1.0)
     assert record.points[-1].x == pytest.approx(1.0)
+    vector_specification = record.metadata["trace_specification"]
+    assert vector_specification["status"] == "READY"
+    assert vector_specification["specification"]["specification_type"] == (
+        "NATIVE_VECTOR_PATH_GEOMETRY"
+    )
+    assert vector_specification["specification"]["numeric_mapping_status"] == (
+        "CALIBRATED_NUMERIC"
+    )
     assert record.evidence[0]["source_pdf_sha256"] == "a" * 64
 
 
@@ -1348,6 +1356,17 @@ def test_unresolved_dual_axis_keeps_vector_geometry_and_calibrated_x(tmp_path: P
     assert all(point.x is not None for point in record.points)
     assert all(point.y is None for point in record.points)
     assert all(point.pixel_y is not None for point in record.points)
+    vector_specification = record.metadata["trace_specification"]
+    assert vector_specification["status"] == "READY"
+    assert vector_specification["specification"]["specification_type"] == (
+        "NATIVE_VECTOR_PATH_GEOMETRY"
+    )
+    assert vector_specification["specification"]["coordinate_system"] == (
+        "PDF_PAGE_POINTS"
+    )
+    assert vector_specification["specification"]["numeric_mapping_status"] == (
+        "PARTIALLY_CALIBRATED"
+    )
 
 
 def test_native_pdf_text_tick_anchors_are_mapped_without_ocr():

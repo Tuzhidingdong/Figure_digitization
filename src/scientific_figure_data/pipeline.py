@@ -30,7 +30,9 @@ from .plot_region import (
     estimate_ocr_text_ink_color,
 )
 from .panel_segmentation import detect_panel_regions
-from .trace_spec import generate_trace_specification
+from .trace_spec import (
+    generate_trace_specification, generate_vector_geometry_trace_specification,
+)
 from .reconstruction import render_series_artifacts, build_panel_comparison_sheet
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
@@ -1612,6 +1614,34 @@ def _extract_panel(
                 )
                 if selected_paths and len(selected_paths) == 1:
                     vector_candidate = selected_paths[0]
+                    if trace_specification.get("status") != "READY":
+                        trace_specification = generate_vector_geometry_trace_specification(
+                            tuple(float(value) for value in plot_bbox_pdf),
+                            vector_candidate,
+                            source_pdf_sha256=source_pdf_sha256,
+                            x_calibration=x_cal,
+                            y_calibration=y_cal,
+                        )
+                        has_manual_axis_override = any(
+                            value == "MANUAL_OVERRIDE"
+                            for value in (x_anchor_source, y_anchor_source)
+                        )
+                        numeric_mapping_status = trace_specification.get(
+                            "specification", {}
+                        ).get("numeric_mapping_status")
+                        if has_manual_axis_override:
+                            vector_automation_status = "CONTAINS_MANUAL_OVERRIDE"
+                        elif numeric_mapping_status == "CALIBRATED_NUMERIC":
+                            vector_automation_status = "FULLY_AUTOMATIC"
+                        else:
+                            vector_automation_status = "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                        trace_specification["input_provenance"] = {
+                            "native_vector": vector_candidate.point_provenance,
+                            "x_axis_anchors": x_anchor_source or "UNRESOLVED",
+                            "y_axis_anchors": y_anchor_source or "UNRESOLVED",
+                            "ocr": "OCR_EVIDENCE_PRESENT" if ocr_evidence else "NO_OCR_EVIDENCE",
+                            "automation_status": vector_automation_status,
+                        }
                     clean_points = pdf_points_to_crop_pixels(
                         vector_candidate.points_pdf,
                         crop_left_pdf=float(crop_mapping["crop_left_pdf"]),

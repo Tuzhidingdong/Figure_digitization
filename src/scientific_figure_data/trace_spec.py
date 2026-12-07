@@ -25,6 +25,69 @@ def is_supported_monotonic_x_label(value: str | None) -> bool:
     return any(term in text for term in MONOTONIC_X_TERMS)
 
 
+def generate_vector_geometry_trace_specification(
+    plot_bbox_pdf: tuple[float, float, float, float],
+    vector_candidate: Any,
+    source_pdf_sha256: str | None = None,
+    x_calibration: AxisCalibration | None = None,
+    y_calibration: AxisCalibration | None = None,
+) -> dict[str, Any]:
+    """Create a conservative native-PDF geometry contract without a raster image."""
+    if not isinstance(plot_bbox_pdf, (list, tuple)) or len(plot_bbox_pdf) != 4:
+        return {"status": "NEEDS_REVIEW", "reason": "PDF_PLOT_REGION_UNRESOLVED"}
+    try:
+        bbox = [float(value) for value in plot_bbox_pdf]
+    except (TypeError, ValueError, OverflowError):
+        return {"status": "NEEDS_REVIEW", "reason": "INVALID_PDF_PLOT_REGION"}
+    if bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
+        return {"status": "NEEDS_REVIEW", "reason": "INVALID_PDF_PLOT_REGION"}
+
+    def calibrated(axis):
+        return (
+            isinstance(axis, AxisCalibration)
+            and axis.status == "CALIBRATED_NUMERIC"
+            and len(axis.anchors) >= 2
+        )
+
+    x_ready, y_ready = calibrated(x_calibration), calibrated(y_calibration)
+    specification = {
+        "schema_version": "1.0",
+        "specification_type": "NATIVE_VECTOR_PATH_GEOMETRY",
+        "numeric_mapping_status": (
+            "CALIBRATED_NUMERIC" if x_ready and y_ready
+            else "PARTIALLY_CALIBRATED" if x_ready or y_ready
+            else "PDF_GEOMETRY_ONLY"
+        ),
+        "geometry_only_allowed": True,
+        "coordinate_system": "PDF_PAGE_POINTS",
+        "plot_bbox_pdf": bbox,
+        "vector_bbox_pdf": [float(value) for value in vector_candidate.bbox_pdf],
+        "vector_object_index": int(vector_candidate.object_index),
+        "vector_subpath_index": int(vector_candidate.subpath_index),
+        "point_provenance": str(vector_candidate.point_provenance),
+        "point_count": int(vector_candidate.segment_count),
+        "stroke_rgba": (
+            list(vector_candidate.stroke_rgba)
+            if vector_candidate.stroke_rgba is not None else None
+        ),
+        "dash_pattern_pdf": (
+            list(vector_candidate.dash_pattern_pdf)
+            if vector_candidate.dash_pattern_pdf is not None else None
+        ),
+        "line_width_pdf": vector_candidate.stroke_width_pdf,
+        "source_pdf_sha256": source_pdf_sha256,
+        "trace_semantics_status": "NOT_ESTABLISHED",
+        "x_calibration": calibration_to_dict(x_calibration) if x_ready else None,
+        "y_calibration": calibration_to_dict(y_calibration) if y_ready else None,
+        "provisional": True,
+    }
+    return {
+        "status": "READY",
+        "specification": specification,
+        "reason": "NATIVE_VECTOR_GEOMETRY_AVAILABLE_AXIS_OR_TRACE_SEMANTICS_REMAIN_SEPARATE",
+    }
+
+
 def generate_trace_specification(
     image_path: Path,
     plot_box: tuple[int, int, int, int] | None,
