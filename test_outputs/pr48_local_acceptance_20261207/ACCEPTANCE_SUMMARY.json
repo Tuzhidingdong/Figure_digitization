@@ -1,0 +1,208 @@
+{
+  "schema_version": "1.0",
+  "task": "L4 independent Windows headless acceptance of PR #48 and F04 four-curve delta audit vs PR #45 (L3)",
+  "accepted_at_utc": "2026-12-07T15:46:09Z",
+  "pr": 48,
+  "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/48",
+  "feature_branch": "feat/v5-gray-split-and-association-20261207",
+  "locked_head_sha": "3ab859fcece013ac3d5e51d396ea0daacb1e94db",
+  "base_ref": "feat/v5-inplot-legend-mask-20261207",
+  "base_sha": "198d21f4b87da4286f4c306ee134dbf32a527475",
+  "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr48_local_acceptance_20261207",
+  "worktree_mode": "detached HEAD at locked_head_sha",
+  "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\pr48_local_acceptance_20261207\\src;C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\pr45_acceptance_20261207\\ocr_deps",
+  "environment": {
+    "os": "Windows (win32), China Standard Time (UTC+8)",
+    "python": "3.13.9 (Anaconda, D:\\Software\\Anacoda)",
+    "pytest": "8.4.2",
+    "ruff": "0.12.0 (python -m ruff)",
+    "numpy": "2.2.6",
+    "scipy": "1.16.3",
+    "matplotlib": "3.10.6",
+    "pillow": "12.0.0",
+    "opencv": "5.1.0",
+    "gui_launched": false,
+    "ocr_dependencies": "Reused L3 temporary pip --target directory (rapidocr 3.10.0, onnxruntime 1.32.0) outside the repository; no system or repo change."
+  },
+  "checks": {
+    "compileall": {
+      "command": "python -m compileall -q src tests scripts",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    "ruff_changed_files": {
+      "command": "python -m ruff check scripts/validate_v5_f04_real_image.py src/scientific_figure_data/trajectory.py tests/test_trajectory_reconstruction.py",
+      "exit_code": 0,
+      "result": "PASS",
+      "output": "All checks passed!"
+    },
+    "pytest_focused": {
+      "command": "python -m pytest -q tests/test_legend_mask.py tests/test_trajectory_reconstruction.py tests/test_trajectory_association.py",
+      "exit_code": 0,
+      "result": "PASS",
+      "passed": 46,
+      "failed": 0,
+      "skipped": 0
+    },
+    "pytest_full": {
+      "command": "python -m pytest -q",
+      "exit_code": 0,
+      "result": "PASS",
+      "total": 253,
+      "passed": 252,
+      "failed": 0,
+      "skipped": 1,
+      "note": "pyproject addopts=-q makes the literal -q invocation -qq, which suppresses pytest's final summary line; counts are from the progress output and exit code."
+    },
+    "f04_real_image_validation": {
+      "command": "python scripts/validate_v5_f04_real_image.py --out test_outputs/l4_pr48_acceptance/f04_real_image",
+      "exit_code": 0,
+      "result": "PASS_WITH_UNRESOLVED_PHYSICAL_CURVE"
+    }
+  },
+  "f04_real_image": {
+    "expected_source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "source_sha256_all_copies_match": true,
+    "source_copies_checked": [
+      ".../panels/F04-P01/01_original.png",
+      "f04_real_image/01_original_source.png",
+      "f04_real_image/current_v5_output/01_original.png"
+    ],
+    "image_size_px": [460, 365],
+    "plot_box_xyxy_halfopen": [85, 51, 457, 327],
+    "validator_result": "PASS_WITH_UNRESOLVED_PHYSICAL_CURVE",
+    "physical_curve_identity_complete": true,
+    "physical_curve_recovery_complete": false,
+    "all_four_curves_reached_candidate_review": false,
+    "legend_validation_region_xyxy_halfopen": [216, 218, 455, 310],
+    "legend_roi_point_count": {
+      "baseline": 578,
+      "current": 0,
+      "independent_recount": 0,
+      "zero": true
+    },
+    "hard_invariants": {
+      "source_pixel_integrity": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    },
+    "track_status_counts": {
+      "pr45_baseline": {"CANDIDATE_REVIEW": 2, "UNRESOLVED_FRAGMENT_PATH": 1, "REJECTED_WEAK_PATH": 1},
+      "pr48_current": {"CANDIDATE_REVIEW": 3, "UNRESOLVED_FRAGMENT_PATH": 1, "REJECTED_WEAK_PATH": 0}
+    },
+    "track_count": {"pr45_baseline": 4, "pr48_current": 4},
+    "point_count": {"pr45_baseline": 418, "pr48_current": 381},
+    "legend_exclusion_boxes": [
+      [214, 209, 377, 245],
+      [214, 236, 452, 268],
+      [214, 259, 365, 295],
+      [215, 286, 439, 318]
+    ],
+    "pixels_removed_total_tool": 5353,
+    "physical_curve_px_inside_any_box": 0,
+    "min_nearest_curve_distance_px": 60.73,
+    "legend_exclusion_damages_physical_curves": false,
+    "overlay_diff_px": 4236,
+    "overlay_changed_px_outside_exclusion_boxes": 0,
+    "track_points_inside_exclusion_boxes": 0,
+    "all_track_points_are_mask_members": true,
+    "source_pixel_policy": "ONE_REAL_SOURCE_PIXEL_PER_ACTIVE_COLUMN"
+  },
+  "four_curve_delta": [
+    {
+      "physical_curve": "red_solid",
+      "target": "Modified Cu",
+      "pr45": {"track_id": "TR01", "status": "CANDIDATE_REVIEW", "point_count": 297, "x_range": [134, 433], "curve_coverage_within_2px": 1.0, "median_dist_px": 0.0},
+      "pr48": {"track_id": "TR01", "status": "CANDIDATE_REVIEW", "point_count": 297, "x_range": [134, 433], "curve_coverage_within_2px": 1.0, "median_dist_px": 0.0},
+      "delta": "unchanged",
+      "assessment": "No change; still the only fully covered curve."
+    },
+    {
+      "physical_curve": "red_dashed",
+      "target": "Modified Cu with Zn",
+      "pr45": {"track_id": "TR04", "status": "CANDIDATE_REVIEW", "point_count": 31, "x_range": [134, 181], "curve_coverage_within_2px": 0.74, "median_dist_px": 0.0},
+      "pr48": {"track_id": "TR02", "status": "CANDIDATE_REVIEW", "point_count": 39, "x_range": [134, 198], "curve_coverage_within_2px": 0.87, "median_dist_px": 0.0},
+      "delta": "point_count +8, coverage +13.0 pp, x range extended to 198",
+      "assessment": "Improved."
+    },
+    {
+      "physical_curve": "dark_gray_solid",
+      "target": "Normal Cu",
+      "pr45": {"track_id": "TR02", "status": "REJECTED_WEAK_PATH", "point_count": 52, "x_range": [158, 211], "curve_coverage_within_2px": 0.506, "median_dist_px": 0.0},
+      "pr48": {"track_id": "TR04", "status": "UNRESOLVED_FRAGMENT_PATH", "point_count": 15, "x_range": [158, 186], "curve_coverage_within_2px": 0.232, "median_dist_px": 0.0},
+      "delta": "status REJECTED_WEAK_PATH -> UNRESOLVED_FRAGMENT_PATH (less severe), point_count -37, coverage -27.4 pp",
+      "assessment": "Mixed: association status is more honest/less severe, but capture coverage clearly regressed.",
+      "association": {
+        "pr45": "NOT_ASSOCIATED",
+        "pr48": "ASSOCIATION_PARTIAL_UNRESOLVED (engine trajectory_association, 1 accepted group of 3 source fragments, 0 unmatched, 2 orphan singletons)"
+      }
+    },
+    {
+      "physical_curve": "light_gray_dashed",
+      "target": "Normal Cu with Zn",
+      "pr45": {"track_id": "TR03", "status": "UNRESOLVED_FRAGMENT_PATH", "point_count": 38, "x_range": [134, 198], "curve_coverage_within_2px": 0.673, "median_dist_px": 0.0},
+      "pr48": {"track_id": "TR03", "status": "CANDIDATE_REVIEW", "point_count": 30, "x_range": [134, 183], "curve_coverage_within_2px": 0.673, "median_dist_px": 0.0},
+      "delta": "status UNRESOLVED_FRAGMENT_PATH -> CANDIDATE_REVIEW, coverage unchanged, point_count -8, x range shorter",
+      "assessment": "Review-gate status improved; coverage unchanged; fewer points."
+    }
+  ],
+  "gray_separation": {
+    "metric": "median distance from a gray track's points to the other gray physical mask; fraction of points within 2 px of the other gray mask",
+    "pr45": {
+      "dark_track_to_light_mask_median_px": 15.15,
+      "light_track_to_dark_mask_median_px": 15.46,
+      "cross_points_within_2px": 0
+    },
+    "pr48": {
+      "dark_track_to_light_mask_median_px": 21.47,
+      "light_track_to_dark_mask_median_px": 17.68,
+      "cross_points_within_2px": 0
+    },
+    "conclusion": "Separation improved modestly in both directions; no cross-contamination in either run."
+  },
+  "convergence_zone_audit": {
+    "zone_xyxy_inclusive": [200, 300, 88, 102],
+    "pr45": {
+      "TR01_red_solid": {"zone_points": 98, "nearest_counts": {"redSolid": 98}, "non_identity_points": 0, "ambiguous_margin_le_1px": 23, "min_margin_px": 1.0},
+      "TR02_dark_gray": {"zone_points": 9, "nearest_counts": {"darkGraySolid": 9}, "non_identity_points": 0, "ambiguous_margin_le_1px": 0, "min_margin_px": 3.0},
+      "TR03_light_gray": {"zone_points": 0},
+      "TR04_red_dashed": {"zone_points": 0}
+    },
+    "pr48": {
+      "TR01_red_solid": {"zone_points": 98, "nearest_counts": {"redSolid": 98}, "non_identity_points": 0, "ambiguous_margin_le_1px": 23, "min_margin_px": 1.0},
+      "TR02_red_dashed": {"zone_points": 0},
+      "TR03_light_gray": {"zone_points": 0},
+      "TR04_dark_gray": {"zone_points": 0}
+    },
+    "conclusion": "No cross-line point in the convergence zone in either run. The red-solid track has 23 points with <=1 px margin but never switches; the PR48 gray tracks do not enter the zone, which is conservative."
+  },
+  "review_gate": {
+    "passed_identities": ["redSolid", "redDashed", "lightGrayDashed"],
+    "failed_identities": [
+      {
+        "identity": "darkGraySolid",
+        "target": "Normal Cu (dark gray solid)",
+        "track_id": "TR04",
+        "status": "UNRESOLVED_FRAGMENT_PATH",
+        "reason": "FRAGMENT_ASSOCIATION_CLASSIFICATION_UNRESOLVED",
+        "detail": "15 points, x 158-186, 23.2% of the dark-gray mask covered; association partial unresolved (irregular fragments, gap CV 0.5151)."
+      }
+    ],
+    "note": "PR45 had two failed identities (dark gray rejected, light gray unresolved). PR48 has one failed identity (dark gray unresolved); light gray now passes review."
+  },
+  "overall_result": "PASS_WITH_UNRESOLVED_PHYSICAL_CURVE",
+  "overall_result_note": "Automated checks, hard invariants and the legend exclusion PASS. Red solid is unchanged, red dashed improved, light gray dashed now passes review with unchanged coverage, and dark gray solid is still unresolved with reduced coverage (23.2% vs 50.6%).",
+  "artifacts": [
+    "LOCAL_ACCEPTANCE_REPORT.md",
+    "ACCEPTANCE_SUMMARY.json",
+    "f04_real_image/",
+    "EVIDENCE_SHA256.txt"
+  ],
+  "integrity": {
+    "project_source_tests_config_modified": false,
+    "original_workspace_head": "7e8f98928461d27d6db681ff98acbfea8a395f51",
+    "original_workspace_branch": "feature/task-plan-v2.1",
+    "stash_preserved": true
+  }
+}
