@@ -43,7 +43,7 @@ def _normalise_text_rows(
             continue
         left, top, right, bottom = bounds
         width, height = right - left, bottom - top
-        if height < 3.0 or height > max(10.0, plot_height * 0.08):
+        if height < 3.0 or height > max(14.0, plot_height * 0.15):
             continue
         intersection_width = max(0.0, min(right, x1) - max(left, x0))
         intersection_height = max(0.0, min(bottom, y1) - max(top, y0))

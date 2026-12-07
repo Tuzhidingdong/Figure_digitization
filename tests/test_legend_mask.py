@@ -93,6 +93,15 @@ def test_ocr_rows_group_words_but_keep_overlapping_legend_lines_separate():
     assert len(same_line) == 1
     assert len(separate_lines) == 2
 
+    tall_legend_rows = [
+        _row("upper entry", (250, 190, 340, 218)),
+        _row("lower entry", (250, 215, 340, 243)),
+    ]
+    retained_tall_rows = _normalise_text_rows(
+        tall_legend_rows, (20, 20, 480, 340), 0.40
+    )
+    assert len(retained_tall_rows) == 2
+
 
 def test_no_legend_image_returns_no_exclusion_boxes(tmp_path: Path):
     image = Image.new("RGB", (500, 360), "white")
