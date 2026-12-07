@@ -239,11 +239,8 @@ def vector_path_candidates(
         style = obj.get("path_style") or {}
         if style.get("stroke_enabled") is not True:
             continue
-        if style.get("fill_mode") not in (0, None):
-            continue
-        fill_color = style.get("fill_rgba")
-        if (style.get("fill_mode") is None and fill_color is not None
-                and len(fill_color) == 4 and int(fill_color[3]) > 0):
+        # Unknown or enabled fill modes are not safe to treat as data strokes.
+        if style.get("fill_mode") != 0:
             continue
         color = style.get("stroke_rgba")
         if color and len(color) == 4 and int(color[3]) == 0:
