@@ -69,16 +69,13 @@ def _normalise_text_rows(
             group_bottom = max(value["bounds"][3] for value in group)
             group_center = (group_top + group_bottom) / 2.0
             group_height = group_bottom - group_top
-            overlap = max(
-                0.0,
-                min(item["bounds"][3], group_bottom)
-                - max(item["bounds"][1], group_top),
+            # Group adjacent OCR word boxes on the same baseline only.
+            # Bounding boxes from consecutive legend rows may overlap vertically;
+            # overlap alone must not merge distinct entries into one tall region.
+            center_tolerance = max(
+                2.0, 0.35 * min(item["height"], group_height)
             )
-            if (
-                overlap >= 0.35 * min(item["height"], group_height)
-                or abs(item["center_y"] - group_center)
-                <= 0.30 * max(item["height"], group_height)
-            ):
+            if abs(item["center_y"] - group_center) <= center_tolerance:
                 match = group
                 break
         if match is None:
@@ -292,12 +289,48 @@ def detect_inplot_legend_exclusion(
 
     ocr_status = "INJECTED_TEST_OR_CALLER_ROWS"
     ocr_error = None
+    ocr_scale_factor = 1
+    ocr_preprocessing = "NONE"
     if ocr_rows is None:
+        from tempfile import TemporaryDirectory
+
+        from PIL import ImageOps
+
         from .ocr import run_ocr
 
         try:
-            ocr_rows = run_ocr(Path(image_path))
-            ocr_status = "OCR_COMPLETED"
+            # OCR small in-plot labels more reliably by cropping first, then
+            # enlarging and normalising luminance without using any color prior.
+            with Image.open(image_path) as original_image:
+                plot_crop = original_image.convert("RGB").crop((x0, y0, x1, y1))
+            enhanced = ImageOps.autocontrast(plot_crop.convert("L")).convert("RGB")
+            ocr_scale_factor = 3
+            enlarged = enhanced.resize(
+                (
+                    max(1, enhanced.width * ocr_scale_factor),
+                    max(1, enhanced.height * ocr_scale_factor),
+                ),
+                Image.Resampling.LANCZOS,
+            )
+            with TemporaryDirectory(prefix="v5-legend-ocr-") as temporary_dir:
+                ocr_image_path = Path(temporary_dir) / "legend_plot_crop.png"
+                enlarged.save(ocr_image_path)
+                scaled_rows = run_ocr(ocr_image_path)
+            ocr_rows = []
+            for row in scaled_rows:
+                try:
+                    polygon = [
+                        [
+                            x0 + float(point[0]) / ocr_scale_factor,
+                            y0 + float(point[1]) / ocr_scale_factor,
+                        ]
+                        for point in row.get("polygon", [])
+                    ]
+                except (TypeError, ValueError, IndexError, OverflowError):
+                    continue
+                ocr_rows.append({**row, "polygon": polygon})
+            ocr_status = "OCR_COMPLETED_UPSCALED_PLOT_CROP"
+            ocr_preprocessing = "PLOT_CROP_GRAYSCALE_AUTOCONTRAST_3X"
         except Exception as exc:  # OCR is optional; failure must never trigger a mask.
             ocr_rows = []
             ocr_status = "OCR_UNAVAILABLE"
@@ -380,6 +413,18 @@ def detect_inplot_legend_exclusion(
         "reason": reason,
         "ocr_status": ocr_status,
         "ocr_error": ocr_error,
+        "ocr_scale_factor": ocr_scale_factor,
+        "ocr_preprocessing": ocr_preprocessing,
+        "ocr_text_rows": [
+            {
+                "text": item["text"],
+                "confidence": round(float(item["confidence"]), 4),
+                "box": [
+                    round(float(value), 2) for value in item["box"]
+                ],
+            }
+            for item in text_rows
+        ],
         "legend_exclusion_boxes": boxes,
         "candidates": candidates,
         "pixels_removed_total": 0,

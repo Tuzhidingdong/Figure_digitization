@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from scientific_figure_data.legend_mask import (
+    _normalise_text_rows,
     apply_legend_exclusion_boxes,
     detect_inplot_legend_exclusion,
 )
@@ -69,6 +70,27 @@ def test_detects_paired_legend_rows_in_right_plot_corners(
     assert result["candidates"][0]["trigger_reason"] == (
         "HORIZONTAL_TEXT_PAIRED_WITH_ADJACENT_SHORT_SWATCH"
     )
+
+
+def test_ocr_rows_group_words_but_keep_overlapping_legend_lines_separate():
+    words_on_one_line = [
+        _row("series", (250, 100, 300, 118)),
+        _row("alpha", (305, 101, 345, 117)),
+    ]
+    adjacent_legend_lines = [
+        _row("upper entry", (250, 150, 340, 168)),
+        _row("lower entry", (250, 160, 340, 178)),
+    ]
+
+    same_line = _normalise_text_rows(
+        words_on_one_line, (20, 20, 480, 340), 0.55
+    )
+    separate_lines = _normalise_text_rows(
+        adjacent_legend_lines, (20, 20, 480, 340), 0.55
+    )
+
+    assert len(same_line) == 1
+    assert len(separate_lines) == 2
 
 
 def test_no_legend_image_returns_no_exclusion_boxes(tmp_path: Path):
