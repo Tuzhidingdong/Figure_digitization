@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from scientific_figure_data.legend_mask import (
+    _horizontal_ink_bands,
     _normalise_text_rows,
     apply_legend_exclusion_boxes,
     detect_inplot_legend_exclusion,
@@ -109,6 +110,16 @@ def test_no_legend_image_returns_no_exclusion_boxes(tmp_path: Path):
     assert result["legend_exclusion_boxes"] == []
     assert result["candidates"] == []
     assert result["status"] == "NO_IN_PLOT_TEXT_ROWS"
+
+
+def test_thin_physical_trace_does_not_create_text_bands():
+    image = Image.new("RGB", (500, 360), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((60, 120, 440, 180), fill=(110, 110, 110), width=3)
+
+    rgb = __import__("numpy").asarray(image.convert("RGB"))[20:340, 20:480]
+
+    assert _horizontal_ink_bands(rgb) == []
 
 
 def test_text_without_a_swatch_is_not_excluded(tmp_path: Path):

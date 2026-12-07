@@ -114,6 +114,44 @@ def _contrast_mask(rgb, threshold: float = 18.0):
     return distance >= float(threshold)
 
 
+def _horizontal_ink_bands(rgb) -> list[tuple[int, int]]:
+    """Find compact horizontal ink bands that may contain text rows.
+
+    A row band needs distributed horizontal ink over multiple rows, which
+    avoids treating a thin physical trace as a text line. The output is only
+    used to focus OCR; it never independently authorizes an exclusion mask.
+    """
+    import numpy as np
+
+    ink = _contrast_mask(rgb, threshold=14.0)
+    height, width = ink.shape
+    if height < 8 or width < 24:
+        return []
+    row_counts = ink.sum(axis=1)
+    minimum_row_ink = max(8, round(width * 0.05))
+    active_rows = np.flatnonzero(row_counts >= minimum_row_ink)
+    if not active_rows.size:
+        return []
+    groups = np.split(
+        active_rows,
+        np.flatnonzero(np.diff(active_rows) > 3) + 1,
+    )
+    minimum_height = max(5, round(height * 0.018))
+    maximum_height = max(14, round(height * 0.12))
+    bands = []
+    for group in groups:
+        if not group.size:
+            continue
+        top, bottom = int(group[0]), int(group[-1]) + 1
+        band_height = bottom - top
+        if not minimum_height <= band_height <= maximum_height:
+            continue
+        if int(ink[top:bottom].sum()) < minimum_row_ink * minimum_height:
+            continue
+        bands.append((top, bottom))
+    return bands
+
+
 def _longest_horizontal_run(row_mask) -> int:
     import numpy as np
 
@@ -291,6 +329,10 @@ def detect_inplot_legend_exclusion(
     ocr_error = None
     ocr_scale_factor = 1
     ocr_preprocessing = "NONE"
+    ocr_passes: list[dict[str, Any]] = []
+    with Image.open(image_path) as image:
+        rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+
     if ocr_rows is None:
         from tempfile import TemporaryDirectory
 
@@ -299,46 +341,91 @@ def detect_inplot_legend_exclusion(
         from .ocr import run_ocr
 
         try:
-            # OCR small in-plot labels more reliably by cropping first, then
-            # enlarging and normalising luminance without using any color prior.
-            with Image.open(image_path) as original_image:
-                plot_crop = original_image.convert("RGB").crop((x0, y0, x1, y1))
-            enhanced = ImageOps.autocontrast(plot_crop.convert("L")).convert("RGB")
+            # Detect high-ink horizontal bands to re-run OCR on compact strips.
+            # The band detector only focuses OCR; paired text+swatch evidence
+            # remains mandatory before a mask can be accepted.
+            plot_rgb = rgb[y0:y1, x0:x1]
+            bands = _horizontal_ink_bands(plot_rgb)
             ocr_scale_factor = 3
-            enlarged = enhanced.resize(
-                (
-                    max(1, enhanced.width * ocr_scale_factor),
-                    max(1, enhanced.height * ocr_scale_factor),
-                ),
-                Image.Resampling.LANCZOS,
-            )
-            with TemporaryDirectory(prefix="v5-legend-ocr-") as temporary_dir:
-                ocr_image_path = Path(temporary_dir) / "legend_plot_crop.png"
-                enlarged.save(ocr_image_path)
-                scaled_rows = run_ocr(ocr_image_path)
             ocr_rows = []
-            for row in scaled_rows:
-                try:
-                    polygon = [
-                        [
-                            x0 + float(point[0]) / ocr_scale_factor,
-                            y0 + float(point[1]) / ocr_scale_factor,
+            with TemporaryDirectory(prefix="v5-legend-ocr-") as temporary_dir:
+                full_crop = Image.fromarray(plot_rgb)
+                full_enhanced = ImageOps.autocontrast(
+                    full_crop.convert("L")
+                ).convert("RGB")
+                full_enlarged = full_enhanced.resize(
+                    (
+                        max(1, full_enhanced.width * ocr_scale_factor),
+                        max(1, full_enhanced.height * ocr_scale_factor),
+                    ),
+                    Image.Resampling.LANCZOS,
+                )
+                full_path = Path(temporary_dir) / "legend_plot_crop.png"
+                full_enlarged.save(full_path)
+                full_rows = run_ocr(full_path)
+                ocr_passes.append({"pass": "full_plot", "raw_row_count": len(full_rows)})
+                for row in full_rows:
+                    try:
+                        polygon = [
+                            [
+                                x0 + float(point[0]) / ocr_scale_factor,
+                                y0 + float(point[1]) / ocr_scale_factor,
+                            ]
+                            for point in row.get("polygon", [])
                         ]
-                        for point in row.get("polygon", [])
-                    ]
-                except (TypeError, ValueError, IndexError, OverflowError):
-                    continue
-                ocr_rows.append({**row, "polygon": polygon})
-            ocr_status = "OCR_COMPLETED_UPSCALED_PLOT_CROP"
-            ocr_preprocessing = "PLOT_CROP_GRAYSCALE_AUTOCONTRAST_3X"
+                    except (TypeError, ValueError, IndexError, OverflowError):
+                        continue
+                    ocr_rows.append({**row, "polygon": polygon})
+
+                for index, (band_top, band_bottom) in enumerate(bands):
+                    vertical_pad = max(5, round((band_bottom - band_top) * 0.45))
+                    crop_top = max(0, band_top - vertical_pad)
+                    crop_bottom = min(
+                        plot_rgb.shape[0], band_bottom + vertical_pad
+                    )
+                    strip = Image.fromarray(plot_rgb[crop_top:crop_bottom])
+                    enhanced_strip = ImageOps.autocontrast(
+                        strip.convert("L")
+                    ).convert("RGB")
+                    enlarged_strip = enhanced_strip.resize(
+                        (
+                            max(1, enhanced_strip.width * ocr_scale_factor),
+                            max(1, enhanced_strip.height * ocr_scale_factor),
+                        ),
+                        Image.Resampling.LANCZOS,
+                    )
+                    strip_path = Path(temporary_dir) / f"legend_band_{index:02d}.png"
+                    enlarged_strip.save(strip_path)
+                    strip_rows = run_ocr(strip_path)
+                    ocr_passes.append({
+                        "pass": f"horizontal_band_{index}",
+                        "band_plot_local": [band_top, band_bottom],
+                        "raw_row_count": len(strip_rows),
+                    })
+                    for row in strip_rows:
+                        try:
+                            polygon = [
+                                [
+                                    x0 + float(point[0]) / ocr_scale_factor,
+                                    y0 + crop_top + float(point[1]) / ocr_scale_factor,
+                                ]
+                                for point in row.get("polygon", [])
+                            ]
+                        except (TypeError, ValueError, IndexError, OverflowError):
+                            continue
+                        ocr_rows.append({**row, "polygon": polygon})
+            ocr_status = "OCR_COMPLETED_WITH_HORIZONTAL_BAND_PASSES"
+            ocr_preprocessing = (
+                "PLOT_CROP_GRAYSCALE_AUTOCONTRAST_3X_AND_ROW_BAND_OCR"
+            )
         except Exception as exc:  # OCR is optional; failure must never trigger a mask.
             ocr_rows = []
             ocr_status = "OCR_UNAVAILABLE"
             ocr_error = f"{type(exc).__name__}: {exc}"[:240]
 
-    with Image.open(image_path) as image:
-        rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
-    text_rows = _normalise_text_rows(ocr_rows, (x0, y0, x1, y1), min_ocr_confidence)
+    text_rows = _normalise_text_rows(
+        ocr_rows, (x0, y0, x1, y1), min_ocr_confidence
+    )
     candidates = []
     boxes = []
     plot_area = max(1, (x1 - x0) * (y1 - y0))
@@ -415,6 +502,7 @@ def detect_inplot_legend_exclusion(
         "ocr_error": ocr_error,
         "ocr_scale_factor": ocr_scale_factor,
         "ocr_preprocessing": ocr_preprocessing,
+        "ocr_passes": ocr_passes,
         "ocr_text_rows": [
             {
                 "text": item["text"],
