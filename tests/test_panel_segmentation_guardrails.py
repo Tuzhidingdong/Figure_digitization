@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -90,7 +91,7 @@ def test_single_cv_plot_with_large_legend_whitespace_is_not_oversegmented(
     curve = []
     for x in range(70, 650):
         fraction = (x - 70) / 580.0
-        y = int(220 - 90 * __import__("math").sin(fraction * 6.0 * 3.14159))
+        y = int(220 - 90 * math.sin(fraction * 6.0 * math.pi))
         curve.append((x, y))
     draw.line(curve, fill=(205, 25, 35), width=4)
     draw.line((470, 70, 535, 70), fill=(205, 25, 35), width=4)
@@ -99,19 +100,13 @@ def test_single_cv_plot_with_large_legend_whitespace_is_not_oversegmented(
     draw.text((6, 178), "Current", fill=(20, 20, 20))
     image.save(image_path, format="PNG")
 
-    rows = [
-        _ocr_row("CV sample", 720, 70, margin=540),
-        _ocr_row("Potential (V)", 720, 378, margin=245),
-        _ocr_row("Current", 720, 190, margin=640),
-    ]
     result = detect_panel_regions(
         image_path,
-        ocr_rows=rows,
         caption="Cyclic voltammogram with a single plot and legend.",
     )
     assert result["status"] == "SINGLE_PLOT_FRAME_DETECTED", result
     assert result["panel_budget"] == 1
-    assert result["panel_count"] if "panel_count" in result else 0 <= 1
+    assert result.get("panel_count", 0) <= 1
 
 
 def test_caption_three_panel_prior_prevents_nine_way_split(tmp_path: Path):
