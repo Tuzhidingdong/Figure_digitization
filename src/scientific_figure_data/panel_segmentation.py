@@ -964,9 +964,12 @@ def detect_panel_regions(
             "provisional": True,
         }
 
-    if len(frames) == 1 or (
-        not frames
-        and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+    if panel_label_count < 2 and (
+        len(frames) == 1
+        or (
+            not frames
+            and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+        )
     ):
         candidate = frames[0] if frames else {
             "pixel_bbox": full_plot_detection.get("pixel_bbox"),
@@ -982,6 +985,12 @@ def detect_panel_regions(
             "panel_budget": panel_budget,
             "panel_budget_source": panel_budget_source,
             "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": {
+                "expected_panel_count": panel_label_count or None,
+                "candidate_complete_plot_frames": len(frame_candidates_preflight),
+                "observed_panel_count": 1,
+                "count_mismatch": False,
+            },
             "body_text_rejection_diagnostic": body_text_diagnostic,
             "panels": [],
             "provisional": True,
@@ -990,7 +999,9 @@ def detect_panel_regions(
     return {
         "status": "NO_CONFIDENT_PANEL_SPLIT",
         "reason": (
-            "SPLIT_REGIONS_FAILED_MINIMUM_GEOMETRY"
+            "CAPTION_PANEL_COUNT_NOT_SUPPORTED_BY_GEOMETRY"
+            if panel_label_count >= 2 and max(len(panel_rows), len(frames)) < panel_label_count
+            else "SPLIT_REGIONS_FAILED_MINIMUM_GEOMETRY"
             if leaves else "NO_WHITESPACE_GUTTER_OR_PLOT_FRAME_CANDIDATES"
         ),
         "image_size": [width, height],
@@ -1005,8 +1016,11 @@ def detect_panel_regions(
         "panel_count_prior": {
             "expected_panel_count": panel_label_count or None,
             "candidate_complete_plot_frames": len(frame_candidates_preflight),
-            "observed_panel_count": 0,
-            "count_mismatch": panel_label_count >= 2,
+            "observed_panel_count": max(len(panel_rows), len(frames)),
+            "count_mismatch": bool(
+                panel_label_count >= 2
+                and max(len(panel_rows), len(frames)) != panel_label_count
+            ),
         },
         "body_text_rejection_diagnostic": body_text_diagnostic,
         "plot_frame_detection": frame_detection,
