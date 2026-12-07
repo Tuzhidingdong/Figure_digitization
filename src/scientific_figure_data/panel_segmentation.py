@@ -996,6 +996,117 @@ def detect_panel_regions(
             "segmentation_confidence_status": "HEURISTIC_UNCALIBRATED",
         })
 
+    # Frame-based panels also need their own axis and legend text. Associate OCR
+    # rows to the nearest frame in the same vertical band, then extend only the
+    # panel crop (never the detected plot-frame geometry) to include those rows.
+    # A neighboring frame in the same band supplies a hard midpoint boundary,
+    # preventing one panel from claiming the next panel's tick labels.
+    if isinstance(ocr_rows, list) and ocr_rows and panel_rows:
+        frame_geometry = []
+        for panel in panel_rows:
+            frame_box = panel.get("plot_frame_bbox_pixels")
+            if not isinstance(frame_box, (list, tuple)) or len(frame_box) != 4:
+                continue
+            try:
+                fx0, fy0, fx1, fy1 = [int(value) for value in frame_box]
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if fx1 <= fx0 or fy1 <= fy0:
+                continue
+            frame_geometry.append((panel, fx0, fy0, fx1, fy1))
+
+        for panel, fx0, fy0, fx1, fy1 in frame_geometry:
+            panel_height = fy1 - fy0
+            vertical_margin = max(8, round(panel_height * 0.20))
+            maximum_right = min(width, fx0 + round(width * 0.45))
+            right_boundary = maximum_right
+
+            for other_panel, ox0, oy0, ox1, oy1 in frame_geometry:
+                if other_panel is panel or ox0 <= fx1:
+                    continue
+                vertical_overlap = max(0, min(fy1, oy1) - max(fy0, oy0))
+                minimum_height = max(1, min(panel_height, oy1 - oy0))
+                if vertical_overlap / float(minimum_height) < 0.30:
+                    continue
+                right_boundary = min(
+                    right_boundary, max(fx1, (fx1 + ox0) // 2)
+                )
+
+            current_bbox = panel.get("bbox")
+            if not isinstance(current_bbox, list) or len(current_bbox) != 4:
+                continue
+            expanded_right = int(current_bbox[2])
+            assigned_tick_count = 0
+
+            for row in ocr_rows:
+                if not isinstance(row, dict) or not str(row.get("text") or "").strip():
+                    continue
+                polygon = row.get("polygon")
+                if not isinstance(polygon, (list, tuple)) or len(polygon) < 4:
+                    continue
+                try:
+                    points = [
+                        (float(point[0]), float(point[1]))
+                        for point in polygon
+                        if isinstance(point, (list, tuple)) and len(point) >= 2
+                    ]
+                except (TypeError, ValueError, OverflowError, IndexError):
+                    continue
+                if len(points) < 4:
+                    continue
+                row_x0 = max(0, int(np.floor(min(point[0] for point in points))))
+                row_y0 = max(0, int(np.floor(min(point[1] for point in points))))
+                row_x1 = min(width, int(np.ceil(max(point[0] for point in points))))
+                row_y1 = min(height, int(np.ceil(max(point[1] for point in points))))
+                if row_x1 <= row_x0 or row_y1 <= row_y0:
+                    continue
+                center_x = (row_x0 + row_x1) / 2.0
+                center_y = (row_y0 + row_y1) / 2.0
+                if not (
+                    fy0 - vertical_margin <= center_y <= fy1 + vertical_margin
+                    and fx0 <= center_x <= right_boundary
+                ):
+                    continue
+
+                current_distance = (
+                    fx0 - center_x if center_x < fx0
+                    else center_x - fx1 if center_x > fx1
+                    else 0.0
+                )
+                closer_neighbor = False
+                for other_panel, ox0, oy0, ox1, oy1 in frame_geometry:
+                    if other_panel is panel:
+                        continue
+                    other_overlap = max(0, min(fy1, oy1) - max(fy0, oy0))
+                    other_min_height = max(1, min(panel_height, oy1 - oy0))
+                    if other_overlap / float(other_min_height) < 0.30:
+                        continue
+                    other_distance = (
+                        ox0 - center_x if center_x < ox0
+                        else center_x - ox1 if center_x > ox1
+                        else 0.0
+                    )
+                    if other_distance < current_distance:
+                        closer_neighbor = True
+                        break
+                if closer_neighbor:
+                    continue
+
+                expanded_right = max(expanded_right, min(row_x1, right_boundary))
+                normalized_text = (
+                    str(row.get("text") or "").strip()
+                    .replace("−", "-").replace("—", "-")
+                    .replace(",", "").replace(" ", "")
+                )
+                try:
+                    float(normalized_text)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                assigned_tick_count += 1
+
+            panel["bbox"][2] = min(width, max(int(panel["bbox"][2]), expanded_right + 8))
+            panel["ocr_tick_labels_included"] = assigned_tick_count
+
     if len(panel_rows) >= 2:
         return {
             "status": "PROVISIONAL_PANELS_DETECTED",

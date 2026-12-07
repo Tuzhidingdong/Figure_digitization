@@ -286,6 +286,7 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
     assert panel_c_diagnostic.get("family_detection", {}).get("family_count", 0) >= 2, panel_c_diagnostic
     assert panel_c_diagnostic.get("family_detection", {}).get("truncated") is False, panel_c_diagnostic
     assert panel_c_diagnostic.get("ocr_tick_labels_included", 0) >= 4, panel_c_diagnostic
+    assert panel_c["bbox"][2] > panel_c["plot_frame_bbox_pixels"][2], panel_c_diagnostic
 
     # Exercise the actual Chem-Literature 1.1 package contract, not the
     # simplified standalone figure_inventory.json test layout.
