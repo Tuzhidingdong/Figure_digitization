@@ -1,8 +1,8 @@
 {
-  "corrected_at_utc": "2026-12-04T03:38:56.259717+00:00",
-  "review_number": 6,
-  "reason": "Fifth-review table used bounding boxes only, so Series 4 groups appeared to double-count. Groups were disjoint but not traceable.",
-  "fix": "All groups now reported with original point indices; counts sum exactly to raw array lengths.",
+  "corrected_at_utc": "2026-12-07T13:56:25.810039+00:00",
+  "review_number": 7,
+  "reason": "Reviewer: 1 px nearest-mask difference is not robust identity evidence where masks are threshold-derived and curves merge. Series 4 idx 9-10 must be UNCERTAIN unless source pixels unambiguously establish light-gray. Series 2 idx 40-41 explanation wrongly said legend box.",
+  "fix": "Reclassified Series 4 idx 9-10 as UNCERTAIN after original-pixel RGB/chroma and four-mask distance evidence; added 29x29 8x crops with masks shown separately. Corrected Series 2 idx 40-41 explanation to off-curve / near-legend boundary (y ~= 217.67, outside half-open legend box y>=218).",
   "mask_rule": "masks restricted to interior data window x in [100,450), y in [85,320) (plot frame/borders and y-axis tick labels at x<120 excluded), legend box excluded; gray solid = gray pixels with r<160; gray dashed = gray pixels with r>=180 more than 6 px from any dark-gray pixel",
   "physical_curves": {
     "redSolid": {
@@ -24,8 +24,8 @@
   },
   "series4_disjoint_partition": {
     "lightGrayDashed": {
-      "indices": "0-1, 9-10",
-      "n": 4
+      "indices": "0-1",
+      "n": 2
     },
     "darkGraySolid": {
       "indices": "2-3",
@@ -35,12 +35,17 @@
       "indices": "4-8, 11-13, 19-20",
       "n": 10
     },
+    "UNCERTAIN": {
+      "indices": "9-10",
+      "n": 2
+    },
     "LEGEND_CONTAMINATION": {
       "indices": "14-18, 21-78",
       "n": 63
     }
   },
   "series4_total": 79,
+  "series4_partition_sum_line": "2 lightGrayDashed + 2 darkGraySolid + 10 redSolid + 2 UNCERTAIN + 63 LEGEND_CONTAMINATION = 79",
   "series4_ambiguous_points": [
     {
       "idx": 9,
@@ -48,8 +53,70 @@
         246.0,
         92.0
       ],
-      "dist_red_solid": 1.0,
-      "dist_light_gray_dashed": 0.0
+      "center_rgb": [
+        201,
+        177,
+        175
+      ],
+      "chroma": 26,
+      "r_minus_g": 24,
+      "distances_px": {
+        "redSolid": 1.0,
+        "redDashed": 45.044422518220834,
+        "darkGraySolid": 23.345235059857504,
+        "lightGrayDashed": 0.0
+      },
+      "nearest_mask_px": {
+        "redSolid": [
+          246,
+          93
+        ],
+        "redDashed": [
+          201,
+          94
+        ],
+        "darkGraySolid": [
+          223,
+          96
+        ],
+        "lightGrayDashed": [
+          246,
+          92
+        ]
+      },
+      "row_stats": {
+        "91": {
+          "mean_rgb": [
+            229.1,
+            231.0,
+            230.7
+          ],
+          "r_minus_g_min": -8,
+          "r_minus_g_max": 9,
+          "chroma_mean": 4.7
+        },
+        "92": {
+          "mean_rgb": [
+            212.6,
+            182.9,
+            181.9
+          ],
+          "r_minus_g_min": 3,
+          "r_minus_g_max": 62,
+          "chroma_mean": 31.0
+        },
+        "93": {
+          "mean_rgb": [
+            243.0,
+            121.5,
+            122.9
+          ],
+          "r_minus_g_min": 96,
+          "r_minus_g_max": 138,
+          "chroma_mean": 122.4
+        }
+      },
+      "classification": "UNCERTAIN"
     },
     {
       "idx": 10,
@@ -57,16 +124,90 @@
         248.0,
         92.0
       ],
-      "dist_red_solid": 1.0,
-      "dist_light_gray_dashed": 0.0
+      "center_rgb": [
+        199,
+        169,
+        168
+      ],
+      "chroma": 31,
+      "r_minus_g": 30,
+      "distances_px": {
+        "redSolid": 1.0,
+        "redDashed": 47.042533945356304,
+        "darkGraySolid": 25.317977802344327,
+        "lightGrayDashed": 0.0
+      },
+      "nearest_mask_px": {
+        "redSolid": [
+          248,
+          93
+        ],
+        "redDashed": [
+          201,
+          94
+        ],
+        "darkGraySolid": [
+          223,
+          96
+        ],
+        "lightGrayDashed": [
+          248,
+          92
+        ]
+      },
+      "row_stats": {
+        "91": {
+          "mean_rgb": [
+            224.8,
+            226.0,
+            225.8
+          ],
+          "r_minus_g_min": -8,
+          "r_minus_g_max": 9,
+          "chroma_mean": 5.1
+        },
+        "92": {
+          "mean_rgb": [
+            207.8,
+            174.1,
+            173.1
+          ],
+          "r_minus_g_min": 12,
+          "r_minus_g_max": 63,
+          "chroma_mean": 35.0
+        },
+        "93": {
+          "mean_rgb": [
+            242.3,
+            119.3,
+            120.3
+          ],
+          "r_minus_g_min": 100,
+          "r_minus_g_max": 138,
+          "chroma_mean": 124.1
+        }
+      },
+      "classification": "UNCERTAIN"
     }
   ],
-  "series4_alternative_partition_if_9_10_assigned_to_red": {
-    "lightGrayDashed": 2,
-    "darkGraySolid": 2,
-    "redSolid": 12,
-    "LEGEND_CONTAMINATION": 63,
-    "total": 79
+  "series2_boundary_points": {
+    "indices": "40-41",
+    "points": [
+      [
+        218.0,
+        217.66666666666666
+      ],
+      [
+        220.0,
+        217.66666666666666
+      ]
+    ],
+    "legend_box_halfopen_y": [
+      218,
+      310
+    ],
+    "explanation": "y ~= 217.67 is outside the half-open legend box (y >= 218); off-curve / near-legend boundary, not legend contamination.",
+    "status": "UNCERTAIN"
   },
   "series_partition_totals": {
     "Series 1": 102,
@@ -82,6 +223,10 @@
     "IDENTITY_AUDIT_CORRECTION.md",
     "IDENTITY_AUDIT_CORRECTION_RECORD.json",
     "IDENTITY_AUDIT_OVERLAY_RECORD.json",
+    "IDENTITY_AUDIT_OVERLAY.png",
+    "IDENTITY_AUDIT_CURVEMAP.png",
+    "IDENTITY_AUDIT_S4_POINT_9_246_92.png",
+    "IDENTITY_AUDIT_S4_POINT_10_248_92.png",
     "EVIDENCE_SHA256.txt"
   ]
 }

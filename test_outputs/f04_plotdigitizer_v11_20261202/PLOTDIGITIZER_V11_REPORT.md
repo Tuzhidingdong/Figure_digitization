@@ -96,12 +96,12 @@ Control comparison:
 - No solid/dashed style labels exported.
 - Control does not provide evidence that AUTO correctly separated gray solid vs gray dashed; it only shows both modes produce 4 color-binned series.
 
-## Identity / separation audit (corrected, sixth review)
+## Identity / separation audit (corrected, seventh review)
 
 Coordinate note: segment locations are original-image pixel columns/rows. Calibrated x is not used for left/right.
 
-### Correction from the fifth review
-Bounding-box-only accounting is replaced by explicit original point indices; every group is disjoint and the counts sum exactly to the raw array lengths.
+### Correction from the seventh review
+Series 4 idx 9 `(246,92)` and idx 10 `(248,92)` are reclassified `UNCERTAIN` (previously light-gray dashed by nearest mask). At y=92 the source row is a pale-red/gray antialiasing blend (mean R-G +29.7/+33.7) between the neutral strand at y=91 and the red arc at y=93; the light-gray mask hit at 0.0 px is threshold leakage because `r >= 180` does not exclude pale red. Distances: red solid 1.0 px, red dashed 45.0/47.0 px, dark gray solid 23.3/25.3 px, light gray dashed 0.0 px. The pixels do not unambiguously establish the light-gray strand.
 
 ### Mask rule
 masks restricted to interior data window x in [100,450), y in [85,320) (plot frame/borders and y-axis tick labels at x<120 excluded), legend box excluded; gray solid = gray pixels with r<160; gray dashed = gray pixels with r>=180 more than 6 px from any dark-gray pixel.
@@ -114,8 +114,6 @@ masks restricted to interior data window x in [100,450), y in [85,320) (plot fra
 | 2 | Red dashed | Modified Cu with Zn | cols 134-201, 93-99 |
 | 3 | Gray solid (dark) | Normal Cu | cols 134-223, 96-284 |
 | 4 | Gray dashed (light) | Normal Cu with Zn | cols 134-288, 91-177 |
-
-Dark-gray solid extent no longer includes the plot frame/axes.
 
 ### Disjoint per-series partitioning
 
@@ -131,17 +129,20 @@ Dark-gray solid extent no longer includes the plot frame/axes.
 | Series 3 | redSolid | 0-60, 67-68, 79-82, 98-102, 109-110, 114-146 | 107 | MISMATCH |
 | Series 3 | UNCERTAIN | 61-66, 69-72, 75-78, 83-97, 103-108, 111-113 | 38 | UNCERTAIN |
 | Series 3 | LEGEND_CONTAMINATION | 73-74 | 2 | LEGEND_CONTAMINATION |
-| Series 4 | lightGrayDashed | 0-1, 9-10 | 4 | MATCH |
+| Series 4 | lightGrayDashed | 0-1 | 2 | MATCH |
 | Series 4 | darkGraySolid | 2-3 | 2 | MISMATCH |
 | Series 4 | redSolid | 4-8, 11-13, 19-20 | 10 | MISMATCH |
+| Series 4 | UNCERTAIN | 9-10 | 2 | UNCERTAIN |
 | Series 4 | LEGEND_CONTAMINATION | 14-18, 21-78 | 63 | LEGEND_CONTAMINATION |
 
-- Series 4 indices 9 and 10 are 1.0 px from red solid and 0.0 px from light-gray dashed (top convergence zone). Assigned to light-gray dashed by the nearest-curve rule; the alternative assignment to red gives 2 + 2 + 12 + 63 = 79 and does not change the conclusion.
+- Series 4 partition: 2 lightGrayDashed + 2 darkGraySolid + 10 redSolid + 2 UNCERTAIN + 63 LEGEND_CONTAMINATION = 79. Index 9/10 are `UNCERTAIN`; only idx 0-1 are definite light-gray dashed points.
+- Series 2 indices 40-41 are at y ~= 217.67, outside the half-open legend box (y >= 218): off-curve / near-legend boundary, not legend contamination; status `UNCERTAIN`.
 - Series 3's 107 physical points all lie on the red SOLID arc (0-0.5 px); target is red dashed -> `MISMATCH`.
 - Series 1 splits into 12 points on red dashed (`MISMATCH`), 5 on red solid (`MATCH`), 2 off-curve (`UNCERTAIN`).
 - `LEGEND_CONTAMINATION` retained for all points inside the legend box.
 - No extracted points were moved, resampled, deleted, or edited. No algorithm changes or re-digitization.
-- Evidence: `IDENTITY_AUDIT_CURVEMAP.png`, `IDENTITY_AUDIT_S4_POINT_*.png`, `IDENTITY_AUDIT_SERIES1_JUMP.png`.
+- Evidence: `IDENTITY_AUDIT_CURVEMAP.png`, `IDENTITY_AUDIT_S4_POINT_*.png` (idx 9/10 crops show each candidate mask separately), `IDENTITY_AUDIT_SERIES1_JUMP.png`.
+
 ## Coordinate / pixel provenance
 
 - **CSV/JSON exports**: calibrated data coordinates (x,y) after axis calibration. Not raw image pixels.

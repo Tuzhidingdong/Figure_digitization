@@ -1,7 +1,7 @@
 {
   "verified_source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
   "source_match": true,
-  "note": "Sixth-review overlay. Four physical trajectories; orange = legend-contaminated points; blue/green/magenta/orange = per-series physical points; yellow box = legend region.",
+  "note": "Seventh-review overlay. Four physical trajectories; orange = legend-contaminated points; blue/green/magenta/orange = per-series physical points; yellow box = legend region; yellow rings label Series 4 idx 9/10 as UNCERTAIN.",
   "legend_box_xyxy_halfopen": [
     216,
     218,
@@ -16,6 +16,8 @@
     "IDENTITY_AUDIT_S4_POINT_2_152_138.png",
     "IDENTITY_AUDIT_S4_POINT_3_178_128.png",
     "IDENTITY_AUDIT_S4_POINT_4_180_121.png",
+    "IDENTITY_AUDIT_S4_POINT_9_246_92.png",
+    "IDENTITY_AUDIT_S4_POINT_10_248_92.png",
     "IDENTITY_AUDIT_SERIES1_JUMP.png"
   ]
 }
