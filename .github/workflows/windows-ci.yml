@@ -12,6 +12,7 @@ on:
       - feat/real-image-regression-diagnostics
       - fix/v5-dash-association-status-integration-20261130
       - fix/v5-status-fail-closed-20261130
+      - feat/v5-inplot-legend-mask-20261207
   pull_request:
     branches:
       - main
@@ -25,6 +26,7 @@ on:
       - feat/real-image-regression-diagnostics
       - feature/task-plan-v2.1
       - feat/trajectory-reconstruction-v5-20261127
+      - fix/v5-status-fail-closed-20261130
   workflow_dispatch:
 
 jobs:
@@ -55,10 +57,10 @@ jobs:
         run: ruff check --select E4,E7,E9,F821 src tests
       - name: Run focused trajectory Ruff checks
         run: |
-          ruff check src/scientific_figure_data/trajectory.py tests/test_trajectory_reconstruction.py
+          ruff check src/scientific_figure_data/trajectory.py src/scientific_figure_data/legend_mask.py tests/test_trajectory_reconstruction.py tests/test_legend_mask.py scripts/validate_v5_f04_real_image.py
           ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py
-      - name: Run focused reconstruction tests
-        run: python -m pytest -q tests/test_trajectory_reconstruction.py
+      - name: Run focused reconstruction and legend-mask tests
+        run: python -m pytest -q tests/test_trajectory_reconstruction.py tests/test_legend_mask.py
       - name: Run focused fragment association tests
         run: python -m pytest -q tests/test_trajectory_association.py
       - name: Run full test suite
@@ -90,7 +92,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - name: Install image validation dependencies
-        run: python -m pip install -e ".[dev,images]"
+        run: python -m pip install -e ".[dev,images,ocr]"
       - name: Run exact F04-P01 source-image validation
         run: python scripts/validate_v5_f04_real_image.py --out test_outputs/v5_f04_real_image_validation
       - name: Upload complete real-image evidence

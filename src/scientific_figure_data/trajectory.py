@@ -7,6 +7,8 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .legend_mask import apply_legend_exclusion_boxes, detect_inplot_legend_exclusion
+
 _TRACK_STATUS_SEMANTICS = {
     "CANDIDATE_REVIEW": (
         "Eligible for human review; not accepted as a scientific measurement."
@@ -944,6 +946,7 @@ def detect_monotonic_raster_trajectories(
     min_dashed_active_fraction: float = 0.30,
     boundary_exclusion_fraction: float = 0.012,
     max_candidate_pixels: int = 250_000,
+    legend_ocr_rows: list[dict[str, Any]] | None = None,
 ) -> dict:
     """Discover globally competing review-only paths from original image pixels."""
     try:
@@ -968,22 +971,40 @@ def detect_monotonic_raster_trajectories(
     if region_width < 32 or region_height < 16:
         return {"status": "NEEDS_REVIEW", "reason": "PLOT_BOX_TOO_SMALL", "tracks": [], **_track_status_summary([])}
     background, contrast, mask = _mask(pixels, min_contrast, boundary_exclusion_fraction)
+    legend_exclusion = detect_inplot_legend_exclusion(
+        path, (x0, y0, x1, y1), ocr_rows=legend_ocr_rows
+    )
+    accepted_candidates = [
+        item for item in legend_exclusion["candidates"] if item["accepted"]
+    ]
+    removed_counts = apply_legend_exclusion_boxes(
+        mask, (x0, y0, x1, y1), legend_exclusion["legend_exclusion_boxes"]
+    )
+    for item, removed_count in zip(accepted_candidates, removed_counts):
+        item["pixels_removed"] = removed_count
+    legend_exclusion["pixels_removed_total"] = sum(removed_counts)
     candidate_count = int(mask.sum())
     if candidate_count > max_candidate_pixels:
         return {
             "status": "NEEDS_REVIEW", "reason": "CANDIDATE_PIXEL_BUDGET_EXCEEDED",
-            "candidate_pixel_count": candidate_count, "tracks": [], **_track_status_summary([]),
+            "candidate_pixel_count": candidate_count, "tracks": [],
+            "legend_exclusion": legend_exclusion, **_track_status_summary([]),
         }
     if candidate_count < min_active_columns:
         return {
             "status": "NO_TRAJECTORY_CANDIDATES",
-            "reason": "INSUFFICIENT_CONTRAST_PIXELS", "tracks": [], **_track_status_summary([]),
+            "reason": "INSUFFICIENT_CONTRAST_PIXELS", "tracks": [],
+            "legend_exclusion": legend_exclusion, **_track_status_summary([]),
         }
     nodes = _column_nodes(
         pixels, contrast, mask, x0, y0, max_nodes_per_column, max_run_height
     )
     if not nodes:
-        return {"status": "NO_TRAJECTORY_CANDIDATES", "reason": "NO_COLUMN_RUNS", "tracks": [], **_track_status_summary([])}
+        return {
+            "status": "NO_TRAJECTORY_CANDIDATES", "reason": "NO_COLUMN_RUNS",
+            "tracks": [], "legend_exclusion": legend_exclusion,
+            **_track_status_summary([]),
+        }
 
     path_solutions, flow_diagnostics = _global_node_disjoint_paths(
         nodes, contrast, x0, y0,
@@ -997,7 +1018,8 @@ def detect_monotonic_raster_trajectories(
             "status": "NEEDS_REVIEW", "reason": flow_diagnostics["status"],
             "candidate_pixel_count": candidate_count,
             "candidate_run_count": len(nodes), "flow_diagnostics": flow_diagnostics,
-            "tracks": [], **_track_status_summary([]),
+            "tracks": [], "legend_exclusion": legend_exclusion,
+            **_track_status_summary([]),
         }
 
     path_solutions, fragment_association_diagnostics = _associate_dashed_path_fragments(
@@ -1109,6 +1131,7 @@ def detect_monotonic_raster_trajectories(
         **_track_status_summary(tracks),
         "tracks": tracks, "flow_diagnostics": flow_diagnostics,
         "fragment_association_diagnostics": fragment_association_diagnostics,
+        "legend_exclusion": legend_exclusion,
         "source_nodes_node_disjoint": source_nodes_disjoint,
         "parameters": {
             "max_tracks": max_tracks, "max_gap_columns": max_gap_columns,
@@ -1160,6 +1183,10 @@ def write_trajectory_artifacts(image_path: str | Path,
     output.mkdir(parents=True, exist_ok=True)
     result = detect_monotonic_raster_trajectories(source_path, plot_box, **options)
     result.update(_track_status_summary(result.get("tracks", [])))
+    result.setdefault("legend_exclusion", {
+        "status": "NOT_RUN", "reason": "NO_VALID_PLOT_BOX",
+        "legend_exclusion_boxes": [], "candidates": [], "pixels_removed_total": 0,
+    })
     shutil.copy2(source_path, output / "01_original.png")
     with Image.open(source_path) as src:
         original = src.convert("RGB")
@@ -1170,9 +1197,30 @@ def write_trajectory_artifacts(image_path: str | Path,
         crop, float(result.get("parameters", {}).get("min_contrast", 12)),
         float(result.get("parameters", {}).get("boundary_exclusion_fraction", .012)),
     )
+    legend_boxes = result["legend_exclusion"].get("legend_exclusion_boxes", [])
+    writer_removed = apply_legend_exclusion_boxes(
+        local_mask, (x0, y0, x1, y1), legend_boxes
+    )
+    accepted_writer_candidates = [
+        item for item in result["legend_exclusion"].get("candidates", [])
+        if item.get("accepted")
+    ]
+    for item, removed_count in zip(accepted_writer_candidates, writer_removed):
+        item["pixels_removed"] = removed_count
+    result["legend_exclusion"]["pixels_removed_total"] = sum(writer_removed)
     full_mask = np.zeros((height, width), dtype=np.uint8)
     full_mask[y0:y1, x0:x1] = local_mask.astype(np.uint8) * 255
     Image.fromarray(full_mask).save(output / "02_candidate_mask.png")
+    legend_overlay = original.copy()
+    legend_draw = ImageDraw.Draw(legend_overlay)
+    for index, values in enumerate(legend_boxes, start=1):
+        bx0, by0, bx1, by1 = [int(value) for value in values]
+        if bx1 > bx0 and by1 > by0:
+            legend_draw.rectangle(
+                (bx0, by0, bx1 - 1, by1 - 1), outline=(255, 0, 220), width=2
+            )
+            legend_draw.text((bx0, by0), f"EXCLUDED {index}", fill=(255, 0, 220))
+    legend_overlay.save(output / "05_legend_exclusion_overlay.png")
     palette = [(255, 40, 150), (0, 160, 255), (255, 170, 0), (0, 190, 120),
                (160, 80, 255), (230, 60, 50), (30, 180, 180), (120, 90, 40)]
     combined = original.copy()
@@ -1263,7 +1311,8 @@ def write_trajectory_artifacts(image_path: str | Path,
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     images = ["01_original.png", "02_candidate_mask.png",
-              "03_reconstructed_trajectories.png", "04_all_series_overlay.png"]
+              "03_reconstructed_trajectories.png", "04_all_series_overlay.png",
+              "05_legend_exclusion_overlay.png"]
     images += sorted(p.name for p in output.glob("track_TR*_overlay.png"))
     cards = "".join(
         f"<figure><img src='{html.escape(name, quote=True)}' alt='{html.escape(name)}'>"
