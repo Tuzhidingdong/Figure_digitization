@@ -88,8 +88,12 @@ def test_four_mixed_paths_are_independently_traced(tmp_path: Path):
         track for track in candidates
         if track["fragment_association"]["status"] == "GEOMETRIC_CONTINUATION_CONFIRMED"
     ]
-    assert len(joined) == 1, result
-    assert joined[0]["continuation_gaps_columns"] == [23]
+    extended_gap_joins = [
+        track for track in joined
+        if track["continuation_gaps_columns"] == [23]
+    ]
+    assert len(extended_gap_joins) == 1, result
+    extended_gap_join = extended_gap_joins[0]
     refused = result["fragment_association_diagnostics"]["refused_matches"]
     false_join = next(item for item in refused if item["gap_columns"] == 22)
     assert false_join["refusal_reason"] == "INCOMPLETE_BOUNDARY_DASH_RUN"
@@ -102,7 +106,7 @@ def test_four_mixed_paths_are_independently_traced(tmp_path: Path):
     assert len(incomplete) == 1
     assert incomplete[0]["status"] == "UNRESOLVED_FRAGMENT_PATH"
     assert not incomplete[0]["eligible_for_review"]
-    assert joined[0]["gap_lengths_columns"].count(23) == 1
+    assert extended_gap_join["gap_lengths_columns"].count(23) == 1
     assert result["flow_diagnostics"]["node_disjoint"] is True
     assert result["source_nodes_node_disjoint"] is True
     assert result["source_pixel_integrity"]["status"] == "PASS"

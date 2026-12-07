@@ -83,8 +83,8 @@ def _physical_curve_inventory(tracks: list[dict]) -> dict[str, dict]:
         current_status = track["status"]
         recovery_status = {
             "CANDIDATE_REVIEW": "RECOVERED_CANDIDATE_REVIEW",
-            "UNRESOLVED_FRAGMENT_PATH": "RECOVERED_UNRESOLVED",
-            "REJECTED_WEAK_PATH": "RECOVERED_BUT_REJECTED",
+            "UNRESOLVED_FRAGMENT_PATH": "IDENTIFIED_UNRESOLVED_FRAGMENT",
+            "REJECTED_WEAK_PATH": "IDENTIFIED_BUT_REJECTED",
         }[current_status]
         return {
             **baseline_fields,
@@ -242,8 +242,12 @@ def main() -> int:
         for track in current_tracks
     ]
     physical_curve_recovery = _physical_curve_inventory(current_track_details)
+    physical_curve_identity_complete = all(
+        "current_track_id" in item
+        for item in physical_curve_recovery.values()
+    )
     physical_curve_recovery_complete = all(
-        item["recovery_status"].startswith("RECOVERED_")
+        item["recovery_status"] == "RECOVERED_CANDIDATE_REVIEW"
         for item in physical_curve_recovery.values()
     )
 
@@ -325,7 +329,10 @@ def main() -> int:
 
     summary = {
         "schema_version": "2.0",
-        "result": "PASS",
+        "result": (
+            "PASS" if physical_curve_recovery_complete
+            else "PASS_WITH_UNRESOLVED_PHYSICAL_CURVE"
+        ),
         "implementation_commit": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True
         ).strip(),
@@ -343,6 +350,7 @@ def main() -> int:
             "physical_curves": PR45_BASELINE_TRACKS,
         },
         "physical_curve_recovery": physical_curve_recovery,
+        "physical_curve_identity_complete": physical_curve_identity_complete,
         "physical_curve_recovery_complete": physical_curve_recovery_complete,
         "current_track_details": current_track_details,
         "baseline": {
@@ -398,7 +406,8 @@ def main() -> int:
         f"- Baseline tracks/statuses: {len(baseline_tracks)} / {json.dumps(baseline_counts, sort_keys=True)}",
         f"- Current tracks/statuses: {len(current_tracks)} / {json.dumps(current_counts, sort_keys=True)}",
         f"- PR #45 T1 baseline: 4 tracks / {json.dumps(PR45_BASELINE_STATUS_COUNTS, sort_keys=True)}",
-        f"- Four physical curves individually recovered: {physical_curve_recovery_complete}",
+        f"- Four physical curve identities mapped exactly once: {physical_curve_identity_complete}",
+        f"- All four curves reached candidate review: {physical_curve_recovery_complete}",
         "- Per-curve status and source-point comparison vs PR #45:",
         *[
             f"  - {name}: {item['recovery_status']}; "
