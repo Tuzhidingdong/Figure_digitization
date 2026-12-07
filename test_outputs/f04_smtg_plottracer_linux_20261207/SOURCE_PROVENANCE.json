@@ -1,0 +1,56 @@
+{
+  "benchmark": "SMTG-Bham/plottracer 0.2.0 on F04-P01",
+  "status": "BLOCKED_BEFORE_INSTALL_AND_RUN",
+  "input": {
+    "repository": "Tuzhidingdong/Figure_digitization",
+    "branch": "report/pr38-local-acceptance-20261130",
+    "path": "test_outputs/issue39_pr38_acceptance/f04_real_image/01_original_source.png",
+    "github_blob_sha": "130be743b72cf10e09e94fd7740fc21a40875c57",
+    "width_px": 460,
+    "height_px": 365,
+    "sha256_expected": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_computed": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "sha256_match": true,
+    "copied_to_evidence_branch": false,
+    "uploaded_to_external_cloud": false
+  },
+  "tool": {
+    "distribution": "plottracer",
+    "version": "0.2.0",
+    "repository": "https://github.com/SMTG-Bham/plottracer",
+    "release_tag": "v0.2.0",
+    "release_commit": "b46ba8fafae2d69252b7e82f535037cbd39675fc",
+    "pypi": "https://pypi.org/project/plottracer/",
+    "release_date": "2026-11-26",
+    "license": "LGPL-3.0-or-later",
+    "platform_requirement": "Linux",
+    "python_requirement": ">=3.14 standard CPython",
+    "pypi_sdist_sha256_metadata": "48d22356f1a2e79d7504330cf7a558b462d7bd659b8c6efb106cf1b23cf2183d",
+    "pypi_sdist_sha256_locally_verified": false,
+    "installed": false,
+    "installation_attempted": false
+  },
+  "environment": {
+    "os": "Linux",
+    "architecture": "x86_64",
+    "kernel": "6.18.64",
+    "python": "3.13.5",
+    "uv": "0.10.0",
+    "python_3_14_available": false,
+    "network_dns_to_pypi_and_github": "unavailable"
+  },
+  "execution": {
+    "run_a": "NOT_EXECUTED",
+    "run_b": "NOT_EXECUTED",
+    "plottracer_help": "COMMAND_NOT_FOUND_EXIT_127",
+    "raw_exports_available": false,
+    "point_audit_available": false,
+    "overlays_generated": false
+  },
+  "repository_write": {
+    "target_branch": "report/f04-smtg-plottracer-linux-20261207",
+    "base_branch": "main",
+    "base_commit": "1a2466f1bfb9ec311d2573fec05ae7444be8cd01",
+    "evidence_root": "test_outputs/f04_smtg_plottracer_linux_20261207/"
+  }
+}

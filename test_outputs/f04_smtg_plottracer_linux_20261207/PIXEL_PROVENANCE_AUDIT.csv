@@ -1,0 +1,2 @@
+record_type,run,series_id,point_index,export_x,export_y,image_x,image_y,classification,source_pixel_check,notes
+STATUS,BOTH,,,,,,,NOT_APPLICABLE,NOT_PERFORMED,"No native exports exist because neither run was invoked; no point rows can be audited. All requested point classes are NOT ASSESSABLE, not measured as zero."
