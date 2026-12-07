@@ -229,7 +229,20 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
         (panel for panel in panel_map.values() if is_upper_right_plot(panel)),
         None,
     )
-    panel_c_diagnostic = {"status": "PANEL_C_NOT_FOUND"}
+    panel_candidates = [
+        {
+            "panel_id": item.get("panel_id"),
+            "bbox": item.get("bbox"),
+            "plot_frame_bbox_pixels": item.get("plot_frame_bbox_pixels"),
+            "ocr_tick_labels_included": item.get("ocr_tick_labels_included", 0),
+            "score": item.get("plot_frame_score"),
+        }
+        for item in panel_map.values()
+    ]
+    panel_c_diagnostic = {
+        "status": "PANEL_C_NOT_FOUND",
+        "panel_candidates": panel_candidates,
+    }
     if panel_c is not None:
         from scientific_figure_data.plot_region import (
             detect_chromatic_color_families, detect_plot_box,
@@ -246,6 +259,7 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
             else {"status": "PLOT_BOX_UNRESOLVED", "families": []}
         )
         panel_c_diagnostic = {
+            "panel_candidates": panel_candidates,
             "panel_bbox": panel_c["bbox"],
             "ocr_tick_labels_included": panel_c.get("ocr_tick_labels_included", 0),
             "plot_detection": panel_c_plot,
