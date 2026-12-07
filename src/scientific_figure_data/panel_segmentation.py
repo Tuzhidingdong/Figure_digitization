@@ -1112,6 +1112,19 @@ def detect_panel_regions(
             "status": "PROVISIONAL_PANELS_DETECTED",
             "reason": "MULTIPLE_PLOT_FRAME_CANDIDATES",
             "image_size": [width, height],
+            "ocr_layout_evidence": {
+                "status": "APPLIED" if ocr_masked_pixels else "NOT_AVAILABLE",
+                "masked_ink_pixel_count": ocr_masked_pixels,
+                "ocr_row_count": len(ocr_rows),
+                "panel_tick_label_assignment": {
+                    panel.get("panel_id"): panel.get("ocr_tick_labels_included", 0)
+                    for panel in panel_rows
+                },
+                "assigned_tick_label_count": sum(
+                    int(panel.get("ocr_tick_labels_included", 0) or 0)
+                    for panel in panel_rows
+                ),
+            },
             "panel_count": len(panel_rows),
             "panel_budget": panel_budget,
             "panel_budget_source": panel_budget_source,
