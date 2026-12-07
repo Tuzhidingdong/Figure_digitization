@@ -156,6 +156,27 @@ def test_no_legend_image_returns_no_exclusion_boxes(tmp_path: Path):
     assert result["status"] == "NO_IN_PLOT_TEXT_ROWS"
 
 
+def test_compact_dashed_swatch_is_detected_when_only_one_dash_is_exposed(
+    tmp_path: Path,
+):
+    image = Image.new("RGB", (500, 360), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((362, 287, 369, 287), fill=(110, 110, 110), width=3)
+    draw.line((375, 287, 382, 287), fill=(110, 110, 110), width=3)
+    source = tmp_path / "dashed_legend.png"
+    image.save(source)
+
+    result = detect_inplot_legend_exclusion(
+        source,
+        (20, 20, 480, 340),
+        ocr_rows=[_row("series dashed", (370, 278, 450, 296))],
+    )
+
+    assert len(result["legend_exclusion_boxes"]) == 1
+    assert result["candidates"][0]["accepted"] is True
+    assert result["candidates"][0]["swatch"]["side"] == "left"
+
+
 def test_thin_physical_trace_does_not_create_text_bands():
     image = Image.new("RGB", (500, 360), "white")
     draw = ImageDraw.Draw(image)

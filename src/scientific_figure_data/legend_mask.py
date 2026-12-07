@@ -263,7 +263,10 @@ def _find_adjacent_swatch(
         np.flatnonzero(np.diff(active_columns) > dash_gap + 1) + 1,
     )
     candidates = []
-    minimum_width = max(4, round(text_height * 0.55))
+    # A dashed swatch may expose only one short dash before the OCR
+    # polygon begins; accept compact horizontal fragments while still requiring
+    # multiple source pixels, a bounded width, and sufficient column activity.
+    minimum_width = max(6, round(text_height * 0.35))
     maximum_width = max(
         minimum_width,
         min(round(plot_width * 0.20), round(text_height * 10.0)),
