@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import argparse
 import base64
+from collections import Counter
 import csv
 import hashlib
 import json
+from pathlib import Path
 import subprocess
 import urllib.request
-from collections import Counter
-from pathlib import Path
 
 from scientific_figure_data.trajectory import write_trajectory_artifacts
 

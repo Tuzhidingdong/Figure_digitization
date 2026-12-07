@@ -4,6 +4,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from .errors import OptionalDependencyError
+
 
 def _polygon_bounds(polygon: Any) -> tuple[float, float, float, float] | None:
     try:
@@ -525,7 +527,15 @@ def detect_inplot_legend_exclusion(
             ocr_preprocessing = (
                 "PLOT_CROP_GRAYSCALE_AUTOCONTRAST_3X_AND_ROW_BAND_OCR"
             )
-        except Exception as exc:  # OCR is optional; failure must never trigger a mask.
+        except (
+            ImportError,
+            OSError,
+            OverflowError,
+            OptionalDependencyError,
+            RuntimeError,
+            TypeError,
+            ValueError,
+        ) as exc:  # OCR failure must never trigger a mask.
             ocr_rows = []
             ocr_status = "OCR_UNAVAILABLE"
             ocr_error = f"{type(exc).__name__}: {exc}"[:240]
