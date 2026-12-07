@@ -1519,4 +1519,5 @@ def test_process_paper_without_ocr_emits_geometry_only_default_specification(
         assert specification["input_provenance"]["automation_status"] == (
             "FULLY_AUTOMATIC_GEOMETRY_ONLY"
         )
+        assert specification["input_provenance"]["ocr"] == "NO_OCR_EVIDENCE"
         assert metadata.get("reason") != "NO_SUPPORTED_TRACE_SPECIFICATION"
