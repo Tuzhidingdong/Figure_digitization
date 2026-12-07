@@ -214,7 +214,14 @@ def classify_figure_region(
         and mean_width_fraction >= 0.48
         and vertical_span_fraction >= 0.42
     )
-    has_figure_anchor = bool(caption_evidence["has_figure_anchor"])
+    caption_anchor_re = re.compile(
+        r"^\s*(?:fig(?:ure)?s?\.?)\s*(?:no\.?\s*)?\d{1,4}\b",
+        re.I,
+    )
+    has_figure_anchor = bool(
+        caption_anchor_re.match(str(caption or ""))
+        or any(caption_anchor_re.match(item["text"]) for item in parsed_rows)
+    )
     supported_by_graphics = bool(has_plot_frame or has_vector_frame)
     should_reject = (
         body_text_candidate
