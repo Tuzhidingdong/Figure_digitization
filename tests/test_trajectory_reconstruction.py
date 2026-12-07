@@ -88,8 +88,12 @@ def test_four_mixed_paths_are_independently_traced(tmp_path: Path):
         track for track in candidates
         if track["fragment_association"]["status"] == "GEOMETRIC_CONTINUATION_CONFIRMED"
     ]
-    assert len(joined) == 1, result
-    assert joined[0]["continuation_gaps_columns"] == [23]
+    extended_gap_joins = [
+        track for track in joined
+        if track["continuation_gaps_columns"] == [23]
+    ]
+    assert len(extended_gap_joins) == 1, result
+    extended_gap_join = extended_gap_joins[0]
     refused = result["fragment_association_diagnostics"]["refused_matches"]
     false_join = next(item for item in refused if item["gap_columns"] == 22)
     assert false_join["refusal_reason"] == "INCOMPLETE_BOUNDARY_DASH_RUN"
@@ -102,7 +106,7 @@ def test_four_mixed_paths_are_independently_traced(tmp_path: Path):
     assert len(incomplete) == 1
     assert incomplete[0]["status"] == "UNRESOLVED_FRAGMENT_PATH"
     assert not incomplete[0]["eligible_for_review"]
-    assert joined[0]["gap_lengths_columns"].count(23) == 1
+    assert extended_gap_join["gap_lengths_columns"].count(23) == 1
     assert result["flow_diagnostics"]["node_disjoint"] is True
     assert result["source_nodes_node_disjoint"] is True
     assert result["source_pixel_integrity"]["status"] == "PASS"
@@ -414,3 +418,236 @@ def test_track_status_helpers_reject_undeclared_top_level_status():
 
     with pytest.raises(ValueError, match="UNDECLARED_TEST_STATUS"):
         trajectory._track_status_summary(tracks)
+
+
+
+def _ocr_row(text: str, box: tuple[int, int, int, int]):
+    x0, y0, x1, y1 = box
+    return {
+        "text": text,
+        "confidence": 0.98,
+        "polygon": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+    }
+
+
+def test_dark_gray_solid_and_light_gray_dashed_paths_keep_luminance_layers(
+    tmp_path: Path,
+):
+    image, draw = _canvas()
+    draw.line((60, 180, 530, 180), fill=(68, 68, 68), width=3)
+    _dash(draw, lambda _x: 186, (158, 158, 158), period=28, length=17)
+    source = tmp_path / "achromatic_solid_dashed.png"
+    image.save(source)
+
+    result = detect_monotonic_raster_trajectories(
+        source, PLOT_BOX, max_tracks=8, min_active_columns=50
+    )
+    candidates = [track for track in result["tracks"] if track["eligible_for_review"]]
+    dark = [
+        track for track in candidates
+        if sum(track["median_source_rgb"]) / 3 < 100
+    ]
+    light = [
+        track for track in candidates
+        if sum(track["median_source_rgb"]) / 3 > 125
+    ]
+
+    assert len(dark) == 1, result
+    assert len(light) == 1, result
+    assert dark[0]["line_style_candidate"].startswith("SOLID")
+    assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE"
+    assert result["flow_diagnostics"]["achromatic_layer_edge_rejections"] > 0
+    coordinates = [
+        (point["pixel_x"], point["pixel_y"])
+        for track in result["tracks"] for point in track["point_records"]
+    ]
+    assert len(coordinates) == len(set(coordinates))
+    assert result["source_pixel_integrity"]["status"] == "PASS"
+    assert result["source_pixel_integrity"]["node_disjoint"] is True
+    assert result["source_pixel_integrity"]["generated_pixels"] == 0
+    assert result["source_pixel_integrity"]["interpolated_pixels"] == 0
+
+
+def test_red_solid_red_dashed_and_gray_pair_survive_legend_exclusion(
+    tmp_path: Path,
+):
+    image, draw = _canvas()
+    draw.line((60, 75, 530, 75), fill=(190, 45, 55), width=3)
+    _dash(draw, lambda _x: 155, (190, 45, 55), period=28, length=17)
+    draw.line((60, 235, 530, 235), fill=(72, 72, 72), width=3)
+    _dash(draw, lambda _x: 315, (158, 158, 158), period=28, length=17)
+    draw.line((425, 344, 449, 344), fill=(190, 45, 55), width=3)
+    source = tmp_path / "four_paths_with_legend.png"
+    image.save(source)
+
+    result = detect_monotonic_raster_trajectories(
+        source,
+        PLOT_BOX,
+        max_tracks=10,
+        min_active_columns=50,
+        legend_ocr_rows=[_ocr_row("Modified Cu", (455, 335, 540, 353))],
+    )
+    candidates = [track for track in result["tracks"] if track["eligible_for_review"]]
+    red = [
+        track for track in candidates
+        if track["median_source_rgb"][0] - max(track["median_source_rgb"][1:]) > 35
+    ]
+    gray = [
+        track for track in candidates
+        if max(track["median_source_rgb"]) - min(track["median_source_rgb"]) < 20
+    ]
+
+    assert len(candidates) == 4, result
+    assert len(red) == 2, result
+    assert len(gray) == 2, result
+    assert sum(track["line_style_candidate"].startswith("SOLID") for track in candidates) == 2
+    assert sum(track["line_style_candidate"] == "DASHED_CANDIDATE" for track in candidates) == 2
+    assert result["legend_exclusion"]["legend_exclusion_boxes"]
+    integrity = result["source_pixel_integrity"]
+    assert integrity["status"] == "PASS"
+    assert integrity["node_disjoint"] is True
+    assert integrity["generated_pixels"] == 0
+    assert integrity["interpolated_pixels"] == 0
+
+
+def test_ambiguous_achromatic_convergence_run_is_not_connected_across_layers():
+    import numpy as np
+
+    pixels = np.full((16, 4, 3), 255, dtype=np.uint8)
+    pixels[4:7, 1] = (65, 65, 65)
+    pixels[7:10, 1] = (158, 158, 158)
+    contrast = np.sqrt(np.mean((pixels.astype(float) - 255.0) ** 2, axis=2))
+    mask = np.zeros((16, 4), dtype=bool)
+    mask[4:10, 1] = True
+
+    nodes = trajectory._column_nodes(
+        pixels, contrast, mask, 0, 0, 4, 12,
+        achromatic_chroma_threshold=12.0,
+        achromatic_ambiguity_spread=12.0,
+    )
+    assert len(nodes) == 1
+    assert nodes[0]["_luminance_ambiguous"] is True
+    assert nodes[0]["_lstar_spread"] > 12.0
+
+    continuation = {
+        "x": 0, "y": 6, "rgb": [65, 65, 65],
+        "_achromatic": True, "_lstar": 28.0,
+        "_luminance_ambiguous": False,
+    }
+    penalty, reason = trajectory._achromatic_transition_penalty(
+        continuation, nodes[0], max_lstar_step=12.0, luminance_penalty=3.5
+    )
+    assert penalty is None
+    assert reason == "AMBIGUOUS_LUMINANCE"
+
+
+def test_generic_association_recovers_solid_occlusion_without_bridge_pixels():
+    from scientific_figure_data.trajectory import _associate_fragment_candidates
+
+    def solution(x0: int, length: int) -> dict:
+        nodes = [
+            {
+                "x": x, "y": 100, "width": 3, "rgb": [88, 88, 88],
+                "reward": 1.5, "contrast": 120.0, "peak_contrast": 120.0,
+            }
+            for x in range(x0, x0 + length)
+        ]
+        return {
+            "nodes": nodes, "objective": 10.0, "continuation_breaks": [],
+            "fragment_association": {"status": "NOT_ASSOCIATED"},
+        }
+
+    original = [solution(10, 20), solution(35, 20)]
+    associated, diagnostics = _associate_fragment_candidates(
+        original, enable=True, max_gap_columns=40
+    )
+
+    assert len(associated) == 1
+    assert diagnostics["associated_group_count"] == 1
+    metadata = associated[0]["fragment_association"]
+    assert metadata["association_engine"] == "trajectory_association"
+    assert metadata["classification_status"] == "ASSOCIATED_OCCLUSION_CANDIDATE"
+    coordinates = [(node["x"], node["y"]) for node in associated[0]["nodes"]]
+    expected_x = list(range(10, 30)) + list(range(35, 55))
+    assert coordinates == [(x, 100) for x in expected_x]
+    assert not any(30 <= x < 35 for x, _ in coordinates)
+
+
+def test_generic_association_groups_regular_dash_fragments_without_interpolation():
+    from scientific_figure_data.trajectory import _associate_fragment_candidates
+
+    fragments = []
+    for fragment_index, start in enumerate((10, 32, 54), start=1):
+        nodes = [
+            {
+                "x": x, "y": 130, "width": 3, "rgb": [142, 142, 142],
+                "reward": 1.5, "contrast": 120.0, "peak_contrast": 120.0,
+            }
+            for x in range(start, start + 14)
+        ]
+        fragments.append({
+            "nodes": nodes, "objective": 10.0, "continuation_breaks": [],
+            "fragment_association": {"status": "NOT_ASSOCIATED"},
+        })
+
+    associated, diagnostics = _associate_fragment_candidates(
+        fragments, enable=True, max_gap_columns=40
+    )
+    assert len(associated) == 1
+    assert diagnostics["associated_group_count"] == 1
+    assert associated[0]["fragment_association"]["classification_status"] == (
+        "ASSOCIATED_DASHED_CANDIDATE"
+    )
+    assert associated[0]["continuation_breaks"] == []
+    assert sum(len(item["nodes"]) for item in associated) == 42
+
+
+def test_generic_fragment_association_is_configurable_off():
+    from scientific_figure_data.trajectory import _associate_fragment_candidates
+
+    original = [{"nodes": [{"x": 1, "y": 2}], "objective": 1.0}]
+    associated, diagnostics = _associate_fragment_candidates(
+        original, enable=False, max_gap_columns=40
+    )
+
+    assert associated == original
+    assert diagnostics["status"] == "DISABLED"
+
+
+
+def test_generic_association_splits_internal_gaps_before_fragment_matching():
+    from scientific_figure_data.trajectory import _associate_fragment_candidates
+
+    nodes = []
+    for start in (10, 35, 60):
+        nodes.extend({
+            "x": x, "y": 100, "width": 3, "rgb": [88, 88, 88],
+            "reward": 1.5, "contrast": 120.0, "peak_contrast": 120.0,
+        } for x in range(start, start + 20))
+    original = [{
+        "nodes": nodes,
+        "objective": 40.0,
+        "continuation_breaks": [],
+        "fragment_association": {"status": "NOT_ASSOCIATED"},
+    }]
+
+    associated, diagnostics = _associate_fragment_candidates(
+        original, enable=True, max_gap_columns=40, plot_width=160
+    )
+
+    assert diagnostics["input_fragment_count"] == 3
+    assert diagnostics["associated_group_count"] == 1
+    assert diagnostics["applied_group_count"] == 1
+    assert len(associated) == 1
+    assert associated[0]["fragment_association"]["association_engine"] == (
+        "trajectory_association"
+    )
+    assert associated[0]["fragment_association"]["classification_status"] == (
+        "ASSOCIATED_DASHED_CANDIDATE"
+    )
+    coordinates = [(node["x"], node["y"]) for node in associated[0]["nodes"]]
+    assert coordinates == (
+        [(x, 100) for start in (10, 35, 60) for x in range(start, start + 20)]
+    )
+    assert len(coordinates) == len(set(coordinates))
+    assert not any(30 <= x < 35 or 55 <= x < 60 for x, _ in coordinates)

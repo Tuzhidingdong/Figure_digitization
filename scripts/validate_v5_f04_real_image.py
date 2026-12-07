@@ -5,6 +5,7 @@ import base64
 import csv
 import hashlib
 import json
+import os
 import subprocess
 import urllib.request
 from collections import Counter
@@ -21,6 +22,102 @@ BASELINE_DIAGNOSTICS_PATH = f"{EVIDENCE_ROOT}/baseline_reproduction/f04_run/traj
 EXPECTED_SOURCE_SHA256 = "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73"
 PLOT_BOX = (85, 51, 457, 327)
 
+# Frozen PR #45 (T1) F04-P01 comparator. This is post-hoc reporting data,
+# not a production detector threshold, coordinate, or matching rule.
+PR45_BASELINE_TRACKS = [
+    {"physical_curve": "red_solid", "track_id": "TR01",
+     "status": "CANDIDATE_REVIEW", "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+     "point_count": 297, "median_source_rgb": [250, 120, 123]},
+    {"physical_curve": "dark_gray_solid", "track_id": "TR02",
+     "status": "REJECTED_WEAK_PATH", "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+     "point_count": 52, "median_source_rgb": [117, 118, 117]},
+    {"physical_curve": "light_gray_dashed", "track_id": "TR03",
+     "status": "UNRESOLVED_FRAGMENT_PATH", "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+     "point_count": 38, "median_source_rgb": [200, 198, 198]},
+    {"physical_curve": "red_dashed", "track_id": "TR04",
+     "status": "CANDIDATE_REVIEW", "line_style_candidate": "DASHED_CANDIDATE",
+     "point_count": 31, "median_source_rgb": [253, 174, 175]},
+]
+PR45_BASELINE_STATUS_COUNTS = {
+    "CANDIDATE_REVIEW": 2,
+    "UNRESOLVED_FRAGMENT_PATH": 1,
+    "REJECTED_WEAK_PATH": 1,
+}
+
+
+def _physical_curve_inventory(tracks: list[dict]) -> dict[str, dict]:
+    """Map measured output tracks onto T1 curve families for acceptance reporting."""
+    red_tracks = [
+        track for track in tracks
+        if track["median_source_rgb"][0] - max(track["median_source_rgb"][1:]) >= 35
+    ]
+    gray_tracks = [
+        track for track in tracks
+        if max(track["median_source_rgb"]) - min(track["median_source_rgb"]) <= 25
+        and track not in red_tracks
+    ]
+    gray_tracks.sort(key=lambda track: sum(track["median_source_rgb"]) / 3.0)
+    red_solid = [
+        track for track in red_tracks
+        if track["line_style_candidate"].startswith("SOLID")
+    ]
+    red_dashed = [
+        track for track in red_tracks
+        if track["line_style_candidate"] == "DASHED_CANDIDATE"
+    ]
+
+    def describe(matches: list[dict], baseline_track: dict) -> dict:
+        baseline_fields = {
+            "baseline_track_id": baseline_track["track_id"],
+            "baseline_status": baseline_track["status"],
+            "baseline_point_count": baseline_track["point_count"],
+        }
+        if len(matches) != 1:
+            return {
+                **baseline_fields,
+                "recovery_status": "MISSING" if not matches else "MULTIPLE_CANDIDATES",
+                "current_track_ids": [track["track_id"] for track in matches],
+                "current_point_counts": [track["point_count"] for track in matches],
+            }
+        track = matches[0]
+        current_status = track["status"]
+        recovery_status = {
+            "CANDIDATE_REVIEW": "RECOVERED_CANDIDATE_REVIEW",
+            "UNRESOLVED_FRAGMENT_PATH": "IDENTIFIED_UNRESOLVED_FRAGMENT",
+            "REJECTED_WEAK_PATH": "IDENTIFIED_BUT_REJECTED",
+        }[current_status]
+        return {
+            **baseline_fields,
+            "recovery_status": recovery_status,
+            "current_track_id": track["track_id"],
+            "current_status": current_status,
+            "current_line_style_candidate": track["line_style_candidate"],
+            "current_point_count": track["point_count"],
+            "point_count_delta_vs_pr45": (
+                track["point_count"] - baseline_track["point_count"]
+            ),
+            "current_x_range": track["x_range"],
+            "current_y_range": track["y_range"],
+        }
+
+    baselines = {item["physical_curve"]: item for item in PR45_BASELINE_TRACKS}
+    return {
+        "red_solid": describe(
+            [t for t in red_solid], baselines["red_solid"]
+        ),
+        "red_dashed": describe(
+            [t for t in red_dashed], baselines["red_dashed"]
+        ),
+        "dark_gray_solid": describe(
+            gray_tracks[:1], baselines["dark_gray_solid"]
+        ),
+        "light_gray_dashed": describe(
+            gray_tracks[1:], baselines["light_gray_dashed"]
+        ),
+    }
+
+
+
 # Post-hoc regression audit only; never imported by the production detector.
 LEGEND_VALIDATION_REGION = (216, 218, 455, 310)
 
@@ -31,13 +128,14 @@ def _download_evidence(path: str, destination: Path) -> None:
         f"https://api.github.com/repos/{REPOSITORY}/contents/{path}"
         f"?ref={encoded_ref}"
     )
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "Figure-digitization-V5-real-image-validation",
-        },
-    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "Figure-digitization-V5-real-image-validation",
+    }
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         payload = json.load(response)
     if payload.get("encoding") != "base64" or not payload.get("content"):
@@ -70,7 +168,18 @@ def _read_inventory_statuses(path: Path) -> dict[str, str]:
 
 
 def _status_counts(tracks: list[dict]) -> dict[str, int]:
-    return dict(Counter(track["status"] for track in tracks))
+    observed = Counter(track["status"] for track in tracks)
+    declared = (
+        "CANDIDATE_REVIEW",
+        "UNRESOLVED_FRAGMENT_PATH",
+        "REJECTED_WEAK_PATH",
+    )
+    counts = {status: observed.get(status, 0) for status in declared}
+    counts.update({
+        status: count for status, count in observed.items()
+        if status not in counts
+    })
+    return counts
 
 
 def main() -> int:
@@ -119,6 +228,28 @@ def main() -> int:
         current_points, LEGEND_VALIDATION_REGION
     )
     current_counts = _status_counts(current_tracks)
+    current_track_details = [
+        {
+            "track_id": track["track_id"],
+            "status": track["status"],
+            "line_style_candidate": track["line_style_candidate"],
+            "point_count": track["point_count"],
+            "median_source_rgb": track["median_source_rgb"],
+            "x_range": track["x_range"],
+            "y_range": track["y_range"],
+            "fragment_association": track.get("fragment_association", {}),
+        }
+        for track in current_tracks
+    ]
+    physical_curve_recovery = _physical_curve_inventory(current_track_details)
+    physical_curve_identity_complete = all(
+        "current_track_id" in item
+        for item in physical_curve_recovery.values()
+    )
+    physical_curve_recovery_complete = all(
+        item["recovery_status"] == "RECOVERED_CANDIDATE_REVIEW"
+        for item in physical_curve_recovery.values()
+    )
 
     declared = diagnostics["track_status_semantics"]
     if set(current_counts) - set(declared):
@@ -198,7 +329,10 @@ def main() -> int:
 
     summary = {
         "schema_version": "2.0",
-        "result": "PASS",
+        "result": (
+            "PASS" if physical_curve_recovery_complete
+            else "PASS_WITH_UNRESOLVED_PHYSICAL_CURVE"
+        ),
         "implementation_commit": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True
         ).strip(),
@@ -210,6 +344,15 @@ def main() -> int:
             "image_size_px": image_size,
             "plot_box": list(PLOT_BOX),
         },
+        "pr45_baseline": {
+            "track_count": len(PR45_BASELINE_TRACKS),
+            "track_status_counts": PR45_BASELINE_STATUS_COUNTS,
+            "physical_curves": PR45_BASELINE_TRACKS,
+        },
+        "physical_curve_recovery": physical_curve_recovery,
+        "physical_curve_identity_complete": physical_curve_identity_complete,
+        "physical_curve_recovery_complete": physical_curve_recovery_complete,
+        "current_track_details": current_track_details,
         "baseline": {
             "track_count": len(baseline_tracks),
             "track_status_counts": baseline_counts,
@@ -262,6 +405,17 @@ def main() -> int:
         f"- Plot box: {PLOT_BOX} (default detector parameters)",
         f"- Baseline tracks/statuses: {len(baseline_tracks)} / {json.dumps(baseline_counts, sort_keys=True)}",
         f"- Current tracks/statuses: {len(current_tracks)} / {json.dumps(current_counts, sort_keys=True)}",
+        f"- PR #45 T1 baseline: 4 tracks / {json.dumps(PR45_BASELINE_STATUS_COUNTS, sort_keys=True)}",
+        f"- Four physical curve identities mapped exactly once: {physical_curve_identity_complete}",
+        f"- All four curves reached candidate review: {physical_curve_recovery_complete}",
+        "- Per-curve status and source-point comparison vs PR #45:",
+        *[
+            f"  - {name}: {item['recovery_status']}; "
+            f"PR45 {item['baseline_status']} / {item['baseline_point_count']} points; "
+            f"current {item.get('current_status', item.get('current_track_ids'))} / "
+            f"{item.get('current_point_count', item.get('current_point_counts'))} points"
+            for name, item in physical_curve_recovery.items()
+        ],
         f"- Baseline legend ROI candidate points: {baseline_legend_points}",
         f"- Current legend ROI candidate points: {current_legend_points}",
         f"- Legend-region false candidates reduced to zero: {current_legend_points == 0}",

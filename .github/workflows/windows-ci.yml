@@ -13,6 +13,7 @@ on:
       - fix/v5-dash-association-status-integration-20261130
       - fix/v5-status-fail-closed-20261130
       - feat/v5-inplot-legend-mask-20261207
+      - feat/v5-gray-split-and-association-20261207
   pull_request:
     branches:
       - main
@@ -27,6 +28,7 @@ on:
       - feature/task-plan-v2.1
       - feat/trajectory-reconstruction-v5-20261127
       - fix/v5-status-fail-closed-20261130
+      - feat/v5-inplot-legend-mask-20261207
   workflow_dispatch:
 
 jobs:
@@ -98,6 +100,8 @@ jobs:
         run: python -m pip install -e ".[dev,images,ocr]"
       - name: Run exact F04-P01 source-image validation
         run: python scripts/validate_v5_f04_real_image.py --out test_outputs/v5_f04_real_image_validation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Upload complete real-image evidence
         if: always()
         uses: actions/upload-artifact@v4
