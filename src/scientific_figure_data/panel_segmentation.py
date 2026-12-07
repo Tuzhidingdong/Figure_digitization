@@ -132,6 +132,9 @@ def detect_panel_regions(
     content or infer panel labels. A single unsplit image is returned as a
     reviewable fallback rather than inventing panel boundaries.
     """
+    # OCR is optional. Normalize the absent-evidence case once so caption-only
+    # and no-OCR callers follow the same conservative path without TypeError.
+    ocr_rows = list(ocr_rows or [])
     try:
         import numpy as np
         from PIL import Image
@@ -441,9 +444,17 @@ def detect_panel_regions(
         or (panel["bbox"][3] - panel["bbox"][1]) >= height * 0.72
         for panel in panels
     )
+    caption_count_mismatch = (
+        panel_label_count >= 2 and len(panels) != panel_label_count
+    )
     if (
-        len(panels) >= 4
-        or (len(panels) >= 2 and not contains_composite_region)
+        (
+            not caption_count_mismatch
+            and (
+                len(panels) >= 4
+                or (len(panels) >= 2 and not contains_composite_region)
+            )
+        )
         or (panel_budget >= 2 and len(panels) == panel_budget)
     ):
         return {
@@ -791,13 +802,63 @@ def detect_panel_regions(
                     continue
                 if abs(ay1 - by1) > max(8, round(height * 0.015)):
                     continue
+                gap = max(0, max(ax0, bx0) - min(ax1, bx1))
+                first_region = first.get("source_region_bbox")
+                second_region = second.get("source_region_bbox")
+                same_scan_region = False
+                if (
+                    isinstance(first_region, (list, tuple))
+                    and len(first_region) == 4
+                    and isinstance(second_region, (list, tuple))
+                    and len(second_region) == 4
+                ):
+                    try:
+                        rx0 = max(int(first_region[0]), int(second_region[0]))
+                        ry0 = max(int(first_region[1]), int(second_region[1]))
+                        rx1 = min(int(first_region[2]), int(second_region[2]))
+                        ry1 = min(int(first_region[3]), int(second_region[3]))
+                        overlap_area = max(0, rx1 - rx0) * max(0, ry1 - ry0)
+                        first_area = max(
+                            1,
+                            (int(first_region[2]) - int(first_region[0]))
+                            * (int(first_region[3]) - int(first_region[1])),
+                        )
+                        second_area = max(
+                            1,
+                            (int(second_region[2]) - int(second_region[0]))
+                            * (int(second_region[3]) - int(second_region[1])),
+                        )
+                        same_scan_region = (
+                            overlap_area / float(min(first_area, second_area)) >= 0.95
+                        )
+                    except (TypeError, ValueError, OverflowError):
+                        same_scan_region = False
+                # A single subplot can be returned as two narrow frame fragments
+                # by the same overlapping tile (e.g. an internal divider or
+                # dual-axis boundary). Rejoin only when provenance is shared,
+                # vertical extents match, and the combined footprint remains a
+                # plausible single panel. Distinct complete frames with a real
+                # gutter remain separate.
+                union_width = max(ax1, bx1) - min(ax0, bx0)
+                first_width = ax1 - ax0
+                second_width = bx1 - bx0
+                same_panel_fragments = (
+                    same_scan_region
+                    and first_width < width * 0.18
+                    and second_width < width * 0.18
+                    and width * 0.18 <= union_width <= width * 0.34
+                    and gap <= max(stitch_gap, round(width * 0.04))
+                )
                 if (
                     _has_complete_plot_frame(first)
                     and _has_complete_plot_frame(second)
+                    and not same_panel_fragments
                 ):
                     continue
-                gap = max(0, max(ax0, bx0) - min(ax1, bx1))
-                if gap > stitch_gap:
+                if gap > (
+                    max(stitch_gap, round(width * 0.04))
+                    if same_panel_fragments else stitch_gap
+                ):
                     continue
                 union_box = [
                     min(ax0, bx0), min(ay0, by0),

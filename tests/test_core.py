@@ -1764,7 +1764,9 @@ def test_pipeline_routes_multicolor_raster_curves_to_review_without_guessing(tmp
         EmptyContext(), None,
     )[0]
     assert not record.points
-    assert record.extraction_status == "NEEDS_REVIEW"
+    assert record.extraction_status == "GEOMETRY_ONLY_NEEDS_REVIEW"
+    assert record.review_state == "NEEDS_REVIEW"
+    assert record.qc_status == "PROVISIONAL_UNCALIBRATED"
     assert record.metadata["color_detection"]["reason"] == "MULTIPLE_CHROMATIC_FAMILIES"
 
 
