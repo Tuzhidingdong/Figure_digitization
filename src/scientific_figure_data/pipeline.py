@@ -869,6 +869,175 @@ def _attach_standardization_request(record: SeriesRecord, definition: dict) -> N
         record.metadata = {}
     record.metadata["standardization"] = request
 
+
+
+def _expand_plot_box_from_ocr_x_ticks(
+    ocr_rows: list[dict] | None,
+    plot_box: tuple[int, int, int, int] | None,
+    image_path: Path,
+) -> tuple[tuple[int, int, int, int] | None, dict]:
+    """Expand a partial plot frame only when OCR supplies a monotonic X-tick row."""
+    if not plot_box or not isinstance(ocr_rows, list) or len(ocr_rows) < 4:
+        return plot_box, {"status": "NOT_APPLIED", "reason": "INSUFFICIENT_OCR_OR_PLOT_GEOMETRY"}
+    try:
+        x0, y0, x1, y1 = [int(round(float(value))) for value in plot_box]
+        from PIL import Image
+        with Image.open(image_path) as source:
+            image_width, image_height = source.size
+    except (ImportError, OSError, TypeError, ValueError, OverflowError):
+        return plot_box, {"status": "NOT_APPLIED", "reason": "IMAGE_OR_PLOT_GEOMETRY_UNAVAILABLE"}
+    if x1 <= x0 or y1 <= y0 or image_width <= 0 or image_height <= 0:
+        return plot_box, {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_GEOMETRY"}
+
+    vertical_margin = max(20.0, (y1 - y0) * 0.22)
+    numeric_pattern = re.compile(
+        r"^[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$"
+    )
+    candidates = []
+    for row in ocr_rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            confidence = float(row.get("confidence", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        text = str(row.get("text", "")).strip().replace("−", "-").replace("–", "-")
+        compact = text.replace(" ", "").replace(",", "")
+        if confidence < 0.90 or not numeric_pattern.fullmatch(compact):
+            continue
+        try:
+            value = float(compact)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not math.isfinite(value):
+            continue
+        polygon = row.get("polygon")
+        if not isinstance(polygon, (list, tuple)) or len(polygon) < 4:
+            continue
+        try:
+            points = [
+                (float(point[0]), float(point[1]))
+                for point in polygon
+                if isinstance(point, (list, tuple)) and len(point) >= 2
+            ]
+        except (TypeError, ValueError, OverflowError, IndexError):
+            continue
+        if len(points) < 4 or not all(
+            math.isfinite(coordinate)
+            for point in points for coordinate in point
+        ):
+            continue
+        center_x = sum(point[0] for point in points) / len(points)
+        center_y = sum(point[1] for point in points) / len(points)
+        if not (y1 < center_y <= y1 + vertical_margin):
+            continue
+        if not (0 <= center_x < image_width):
+            continue
+        candidates.append({
+            "text": text,
+            "value": value,
+            "center_x": center_x,
+            "center_y": center_y,
+            "confidence": confidence,
+        })
+
+    # Group labels by their common OCR baseline. A single monotonic row with at
+    # least four distinct ticks is stronger evidence than arbitrary nearby text.
+    candidates.sort(key=lambda item: (item["center_y"], item["center_x"]))
+    clusters = []
+    for item in candidates:
+        cluster = next(
+            (
+                value for value in clusters
+                if abs(
+                    item["center_y"]
+                    - sum(row["center_y"] for row in value) / len(value)
+                ) <= max(9.0, (y1 - y0) * 0.035)
+            ),
+            None,
+        )
+        if cluster is None:
+            clusters.append([item])
+        else:
+            cluster.append(item)
+
+    qualifying = []
+    for cluster in clusters:
+        by_x = {}
+        for item in cluster:
+            key = round(item["center_x"], 1)
+            existing = by_x.get(key)
+            if existing is None or item["confidence"] > existing["confidence"]:
+                by_x[key] = item
+        ordered = sorted(by_x.values(), key=lambda item: item["center_x"])
+        if len(ordered) < 4:
+            continue
+        values = [item["value"] for item in ordered]
+        differences = [right - left for left, right in zip(values, values[1:])]
+        nonzero = [value for value in differences if abs(value) > 1e-9]
+        if not nonzero:
+            continue
+        direction = 1 if nonzero[0] > 0 else -1
+        if not all(direction * value > 0 for value in differences):
+            continue
+        pixels = [item["center_x"] for item in ordered]
+        spacings = [right - left for left, right in zip(pixels, pixels[1:])]
+        positive_spacings = [value for value in spacings if value > 1.0]
+        if not positive_spacings:
+            continue
+        spacing = sorted(positive_spacings)[len(positive_spacings) // 2]
+        tick_span = pixels[-1] - pixels[0]
+        overlap = max(0.0, min(x1, pixels[-1]) - max(x0, pixels[0]))
+        if (
+            tick_span < (x1 - x0) * 1.25
+            or overlap < (x1 - x0) * 0.30
+        ):
+            continue
+        candidate_x0 = max(0, int(round(pixels[0] - spacing * 0.25)))
+        candidate_x1 = min(
+            image_width, int(round(pixels[-1] + spacing * 0.25))
+        )
+        if candidate_x1 <= candidate_x0:
+            continue
+        qualifying.append({
+            "rows": ordered,
+            "spacing": spacing,
+            "bbox": [candidate_x0, y0, candidate_x1, y1],
+        })
+
+    if not qualifying:
+        return (
+            (x0, y0, x1, y1),
+            {"status": "NOT_APPLIED", "reason": "NO_MONOTONIC_OCR_X_TICK_ROW"},
+        )
+    selected = max(
+        qualifying,
+        key=lambda item: (
+            len(item["rows"]),
+            item["rows"][-1]["center_x"] - item["rows"][0]["center_x"],
+        ),
+    )
+    expanded = selected["bbox"]
+    if expanded[2] - expanded[0] <= (x1 - x0) * 1.25:
+        return (
+            (x0, y0, x1, y1),
+            {"status": "NOT_APPLIED", "reason": "OCR_TICK_ROW_DOES_NOT_EXTEND_PLOT_BOX"},
+        )
+    return (
+        tuple(expanded),
+        {
+            "status": "APPLIED",
+            "source": "MONOTONIC_OCR_X_TICK_ROW",
+            "original_plot_box_pixels": [x0, y0, x1, y1],
+            "expanded_plot_box_pixels": expanded,
+            "tick_labels": [
+                {"text": item["text"], "value": item["value"], "pixel_x": item["center_x"]}
+                for item in selected["rows"]
+            ],
+            "tick_count": len(selected["rows"]),
+        },
+    )
+
 def _extract_panel(
     image_path: Path | None, paper_id: str, figure_id: str, panel_id: str,
     panel: dict, figure: dict, overrides: dict, context: PaperContextIndex,
@@ -907,6 +1076,9 @@ def _extract_panel(
             except OptionalDependencyError:
                 pre_plot_detection = {"status": "UNAVAILABLE"}
         pre_plot_box_pixels = _plot_box_pixels(image_path, pre_plot_box) if pre_plot_box else None
+        pre_plot_box_pixels, pre_ocr_tick_extent = _expand_plot_box_from_ocr_x_ticks(
+            ocr_evidence, pre_plot_box_pixels, image_path
+        )
         pre_axis_labels = {}
         if ocr_evidence and pre_plot_box_pixels:
             try:
@@ -1036,7 +1208,12 @@ def _extract_panel(
                             and achromatic_detection.get("status") == "UNIQUE_ACHROMATIC_FAMILY"
                         )
                         definition["_auto_plot_box_pixels"] = list(pre_plot_box_pixels)
-                        definition["_auto_plot_detection"] = pre_plot_detection
+                        auto_plot_detection = dict(pre_plot_detection or {})
+                        if pre_ocr_tick_extent.get("status") == "APPLIED":
+                            auto_plot_detection["ocr_tick_extent_adjustment"] = (
+                                pre_ocr_tick_extent
+                            )
+                        definition["_auto_plot_detection"] = auto_plot_detection
                         definition["_auto_trace_branch_detection"] = branch_detection
                         if branch_count > 1:
                             definition["_auto_trace_branch_index"] = branch_index
