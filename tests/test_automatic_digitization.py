@@ -285,7 +285,8 @@ def test_panel_segmentation_finds_adjacent_plot_frames_without_white_gutters(tmp
     segmented = detect_panel_regions(image_path)
     assert segmented["status"] == "PROVISIONAL_PANELS_DETECTED", segmented
     assert segmented["reason"] == "MULTIPLE_PLOT_FRAME_CANDIDATES"
-    assert segmented["panel_count"] >= 2
+    assert segmented["panel_count"] == 2, segmented
+    assert len(segmented["panels"]) == 2
     assert all(
         item["segmentation_provenance"] == "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION"
         for item in segmented["panels"]

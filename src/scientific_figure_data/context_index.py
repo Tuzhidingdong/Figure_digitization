@@ -13,7 +13,32 @@ from .hashing import atomic_write_json, sha256_file, sha256_json
 SAMPLE_RE = re.compile(r"\b(?:sample|specimen|electrode|catalyst|material)\s*[-_ ]?[A-Za-z0-9][A-Za-z0-9_.-]{0,40}\b", re.I)
 REFERENCE_RE = re.compile(r"\b(?:vs\.?|versus)\s+(?:Ag/AgCl|SCE|SHE|RHE|Hg/HgO|Hg/Hg2SO4|Li/Li\+|Na/Na\+|Zn/Zn2+)\b", re.I)
 ERROR_RE = re.compile(r"\b(?:mean\s*[±+/-]\s*(?:SD|SEM)|standard deviation|standard error|95%\s*(?:CI|confidence interval)|n\s*=\s*\d+)\b", re.I)
+FIGURE_ANCHOR_RE = re.compile(r"\b(?:fig(?:ure)?s?\.?)\s*(?:no\.?\s*)?(\d{1,4})\b", re.I)
+PANEL_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])(?:\(\s*([A-H])\s*\)|\[\s*([A-H])\s*\])", re.I)
+PANEL_RANGE_RE = re.compile(r"(?<![A-Z0-9])\(?\s*([A-H])\s*(?:[-–—]|\bto\b)\s*([A-H])\s*\)?(?![A-Z0-9])", re.I)
+PANEL_LIST_RE = re.compile(r"\(\s*([A-H](?:\s*,\s*[A-H]){1,7})\s*\)", re.I)
 TEXT_SUFFIXES = {".md", ".txt", ".csv"}
+
+
+def extract_figure_caption_evidence(text: str | None) -> dict:
+    """Extract conservative figure-number and panel-letter priors from caption-like text."""
+    value = str(text or "")
+    figure_numbers = list(dict.fromkeys(FIGURE_ANCHOR_RE.findall(value)))
+    panel_labels: set[str] = set()
+    for match in PANEL_LABEL_RE.finditer(value):
+        panel_labels.add((match.group(1) or match.group(2)).upper())
+    for match in PANEL_RANGE_RE.finditer(value):
+        first, last = match.group(1).upper(), match.group(2).upper()
+        start, end = ord(first), ord(last)
+        if start <= end:
+            panel_labels.update(chr(code) for code in range(start, end + 1))
+    for match in PANEL_LIST_RE.finditer(value):
+        panel_labels.update(re.findall(r"[A-H]", match.group(1).upper()))
+    return {
+        "has_figure_anchor": bool(figure_numbers),
+        "figure_numbers": figure_numbers,
+        "panel_labels": sorted(panel_labels),
+    }
 
 
 @dataclass
@@ -48,7 +73,7 @@ def _cached_index(index_path: Path, db_path: Path, fingerprint: str,
                   memory_budget_bytes: int) -> "PaperContextIndex | None":
     try:
         metadata = json.loads(index_path.read_text(encoding="utf-8"))
-        if metadata.get("schema_version") != "1.1" or metadata.get("fingerprint") != fingerprint:
+        if metadata.get("schema_version") != "1.2" or metadata.get("fingerprint") != fingerprint:
             return None
         storage = metadata.get("storage")
         if storage == "sqlite":
@@ -140,6 +165,16 @@ class PaperContextIndex:
                             if not text:
                                 continue
                             found = [("statement", text)]
+                            caption_evidence = extract_figure_caption_evidence(text)
+                            starts_with_figure_anchor = bool(FIGURE_ANCHOR_RE.match(text))
+                            if caption_evidence["has_figure_anchor"] and (
+                                starts_with_figure_anchor or caption_evidence["panel_labels"]
+                            ):
+                                found.append(("figure_caption_anchor", text[:500]))
+                                found.extend(
+                                    ("figure_panel_label", label)
+                                    for label in caption_evidence["panel_labels"]
+                                )
                             found.extend(("sample_alias", match.group(0)) for match in SAMPLE_RE.finditer(text))
                             found.extend(("reference_electrode", match.group(0)) for match in REFERENCE_RE.finditer(text))
                             found.extend(("statistics", match.group(0)) for match in ERROR_RE.finditer(text))
@@ -163,7 +198,7 @@ class PaperContextIndex:
                 estimated_size = estimated
 
             atomic_write_json(index_path, {
-                "schema_version": "1.1",
+                "schema_version": "1.2",
                 "fingerprint": fingerprint,
                 "storage": storage,
                 "estimated_memory_bytes": estimated_size,
