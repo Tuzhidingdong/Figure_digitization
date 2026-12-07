@@ -1622,6 +1622,14 @@ def _extract_panel(
                         trace_specification.get("specification", {}).get("specification_type")
                         == "PLOT_REGION_GEOMETRY_ONLY"
                     )
+                    if geometry_only_trace:
+                        record.y_axis_side = "UNASSIGNED"
+                        series_axis_assignment = {
+                            "status": "UNRESOLVED",
+                            "selected_side": None,
+                            "available_sides": list(y_axis_calibrations),
+                            "reason": "TRACE_IDENTITY_NOT_ESTABLISHED",
+                        }
                     record.points = [
                         SeriesPoint(
                             point_index=point_index,
@@ -1671,10 +1679,12 @@ def _extract_panel(
                         "axis_calibration_evidence_available": {
                             "x": x_cal is not None, "y": y_cal is not None,
                         },
-                        "y_axis_calibrations": {
-                            side: calibration_to_dict(calibration)
-                            for side, calibration in y_axis_calibrations.items()
-                        },
+                        "y_axis_calibrations": (
+                            {} if geometry_only_trace else {
+                                side: calibration_to_dict(calibration)
+                                for side, calibration in y_axis_calibrations.items()
+                            }
+                        ),
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                         "calibration_errors": calibration_errors,
@@ -1847,8 +1857,8 @@ def _extract_panel(
                 "calibration_errors": calibration_errors,
                 "axis_label_evidence": axis_label_evidence,
                 "axis_calibration_status": {
-                    "x": "CALIBRATED" if x_cal else "UNRESOLVED",
-                    "y": "CALIBRATED" if y_cal else "UNRESOLVED",
+                    "x": "EVIDENCE_AVAILABLE_NOT_APPLIED" if x_cal else "UNRESOLVED",
+                    "y": "EVIDENCE_AVAILABLE_NOT_APPLIED" if y_cal else "UNRESOLVED",
                 },
             }
         else:
