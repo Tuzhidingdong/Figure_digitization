@@ -1,0 +1,89 @@
+RUN ENVIRONMENT AND COMMANDS
+============================
+Task: L2 corpus pilot benchmark (10-20 real papers, headless, read-only)
+Date: 2026-12-07
+Evidence branch: report/corpus-pilot-benchmark-20261207
+Locked source SHA: 3f0951715fe7fd792817b1020c3dc69032148f18 (PR #38)
+
+Paths are desensitized: <REPO> is the project repository, <WORKTREE_RUN> the detached
+worktree used for execution, <WORKTREE_EVIDENCE> the evidence worktree,
+<CORPUS_ROOT> the Owner's local paper corpus, <STAGING> the scratch directory.
+
+Host and interpreter
+--------------------
+- OS: Windows (win32), PowerShell 5.1
+- Python: 3.13.9, packaged by Anaconda, Inc. (MSC v.1929 64 bit)
+- Interpreter: D:\Software\Anacoda\python.exe
+- Installed optional dependencies:
+    pypdfium2 5.13.0, Pillow 12.0.0, numpy 2.2.6, PyYAML 6.0.3, psutil 7.2.2
+- NOT installed: rapidocr, onnxruntime, pdfminer.six, pikepdf
+  -> OCR was not exercised; the default run has OCR off.
+- Import isolation: PYTHONPATH=<WORKTREE_RUN>\src
+  (the locked commit is imported, not the current feature branch).
+
+Input corpus
+------------
+- <CORPUS_ROOT> = the Owner's local paper corpus (papers_pdf, 3305 PDFs).
+- 16 papers, 4 per publisher (Wiley 10.1002, ACS 10.1021, RSC 10.1039,
+  Elsevier 10.1016), 248 pages, 34,512,717 bytes total.
+- Selection: 4 papers per publisher at evenly spaced indices over the alphabetically
+  sorted Chem-Literature preprocessed packages whose evidence_index.json
+  inventory.main_pdf exists and whose SHA256 matches the recorded value.
+- Per-paper PDF filename and full SHA256: PER_PAPER_SUMMARY.csv.
+- The 16 upstream preprocessed packages (249 MB) were copied read-only from
+  <CORPUS_ROOT_PARENT>\chem-literacy\runs\preprocessed into <STAGING>\input.
+  The originals were not modified.
+
+Commands
+--------
+1) Create the detached run worktree and the evidence branch worktree:
+
+   git -C <REPO> worktree add --detach <WORKTREE_RUN> 3f0951715fe7fd792817b1020c3dc69032148f18
+   git -C <REPO> worktree add -b report/corpus-pilot-benchmark-20261207 <WORKTREE_EVIDENCE> 3f0951715fe7fd792817b1020c3dc69032148f18
+
+2) Run the real pipeline with default parameters (no OCR):
+
+   $env:PYTHONPATH = '<WORKTREE_RUN>\src'
+   D:\Software\Anacoda\python.exe -m scientific_figure_data run `
+       --input-root <STAGING>\input `
+       --output-root <STAGING>\batch_out `
+       --all
+
+   Defaults used: --workers 1, --max-attempts 2, --render-scale 1.5,
+   --memory-soft-limit 1434 MiB, --memory-limit 1843 MiB,
+   --temp-disk-limit 2048 MiB, OCR off.
+
+3) Supervised execution + RSS/thread sampling (driver kept outside the evidence tree):
+
+   D:\Software\Anacoda\python.exe <STAGING>\run_batch_supervised.py
+
+   It launches command 2, samples the process-tree RSS and thread count every 0.5 s
+   with psutil, and attributes samples to papers by the JOB_STARTED/terminal events
+   in catalog.sqlite.
+
+4. Metric aggregation (uses the locked vector_paths module):
+
+   D:\Software\Anacoda\python.exe <STAGING>\aggregate_metrics.py
+   D:\Software\Anacoda\python.exe <STAGING>\build_metrics_json.py
+
+Driver script SHA256 (not committed; only sanitized statistics are committed):
+  8F4637058934098E0CB94543E4A6F5DE77FFC5D081827E51B26EA2224E1587FB  run_batch_supervised.py
+  A067DEEBB0B80E9B9FC2B0D9E8FCB4C927A9C36445474A13B73D4B8C9B9995A1  aggregate_metrics.py
+  831E3B9830C9824E48F1D34416D6E8A040EBA8834A941BEF469314233277E581  build_metrics_json.py
+
+Measured result of command 2
+----------------------------
+- 16/16 papers processed, 0 failed, 0 retried, 0 resource-pressure pauses.
+- Pipeline elapsed 363.276 s; 2.643 papers/min; combined CPU 346.578 s.
+- Peak parent+worker RSS 230,268,928 bytes (219.6 MiB).
+- All 16 jobs ended NEEDS_REVIEW. All 823 series are UNRESOLVED with reason
+  NO_SUPPORTED_TRACE_SPECIFICATION.
+- OCR threads: 0 (OCR disabled and OCR stack absent); observed peak 17 threads per
+  process from PDFium/native rendering.
+
+Notes
+-----
+- The corpus PDFs were opened read-only and were never uploaded or copied into the
+  evidence directory.
+- No global dependency was installed and no project source, test or config file was
+  modified.
