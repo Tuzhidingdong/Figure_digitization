@@ -460,6 +460,14 @@ def detect_panel_regions(
             "panel_budget": panel_budget,
             "panel_budget_source": panel_budget_source,
             "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": {
+                "expected_panel_count": panel_label_count or None,
+                "candidate_complete_plot_frames": len(frame_candidates_preflight),
+                "observed_panel_count": len(panels),
+                "count_mismatch": bool(
+                    panel_label_count >= 2 and len(panels) != panel_label_count
+                ),
+            },
             "body_text_rejection_diagnostic": body_text_diagnostic,
             "panels": panels,
             "provisional": True,
@@ -934,6 +942,18 @@ def detect_panel_regions(
             "reason": "MULTIPLE_PLOT_FRAME_CANDIDATES",
             "image_size": [width, height],
             "panel_count": len(panel_rows),
+            "panel_budget": panel_budget,
+            "panel_budget_source": panel_budget_source,
+            "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": {
+                "expected_panel_count": panel_label_count or None,
+                "candidate_complete_plot_frames": len(frame_candidates_preflight),
+                "observed_panel_count": len(panel_rows),
+                "count_mismatch": bool(
+                    panel_label_count >= 2 and len(panel_rows) != panel_label_count
+                ),
+            },
+            "body_text_rejection_diagnostic": body_text_diagnostic,
             "plot_frame_detection": frame_detection,
             "whitespace_split_diagnostic": {
                 "leaf_count": len(leaves),
@@ -979,6 +999,16 @@ def detect_panel_regions(
             "usable_panel_count": len(panels),
             "leaf_diagnostics": leaf_diagnostics,
         },
+        "panel_budget": panel_budget,
+        "panel_budget_source": panel_budget_source,
+        "caption_panel_labels": caption_evidence.get("panel_labels", []),
+        "panel_count_prior": {
+            "expected_panel_count": panel_label_count or None,
+            "candidate_complete_plot_frames": len(frame_candidates_preflight),
+            "observed_panel_count": 0,
+            "count_mismatch": panel_label_count >= 2,
+        },
+        "body_text_rejection_diagnostic": body_text_diagnostic,
         "plot_frame_detection": frame_detection,
         "panels": [],
     }
