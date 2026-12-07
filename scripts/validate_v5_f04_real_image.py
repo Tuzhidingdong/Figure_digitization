@@ -5,6 +5,7 @@ import base64
 import csv
 import hashlib
 import json
+import os
 import subprocess
 import urllib.request
 from collections import Counter
@@ -127,13 +128,14 @@ def _download_evidence(path: str, destination: Path) -> None:
         f"https://api.github.com/repos/{REPOSITORY}/contents/{path}"
         f"?ref={encoded_ref}"
     )
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "Figure-digitization-V5-real-image-validation",
-        },
-    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "Figure-digitization-V5-real-image-validation",
+    }
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         payload = json.load(response)
     if payload.get("encoding") != "base64" or not payload.get("content"):

@@ -100,6 +100,8 @@ jobs:
         run: python -m pip install -e ".[dev,images,ocr]"
       - name: Run exact F04-P01 source-image validation
         run: python scripts/validate_v5_f04_real_image.py --out test_outputs/v5_f04_real_image_validation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Upload complete real-image evidence
         if: always()
         uses: actions/upload-artifact@v4
