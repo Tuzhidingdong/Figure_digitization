@@ -55,11 +55,6 @@ jobs:
           [void][scriptblock]::Create($source)
       - name: Check imports and undefined names
         run: ruff check --select E4,E7,E9,F821 src tests
-      - name: Temporary Ruff import-fix diagnostic
-        shell: pwsh
-        run: |
-          ruff check --fix scripts/validate_v5_f04_real_image.py
-          git diff -- scripts/validate_v5_f04_real_image.py
       - name: Run focused trajectory Ruff checks
         shell: pwsh
         run: |

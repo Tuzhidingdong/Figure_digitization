@@ -12,7 +12,6 @@ from pathlib import Path
 
 from scientific_figure_data.trajectory import write_trajectory_artifacts
 
-
 REPOSITORY = "Tuzhidingdong/Figure_digitization"
 EVIDENCE_REF = "report/v5-local-acceptance-20261130"
 EVIDENCE_ROOT = "test_outputs/v5_local_acceptance_20261130"
