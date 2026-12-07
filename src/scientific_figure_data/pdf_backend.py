@@ -175,6 +175,9 @@ class PdfPageView:
         get_stroke_color = getattr(raw, "FPDFPageObj_GetStrokeColor", None)
         get_fill_color = getattr(raw, "FPDFPageObj_GetFillColor", None)
         get_stroke_width = getattr(raw, "FPDFPageObj_GetStrokeWidth", None)
+        get_dash_count = getattr(raw, "FPDFPageObj_GetDashCount", None)
+        get_dash_array = getattr(raw, "FPDFPageObj_GetDashArray", None)
+        get_dash_phase = getattr(raw, "FPDFPageObj_GetDashPhase", None)
         try:
             iterator = self._page.get_objects(max_depth=20, textpage=textpage)
             for object_index, obj in enumerate(iterator):
@@ -227,6 +230,8 @@ class PdfPageView:
                         "stroke_width_pdf": None,
                         "fill_mode": None,
                         "stroke_enabled": None,
+                        "dash_pattern_pdf": None,
+                        "dash_phase_pdf": None,
                     }
                     if get_stroke_width is not None:
                         stroke_width = ctypes.c_float()
@@ -242,6 +247,27 @@ class PdfPageView:
                             if get_draw_mode(obj, ctypes.byref(fill_mode), ctypes.byref(stroke_enabled)):
                                 row["path_style"]["fill_mode"] = int(fill_mode.value)
                                 row["path_style"]["stroke_enabled"] = bool(stroke_enabled.value)
+                        except (TypeError, ValueError, OSError):
+                            pass
+                    if get_dash_count is not None and get_dash_array is not None:
+                        try:
+                            dash_count = int(get_dash_count(obj))
+                            if 0 <= dash_count <= 64:
+                                if dash_count == 0:
+                                    row["path_style"]["dash_pattern_pdf"] = []
+                                else:
+                                    dash_values = (ctypes.c_float * dash_count)()
+                                    if get_dash_array(obj, dash_values, dash_count):
+                                        row["path_style"]["dash_pattern_pdf"] = [
+                                            float(value) for value in dash_values
+                                        ]
+                        except (TypeError, ValueError, OSError):
+                            pass
+                    if get_dash_phase is not None:
+                        try:
+                            dash_phase = ctypes.c_float()
+                            if get_dash_phase(obj, ctypes.byref(dash_phase)):
+                                row["path_style"]["dash_phase_pdf"] = float(dash_phase.value)
                         except (TypeError, ValueError, OSError):
                             pass
                     try:

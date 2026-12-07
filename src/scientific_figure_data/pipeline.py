@@ -30,7 +30,9 @@ from .plot_region import (
     estimate_ocr_text_ink_color,
 )
 from .panel_segmentation import detect_panel_regions
-from .trace_spec import generate_trace_specification
+from .trace_spec import (
+    generate_trace_specification, generate_vector_geometry_trace_specification,
+)
 from .reconstruction import render_series_artifacts, build_panel_comparison_sheet
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
@@ -1588,9 +1590,12 @@ def _extract_panel(
             trace_specification["input_provenance"]["automation_status"] = "CONTAINS_MANUAL_OVERRIDE"
         elif trace_specification.get("status") == "READY":
             trace_specification["input_provenance"]["automation_status"] = (
-                "FULLY_AUTOMATIC" if trace_specification["specification"].get(
-                    "numeric_mapping_status"
-                ) == "CALIBRATED_NUMERIC" else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                "FULLY_AUTOMATIC" if (
+                    trace_specification["specification"].get("numeric_mapping_status")
+                    == "CALIBRATED_NUMERIC"
+                    and trace_specification["specification"].get("specification_type")
+                    != "PLOT_REGION_GEOMETRY_ONLY"
+                ) else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
             )
         else:
             trace_specification["input_provenance"]["automation_status"] = "NOT_READY"
@@ -1608,45 +1613,108 @@ def _extract_panel(
                     [int(value) for value in vector_indices] if vector_indices else None,
                 )
                 if selected_paths and len(selected_paths) == 1:
+                    vector_candidate = selected_paths[0]
+                    if trace_specification.get("status") != "READY":
+                        trace_specification = generate_vector_geometry_trace_specification(
+                            tuple(float(value) for value in plot_bbox_pdf),
+                            vector_candidate,
+                            source_pdf_sha256=source_pdf_sha256,
+                            x_calibration=x_cal,
+                            y_calibration=y_cal,
+                        )
+                        has_manual_axis_override = any(
+                            value == "MANUAL_OVERRIDE"
+                            for value in (x_anchor_source, y_anchor_source)
+                        )
+                        numeric_mapping_status = trace_specification.get(
+                            "specification", {}
+                        ).get("numeric_mapping_status")
+                        if has_manual_axis_override:
+                            vector_automation_status = "CONTAINS_MANUAL_OVERRIDE"
+                        elif numeric_mapping_status == "CALIBRATED_NUMERIC":
+                            vector_automation_status = "FULLY_AUTOMATIC"
+                        else:
+                            vector_automation_status = "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                        trace_specification["input_provenance"] = {
+                            "native_vector": vector_candidate.point_provenance,
+                            "x_axis_anchors": x_anchor_source or "UNRESOLVED",
+                            "y_axis_anchors": y_anchor_source or "UNRESOLVED",
+                            "ocr": "OCR_EVIDENCE_PRESENT" if ocr_evidence else "NO_OCR_EVIDENCE",
+                            "automation_status": vector_automation_status,
+                        }
                     clean_points = pdf_points_to_crop_pixels(
-                        selected_paths[0].points_pdf,
+                        vector_candidate.points_pdf,
                         crop_left_pdf=float(crop_mapping["crop_left_pdf"]),
                         crop_top_pdf=float(crop_mapping["crop_top_pdf"]),
                         render_scale=float(crop_mapping["render_scale"]),
                     )
+                    geometry_only_trace = (
+                        trace_specification.get("specification", {}).get("specification_type")
+                        == "PLOT_REGION_GEOMETRY_ONLY"
+                    )
+                    if geometry_only_trace:
+                        record.y_axis_side = "UNASSIGNED"
+                        series_axis_assignment = {
+                            "status": "UNRESOLVED",
+                            "selected_side": None,
+                            "available_sides": list(y_axis_calibrations),
+                            "reason": "TRACE_IDENTITY_NOT_ESTABLISHED",
+                        }
                     record.points = [
                         SeriesPoint(
                             point_index=point_index,
-                            x=map_pixel(x_cal, point[0]) if x_cal else None,
-                            y=map_pixel(y_cal, point[1]) if y_cal else None,
+                            x=map_pixel(x_cal, point[0]) if x_cal and not geometry_only_trace else None,
+                            y=map_pixel(y_cal, point[1]) if y_cal and not geometry_only_trace else None,
                             pixel_x=float(point[0]), pixel_y=float(point[1]),
                         )
                         for point_index, point in enumerate(clean_points)
                     ]
-                    record.extraction_method = "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    record.extraction_method = (
+                        "PDFIUM_NATIVE_VECTOR_BEZIER_SAMPLED"
+                        if vector_candidate.point_provenance == "VECTOR_BEZIER_SAMPLED"
+                        else "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    )
                     record.extraction_status = (
-                        "EXTRACTED_PROVISIONAL" if x_cal and y_cal and len(record.points) >= 2
+                        "EXTRACTED_PROVISIONAL"
+                        if x_cal and y_cal and len(record.points) >= 2 and not geometry_only_trace
                         else "GEOMETRY_ONLY_NEEDS_REVIEW"
                     )
                     record.metadata = {
                         "path_order": "PRESERVED",
                         "data_family": family,
                         "chart_family_classification": classification,
-                        "vector_object_index": selected_paths[0].object_index,
-                        "vector_bbox_pdf": list(selected_paths[0].bbox_pdf),
-                        "vector_stroke_rgba": selected_paths[0].stroke_rgba,
-                        "vector_stroke_width_pdf": selected_paths[0].stroke_width_pdf,
+                        "vector_object_index": vector_candidate.object_index,
+                        "vector_subpath_index": vector_candidate.subpath_index,
+                        "vector_bbox_pdf": list(vector_candidate.bbox_pdf),
+                        "vector_point_provenance": vector_candidate.point_provenance,
+                        "vector_stroke_rgba": vector_candidate.stroke_rgba,
+                        "vector_stroke_width_pdf": vector_candidate.stroke_width_pdf,
+                        "vector_dash_pattern_pdf": (
+                            list(vector_candidate.dash_pattern_pdf)
+                            if vector_candidate.dash_pattern_pdf is not None else None
+                        ),
+                        "vector_dash_phase_pdf": vector_candidate.dash_phase_pdf,
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "color_detection": color_detection,
                         "axis_text_evidence": axis_text_evidence,
                         "crop_mapping": crop_mapping,
-                        "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
-                        "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
-                        "y_axis_calibrations": {
-                            side: calibration_to_dict(calibration)
-                            for side, calibration in y_axis_calibrations.items()
+                        "x_calibration": (
+                            calibration_to_dict(x_cal) if x_cal and not geometry_only_trace else None
+                        ),
+                        "y_calibration": (
+                            calibration_to_dict(y_cal) if y_cal and not geometry_only_trace else None
+                        ),
+                        "axis_calibration_evidence_available": {
+                            "x": x_cal is not None, "y": y_cal is not None,
                         },
+                        "y_axis_calibrations": (
+                            {} if geometry_only_trace else {
+                                side: calibration_to_dict(calibration)
+                                for side, calibration in y_axis_calibrations.items()
+                            }
+                        ),
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                         "calibration_errors": calibration_errors,
@@ -1655,6 +1723,7 @@ def _extract_panel(
                     record.metadata = {
                         "reason": "VECTOR_PATH_CANDIDATES_REQUIRE_REVIEW",
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "data_family": family,
                         "chart_family_classification": classification,
@@ -1732,7 +1801,12 @@ def _extract_panel(
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                                "calibration_errors": calibration_errors}
-        elif image_path and trace_specification.get("status") == "READY":
+        elif (
+            image_path
+            and trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            != "PLOT_REGION_GEOMETRY_ONLY"
+        ):
             specification = trace_specification["specification"]
             branch_index = definition.get("_auto_trace_branch_index")
             branch_count = definition.get("_auto_trace_branch_count")
@@ -1789,6 +1863,34 @@ def _extract_panel(
                                "crop_mapping": crop_mapping,
                                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
                                "y_signal_mode": "SERIES_RELATIVE_SIGNAL" if relative_signal else "CALIBRATED_NUMERIC"}
+        elif (
+            trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            == "PLOT_REGION_GEOMETRY_ONLY"
+        ):
+            record.extraction_method = "PLOT_REGION_GEOMETRY_ONLY"
+            record.extraction_status = "GEOMETRY_ONLY_NEEDS_REVIEW"
+            record.qc_status = "PROVISIONAL_UNCALIBRATED"
+            record.review_state = "NEEDS_REVIEW"
+            record.metadata = {
+                "reason": "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY",
+                "trace_specification": trace_specification,
+                "vector_selection": vector_selection,
+                "chart_family_classification": classification,
+                "plot_detection": plot_detection,
+                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
+                "x_calibration": None,
+                "y_calibration": None,
+                "axis_calibration_evidence_available": {
+                    "x": x_cal is not None, "y": y_cal is not None,
+                },
+                "calibration_errors": calibration_errors,
+                "axis_label_evidence": axis_label_evidence,
+                "axis_calibration_status": {
+                    "x": "EVIDENCE_AVAILABLE_NOT_APPLIED" if x_cal else "UNRESOLVED",
+                    "y": "EVIDENCE_AVAILABLE_NOT_APPLIED" if y_cal else "UNRESOLVED",
+                },
+            }
         else:
             record.metadata = {
                 "reason": "NO_SUPPORTED_TRACE_SPECIFICATION",

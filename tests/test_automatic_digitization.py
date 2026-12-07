@@ -1443,3 +1443,81 @@ def test_crossing_occlusion_groups_same_color_full_span_fragments_without_bridge
     assert qc["partial_fragment_tracking"]["inter_fragment_pixels_inserted"] == 0
     assert len(points) == sum(segment["point_count"] for segment in qc["path_segments"])
     assert all(segment["point_count"] > 0 for segment in qc["path_segments"])
+
+
+def test_geometry_only_trace_specification_is_ready_without_ocr_or_color(tmp_path: Path):
+    from scientific_figure_data.trace_spec import generate_trace_specification
+
+    image = tmp_path / "unlabelled-chart.png"
+    image.write_bytes(b"image evidence placeholder")
+    result = generate_trace_specification(
+        image, (12, 15, 188, 165), None, None, None,
+        "UNCLASSIFIED", None, allow_geometry_only=True,
+    )
+    assert result["status"] == "READY"
+    specification = result["specification"]
+    assert specification["specification_type"] == "PLOT_REGION_GEOMETRY_ONLY"
+    assert specification["numeric_mapping_status"] == "PIXEL_GEOMETRY_ONLY"
+    assert specification["coordinate_system"] == "PANEL_IMAGE_PIXELS"
+    assert specification["x_calibration"] is None
+    assert specification["y_calibration"] is None
+    assert specification["trace_identification_status"] == "NOT_ESTABLISHED"
+
+
+def test_process_paper_without_ocr_emits_geometry_only_default_specification(
+    tmp_path: Path,
+):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.pipeline import process_paper
+
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper-no-ocr-geometry"
+    paper_dir.mkdir(parents=True)
+    image_path = paper_dir / "Figure1.png"
+    image = Image.new("RGB", (360, 280), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((38, 24, 330, 246), outline=(35, 35, 35), width=3)
+    draw.line(
+        [(48, 205), (80, 185), (112, 192), (144, 145),
+         (176, 158), (208, 112), (240, 123), (280, 70), (320, 82)],
+        fill=(215, 35, 45), width=3,
+    )
+    image.save(image_path, format="PNG")
+    (paper_dir / "figure_inventory.json").write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "Figure1",
+                "image_path": "Figure1.png",
+                "caption": "Unlabelled plot without axis text.",
+                "panels": [],
+            }]
+        }),
+        encoding="utf-8",
+    )
+
+    result = process_paper(
+        input_root, Path("paper-no-ocr-geometry"), tmp_path / "output",
+        options={"ocr": False, "memory_limit_mb": 1024},
+    )
+
+    assert result["series_count"] >= 1
+    paper_output = tmp_path / "output" / "papers" / "paper-no-ocr-geometry"
+    digitization = json.loads(
+        (paper_output / "digitization.json").read_text(encoding="utf-8")
+    )
+    assert digitization["series"]
+    for series in digitization["series"]:
+        metadata = series.get("metadata") or {}
+        specification = metadata.get("trace_specification") or {}
+        assert specification.get("status") == "READY", metadata
+        assert specification["specification"]["specification_type"] == (
+            "PLOT_REGION_GEOMETRY_ONLY"
+        )
+        assert specification["specification"]["numeric_mapping_status"] == (
+            "PIXEL_GEOMETRY_ONLY"
+        )
+        assert specification["input_provenance"]["automation_status"] == (
+            "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+        )
+        assert specification["input_provenance"]["ocr"] == "NO_OCR_EVIDENCE"
+        assert metadata.get("reason") != "NO_SUPPORTED_TRACE_SPECIFICATION"
