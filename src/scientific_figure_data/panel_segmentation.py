@@ -819,9 +819,8 @@ def detect_panel_regions(
 
     # If local scans and the conservative full-frame scan do not expose at
     # least two panels, retain the original whole-image multi-frame fallback.
-    global_frame_detection = None
+    global_frame_detection = frame_preflight
     if len(deduplicated) < 2:
-        global_frame_detection = detect_plot_box_candidates(image_path)
         for candidate in global_frame_detection.get("candidates", []):
             add_frame(candidate)
         for candidate in frames:
