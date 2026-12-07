@@ -5,7 +5,6 @@ import unicodedata
 
 from scientific_figure_data.context_index import extract_figure_caption_evidence
 
-
 TECHNIQUE_RULES = (
     ("CV", ("cyclic voltammetry", "cyclic voltammogram")),
     ("EIS", ("electrochemical impedance", "nyquist", "z''", "z′′", "z'' vs", "imaginary impedance")),
