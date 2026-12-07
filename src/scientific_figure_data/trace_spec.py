@@ -57,16 +57,66 @@ def generate_trace_specification(
     if x1 <= x0 or y1 <= y0:
         return {"status": "NEEDS_REVIEW", "reason": "INVALID_PLOT_REGION"}
     ordered_label = is_supported_monotonic_x_label(x_axis_label)
-    if not ordered_label and family not in {"TIME_SERIES", "SPECTRUM"} and not allow_unlabelled_manual_override:
+    allowed_color_statuses = {
+        "UNIQUE_CHROMATIC_FAMILY", "UNIQUE_ACHROMATIC_FAMILY",
+    }
+    has_unique_color = (
+        isinstance(color_detection, dict)
+        and color_detection.get("status") in allowed_color_statuses
+        and isinstance(color_detection.get("color_rgb"), (list, tuple))
+        and len(color_detection.get("color_rgb")) == 3
+    )
+    ordered_family = family in {"TIME_SERIES", "SPECTRUM"}
+    if allow_geometry_only and (
+        (not ordered_label and not ordered_family and not allow_unlabelled_manual_override)
+        or not has_unique_color
+    ):
+        x_is_calibrated = (
+            isinstance(x_calibration, AxisCalibration)
+            and x_calibration.status == "CALIBRATED_NUMERIC"
+            and len(x_calibration.anchors) >= 2
+        )
+        y_is_calibrated = (
+            isinstance(y_calibration, AxisCalibration)
+            and y_calibration.status == "CALIBRATED_NUMERIC"
+            and len(y_calibration.anchors) >= 2
+        )
+        return {
+            "status": "READY",
+            "specification": {
+                "schema_version": "1.0",
+                "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+                "numeric_mapping_status": (
+                    "CALIBRATED_NUMERIC" if x_is_calibrated and y_is_calibrated
+                    else "PARTIALLY_CALIBRATED" if x_is_calibrated or y_is_calibrated
+                    else "PIXEL_GEOMETRY_ONLY"
+                ),
+                "geometry_only_allowed": True,
+                "source_image_sha256": sha256_file(image_path),
+                "plot_box_pixels": [x0, y0, x1, y1],
+                "coordinate_system": "PANEL_IMAGE_PIXELS",
+                "trace_identification_status": "NOT_ESTABLISHED",
+                "color_family_status": (
+                    color_detection.get("status") if isinstance(color_detection, dict)
+                    else "NOT_EVALUATED"
+                ),
+                "x_calibration": calibration_to_dict(x_calibration) if x_is_calibrated else None,
+                "y_calibration": calibration_to_dict(y_calibration) if y_is_calibrated else None,
+                "chart_family": family,
+                "x_axis_label": x_axis_label,
+                "path_order": "UNRESOLVED_UNTIL_TRACE_ASSOCIATION",
+                "generated_from": ["AUTOMATIC_PLOT_REGION_CANDIDATE"],
+                "provisional": True,
+            },
+            "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+        }
+    if not ordered_label and not ordered_family and not allow_unlabelled_manual_override:
         return {
             "status": "NEEDS_REVIEW",
             "reason": "X_AXIS_SEMANTICS_DO_NOT_ESTABLISH_MONOTONIC_ORDER",
             "x_axis_label": x_axis_label,
         }
-    allowed_color_statuses = {
-        "UNIQUE_CHROMATIC_FAMILY", "UNIQUE_ACHROMATIC_FAMILY",
-    }
-    if not isinstance(color_detection, dict) or color_detection.get("status") not in allowed_color_statuses:
+    if not has_unique_color:
         return {
             "status": "NEEDS_REVIEW",
             "reason": "UNIQUE_SINGLE_TRACE_FAMILY_NOT_ESTABLISHED",

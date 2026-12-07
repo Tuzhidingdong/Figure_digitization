@@ -1026,7 +1026,7 @@ def test_vector_path_candidates_reject_axes_and_keep_curve_order():
     assert list(selected[0].points_pdf) == curve_points
 
 
-def test_vector_path_candidates_route_bezier_and_ambiguous_candidates_to_review():
+def test_vector_path_candidates_sample_cubic_bezier_and_keep_ambiguous_candidates_for_review():
     from scientific_figure_data.vector_paths import choose_vector_paths
 
     points = [(10 + index * 10, 15 + index * 5) for index in range(8)]
@@ -1038,12 +1038,133 @@ def test_vector_path_candidates_route_bezier_and_ambiguous_candidates_to_review(
     assert result["status"] == "NEEDS_REVIEW"
     assert result["reason"] == "MULTIPLE_VECTOR_CANDIDATES"
 
-    bezier = _vector_path_object(3, points)
-    bezier["segments"][3]["type_name"] = "BEZIER_TO"
+    bezier = _vector_path_object(3, [(10, 50), (25, 90), (75, 90), (90, 50)])
+    bezier["segments"] = [
+        {"index": 0, "type_name": "MOVE_TO", "point_pdf": [10, 50]},
+        {"index": 1, "type_name": "BEZIER_TO", "point_pdf": [25, 90]},
+        {"index": 2, "type_name": "BEZIER_TO", "point_pdf": [75, 90]},
+        {"index": 3, "type_name": "BEZIER_TO", "point_pdf": [90, 50]},
+    ]
     native = {"objects": [bezier]}
     selected, result = choose_vector_paths(native, (0, 0, 100, 100))
-    assert not selected
-    assert result["reason"] == "NO_VECTOR_CANDIDATE"
+    assert result["status"] == "UNIQUE_LOW_AMBIGUITY_CANDIDATE"
+    assert len(selected) == 1
+    assert selected[0].point_provenance == "VECTOR_BEZIER_SAMPLED"
+    assert len(selected[0].points_pdf) > 8
+    assert selected[0].points_pdf[0] == (10.0, 50.0)
+    assert selected[0].points_pdf[-1] == (90.0, 50.0)
+
+
+def _compound_vector_path_object(
+    object_index, subpaths, *, color=(30, 90, 180, 255),
+    dash_pattern_pdf=(), stroke_width_pdf=0.8, fill_mode=0, closed=False,
+):
+    segments = []
+    for subpath_index, points in enumerate(subpaths):
+        for point_index, point in enumerate(points):
+            segments.append({
+                "index": len(segments),
+                "type_name": "MOVE_TO" if point_index == 0 else "LINE_TO",
+                "point_pdf": list(point),
+                "closes_subpath": bool(
+                    closed and subpath_index == len(subpaths) - 1
+                    and point_index == len(points) - 1
+                ),
+            })
+    return {
+        "object_index": object_index, "object_type": "PATH", "segments": segments,
+        "path_style": {
+            "stroke_rgba": list(color), "fill_rgba": None,
+            "stroke_width_pdf": stroke_width_pdf, "fill_mode": fill_mode,
+            "stroke_enabled": True, "dash_pattern_pdf": list(dash_pattern_pdf),
+            "dash_phase_pdf": 0.0,
+        },
+    }
+
+
+def test_compound_vector_subpaths_group_by_color_dash_and_width_and_reject_decorations():
+    from scientific_figure_data.vector_paths import (
+        group_vector_path_candidates, vector_path_candidates,
+    )
+
+    first = [(10 + index * 10, 12 + index * 2) for index in range(9)]
+    second = [(10 + index * 10, 32 + index * 2) for index in range(9)]
+    third = [(10 + index * 10, 55 + index * 2) for index in range(9)]
+    fourth = [(10 + index * 10, 75 + index * 2) for index in range(9)]
+    solid = _compound_vector_path_object(1, [first, second])
+    dashed = _compound_vector_path_object(
+        2, [third, fourth], dash_pattern_pdf=(4.0, 2.0)
+    )
+    filled = _compound_vector_path_object(
+        3, [[(10, 10), (90, 10), (90, 90), (10, 90)]],
+        fill_mode=1, closed=True,
+    )
+    grid = _compound_vector_path_object(
+        4, [[(0, 50), (15, 50), (30, 50), (45, 50), (60, 50), (75, 50), (90, 50), (100, 50)]],
+    )
+    native = {"objects": [solid, dashed, filled, grid]}
+    candidates = vector_path_candidates(native, (0, 0, 100, 100))
+
+    assert len(candidates) == 4
+    assert [(item.object_index, item.subpath_index) for item in candidates] == [
+        (1, 0), (1, 1), (2, 0), (2, 1),
+    ]
+    assert all(item.point_provenance == "VECTOR_POLYLINE_VERTEX" for item in candidates)
+
+    groups = group_vector_path_candidates(candidates)
+    assert len(groups) == 2
+    assert sorted(group["candidate_count"] for group in groups) == [2, 2]
+    assert {tuple(group["dash_pattern_pdf"]) for group in groups} == {(), (4.0, 2.0)}
+
+
+def _write_minimal_vector_pdf(path: Path, content_stream: bytes):
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+        b"/Resources << >> /Contents 4 0 R >>",
+        b"<< /Length " + str(len(content_stream)).encode("ascii") + b" >>\n"
+        b"stream\n" + content_stream + b"\nendstream",
+    ]
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for index, body in enumerate(objects, 1):
+        offsets.append(len(output))
+        output.extend(f"{index} 0 obj\n".encode("ascii"))
+        output.extend(body)
+        output.extend(b"\nendobj\n")
+    xref_offset = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    output.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    output.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref_offset}\n%%EOF\n".encode("ascii")
+    )
+    path.write_bytes(output)
+
+
+def test_synthetic_pdf_cubic_bezier_is_extracted_as_sampled_native_vector(tmp_path: Path):
+    pytest.importorskip("pypdfium2")
+    from scientific_figure_data.pdf_backend import PdfiumBackend
+    from scientific_figure_data.vector_paths import vector_path_candidates
+
+    pdf_path = tmp_path / "cubic-bezier.pdf"
+    _write_minimal_vector_pdf(
+        pdf_path,
+        b"1 0 0 RG\n1 w\n10 50 m\n25 90 75 90 90 50 c\nS\n",
+    )
+    with PdfiumBackend().open(pdf_path) as document:
+        with document.page(1) as page:
+            native = page.inspect_native_objects()
+
+    candidates = vector_path_candidates(native, (0, 0, 100, 100))
+    assert len(candidates) == 1, native
+    assert candidates[0].point_provenance == "VECTOR_BEZIER_SAMPLED"
+    assert len(candidates[0].points_pdf) > 8
+    assert candidates[0].points_pdf[0] == pytest.approx((10, 50), abs=0.2)
+    assert candidates[0].points_pdf[-1] == pytest.approx((90, 50), abs=0.2)
 
 
 def test_pdf_vector_path_is_mapped_into_crop_pixels_and_calibrated_in_original_order(tmp_path: Path):

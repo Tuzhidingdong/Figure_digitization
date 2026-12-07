@@ -1608,8 +1608,9 @@ def _extract_panel(
                     [int(value) for value in vector_indices] if vector_indices else None,
                 )
                 if selected_paths and len(selected_paths) == 1:
+                    vector_candidate = selected_paths[0]
                     clean_points = pdf_points_to_crop_pixels(
-                        selected_paths[0].points_pdf,
+                        vector_candidate.points_pdf,
                         crop_left_pdf=float(crop_mapping["crop_left_pdf"]),
                         crop_top_pdf=float(crop_mapping["crop_top_pdf"]),
                         render_scale=float(crop_mapping["render_scale"]),
@@ -1623,7 +1624,11 @@ def _extract_panel(
                         )
                         for point_index, point in enumerate(clean_points)
                     ]
-                    record.extraction_method = "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    record.extraction_method = (
+                        "PDFIUM_NATIVE_VECTOR_BEZIER_SAMPLED"
+                        if vector_candidate.point_provenance == "VECTOR_BEZIER_SAMPLED"
+                        else "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    )
                     record.extraction_status = (
                         "EXTRACTED_PROVISIONAL" if x_cal and y_cal and len(record.points) >= 2
                         else "GEOMETRY_ONLY_NEEDS_REVIEW"
@@ -1632,11 +1637,19 @@ def _extract_panel(
                         "path_order": "PRESERVED",
                         "data_family": family,
                         "chart_family_classification": classification,
-                        "vector_object_index": selected_paths[0].object_index,
-                        "vector_bbox_pdf": list(selected_paths[0].bbox_pdf),
-                        "vector_stroke_rgba": selected_paths[0].stroke_rgba,
-                        "vector_stroke_width_pdf": selected_paths[0].stroke_width_pdf,
+                        "vector_object_index": vector_candidate.object_index,
+                        "vector_subpath_index": vector_candidate.subpath_index,
+                        "vector_bbox_pdf": list(vector_candidate.bbox_pdf),
+                        "vector_point_provenance": vector_candidate.point_provenance,
+                        "vector_stroke_rgba": vector_candidate.stroke_rgba,
+                        "vector_stroke_width_pdf": vector_candidate.stroke_width_pdf,
+                        "vector_dash_pattern_pdf": (
+                            list(vector_candidate.dash_pattern_pdf)
+                            if vector_candidate.dash_pattern_pdf is not None else None
+                        ),
+                        "vector_dash_phase_pdf": vector_candidate.dash_phase_pdf,
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "color_detection": color_detection,
                         "axis_text_evidence": axis_text_evidence,
@@ -1732,7 +1745,12 @@ def _extract_panel(
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                                "calibration_errors": calibration_errors}
-        elif image_path and trace_specification.get("status") == "READY":
+        elif (
+            image_path
+            and trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            != "PLOT_REGION_GEOMETRY_ONLY"
+        ):
             specification = trace_specification["specification"]
             branch_index = definition.get("_auto_trace_branch_index")
             branch_count = definition.get("_auto_trace_branch_count")
@@ -1789,6 +1807,30 @@ def _extract_panel(
                                "crop_mapping": crop_mapping,
                                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
                                "y_signal_mode": "SERIES_RELATIVE_SIGNAL" if relative_signal else "CALIBRATED_NUMERIC"}
+        elif (
+            trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            == "PLOT_REGION_GEOMETRY_ONLY"
+        ):
+            record.extraction_method = "PLOT_REGION_GEOMETRY_ONLY"
+            record.extraction_status = "GEOMETRY_ONLY_NEEDS_REVIEW"
+            record.qc_status = "PROVISIONAL_UNCALIBRATED"
+            record.review_state = "NEEDS_REVIEW"
+            record.metadata = {
+                "reason": "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY",
+                "trace_specification": trace_specification,
+                "chart_family_classification": classification,
+                "plot_detection": plot_detection,
+                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
+                "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
+                "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                "calibration_errors": calibration_errors,
+                "axis_label_evidence": axis_label_evidence,
+                "axis_calibration_status": {
+                    "x": "CALIBRATED" if x_cal else "UNRESOLVED",
+                    "y": "CALIBRATED" if y_cal else "UNRESOLVED",
+                },
+            }
         else:
             record.metadata = {
                 "reason": "NO_SUPPORTED_TRACE_SPECIFICATION",
