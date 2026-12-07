@@ -1,0 +1,298 @@
+{
+  "schema_version": "1.0",
+  "task": "L3 independent Windows headless acceptance of PR #45 and F04 four-track identity audit",
+  "accepted_at_utc": "2026-12-07T15:02:25Z",
+  "pr": 45,
+  "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/45",
+  "feature_branch": "feat/v5-inplot-legend-mask-20261207",
+  "locked_head_sha": "198d21f4b87da4286f4c306ee134dbf32a527475",
+  "base_ref": "fix/v5-status-fail-closed-20261130",
+  "base_sha": "3f0951715fe7fd792817b1020c3dc69032148f18",
+  "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr45_local_acceptance_20261207",
+  "worktree_mode": "detached HEAD at locked_head_sha",
+  "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\pr45_local_acceptance_20261207\\src",
+  "environment": {
+    "os": "Windows (win32), China Standard Time (UTC+8)",
+    "python": "3.13.9 (Anaconda, D:\\Software\\Anacoda)",
+    "pytest": "8.4.2",
+    "ruff": "0.12.0 (python -m ruff)",
+    "numpy": "2.2.6",
+    "scipy": "1.16.3",
+    "matplotlib": "3.10.6",
+    "pillow": "12.0.0",
+    "opencv": "5.1.0",
+    "gui_launched": false
+  },
+  "ocr_dependency_note": "The host Python lacks the optional OCR extra (rapidocr, onnxruntime) required by the F04 validator. rapidocr 3.10.0 and onnxruntime 1.32.0 were installed with pip --target into C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\pr45_acceptance_20261207\\ocr_deps (outside the repository) and used only via PYTHONPATH. No system package, source, test or configuration was modified.",
+  "checks": {
+    "compileall": {
+      "command": "python -m compileall -q src tests scripts",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    "ruff_changed_files": {
+      "command": "python -m ruff check scripts/validate_v5_f04_real_image.py src/scientific_figure_data/legend_mask.py src/scientific_figure_data/trajectory.py tests/test_legend_mask.py",
+      "exit_code": 0,
+      "result": "PASS",
+      "output": "All checks passed!"
+    },
+    "pytest_focused": {
+      "command": "python -m pytest -q tests/test_legend_mask.py tests/test_trajectory_reconstruction.py",
+      "exit_code": 0,
+      "result": "PASS",
+      "passed": 28,
+      "failed": 0,
+      "skipped": 0
+    },
+    "pytest_full": {
+      "command": "python -m pytest -q",
+      "exit_code": 0,
+      "result": "PASS",
+      "total": 246,
+      "passed": 245,
+      "failed": 0,
+      "skipped": 1,
+      "note": "pyproject addopts=-q makes the literal -q invocation -qq, which suppresses pytest's final summary line; counts are from the progress output and exit code."
+    },
+    "f04_real_image_validation": {
+      "command": "python scripts/validate_v5_f04_real_image.py --out test_outputs/l3_pr45_acceptance/f04_real_image",
+      "exit_code": 0,
+      "result": "PASS",
+      "verdict": "PASS"
+    }
+  },
+  "f04_real_image": {
+    "expected_source_sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "source_sha256_canonical_original": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "source_sha256_downloaded_baseline": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "source_sha256_current_original": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "source_match": true,
+    "image_size_px": [460, 365],
+    "plot_box_xyxy_halfopen": [85, 51, 457, 327],
+    "baseline": {
+      "track_count": 12,
+      "track_status_counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 7,
+        "REJECTED_WEAK_PATH": 3
+      },
+      "point_count": 996,
+      "legend_region_point_count": 578
+    },
+    "current": {
+      "track_count": 4,
+      "track_ids": ["TR01", "TR02", "TR03", "TR04"],
+      "point_count": 418,
+      "track_status_counts": {
+        "CANDIDATE_REVIEW": 2,
+        "UNRESOLVED_FRAGMENT_PATH": 1,
+        "REJECTED_WEAK_PATH": 1
+      },
+      "legend_region_point_count": 0
+    },
+    "legend_validation_region_xyxy_halfopen": [216, 218, 455, 310],
+    "legend_roi_point_count_recount_independent": 0,
+    "legend_region_points_zero": true,
+    "legend_exclusion_boxes": [
+      [214, 209, 377, 245],
+      [214, 236, 452, 268],
+      [214, 259, 365, 295],
+      [215, 286, 439, 318]
+    ],
+    "pixels_removed_total_tool": 5353,
+    "exclusion_box_audit": [
+      {
+        "box": [214, 209, 377, 245],
+        "area_px": 5868,
+        "pixels_removed_tool": 1250,
+        "ink_px_independent": 930,
+        "physical_curve_mask_px_inside": {"redSolid": 0, "redDashed": 0, "darkGraySolid": 0, "lightGrayDashed": 0},
+        "nearest_curve_px": {"redSolid": 102.94, "redDashed": 115.73, "darkGraySolid": 60.73, "lightGrayDashed": 85.23}
+      },
+      {
+        "box": [214, 236, 452, 268],
+        "area_px": 7616,
+        "pixels_removed_tool": 1597,
+        "ink_px_independent": 1179,
+        "physical_curve_mask_px_inside": {"redSolid": 0, "redDashed": 0, "darkGraySolid": 0, "lightGrayDashed": 0},
+        "nearest_curve_px": {"redSolid": 122.02, "redDashed": 142.59, "darkGraySolid": 67.45, "lightGrayDashed": 98.6}
+      },
+      {
+        "box": [214, 259, 365, 295],
+        "area_px": 5436,
+        "pixels_removed_tool": 1035,
+        "ink_px_independent": 752,
+        "physical_curve_mask_px_inside": {"redSolid": 0, "redDashed": 0, "darkGraySolid": 0, "lightGrayDashed": 0},
+        "nearest_curve_px": {"redSolid": 140.35, "redDashed": 165.51, "darkGraySolid": 72.28, "lightGrayDashed": 113.86}
+      },
+      {
+        "box": [215, 286, 439, 318],
+        "area_px": 7168,
+        "pixels_removed_tool": 1471,
+        "ink_px_independent": 1056,
+        "physical_curve_mask_px_inside": {"redSolid": 0, "redDashed": 0, "darkGraySolid": 0, "lightGrayDashed": 0},
+        "nearest_curve_px": {"redSolid": 163.86, "redDashed": 192.51, "darkGraySolid": 78.85, "lightGrayDashed": 135.21}
+      }
+    ],
+    "physical_curve_mask_sizes": {"redSolid": 798, "redDashed": 77, "darkGraySolid": 314, "lightGrayDashed": 98},
+    "physical_curve_px_inside_any_box": 0,
+    "min_nearest_curve_distance_px": 60.73,
+    "legend_exclusion_damages_physical_curves": false,
+    "overlay_diff_px": 4236,
+    "overlay_changed_px_outside_exclusion_boxes": 0,
+    "track_points_inside_exclusion_boxes": 0,
+    "source_pixel_integrity": {
+      "status": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    },
+    "all_track_points_are_mask_members": true,
+    "source_pixel_policy": "ONE_REAL_SOURCE_PIXEL_PER_ACTIVE_COLUMN"
+  },
+  "tracks": [
+    {
+      "track_id": "TR01",
+      "status": "CANDIDATE_REVIEW",
+      "eligible_for_review": true,
+      "review_reason": "COHERENT_SOLID_PATH",
+      "physical_identity": "redSolid",
+      "identity_target": "Modified Cu (red solid)",
+      "x_range": [134, 433],
+      "y_range": [91, 142],
+      "point_count": 297,
+      "segment_count": 3,
+      "median_source_rgb": [250, 120, 123],
+      "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+      "confidence": 0.97,
+      "path_score": 528.424642,
+      "x_coverage_fraction": 0.8065,
+      "identity_evidence": {
+        "median_dist_px": 0.0,
+        "p90_dist_px": 0.0,
+        "frac_points_within_2px": 1.0,
+        "curve_coverage_within_2px": 1.0,
+        "next_best_identity": "lightGrayDashed",
+        "next_best_median_dist_px": 14.32
+      }
+    },
+    {
+      "track_id": "TR02",
+      "status": "REJECTED_WEAK_PATH",
+      "eligible_for_review": false,
+      "review_reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+      "physical_identity": "darkGraySolid",
+      "identity_target": "Normal Cu (dark gray solid)",
+      "x_range": [158, 211],
+      "y_range": [99, 182],
+      "point_count": 52,
+      "segment_count": 3,
+      "median_source_rgb": [117, 118, 117],
+      "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
+      "confidence": 0.6189,
+      "path_score": 73.284757,
+      "x_coverage_fraction": 0.1452,
+      "identity_evidence": {
+        "median_dist_px": 0.0,
+        "p90_dist_px": 0.0,
+        "frac_points_within_2px": 1.0,
+        "curve_coverage_within_2px": 0.506,
+        "next_best_identity": "lightGrayDashed",
+        "next_best_median_dist_px": 15.15
+      }
+    },
+    {
+      "track_id": "TR03",
+      "status": "UNRESOLVED_FRAGMENT_PATH",
+      "eligible_for_review": false,
+      "review_reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+      "physical_identity": "lightGrayDashed",
+      "identity_target": "Normal Cu with Zn (light gray dashed)",
+      "x_range": [134, 198],
+      "y_range": [94, 177],
+      "point_count": 38,
+      "segment_count": 8,
+      "median_source_rgb": [200, 198, 198],
+      "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
+      "confidence": 0.1398,
+      "path_score": 22.902221,
+      "x_coverage_fraction": 0.1747,
+      "gap_lengths_columns": [3, 4, 5, 7, 1, 6, 1],
+      "gap_cv": 0.5617,
+      "dash_periodicity_score": 0.101,
+      "identity_evidence": {
+        "median_dist_px": 0.0,
+        "p90_dist_px": 7.02,
+        "frac_points_within_2px": 0.789,
+        "curve_coverage_within_2px": 0.673,
+        "next_best_identity": "redSolid",
+        "next_best_median_dist_px": 7.07
+      }
+    },
+    {
+      "track_id": "TR04",
+      "status": "CANDIDATE_REVIEW",
+      "eligible_for_review": true,
+      "review_reason": "PERIODIC_DASH_PATTERN",
+      "physical_identity": "redDashed",
+      "identity_target": "Modified Cu with Zn (red dashed)",
+      "x_range": [134, 181],
+      "y_range": [95, 99],
+      "point_count": 31,
+      "segment_count": 3,
+      "median_source_rgb": [253, 174, 175],
+      "line_style_candidate": "DASHED_CANDIDATE",
+      "confidence": 0.5631,
+      "path_score": 23.527489,
+      "x_coverage_fraction": 0.129,
+      "dash_periodicity_score": 0.7506,
+      "identity_evidence": {
+        "median_dist_px": 0.0,
+        "p90_dist_px": 1.0,
+        "frac_points_within_2px": 1.0,
+        "curve_coverage_within_2px": 0.74,
+        "next_best_identity": "redSolid",
+        "next_best_median_dist_px": 14.76
+      }
+    }
+  ],
+  "track_point_total": 418,
+  "review_gate": {
+    "passed_identities": [
+      {"identity": "redSolid", "target": "Modified Cu (red solid)", "track_id": "TR01", "status": "CANDIDATE_REVIEW"},
+      {"identity": "redDashed", "target": "Modified Cu with Zn (red dashed)", "track_id": "TR04", "status": "CANDIDATE_REVIEW"}
+    ],
+    "failed_identities": [
+      {
+        "identity": "darkGraySolid",
+        "target": "Normal Cu (dark gray solid)",
+        "track_id": "TR02",
+        "status": "REJECTED_WEAK_PATH",
+        "reason": "INSUFFICIENT_COVERAGE_OR_SUPPORT",
+        "detail": "52 points over x 158-211 (x coverage 0.1452), covers only 50.6% of the dark-gray physical mask within 2 px; confidence 0.6189, path score 73.28."
+      },
+      {
+        "identity": "lightGrayDashed",
+        "target": "Normal Cu with Zn (light gray dashed)",
+        "track_id": "TR03",
+        "status": "UNRESOLVED_FRAGMENT_PATH",
+        "reason": "GAP_PATTERN_NOT_SUFFICIENTLY_REGULAR",
+        "detail": "38 points in 8 segments over x 134-198 (x coverage 0.1747); gap lengths [3,4,5,7,1,6,1], gap CV 0.5617, dash periodicity 0.101; confidence 0.1398, path score 22.90."
+      }
+    ]
+  },
+  "overall_result": "PASS",
+  "overall_result_note": "Automated checks and the F04 real-image validator PASS. Legend exclusion removes all 578 legend-ROI false candidates and does not touch any physical curve pixel. Only 2 of the 4 physical curves (both red) pass the review gate; the dark gray solid and light gray dashed tracks are rejected/unresolved for path-quality reasons.",
+  "artifacts": [
+    "LOCAL_ACCEPTANCE_REPORT.md",
+    "ACCEPTANCE_SUMMARY.json",
+    "f04_real_image/",
+    "EVIDENCE_SHA256.txt"
+  ],
+  "integrity": {
+    "project_source_tests_config_modified": false,
+    "original_workspace_head": "7e8f98928461d27d6db681ff98acbfea8a395f51",
+    "original_workspace_branch": "feature/task-plan-v2.1",
+    "stash_preserved": true
+  }
+}

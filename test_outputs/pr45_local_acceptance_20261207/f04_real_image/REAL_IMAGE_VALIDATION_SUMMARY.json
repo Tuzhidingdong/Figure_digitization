@@ -1,0 +1,415 @@
+{
+  "schema_version": "2.0",
+  "result": "PASS",
+  "implementation_commit": "198d21f4b87da4286f4c306ee134dbf32a527475",
+  "source": {
+    "repository": "Tuzhidingdong/Figure_digitization",
+    "evidence_ref": "report/v5-local-acceptance-20261130",
+    "path": "test_outputs/v5_local_acceptance_20261130/baseline_reproduction/f04_run/01_original.png",
+    "sha256": "11a5632ba0e113c427a1dad617e1c0f136b062e907c2055967095e684127bd73",
+    "image_size_px": [
+      460,
+      365
+    ],
+    "plot_box": [
+      85,
+      51,
+      457,
+      327
+    ]
+  },
+  "baseline": {
+    "track_count": 12,
+    "track_status_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "UNRESOLVED_FRAGMENT_PATH": 7,
+      "REJECTED_WEAK_PATH": 3
+    },
+    "point_count": 996,
+    "legend_validation_region": [
+      216,
+      218,
+      455,
+      310
+    ],
+    "legend_region_point_count": 578,
+    "legend_region_points_by_track": {
+      "TR02": 141,
+      "TR03": 140,
+      "TR04": 83,
+      "TR05": 76,
+      "TR06": 57,
+      "TR07": 56,
+      "TR11": 13,
+      "TR12": 12
+    }
+  },
+  "current": {
+    "track_count": 4,
+    "track_ids": [
+      "TR01",
+      "TR02",
+      "TR03",
+      "TR04"
+    ],
+    "point_count": 418,
+    "track_status_counts": {
+      "CANDIDATE_REVIEW": 2,
+      "REJECTED_WEAK_PATH": 1,
+      "UNRESOLVED_FRAGMENT_PATH": 1
+    },
+    "legend_region_point_count": 0,
+    "legend_region_points_by_track": {},
+    "source_pixel_integrity": {
+      "status": "PASS",
+      "node_disjoint": true,
+      "generated_pixels": 0,
+      "interpolated_pixels": 0
+    }
+  },
+  "legend_exclusion": {
+    "status": "LEGEND_EXCLUSION_DETECTED",
+    "reason": "PAIRED_TEXT_AND_SWATCH_EVIDENCE",
+    "ocr_status": "OCR_COMPLETED_WITH_HORIZONTAL_BAND_PASSES",
+    "ocr_error": null,
+    "ocr_scale_factor": 3,
+    "ocr_preprocessing": "PLOT_CROP_GRAYSCALE_AUTOCONTRAST_3X_AND_ROW_BAND_OCR",
+    "ocr_passes": [
+      {
+        "pass": "full_plot",
+        "raw_row_count": 4
+      },
+      {
+        "pass": "horizontal_band_0",
+        "band_plot_local": [
+          39,
+          59
+        ],
+        "raw_row_count": 0
+      },
+      {
+        "pass": "horizontal_band_1",
+        "band_plot_local": [
+          169,
+          184
+        ],
+        "raw_row_count": 1
+      },
+      {
+        "pass": "horizontal_band_2",
+        "band_plot_local": [
+          194,
+          209
+        ],
+        "raw_row_count": 1
+      },
+      {
+        "pass": "horizontal_band_3",
+        "band_plot_local": [
+          219,
+          234
+        ],
+        "raw_row_count": 1
+      },
+      {
+        "pass": "horizontal_band_4",
+        "band_plot_local": [
+          244,
+          259
+        ],
+        "raw_row_count": 1
+      }
+    ],
+    "ocr_raw_text_rows": [
+      {
+        "pass": "full_plot",
+        "text": "Modified Cu",
+        "confidence": 0.98799,
+        "box": [
+          251.33,
+          215.0,
+          373.67,
+          238.33
+        ]
+      },
+      {
+        "pass": "full_plot",
+        "text": "Modified Cu with Zn",
+        "confidence": 0.96295,
+        "box": [
+          247.0,
+          241.0,
+          449.0,
+          262.67
+        ]
+      },
+      {
+        "pass": "full_plot",
+        "text": "-NormalCu",
+        "confidence": 0.99456,
+        "box": [
+          249.33,
+          265.67,
+          361.33,
+          288.67
+        ]
+      },
+      {
+        "pass": "full_plot",
+        "text": "-Normal Cuwith Zn",
+        "confidence": 0.99388,
+        "box": [
+          236.33,
+          291.33,
+          435.33,
+          313.0
+        ]
+      },
+      {
+        "pass": "horizontal_band_1",
+        "text": "-Modified Cu",
+        "confidence": 0.98322,
+        "box": [
+          250.0,
+          213.0,
+          376.33,
+          241.0
+        ]
+      },
+      {
+        "pass": "horizontal_band_2",
+        "text": "Modified Cu with Zn",
+        "confidence": 0.98579,
+        "box": [
+          253.0,
+          239.33,
+          451.0,
+          264.33
+        ]
+      },
+      {
+        "pass": "horizontal_band_3",
+        "text": "—Normal Cu",
+        "confidence": 0.91894,
+        "box": [
+          240.0,
+          263.0,
+          363.67,
+          291.67
+        ]
+      },
+      {
+        "pass": "horizontal_band_4",
+        "text": "Normal Cu with Zn",
+        "confidence": 0.97731,
+        "box": [
+          253.33,
+          289.33,
+          437.33,
+          314.67
+        ]
+      }
+    ],
+    "ocr_text_rows": [
+      {
+        "text": "Modified Cu",
+        "confidence": 0.988,
+        "box": [
+          251.33,
+          215.0,
+          373.67,
+          238.33
+        ]
+      },
+      {
+        "text": "Modified Cu with Zn",
+        "confidence": 0.9629,
+        "box": [
+          247.0,
+          241.0,
+          449.0,
+          262.67
+        ]
+      },
+      {
+        "text": "-NormalCu",
+        "confidence": 0.9946,
+        "box": [
+          249.33,
+          265.67,
+          361.33,
+          288.67
+        ]
+      },
+      {
+        "text": "-Normal Cuwith Zn",
+        "confidence": 0.9939,
+        "box": [
+          236.33,
+          291.33,
+          435.33,
+          313.0
+        ]
+      }
+    ],
+    "legend_exclusion_boxes": [
+      [
+        214,
+        209,
+        377,
+        245
+      ],
+      [
+        214,
+        236,
+        452,
+        268
+      ],
+      [
+        214,
+        259,
+        365,
+        295
+      ],
+      [
+        215,
+        286,
+        439,
+        318
+      ]
+    ],
+    "candidates": [
+      {
+        "box": [
+          214,
+          209,
+          377,
+          245
+        ],
+        "text": "Modified Cu",
+        "confidence": 0.956,
+        "ocr_confidence": 0.988,
+        "swatch": {
+          "box": [
+            217,
+            227,
+            248,
+            231
+          ],
+          "gap_pixels": 3.33,
+          "active_column_fraction": 1.0,
+          "confidence": 0.9299,
+          "side": "left"
+        },
+        "accepted": true,
+        "trigger_reason": "HORIZONTAL_TEXT_PAIRED_WITH_ADJACENT_SHORT_SWATCH",
+        "rejection_reason": null,
+        "pixels_removed": 1250
+      },
+      {
+        "box": [
+          214,
+          236,
+          452,
+          268
+        ],
+        "text": "Modified Cu with Zn",
+        "confidence": 0.9428,
+        "ocr_confidence": 0.9629,
+        "swatch": {
+          "box": [
+            217,
+            253,
+            244,
+            256
+          ],
+          "gap_pixels": 3.0,
+          "active_column_fraction": 0.6667,
+          "confidence": 0.9264,
+          "side": "left"
+        },
+        "accepted": true,
+        "trigger_reason": "HORIZONTAL_TEXT_PAIRED_WITH_ADJACENT_SHORT_SWATCH",
+        "rejection_reason": null,
+        "pixels_removed": 1597
+      },
+      {
+        "box": [
+          214,
+          259,
+          365,
+          295
+        ],
+        "text": "-NormalCu",
+        "confidence": 0.9573,
+        "ocr_confidence": 0.9946,
+        "swatch": {
+          "box": [
+            217,
+            277,
+            246,
+            281
+          ],
+          "gap_pixels": 3.33,
+          "active_column_fraction": 1.0,
+          "confidence": 0.9268,
+          "side": "left"
+        },
+        "accepted": true,
+        "trigger_reason": "HORIZONTAL_TEXT_PAIRED_WITH_ADJACENT_SHORT_SWATCH",
+        "rejection_reason": null,
+        "pixels_removed": 1035
+      },
+      {
+        "box": [
+          215,
+          286,
+          439,
+          318
+        ],
+        "text": "-Normal Cuwith Zn",
+        "confidence": 0.9023,
+        "ocr_confidence": 0.9939,
+        "swatch": {
+          "box": [
+            218,
+            303,
+            229,
+            305
+          ],
+          "gap_pixels": 7.33,
+          "active_column_fraction": 1.0,
+          "confidence": 0.8273,
+          "side": "left"
+        },
+        "accepted": true,
+        "trigger_reason": "HORIZONTAL_TEXT_PAIRED_WITH_ADJACENT_SHORT_SWATCH",
+        "rejection_reason": null,
+        "pixels_removed": 1471
+      }
+    ],
+    "pixels_removed_total": 5353,
+    "min_ocr_confidence": 0.4
+  },
+  "comparison": {
+    "track_count_delta": -8,
+    "status_count_delta": {
+      "CANDIDATE_REVIEW": 0,
+      "REJECTED_WEAK_PATH": -2,
+      "UNRESOLVED_FRAGMENT_PATH": -6
+    },
+    "legend_region_points_removed": 578,
+    "legend_region_points_zero": true
+  },
+  "artifacts": [
+    "current_v5_output/01_original.png",
+    "current_v5_output/02_candidate_mask.png",
+    "current_v5_output/03_reconstructed_trajectories.png",
+    "current_v5_output/04_all_series_overlay.png",
+    "current_v5_output/05_legend_exclusion_overlay.png",
+    "current_v5_output/all_series_digitized.csv",
+    "current_v5_output/trajectory_inventory.csv",
+    "current_v5_output/trajectory_diagnostics.json",
+    "current_v5_output/index.html"
+  ]
+}
