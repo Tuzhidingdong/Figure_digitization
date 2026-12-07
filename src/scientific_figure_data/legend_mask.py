@@ -310,7 +310,7 @@ def detect_inplot_legend_exclusion(
     plot_box: tuple[int, int, int, int],
     *,
     ocr_rows: list[dict[str, Any]] | None = None,
-    min_ocr_confidence: float = 0.55,
+    min_ocr_confidence: float = 0.40,
 ) -> dict[str, Any]:
     """Detect conservative in-plot legend rows from OCR text and adjacent swatches.
 
@@ -330,6 +330,7 @@ def detect_inplot_legend_exclusion(
     ocr_scale_factor = 1
     ocr_preprocessing = "NONE"
     ocr_passes: list[dict[str, Any]] = []
+    ocr_raw_text_rows: list[dict[str, Any]] = []
     with Image.open(image_path) as image:
         rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
 
@@ -376,6 +377,14 @@ def detect_inplot_legend_exclusion(
                     except (TypeError, ValueError, IndexError, OverflowError):
                         continue
                     ocr_rows.append({**row, "polygon": polygon})
+                    bounds = _polygon_bounds(polygon)
+                    if bounds is not None:
+                        ocr_raw_text_rows.append({
+                            "pass": "full_plot",
+                            "text": " ".join(str(row.get("text", "")).split()),
+                            "confidence": float(row.get("confidence", 0.0) or 0.0),
+                            "box": [round(float(value), 2) for value in bounds],
+                        })
 
                 for index, (band_top, band_bottom) in enumerate(bands):
                     vertical_pad = max(5, round((band_bottom - band_top) * 0.45))
@@ -414,6 +423,14 @@ def detect_inplot_legend_exclusion(
                         except (TypeError, ValueError, IndexError, OverflowError):
                             continue
                         ocr_rows.append({**row, "polygon": polygon})
+                        bounds = _polygon_bounds(polygon)
+                        if bounds is not None:
+                            ocr_raw_text_rows.append({
+                                "pass": f"horizontal_band_{index}",
+                                "text": " ".join(str(row.get("text", "")).split()),
+                                "confidence": float(row.get("confidence", 0.0) or 0.0),
+                                "box": [round(float(value), 2) for value in bounds],
+                            })
             ocr_status = "OCR_COMPLETED_WITH_HORIZONTAL_BAND_PASSES"
             ocr_preprocessing = (
                 "PLOT_CROP_GRAYSCALE_AUTOCONTRAST_3X_AND_ROW_BAND_OCR"
@@ -423,6 +440,20 @@ def detect_inplot_legend_exclusion(
             ocr_status = "OCR_UNAVAILABLE"
             ocr_error = f"{type(exc).__name__}: {exc}"[:240]
 
+    if ocr_status == "INJECTED_TEST_OR_CALLER_ROWS":
+        for row in ocr_rows:
+            bounds = _polygon_bounds(row.get("polygon"))
+            if bounds is not None:
+                try:
+                    raw_confidence = float(row.get("confidence", 0.0) or 0.0)
+                except (TypeError, ValueError, OverflowError):
+                    raw_confidence = 0.0
+                ocr_raw_text_rows.append({
+                    "pass": "injected",
+                    "text": " ".join(str(row.get("text", "")).split()),
+                    "confidence": raw_confidence,
+                    "box": [round(float(value), 2) for value in bounds],
+                })
     text_rows = _normalise_text_rows(
         ocr_rows, (x0, y0, x1, y1), min_ocr_confidence
     )
@@ -503,6 +534,7 @@ def detect_inplot_legend_exclusion(
         "ocr_scale_factor": ocr_scale_factor,
         "ocr_preprocessing": ocr_preprocessing,
         "ocr_passes": ocr_passes,
+        "ocr_raw_text_rows": ocr_raw_text_rows,
         "ocr_text_rows": [
             {
                 "text": item["text"],
