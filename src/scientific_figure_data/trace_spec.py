@@ -71,26 +71,12 @@ def generate_trace_specification(
         (not ordered_label and not ordered_family and not allow_unlabelled_manual_override)
         or not has_unique_color
     ):
-        x_is_calibrated = (
-            isinstance(x_calibration, AxisCalibration)
-            and x_calibration.status == "CALIBRATED_NUMERIC"
-            and len(x_calibration.anchors) >= 2
-        )
-        y_is_calibrated = (
-            isinstance(y_calibration, AxisCalibration)
-            and y_calibration.status == "CALIBRATED_NUMERIC"
-            and len(y_calibration.anchors) >= 2
-        )
         return {
             "status": "READY",
             "specification": {
                 "schema_version": "1.0",
                 "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
-                "numeric_mapping_status": (
-                    "CALIBRATED_NUMERIC" if x_is_calibrated and y_is_calibrated
-                    else "PARTIALLY_CALIBRATED" if x_is_calibrated or y_is_calibrated
-                    else "PIXEL_GEOMETRY_ONLY"
-                ),
+                "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
                 "geometry_only_allowed": True,
                 "source_image_sha256": sha256_file(image_path),
                 "plot_box_pixels": [x0, y0, x1, y1],
@@ -100,8 +86,12 @@ def generate_trace_specification(
                     color_detection.get("status") if isinstance(color_detection, dict)
                     else "NOT_EVALUATED"
                 ),
-                "x_calibration": calibration_to_dict(x_calibration) if x_is_calibrated else None,
-                "y_calibration": calibration_to_dict(y_calibration) if y_is_calibrated else None,
+                "x_calibration": None,
+                "y_calibration": None,
+                "axis_calibration_evidence_available": {
+                    "x": x_calibration is not None,
+                    "y": y_calibration is not None,
+                },
                 "chart_family": family,
                 "x_axis_label": x_axis_label,
                 "path_order": "UNRESOLVED_UNTIL_TRACE_ASSOCIATION",

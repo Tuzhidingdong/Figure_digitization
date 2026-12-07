@@ -1588,9 +1588,12 @@ def _extract_panel(
             trace_specification["input_provenance"]["automation_status"] = "CONTAINS_MANUAL_OVERRIDE"
         elif trace_specification.get("status") == "READY":
             trace_specification["input_provenance"]["automation_status"] = (
-                "FULLY_AUTOMATIC" if trace_specification["specification"].get(
-                    "numeric_mapping_status"
-                ) == "CALIBRATED_NUMERIC" else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                "FULLY_AUTOMATIC" if (
+                    trace_specification["specification"].get("numeric_mapping_status")
+                    == "CALIBRATED_NUMERIC"
+                    and trace_specification["specification"].get("specification_type")
+                    != "PLOT_REGION_GEOMETRY_ONLY"
+                ) else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
             )
         else:
             trace_specification["input_provenance"]["automation_status"] = "NOT_READY"
@@ -1615,11 +1618,15 @@ def _extract_panel(
                         crop_top_pdf=float(crop_mapping["crop_top_pdf"]),
                         render_scale=float(crop_mapping["render_scale"]),
                     )
+                    geometry_only_trace = (
+                        trace_specification.get("specification", {}).get("specification_type")
+                        == "PLOT_REGION_GEOMETRY_ONLY"
+                    )
                     record.points = [
                         SeriesPoint(
                             point_index=point_index,
-                            x=map_pixel(x_cal, point[0]) if x_cal else None,
-                            y=map_pixel(y_cal, point[1]) if y_cal else None,
+                            x=map_pixel(x_cal, point[0]) if x_cal and not geometry_only_trace else None,
+                            y=map_pixel(y_cal, point[1]) if y_cal and not geometry_only_trace else None,
                             pixel_x=float(point[0]), pixel_y=float(point[1]),
                         )
                         for point_index, point in enumerate(clean_points)
@@ -1630,7 +1637,8 @@ def _extract_panel(
                         else "PDFIUM_NATIVE_VECTOR_POLYLINE"
                     )
                     record.extraction_status = (
-                        "EXTRACTED_PROVISIONAL" if x_cal and y_cal and len(record.points) >= 2
+                        "EXTRACTED_PROVISIONAL"
+                        if x_cal and y_cal and len(record.points) >= 2 and not geometry_only_trace
                         else "GEOMETRY_ONLY_NEEDS_REVIEW"
                     )
                     record.metadata = {
@@ -1654,8 +1662,15 @@ def _extract_panel(
                         "color_detection": color_detection,
                         "axis_text_evidence": axis_text_evidence,
                         "crop_mapping": crop_mapping,
-                        "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
-                        "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                        "x_calibration": (
+                            calibration_to_dict(x_cal) if x_cal and not geometry_only_trace else None
+                        ),
+                        "y_calibration": (
+                            calibration_to_dict(y_cal) if y_cal and not geometry_only_trace else None
+                        ),
+                        "axis_calibration_evidence_available": {
+                            "x": x_cal is not None, "y": y_cal is not None,
+                        },
                         "y_axis_calibrations": {
                             side: calibration_to_dict(calibration)
                             for side, calibration in y_axis_calibrations.items()
@@ -1824,8 +1839,11 @@ def _extract_panel(
                 "chart_family_classification": classification,
                 "plot_detection": plot_detection,
                 "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
-                "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
-                "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                "x_calibration": None,
+                "y_calibration": None,
+                "axis_calibration_evidence_available": {
+                    "x": x_cal is not None, "y": y_cal is not None,
+                },
                 "calibration_errors": calibration_errors,
                 "axis_label_evidence": axis_label_evidence,
                 "axis_calibration_status": {
