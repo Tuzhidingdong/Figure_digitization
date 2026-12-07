@@ -5,6 +5,9 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .chart_classifier import classify_figure_region
+from .context_index import extract_figure_caption_evidence
+
 
 def _runs(mask) -> list[tuple[int, int]]:
     values = [bool(value) for value in mask]
@@ -30,6 +33,20 @@ def _ink_mask(image):
     )
     chroma = rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
     return (luminance < 246) | ((chroma > 28) & (luminance < 252))
+
+
+def _has_complete_plot_frame(candidate: dict, minimum_side_coverage: float = 0.55) -> bool:
+    """Return true only when all four independent frame sides are supported."""
+    coverage = candidate.get("side_coverage")
+    if not isinstance(coverage, dict):
+        return False
+    try:
+        return all(
+            float(coverage.get(side, 0.0)) >= minimum_side_coverage
+            for side in ("top", "bottom", "left", "right")
+        )
+    except (TypeError, ValueError, OverflowError):
+        return False
 
 
 def _best_split(mask, rect: tuple[int, int, int, int], min_gap: int,
@@ -107,6 +124,8 @@ def detect_panel_regions(
     projection_threshold: float = 0.006,
     minimum_gap_fraction: float = 0.008,
     minimum_child_fraction: float = 0.20,
+    caption: str | None = None,
+    vector_frame_boxes: list | None = None,
 ) -> dict[str, Any]:
     """Conservatively split a raster figure at broad, near-white gutters.
 
@@ -164,6 +183,51 @@ def detect_panel_regions(
                     mask[y0:y1, x0:x1] = False
                     ocr_masked_pixels += before
 
+    from .plot_region import detect_plot_box, detect_plot_box_candidates
+
+    vector_frame_present = bool(
+        isinstance(vector_frame_boxes, list)
+        and any(
+            isinstance(item, (list, tuple)) and len(item) == 4
+            or isinstance(item, dict) and (
+                isinstance(item.get("pixel_bbox"), (list, tuple))
+                and len(item["pixel_bbox"]) == 4
+            )
+            for item in vector_frame_boxes
+        )
+    )
+    caption_evidence = extract_figure_caption_evidence(
+        " ".join([str(caption or "")] + [
+            str(row.get("text") or "") for row in ocr_rows
+            if isinstance(row, dict)
+        ])
+    )
+    panel_label_count = len(caption_evidence.get("panel_labels", []))
+
+    # Reject paragraph-like raster crops before projections or local frame scans.
+    # A complete plot frame or a supplied vector frame always vetoes rejection.
+    full_plot_detection = detect_plot_box(image_path)
+    body_text_diagnostic = classify_figure_region(
+        ocr_rows,
+        (width, height),
+        caption=caption,
+        has_plot_frame=full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX",
+        has_vector_frame=vector_frame_present,
+    )
+    if body_text_diagnostic.get("should_reject"):
+        return {
+            "status": "REJECTED_BODY_TEXT_REGION",
+            "reason": "REJECTED_BODY_TEXT_REGION",
+            "image_size": [width, height],
+            "body_text_rejection_diagnostic": {
+                **body_text_diagnostic,
+                "plot_frame_preflight": full_plot_detection,
+                "vector_frame_present": vector_frame_present,
+            },
+            "panels": [],
+            "provisional": True,
+        }
+
     if not bool(np.any(mask)):
         return {
             "status": "NEEDS_REVIEW",
@@ -172,10 +236,35 @@ def detect_panel_regions(
             "panels": [],
         }
 
+    # Determine the split budget from caption labels first, then independent
+    # closed plot frames. A single enclosing plot frame fixes the budget at one,
+    # preventing internal legend/curve whitespace from creating pseudo-panels.
+    frame_preflight = detect_plot_box_candidates(image_path)
+    frame_candidates_preflight = [
+        item for item in frame_preflight.get("candidates", [])
+        if isinstance(item, dict) and _has_complete_plot_frame(item)
+    ]
+    if panel_label_count >= 2:
+        panel_budget = min(max_panels, panel_label_count)
+        panel_budget_source = "CAPTION_PANEL_LABELS"
+    elif len(frame_candidates_preflight) >= 2:
+        panel_budget = min(max_panels, len(frame_candidates_preflight))
+        panel_budget_source = "INDEPENDENT_COMPLETE_PLOT_FRAMES"
+    elif full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
+        panel_budget = 1
+        panel_budget_source = "ONE_COMPLETE_OUTER_PLOT_FRAME"
+    else:
+        panel_budget = min(max_panels, 1)
+        panel_budget_source = "NO_INDEPENDENT_PANEL_EVIDENCE"
+
     leaves: list[tuple[tuple[int, int, int, int], float]] = []
 
-    def split(rect: tuple[int, int, int, int], inherited_score: float = 0.0) -> None:
-        if len(leaves) >= max_panels:
+    def split(
+        rect: tuple[int, int, int, int],
+        inherited_score: float = 0.0,
+        budget: int = 1,
+    ) -> None:
+        if budget <= 1:
             leaves.append((rect, inherited_score))
             return
         x0, y0, x1, y1 = rect
@@ -186,10 +275,13 @@ def detect_panel_regions(
         if candidate is None:
             leaves.append((rect, inherited_score))
             return
-        for box in candidate["boxes"]:
-            split(box, max(inherited_score, candidate["score"]))
+        first_budget = max(1, budget // 2)
+        second_budget = max(1, budget - first_budget)
+        for child_index, box in enumerate(candidate["boxes"]):
+            child_budget = first_budget if child_index == 0 else second_budget
+            split(box, max(inherited_score, candidate["score"]), child_budget)
 
-    split((0, 0, width, height))
+    split((0, 0, width, height), budget=panel_budget)
     leaves.sort(key=lambda item: (item[0][1], item[0][0]))
     panels = []
     for index, (box, score) in enumerate(leaves, 1):
@@ -353,6 +445,7 @@ def detect_panel_regions(
     if (
         len(panels) >= 4
         or (len(panels) >= 2 and not contains_composite_region)
+        or (panel_budget >= 2 and len(panels) == panel_budget)
     ):
         return {
             "status": "PROVISIONAL_PANELS_DETECTED",
@@ -364,11 +457,21 @@ def detect_panel_regions(
                 "ocr_row_count": len(ocr_rows) if isinstance(ocr_rows, list) else 0,
             },
             "panel_count": len(panels),
+            "panel_budget": panel_budget,
+            "panel_budget_source": panel_budget_source,
+            "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": {
+                "expected_panel_count": panel_label_count or None,
+                "candidate_complete_plot_frames": len(frame_candidates_preflight),
+                "observed_panel_count": len(panels),
+                "count_mismatch": bool(
+                    panel_label_count >= 2 and len(panels) != panel_label_count
+                ),
+            },
+            "body_text_rejection_diagnostic": body_text_diagnostic,
             "panels": panels,
             "provisional": True,
         }
-
-    from .plot_region import detect_plot_box, detect_plot_box_candidates
 
     frame_detections = []
     frames = []
@@ -401,7 +504,6 @@ def detect_panel_regions(
     # that spans most of the figure. It complements, rather than replaces,
     # local multi-frame scans because a dense row of subplots can hide its
     # vertical dividers in the whole-image projection.
-    full_plot_detection = detect_plot_box(image_path)
     if full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
         add_frame({
             "pixel_bbox": full_plot_detection.get("pixel_bbox"),
@@ -585,6 +687,10 @@ def detect_panel_regions(
         if (
             candidate.get("candidate_type") == "FULL_IMAGE_RECTANGULAR_FRAME"
             or box_width * box_height < width * height * 0.12
+            or (
+                _has_complete_plot_frame(candidate)
+                and len(frame_candidates_preflight) >= 2
+            )
         ):
             refined_frames.append(candidate)
             continue
@@ -686,6 +792,11 @@ def detect_panel_regions(
                     continue
                 if abs(ay1 - by1) > max(8, int(round(height * 0.015))):
                     continue
+                if (
+                    _has_complete_plot_frame(first)
+                    and _has_complete_plot_frame(second)
+                ):
+                    continue
                 gap = max(0, max(ax0, bx0) - min(ax1, bx1))
                 if gap > stitch_gap:
                     continue
@@ -716,9 +827,8 @@ def detect_panel_regions(
 
     # If local scans and the conservative full-frame scan do not expose at
     # least two panels, retain the original whole-image multi-frame fallback.
-    global_frame_detection = None
+    global_frame_detection = frame_preflight
     if len(deduplicated) < 2:
-        global_frame_detection = detect_plot_box_candidates(image_path)
         for candidate in global_frame_detection.get("candidates", []):
             add_frame(candidate)
         for candidate in frames:
@@ -738,7 +848,12 @@ def detect_panel_regions(
             if not explained:
                 deduplicated.append(candidate)
 
-    frames = deduplicated[:12]
+    frame_limit = min(12, max_panels)
+    if panel_label_count >= 2:
+        frame_limit = min(frame_limit, panel_label_count)
+    elif len(frame_candidates_preflight) >= 2:
+        frame_limit = min(frame_limit, len(frame_candidates_preflight))
+    frames = deduplicated[:frame_limit]
     frames.sort(key=lambda item: (
         item["pixel_bbox"][1], item["pixel_bbox"][0]
     ))
@@ -827,6 +942,18 @@ def detect_panel_regions(
             "reason": "MULTIPLE_PLOT_FRAME_CANDIDATES",
             "image_size": [width, height],
             "panel_count": len(panel_rows),
+            "panel_budget": panel_budget,
+            "panel_budget_source": panel_budget_source,
+            "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": {
+                "expected_panel_count": panel_label_count or None,
+                "candidate_complete_plot_frames": len(frame_candidates_preflight),
+                "observed_panel_count": len(panel_rows),
+                "count_mismatch": bool(
+                    panel_label_count >= 2 and len(panel_rows) != panel_label_count
+                ),
+            },
+            "body_text_rejection_diagnostic": body_text_diagnostic,
             "plot_frame_detection": frame_detection,
             "whitespace_split_diagnostic": {
                 "leaf_count": len(leaves),
@@ -837,8 +964,17 @@ def detect_panel_regions(
             "provisional": True,
         }
 
-    if len(frames) == 1:
-        candidate = frames[0]
+    if panel_label_count < 2 and (
+        len(frames) == 1
+        or (
+            not frames
+            and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+        )
+    ):
+        candidate = frames[0] if frames else {
+            "pixel_bbox": full_plot_detection.get("pixel_bbox"),
+            "score": full_plot_detection.get("score", 0.0),
+        }
         return {
             "status": "SINGLE_PLOT_FRAME_DETECTED",
             "reason": "ONE_SUPPORTED_PLOT_FRAME",
@@ -846,6 +982,16 @@ def detect_panel_regions(
             "plot_frame_detection": frame_detection,
             "plot_frame_bbox_pixels": candidate.get("pixel_bbox"),
             "plot_frame_score": candidate.get("score"),
+            "panel_budget": panel_budget,
+            "panel_budget_source": panel_budget_source,
+            "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": {
+                "expected_panel_count": panel_label_count or None,
+                "candidate_complete_plot_frames": len(frame_candidates_preflight),
+                "observed_panel_count": 1,
+                "count_mismatch": False,
+            },
+            "body_text_rejection_diagnostic": body_text_diagnostic,
             "panels": [],
             "provisional": True,
         }
@@ -853,7 +999,9 @@ def detect_panel_regions(
     return {
         "status": "NO_CONFIDENT_PANEL_SPLIT",
         "reason": (
-            "SPLIT_REGIONS_FAILED_MINIMUM_GEOMETRY"
+            "CAPTION_PANEL_COUNT_NOT_SUPPORTED_BY_GEOMETRY"
+            if panel_label_count >= 2 and max(len(panel_rows), len(frames)) < panel_label_count
+            else "SPLIT_REGIONS_FAILED_MINIMUM_GEOMETRY"
             if leaves else "NO_WHITESPACE_GUTTER_OR_PLOT_FRAME_CANDIDATES"
         ),
         "image_size": [width, height],
@@ -862,6 +1010,19 @@ def detect_panel_regions(
             "usable_panel_count": len(panels),
             "leaf_diagnostics": leaf_diagnostics,
         },
+        "panel_budget": panel_budget,
+        "panel_budget_source": panel_budget_source,
+        "caption_panel_labels": caption_evidence.get("panel_labels", []),
+        "panel_count_prior": {
+            "expected_panel_count": panel_label_count or None,
+            "candidate_complete_plot_frames": len(frame_candidates_preflight),
+            "observed_panel_count": max(len(panel_rows), len(frames)),
+            "count_mismatch": bool(
+                panel_label_count >= 2
+                and max(len(panel_rows), len(frames)) != panel_label_count
+            ),
+        },
+        "body_text_rejection_diagnostic": body_text_diagnostic,
         "plot_frame_detection": frame_detection,
         "panels": [],
     }

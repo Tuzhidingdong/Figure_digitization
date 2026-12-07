@@ -285,7 +285,8 @@ def test_panel_segmentation_finds_adjacent_plot_frames_without_white_gutters(tmp
     segmented = detect_panel_regions(image_path)
     assert segmented["status"] == "PROVISIONAL_PANELS_DETECTED", segmented
     assert segmented["reason"] == "MULTIPLE_PLOT_FRAME_CANDIDATES"
-    assert segmented["panel_count"] >= 2
+    assert segmented["panel_count"] == 2, segmented
+    assert len(segmented["panels"]) == 2
     assert all(
         item["segmentation_provenance"] == "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION"
         for item in segmented["panels"]
@@ -1443,3 +1444,231 @@ def test_crossing_occlusion_groups_same_color_full_span_fragments_without_bridge
     assert qc["partial_fragment_tracking"]["inter_fragment_pixels_inserted"] == 0
     assert len(points) == sum(segment["point_count"] for segment in qc["path_segments"])
     assert all(segment["point_count"] > 0 for segment in qc["path_segments"])
+
+
+def test_geometry_only_trace_specification_is_ready_without_ocr_or_color(tmp_path: Path):
+    from scientific_figure_data.trace_spec import generate_trace_specification
+
+    image = tmp_path / "unlabelled-chart.png"
+    image.write_bytes(b"image evidence placeholder")
+    result = generate_trace_specification(
+        image, (12, 15, 188, 165), None, None, None,
+        "UNCLASSIFIED", None, allow_geometry_only=True,
+    )
+    assert result["status"] == "READY"
+    specification = result["specification"]
+    assert specification["specification_type"] == "PLOT_REGION_GEOMETRY_ONLY"
+    assert specification["numeric_mapping_status"] == "PIXEL_GEOMETRY_ONLY"
+    assert specification["coordinate_system"] == "PANEL_IMAGE_PIXELS"
+    assert specification["x_calibration"] is None
+    assert specification["y_calibration"] is None
+    assert specification["trace_identification_status"] == "NOT_ESTABLISHED"
+
+
+def test_process_paper_without_ocr_emits_geometry_only_default_specification(
+    tmp_path: Path,
+):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.pipeline import process_paper
+
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper-no-ocr-geometry"
+    paper_dir.mkdir(parents=True)
+    image_path = paper_dir / "Figure1.png"
+    image = Image.new("RGB", (360, 280), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((38, 24, 330, 246), outline=(35, 35, 35), width=3)
+    draw.line(
+        [(48, 205), (80, 185), (112, 192), (144, 145),
+         (176, 158), (208, 112), (240, 123), (280, 70), (320, 82)],
+        fill=(215, 35, 45), width=3,
+    )
+    image.save(image_path, format="PNG")
+    (paper_dir / "figure_inventory.json").write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "Figure1",
+                "image_path": "Figure1.png",
+                "caption": "Unlabelled plot without axis text.",
+                "panels": [],
+            }]
+        }),
+        encoding="utf-8",
+    )
+
+    result = process_paper(
+        input_root, Path("paper-no-ocr-geometry"), tmp_path / "output",
+        options={"ocr": False, "memory_limit_mb": 1024},
+    )
+
+    assert result["series_count"] >= 1
+    paper_output = tmp_path / "output" / "papers" / "paper-no-ocr-geometry"
+    digitization = json.loads(
+        (paper_output / "digitization.json").read_text(encoding="utf-8")
+    )
+    assert digitization["series"]
+    for series in digitization["series"]:
+        metadata = series.get("metadata") or {}
+        specification = metadata.get("trace_specification") or {}
+        assert specification.get("status") == "READY", metadata
+        assert specification["specification"]["specification_type"] == (
+            "PLOT_REGION_GEOMETRY_ONLY"
+        )
+        assert specification["specification"]["numeric_mapping_status"] == (
+            "PIXEL_GEOMETRY_ONLY"
+        )
+        assert specification["input_provenance"]["automation_status"] == (
+            "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+        )
+        assert specification["input_provenance"]["ocr"] == "NO_OCR_EVIDENCE"
+        assert metadata.get("reason") != "NO_SUPPORTED_TRACE_SPECIFICATION"
+
+
+
+def test_process_paper_wires_caption_prior_and_skips_body_text_false_figure(
+    tmp_path: Path, monkeypatch,
+):
+    from PIL import Image, ImageDraw
+
+    import scientific_figure_data.ocr as ocr_module
+    import scientific_figure_data.pipeline as pipeline_module
+    from scientific_figure_data.pipeline import process_paper
+
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper-panel-integration"
+    paper_dir.mkdir(parents=True)
+
+    body_path = paper_dir / "body_text.png"
+    body_image = Image.new("RGB", (640, 440), "white")
+    body_draw = ImageDraw.Draw(body_image)
+    body_rows = []
+    body_lines = [
+        "The electrochemical performance was evaluated under identical conditions.",
+        "The resulting data indicate a gradual increase in measured activity.",
+        "Additional experiments were conducted to verify the observed response.",
+        "The samples were prepared using the same experimental procedure.",
+        "These results are consistent with previously reported observations.",
+        "Further analysis confirms the proposed interpretation of the data.",
+    ]
+    for index, text in enumerate(body_lines):
+        y = 24 + index * 62
+        body_draw.text((24, y), text, fill=(30, 30, 30))
+        body_rows.append({
+            "text": text,
+            "confidence": 0.99,
+            "polygon": [
+                [20, y - 2], [620, y - 2], [620, y + 20], [20, y + 20],
+            ],
+        })
+    body_image.save(body_path, format="PNG")
+
+    panels_path = paper_dir / "figure_5_panels.png"
+    panels_image = Image.new("RGB", (640, 380), "white")
+    panels_draw = ImageDraw.Draw(panels_image)
+    for index, left in enumerate((18, 228, 438)):
+        panels_draw.rectangle(
+            (left, 52, left + 184, 320), outline=(20, 20, 20), width=3
+        )
+        points = [
+            (
+                x,
+                int(
+                    270 - 115
+                    * ((x - (left + 18)) / 148.0) ** (index + 1)
+                ),
+            )
+            for x in range(left + 18, left + 166)
+        ]
+        panels_draw.line(points, fill=(210, 25 + index * 45, 35), width=3)
+        panels_draw.text((left + 84, 22), f"({chr(65 + index)})", fill=(20, 20, 20))
+    panels_image.save(panels_path, format="PNG")
+
+    caption = "Figure 5(A–C) shows the three independent measurements."
+    (paper_dir / "figure_inventory.json").write_text(
+        json.dumps({
+            "figures": [
+                {
+                    "figure_id": "FalseBodyText",
+                    "image_path": "body_text.png",
+                    "caption": "Experimental observations and discussion.",
+                    "panels": [],
+                },
+                {
+                    "figure_id": "Figure5",
+                    "image_path": "figure_5_panels.png",
+                    "caption": caption,
+                    "panels": [],
+                },
+            ],
+        }),
+        encoding="utf-8",
+    )
+
+    calls = []
+    extracted_figure_ids = []
+    real_detect = pipeline_module.detect_panel_regions
+
+    def fake_ocr(image_path):
+        return body_rows if Path(image_path).name == "body_text.png" else []
+
+    def detect_spy(image_path, **kwargs):
+        result = real_detect(image_path, **kwargs)
+        calls.append({
+            "image": Path(image_path).name,
+            "kwargs": kwargs,
+            "result": result,
+        })
+        return result
+
+    def no_series_extraction(
+        image_path, paper_id, figure_id, panel_id, *args, **kwargs,
+    ):
+        extracted_figure_ids.append(figure_id)
+        return []
+
+    monkeypatch.setattr(ocr_module, "run_ocr", fake_ocr)
+    monkeypatch.setattr(pipeline_module, "detect_panel_regions", detect_spy)
+    monkeypatch.setattr(pipeline_module, "_extract_panel", no_series_extraction)
+
+    result = process_paper(
+        input_root,
+        Path("paper-panel-integration"),
+        tmp_path / "output",
+        options={"ocr": True, "memory_limit_mb": 1024},
+    )
+
+    body_call = next(item for item in calls if item["image"] == "body_text.png")
+    assert body_call["result"]["status"] == "REJECTED_BODY_TEXT_REGION"
+    assert body_call["result"]["panels"] == []
+    assert body_call["kwargs"]["caption"] == "Experimental observations and discussion."
+    assert "FalseBodyText" not in extracted_figure_ids
+    output_inventory = json.loads(
+        (
+            tmp_path / "output" / "papers" / "paper-panel-integration"
+            / "figure_inventory.json"
+        ).read_text(encoding="utf-8")
+    )
+    rejected_figure = next(
+        item for item in output_inventory["figures"]
+        if item["figure_id"] == "FalseBodyText"
+    )
+    assert rejected_figure["panel_processing_status"] == (
+        "SKIPPED_REJECTED_BODY_TEXT_REGION"
+    )
+    assert rejected_figure["panel_processing_diagnostic"]["status"] == (
+        "REJECTED_BODY_TEXT_REGION"
+    )
+    assert rejected_figure["panel_processing_diagnostic"]["reason"] == (
+        "HIGH_TEXT_LINE_COVERAGE_WITHOUT_FIGURE_OR_DRAWING_ANCHOR"
+    )
+
+    panel_call = next(
+        item for item in calls if item["image"] == "figure_5_panels.png"
+    )
+    assert panel_call["kwargs"]["caption"] == caption
+    assert panel_call["result"]["status"] == "PROVISIONAL_PANELS_DETECTED"
+    assert panel_call["result"]["panel_count"] == 3
+    assert panel_call["result"]["panel_budget_source"] == "CAPTION_PANEL_LABELS"
+    assert panel_call["result"]["caption_panel_labels"] == ["A", "B", "C"]
+    assert all(figure_id == "Figure5" for figure_id in extracted_figure_ids)
+    assert result["series_count"] == 0

@@ -14,6 +14,7 @@ on:
       - fix/v5-status-fail-closed-20261130
       - feat/v5-inplot-legend-mask-20261207
       - feat/v5-gray-split-and-association-20261207
+      - feat/v5.2-corpus-ready-integration-20261207
   pull_request:
     branches:
       - main
@@ -64,6 +65,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run focused V5.2 panel and vector Ruff checks
+        shell: pwsh
+        run: |
+          ruff check tests/test_panel_segmentation_guardrails.py src/scientific_figure_data/vector_paths.py src/scientific_figure_data/panel_segmentation.py src/scientific_figure_data/chart_classifier.py src/scientific_figure_data/context_index.py src/scientific_figure_data/trace_spec.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run focused reconstruction and legend-mask tests
         run: python -m pytest -q tests/test_trajectory_reconstruction.py tests/test_legend_mask.py
       - name: Run focused fragment association tests

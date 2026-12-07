@@ -30,7 +30,9 @@ from .plot_region import (
     estimate_ocr_text_ink_color,
 )
 from .panel_segmentation import detect_panel_regions
-from .trace_spec import generate_trace_specification
+from .trace_spec import (
+    generate_trace_specification, generate_vector_geometry_trace_specification,
+)
 from .reconstruction import render_series_artifacts, build_panel_comparison_sheet
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
@@ -434,6 +436,171 @@ def _figure_panels(figure: dict) -> list[dict]:
         "segmentation_provenance": "SINGLE_PANEL_FALLBACK",
         "segmentation_status": "WHOLE_FIGURE_NOT_SEGMENTED",
     }]
+
+
+
+def _native_vector_frame_candidates(native_payload: dict) -> list[list[float]]:
+    """Extract only simple, closed, axis-aligned native PDF rectangles."""
+    candidates = []
+    objects = native_payload.get("objects") if isinstance(native_payload, dict) else None
+    if not isinstance(objects, list):
+        return candidates
+    for item in objects:
+        if not isinstance(item, dict) or item.get("object_type") != "PATH":
+            continue
+        if item.get("segments_truncated"):
+            continue
+        style = item.get("path_style") or {}
+        if style.get("stroke_enabled") is not True or style.get("fill_mode") != 0:
+            continue
+        segments = item.get("segments")
+        if not isinstance(segments, list) or not 4 <= len(segments) <= 5:
+            continue
+        points = []
+        closed = False
+        valid = True
+        for index, segment in enumerate(segments):
+            if not isinstance(segment, dict):
+                valid = False
+                break
+            expected = "MOVE_TO" if index == 0 else "LINE_TO"
+            if segment.get("type_name") != expected:
+                valid = False
+                break
+            point = segment.get("point_pdf")
+            if not isinstance(point, (list, tuple)) or len(point) != 2:
+                valid = False
+                break
+            try:
+                coordinates = (float(point[0]), float(point[1]))
+            except (TypeError, ValueError, OverflowError):
+                valid = False
+                break
+            if not all(math.isfinite(value) for value in coordinates):
+                valid = False
+                break
+            points.append(coordinates)
+            if segment.get("closes_subpath"):
+                if index != len(segments) - 1:
+                    valid = False
+                    break
+                closed = True
+        if not valid or not closed:
+            continue
+        if len(points) == 5 and math.dist(points[-1], points[0]) <= 0.05:
+            points.pop()
+        if len(points) != 4:
+            continue
+        x_values = sorted({round(point[0], 3) for point in points})
+        y_values = sorted({round(point[1], 3) for point in points})
+        if len(x_values) != 2 or len(y_values) != 2:
+            continue
+        min_x, max_x = x_values
+        min_y, max_y = y_values
+        expected_corners = {
+            (min_x, min_y), (min_x, max_y),
+            (max_x, min_y), (max_x, max_y),
+        }
+        if set((round(x, 3), round(y, 3)) for x, y in points) != expected_corners:
+            continue
+        tolerance = max(0.05, max(max_x - min_x, max_y - min_y) * 1e-5)
+        edges = list(zip(points, points[1:] + points[:1]))
+        if not all(
+            abs(first[0] - second[0]) <= tolerance
+            or abs(first[1] - second[1]) <= tolerance
+            for first, second in edges
+        ):
+            continue
+        if max_x - min_x < 8.0 or max_y - min_y < 8.0:
+            continue
+        candidates.append([min_x, min_y, max_x, max_y])
+    return candidates
+
+
+def _native_vector_frame_boxes_for_image(
+    native_frame_candidates: list[list[float]],
+    source_figure: dict,
+    image_path: Path,
+) -> list[list[int]]:
+    """Map native PDF frame rectangles only when crop coordinates are explicit."""
+    metadata = source_figure.get("media_asset_metadata")
+    if not isinstance(metadata, dict):
+        metadata = source_figure
+    coordinate_space = (
+        metadata.get("bbox_coordinate_space") or metadata.get("coordinate_space")
+    )
+    if coordinate_space != "PDF_PAGE_POINTS":
+        return []
+    try:
+        rotation = float(metadata.get("page_rotation_degrees", 0) or 0) % 360.0
+    except (TypeError, ValueError, OverflowError):
+        return []
+    if rotation != 0.0:
+        return []
+    crop = metadata.get("bbox")
+    if not isinstance(crop, (list, tuple)) or len(crop) != 4:
+        return []
+    try:
+        crop_x0, crop_y0, crop_x1, crop_y1 = [float(value) for value in crop]
+    except (TypeError, ValueError, OverflowError):
+        return []
+    crop_width, crop_height = crop_x1 - crop_x0, crop_y1 - crop_y0
+    if (
+        not all(math.isfinite(value) for value in (crop_x0, crop_y0, crop_x1, crop_y1))
+        or crop_width <= 0
+        or crop_height <= 0
+    ):
+        return []
+    try:
+        from PIL import Image
+        with Image.open(image_path) as image:
+            image_width, image_height = image.size
+    except (ImportError, OSError):
+        return []
+    if image_width <= 0 or image_height <= 0:
+        return []
+
+    mapped = []
+    for candidate in native_frame_candidates:
+        if not isinstance(candidate, (list, tuple)) or len(candidate) != 4:
+            continue
+        try:
+            x0, y0, x1, y1 = [float(value) for value in candidate]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not all(math.isfinite(value) for value in (x0, y0, x1, y1)):
+            continue
+        if x1 <= x0 or y1 <= y0:
+            continue
+        overlap_width = max(0.0, min(x1, crop_x1) - max(x0, crop_x0))
+        overlap_height = max(0.0, min(y1, crop_y1) - max(y0, crop_y0))
+        if overlap_width * overlap_height < (x1 - x0) * (y1 - y0) * 0.95:
+            continue
+        pixel_box = [
+            int(round((max(x0, crop_x0) - crop_x0) / crop_width * image_width)),
+            int(round((crop_y1 - min(y1, crop_y1)) / crop_height * image_height)),
+            int(round((min(x1, crop_x1) - crop_x0) / crop_width * image_width)),
+            int(round((crop_y1 - max(y0, crop_y0)) / crop_height * image_height)),
+        ]
+        px0, py0, px1, py1 = pixel_box
+        box_width, box_height = px1 - px0, py1 - py0
+        if box_width <= 0 or box_height <= 0:
+            continue
+        width_fraction = box_width / float(image_width)
+        height_fraction = box_height / float(image_height)
+        area_fraction = width_fraction * height_fraction
+        aspect_ratio = width_fraction / max(height_fraction, 1e-9)
+        if (
+            width_fraction < 0.18
+            or height_fraction < 0.15
+            or area_fraction < 0.045
+            or area_fraction >= 0.92
+            or not 0.35 <= aspect_ratio <= 5.0
+        ):
+            continue
+        mapped.append(pixel_box)
+    unique_boxes = sorted({tuple(box) for box in mapped})
+    return [list(box) for box in unique_boxes]
 
 
 def _load_overrides(paper_dir: Path, output_root: Path, paper_id: str) -> dict:
@@ -1588,9 +1755,12 @@ def _extract_panel(
             trace_specification["input_provenance"]["automation_status"] = "CONTAINS_MANUAL_OVERRIDE"
         elif trace_specification.get("status") == "READY":
             trace_specification["input_provenance"]["automation_status"] = (
-                "FULLY_AUTOMATIC" if trace_specification["specification"].get(
-                    "numeric_mapping_status"
-                ) == "CALIBRATED_NUMERIC" else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                "FULLY_AUTOMATIC" if (
+                    trace_specification["specification"].get("numeric_mapping_status")
+                    == "CALIBRATED_NUMERIC"
+                    and trace_specification["specification"].get("specification_type")
+                    != "PLOT_REGION_GEOMETRY_ONLY"
+                ) else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
             )
         else:
             trace_specification["input_provenance"]["automation_status"] = "NOT_READY"
@@ -1608,45 +1778,108 @@ def _extract_panel(
                     [int(value) for value in vector_indices] if vector_indices else None,
                 )
                 if selected_paths and len(selected_paths) == 1:
+                    vector_candidate = selected_paths[0]
+                    if trace_specification.get("status") != "READY":
+                        trace_specification = generate_vector_geometry_trace_specification(
+                            tuple(float(value) for value in plot_bbox_pdf),
+                            vector_candidate,
+                            source_pdf_sha256=source_pdf_sha256,
+                            x_calibration=x_cal,
+                            y_calibration=y_cal,
+                        )
+                        has_manual_axis_override = any(
+                            value == "MANUAL_OVERRIDE"
+                            for value in (x_anchor_source, y_anchor_source)
+                        )
+                        numeric_mapping_status = trace_specification.get(
+                            "specification", {}
+                        ).get("numeric_mapping_status")
+                        if has_manual_axis_override:
+                            vector_automation_status = "CONTAINS_MANUAL_OVERRIDE"
+                        elif numeric_mapping_status == "CALIBRATED_NUMERIC":
+                            vector_automation_status = "FULLY_AUTOMATIC"
+                        else:
+                            vector_automation_status = "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                        trace_specification["input_provenance"] = {
+                            "native_vector": vector_candidate.point_provenance,
+                            "x_axis_anchors": x_anchor_source or "UNRESOLVED",
+                            "y_axis_anchors": y_anchor_source or "UNRESOLVED",
+                            "ocr": "OCR_EVIDENCE_PRESENT" if ocr_evidence else "NO_OCR_EVIDENCE",
+                            "automation_status": vector_automation_status,
+                        }
                     clean_points = pdf_points_to_crop_pixels(
-                        selected_paths[0].points_pdf,
+                        vector_candidate.points_pdf,
                         crop_left_pdf=float(crop_mapping["crop_left_pdf"]),
                         crop_top_pdf=float(crop_mapping["crop_top_pdf"]),
                         render_scale=float(crop_mapping["render_scale"]),
                     )
+                    geometry_only_trace = (
+                        trace_specification.get("specification", {}).get("specification_type")
+                        == "PLOT_REGION_GEOMETRY_ONLY"
+                    )
+                    if geometry_only_trace:
+                        record.y_axis_side = "UNASSIGNED"
+                        series_axis_assignment = {
+                            "status": "UNRESOLVED",
+                            "selected_side": None,
+                            "available_sides": list(y_axis_calibrations),
+                            "reason": "TRACE_IDENTITY_NOT_ESTABLISHED",
+                        }
                     record.points = [
                         SeriesPoint(
                             point_index=point_index,
-                            x=map_pixel(x_cal, point[0]) if x_cal else None,
-                            y=map_pixel(y_cal, point[1]) if y_cal else None,
+                            x=map_pixel(x_cal, point[0]) if x_cal and not geometry_only_trace else None,
+                            y=map_pixel(y_cal, point[1]) if y_cal and not geometry_only_trace else None,
                             pixel_x=float(point[0]), pixel_y=float(point[1]),
                         )
                         for point_index, point in enumerate(clean_points)
                     ]
-                    record.extraction_method = "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    record.extraction_method = (
+                        "PDFIUM_NATIVE_VECTOR_BEZIER_SAMPLED"
+                        if vector_candidate.point_provenance == "VECTOR_BEZIER_SAMPLED"
+                        else "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    )
                     record.extraction_status = (
-                        "EXTRACTED_PROVISIONAL" if x_cal and y_cal and len(record.points) >= 2
+                        "EXTRACTED_PROVISIONAL"
+                        if x_cal and y_cal and len(record.points) >= 2 and not geometry_only_trace
                         else "GEOMETRY_ONLY_NEEDS_REVIEW"
                     )
                     record.metadata = {
                         "path_order": "PRESERVED",
                         "data_family": family,
                         "chart_family_classification": classification,
-                        "vector_object_index": selected_paths[0].object_index,
-                        "vector_bbox_pdf": list(selected_paths[0].bbox_pdf),
-                        "vector_stroke_rgba": selected_paths[0].stroke_rgba,
-                        "vector_stroke_width_pdf": selected_paths[0].stroke_width_pdf,
+                        "vector_object_index": vector_candidate.object_index,
+                        "vector_subpath_index": vector_candidate.subpath_index,
+                        "vector_bbox_pdf": list(vector_candidate.bbox_pdf),
+                        "vector_point_provenance": vector_candidate.point_provenance,
+                        "vector_stroke_rgba": vector_candidate.stroke_rgba,
+                        "vector_stroke_width_pdf": vector_candidate.stroke_width_pdf,
+                        "vector_dash_pattern_pdf": (
+                            list(vector_candidate.dash_pattern_pdf)
+                            if vector_candidate.dash_pattern_pdf is not None else None
+                        ),
+                        "vector_dash_phase_pdf": vector_candidate.dash_phase_pdf,
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "color_detection": color_detection,
                         "axis_text_evidence": axis_text_evidence,
                         "crop_mapping": crop_mapping,
-                        "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
-                        "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
-                        "y_axis_calibrations": {
-                            side: calibration_to_dict(calibration)
-                            for side, calibration in y_axis_calibrations.items()
+                        "x_calibration": (
+                            calibration_to_dict(x_cal) if x_cal and not geometry_only_trace else None
+                        ),
+                        "y_calibration": (
+                            calibration_to_dict(y_cal) if y_cal and not geometry_only_trace else None
+                        ),
+                        "axis_calibration_evidence_available": {
+                            "x": x_cal is not None, "y": y_cal is not None,
                         },
+                        "y_axis_calibrations": (
+                            {} if geometry_only_trace else {
+                                side: calibration_to_dict(calibration)
+                                for side, calibration in y_axis_calibrations.items()
+                            }
+                        ),
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                         "calibration_errors": calibration_errors,
@@ -1655,6 +1888,7 @@ def _extract_panel(
                     record.metadata = {
                         "reason": "VECTOR_PATH_CANDIDATES_REQUIRE_REVIEW",
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "data_family": family,
                         "chart_family_classification": classification,
@@ -1732,7 +1966,12 @@ def _extract_panel(
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                                "calibration_errors": calibration_errors}
-        elif image_path and trace_specification.get("status") == "READY":
+        elif (
+            image_path
+            and trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            != "PLOT_REGION_GEOMETRY_ONLY"
+        ):
             specification = trace_specification["specification"]
             branch_index = definition.get("_auto_trace_branch_index")
             branch_count = definition.get("_auto_trace_branch_count")
@@ -1789,6 +2028,34 @@ def _extract_panel(
                                "crop_mapping": crop_mapping,
                                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
                                "y_signal_mode": "SERIES_RELATIVE_SIGNAL" if relative_signal else "CALIBRATED_NUMERIC"}
+        elif (
+            trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            == "PLOT_REGION_GEOMETRY_ONLY"
+        ):
+            record.extraction_method = "PLOT_REGION_GEOMETRY_ONLY"
+            record.extraction_status = "GEOMETRY_ONLY_NEEDS_REVIEW"
+            record.qc_status = "PROVISIONAL_UNCALIBRATED"
+            record.review_state = "NEEDS_REVIEW"
+            record.metadata = {
+                "reason": "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY",
+                "trace_specification": trace_specification,
+                "vector_selection": vector_selection,
+                "chart_family_classification": classification,
+                "plot_detection": plot_detection,
+                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
+                "x_calibration": None,
+                "y_calibration": None,
+                "axis_calibration_evidence_available": {
+                    "x": x_cal is not None, "y": y_cal is not None,
+                },
+                "calibration_errors": calibration_errors,
+                "axis_label_evidence": axis_label_evidence,
+                "axis_calibration_status": {
+                    "x": "EVIDENCE_AVAILABLE_NOT_APPLIED" if x_cal else "UNRESOLVED",
+                    "y": "EVIDENCE_AVAILABLE_NOT_APPLIED" if y_cal else "UNRESOLVED",
+                },
+            }
         else:
             record.metadata = {
                 "reason": "NO_SUPPORTED_TRACE_SPECIFICATION",
@@ -2033,6 +2300,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     review_needed = pdf_integrity_issue or "main_pdf" in snapshot.missing_roles
     backend = None
     native_evidence_by_page: dict[int, dict] = {}
+    native_vector_frame_candidates_by_page: dict[int, list[list[float]]] = {}
     panel_comparison_items: list[dict[str, Any]] = []
     for figure_index, source_figure in enumerate(figures_raw, 1):
         if not isinstance(source_figure, dict):
@@ -2095,7 +2363,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "path_segment_count": native_payload.get("path_segment_count", 0),
                         "native_text_preview": native_payload.get("native_text", "")[:3000],
                     }
+                    native_vector_frame_candidates_by_page[page_number_int] = (
+                        _native_vector_frame_candidates(native_payload)
+                    )
                 except Exception as exc:
+                    native_vector_frame_candidates_by_page[page_number_int] = []
                     native_evidence_by_page[page_number_int] = {
                         "status": "NATIVE_EVIDENCE_UNAVAILABLE",
                         "error": f"{type(exc).__name__}: {exc}",
@@ -2124,11 +2396,40 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             )
                     # Always inspect the complete figure for multiple panel frames
                     # before accepting any one large rectangle as the only plot.
+                    native_frame_candidates = (
+                        native_vector_frame_candidates_by_page.get(
+                            int(figure["page"]), []
+                        )
+                        if figure.get("page") and is_main_pdf_figure else []
+                    )
+                    vector_frame_boxes = _native_vector_frame_boxes_for_image(
+                        native_frame_candidates, source_figure, figure_image
+                    )
                     segmentation = detect_panel_regions(
                         figure_image,
                         ocr_rows=figure_layout_ocr_evidence or None,
+                        caption=figure.get("caption"),
+                        vector_frame_boxes=vector_frame_boxes or None,
                     )
                     figure["panel_segmentation"] = segmentation
+                    if segmentation.get("status") == "REJECTED_BODY_TEXT_REGION":
+                        body_text_diagnostic = (
+                            segmentation.get("body_text_rejection_diagnostic") or {}
+                        )
+                        figure["panel_processing_status"] = (
+                            "SKIPPED_REJECTED_BODY_TEXT_REGION"
+                        )
+                        figure["panel_processing_diagnostic"] = {
+                            "status": "REJECTED_BODY_TEXT_REGION",
+                            "reason": body_text_diagnostic.get("reason")
+                            or "HIGH_TEXT_LINE_COVERAGE_WITHOUT_FIGURE_OR_DRAWING_ANCHOR",
+                            "evidence": body_text_diagnostic,
+                        }
+                        snapshot.warnings.append(
+                            f"FIGURE_SKIPPED_BODY_TEXT_REGION:{figure_id}:"
+                            f"{body_text_diagnostic.get('reason', 'BODY_TEXT_GATE_REJECTED')}"
+                        )
+                        continue
                     if segmentation.get("status") == "PROVISIONAL_PANELS_DETECTED":
                         panel_sources = segmentation["panels"]
                     elif segmentation.get("status") == "SINGLE_PLOT_FRAME_DETECTED":
