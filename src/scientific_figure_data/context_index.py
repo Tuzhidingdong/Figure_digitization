@@ -10,13 +10,13 @@ from pathlib import Path
 
 from .hashing import atomic_write_json, sha256_file, sha256_json
 
-SAMPLE_RE = re.compile(r"\b(?:sample|specimen|electrode|catalyst|material)\s*[-_ ]?[A-Za-z0-9][A-Za-z0-9_.-]{0,40}\b", re.I)
-REFERENCE_RE = re.compile(r"\b(?:vs\.?|versus)\s+(?:Ag/AgCl|SCE|SHE|RHE|Hg/HgO|Hg/Hg2SO4|Li/Li\+|Na/Na\+|Zn/Zn2+)\b", re.I)
-ERROR_RE = re.compile(r"\b(?:mean\s*[±+/-]\s*(?:SD|SEM)|standard deviation|standard error|95%\s*(?:CI|confidence interval)|n\s*=\s*\d+)\b", re.I)
-FIGURE_ANCHOR_RE = re.compile(r"\b(?:fig(?:ure)?s?\.?)\s*(?:no\.?\s*)?(\d{1,4})\b", re.I)
-PANEL_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])(?:\(\s*([A-H])\s*\)|\[\s*([A-H])\s*\])", re.I)
-PANEL_RANGE_RE = re.compile(r"(?<![A-Z0-9])\(?\s*([A-H])\s*(?:[-–—]|\bto\b)\s*([A-H])\s*\)?(?![A-Z0-9])", re.I)
-PANEL_LIST_RE = re.compile(r"\(\s*([A-H](?:\s*,\s*[A-H]){1,7})\s*\)", re.I)
+SAMPLE_RE = re.compile(r"\b(?:sample|specimen|electrode|catalyst|material)\s*[-_ ]?[A-Za-z0-9][A-Za-z0-9_.-]{0,40}\b", re.IGNORECASE)
+REFERENCE_RE = re.compile(r"\b(?:vs\.?|versus)\s+(?:Ag/AgCl|SCE|SHE|RHE|Hg/HgO|Hg/Hg2SO4|Li/Li\+|Na/Na\+|Zn/Zn2+)\b", re.IGNORECASE)
+ERROR_RE = re.compile(r"\b(?:mean\s*[±+/-]\s*(?:SD|SEM)|standard deviation|standard error|95%\s*(?:CI|confidence interval)|n\s*=\s*\d+)\b", re.IGNORECASE)
+FIGURE_ANCHOR_RE = re.compile(r"\b(?:fig(?:ure)?s?\.?)\s*(?:no\.?\s*)?(\d{1,4})\b", re.IGNORECASE)
+PANEL_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])(?:\(\s*([A-H])\s*\)|\[\s*([A-H])\s*\])", re.IGNORECASE)
+PANEL_RANGE_RE = re.compile(r"(?<![A-Z0-9])\(?\s*([A-H])\s*(?:[-–—]|\bto\b)\s*([A-H])\s*\)?(?![A-Z0-9])", re.IGNORECASE)
+PANEL_LIST_RE = re.compile(r"\(\s*([A-H](?:\s*,\s*[A-H]){1,7})\s*\)", re.IGNORECASE)
 TEXT_SUFFIXES = {".md", ".txt", ".csv"}
 
 
@@ -70,7 +70,7 @@ def _source_fingerprint(sources: list[tuple[str, str]]) -> str:
 
 
 def _cached_index(index_path: Path, db_path: Path, fingerprint: str,
-                  memory_budget_bytes: int) -> "PaperContextIndex | None":
+                  memory_budget_bytes: int) -> PaperContextIndex | None:
     try:
         metadata = json.loads(index_path.read_text(encoding="utf-8"))
         if metadata.get("schema_version") != "1.2" or metadata.get("fingerprint") != fingerprint:

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -268,7 +267,7 @@ def detect_panel_regions(
             leaves.append((rect, inherited_score))
             return
         x0, y0, x1, y1 = rect
-        minimum_gap = max(3, int(round(min(x1 - x0, y1 - y0) * minimum_gap_fraction)))
+        minimum_gap = max(3, round(min(x1 - x0, y1 - y0) * minimum_gap_fraction))
         candidate = _best_split(
             mask, rect, minimum_gap, projection_threshold, minimum_child_fraction
         )
@@ -373,8 +372,8 @@ def detect_panel_regions(
                     (rx0 + rx1) / 2.0, (ry0 + ry1) / 2.0,
                 ))
 
-        horizontal_margin = max(8, int(round(width * 0.045)))
-        vertical_margin = max(4, int(round(height * 0.025)))
+        horizontal_margin = max(8, round(width * 0.045))
+        vertical_margin = max(4, round(height * 0.025))
         assigned_tick_boxes: dict[int, list[tuple[int, int, int, int]]] = {
             index: [] for index in range(len(panels))
         }
@@ -519,21 +518,21 @@ def detect_panel_regions(
     # axis columns and hide the middle panel.
     scan_regions: set[tuple[int, int, int, int]] = set()
     if full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
-        _, full_y0, _, full_y1 = [
+        _, _full_y0, _, full_y1 = [
             int(value) for value in full_plot_detection["pixel_bbox"]
         ]
         # A full-size plot frame is authoritative for its own band. Only scan
         # the figure area below it, avoiding false sub-panels carved out of the
         # same plot (a single time-series chart must remain a single panel).
-        lower_y0 = max(int(round(height * 0.50)), full_y1 + int(round(height * 0.04)))
+        lower_y0 = max(round(height * 0.50), full_y1 + round(height * 0.04))
         if height - lower_y0 >= height * 0.18:
             scan_y_bands = [(lower_y0, height)]
         else:
             scan_y_bands = []
     else:
         scan_y_bands = [
-            (0, int(round(height * 0.52))),
-            (int(round(height * 0.45)), height),
+            (0, round(height * 0.52)),
+            (round(height * 0.45), height),
         ]
 
     # Also retain sufficiently large non-trivial recursive whitespace leaves.
@@ -559,8 +558,8 @@ def detect_panel_regions(
         if band_height < height * 0.18:
             continue
         for left_fraction, right_fraction in column_windows:
-            region_x0 = int(round(width * left_fraction))
-            region_x1 = int(round(width * right_fraction))
+            region_x0 = round(width * left_fraction)
+            region_x1 = round(width * right_fraction)
             if region_x1 - region_x0 >= width * 0.18:
                 scan_regions.add((region_x0, band_y0, region_x1, band_y1))
 
@@ -697,7 +696,7 @@ def detect_panel_regions(
         split = _best_split(
             mask,
             (x0, y0, x1, y1),
-            max(4, int(round(min(box_width, box_height) * 0.008))),
+            max(4, round(min(box_width, box_height) * 0.008)),
             max(projection_threshold, 0.006),
             0.22,
         )
@@ -771,7 +770,7 @@ def detect_panel_regions(
     # splitting one real panel into two touching rectangles. A tiny pixel gap
     # is allowed for anti-aliased or interrupted borders, but distinct panels
     # separated by a visible gutter remain independent.
-    stitch_gap = max(6, int(round(width * 0.008)))
+    stitch_gap = max(6, round(width * 0.008))
     stitched = list(deduplicated)
     changed = True
     while changed:
@@ -788,9 +787,9 @@ def detect_panel_regions(
                 min_height = max(1, min(ay1 - ay0, by1 - by0))
                 if overlap_y / min_height < 0.90:
                     continue
-                if abs(ay0 - by0) > max(8, int(round(height * 0.015))):
+                if abs(ay0 - by0) > max(8, round(height * 0.015)):
                     continue
-                if abs(ay1 - by1) > max(8, int(round(height * 0.015))):
+                if abs(ay1 - by1) > max(8, round(height * 0.015)):
                     continue
                 if (
                     _has_complete_plot_frame(first)

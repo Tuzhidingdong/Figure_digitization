@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from .context_index import extract_figure_caption_evidence
+from scientific_figure_data.context_index import extract_figure_caption_evidence
 
 
 TECHNIQUE_RULES = (
@@ -184,7 +184,7 @@ def classify_figure_region(
     for item in parsed_rows:
         token = item["text"].strip().strip(".:")
         if (
-            re.fullmatch(r"\(?([A-H])\)?", token, re.I)
+            re.fullmatch(r"\(?([A-H])\)?", token, re.IGNORECASE)
             and item["bbox"][1] <= height * 0.30
         ):
             panel_labels.add(re.sub(r"[^A-H]", "", token.upper()))
@@ -216,7 +216,7 @@ def classify_figure_region(
     )
     caption_anchor_re = re.compile(
         r"^\s*(?:fig(?:ure)?s?\.?)\s*(?:no\.?\s*)?\d{1,4}\b",
-        re.I,
+        re.IGNORECASE,
     )
     has_figure_anchor = bool(
         caption_anchor_re.match(str(caption or ""))
