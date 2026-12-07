@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from scientific_figure_data.legend_mask import (
+    _deduplicate_ocr_rows,
     _horizontal_ink_bands,
     _normalise_text_rows,
     apply_legend_exclusion_boxes,
@@ -101,6 +102,40 @@ def test_ocr_rows_group_words_but_keep_overlapping_legend_lines_separate():
         tall_legend_rows, (20, 20, 480, 340), 0.40
     )
     assert len(retained_tall_rows) == 2
+
+
+def test_duplicate_ocr_passes_keep_the_tightest_text_polygon():
+    rows = [
+        _row("Modified Cu with Zn", (247, 241, 449, 262), confidence=0.96),
+        _row("Modified Cu with Zn", (253, 239, 451, 264), confidence=0.98),
+        _row("Normal Cu with Zn", (236, 291, 435, 313), confidence=0.99),
+        _row("Normal Cu with Zn", (253, 289, 437, 315), confidence=0.97),
+    ]
+
+    deduplicated = _deduplicate_ocr_rows(rows)
+
+    assert len(deduplicated) == 2
+    assert deduplicated[0]["polygon"] == rows[0]["polygon"]
+    assert deduplicated[1]["polygon"] == rows[2]["polygon"]
+
+
+def test_sloped_continuous_main_curve_is_safely_rejected(tmp_path: Path):
+    image = Image.new("RGB", (500, 360), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((30, 175, 465, 198), fill=(80, 80, 80), width=3)
+    source = tmp_path / "sloped_curve_text.png"
+    image.save(source)
+
+    result = detect_inplot_legend_exclusion(
+        source,
+        (20, 20, 480, 340),
+        ocr_rows=[_row("nearby annotation", (255, 181, 340, 199))],
+    )
+
+    assert result["legend_exclusion_boxes"] == []
+    assert result["candidates"][0]["rejection_reason"] == (
+        "LONG_PLOT_STROKE_CROSSES_TEXT_ROW"
+    )
 
 
 def test_no_legend_image_returns_no_exclusion_boxes(tmp_path: Path):

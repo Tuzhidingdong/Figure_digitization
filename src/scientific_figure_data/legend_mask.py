@@ -23,6 +23,64 @@ def _polygon_bounds(polygon: Any) -> tuple[float, float, float, float] | None:
     return left, top, right, bottom
 
 
+def _deduplicate_ocr_rows(
+    ocr_rows: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Collapse overlapping detections from repeated OCR passes.
+
+    Repeated full-plot and row-crop passes often return two slightly different
+    polygons for the same label. Keep the tightest credible polygon so the
+    resulting exclusion box reflects the text itself, not the union of OCR
+    detector jitter.
+    """
+    selected: list[tuple[tuple[float, float, float, float], dict[str, Any]]] = []
+    for row in ocr_rows:
+        bounds = _polygon_bounds(row.get("polygon"))
+        if bounds is None:
+            selected.append(((float("inf"), 0.0), row))
+            continue
+        left, top, right, bottom = bounds
+        width, height = right - left, bottom - top
+        center_y = (top + bottom) / 2.0
+        duplicate_index = None
+        for index, (existing_bounds, _) in enumerate(selected):
+            if not all(math.isfinite(value) for value in existing_bounds):
+                continue
+            ex0, ey0, ex1, ey1 = existing_bounds
+            ewidth, eheight = ex1 - ex0, ey1 - ey0
+            existing_center_y = (ey0 + ey1) / 2.0
+            overlap_width = max(0.0, min(right, ex1) - max(left, ex0))
+            overlap_height = max(0.0, min(bottom, ey1) - max(top, ey0))
+            if (
+                overlap_width / max(1.0, min(width, ewidth)) >= 0.65
+                and overlap_height / max(1.0, min(height, eheight)) >= 0.50
+                and abs(center_y - existing_center_y)
+                <= 0.45 * min(height, eheight)
+            ):
+                duplicate_index = index
+                break
+        area = width * height
+        try:
+            confidence = float(row.get("confidence", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            confidence = 0.0
+        score = (area, -confidence)
+        if duplicate_index is None:
+            selected.append((bounds, row))
+            continue
+        old_bounds, old_row = selected[duplicate_index]
+        old_area = (
+            (old_bounds[2] - old_bounds[0]) * (old_bounds[3] - old_bounds[1])
+        )
+        try:
+            old_confidence = float(old_row.get("confidence", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            old_confidence = 0.0
+        if score < (old_area, -old_confidence):
+            selected[duplicate_index] = (bounds, row)
+    return [row for _, row in selected]
+
+
 def _normalise_text_rows(
     ocr_rows: list[dict[str, Any]],
     plot_box: tuple[int, int, int, int],
@@ -272,14 +330,43 @@ def _crosses_long_plot_stroke(
     band = rgb[top:bottom, x0:x1]
     ink = _contrast_mask(band)
     minimum_run = max(12, round((x1 - x0) * 0.55))
-    # Reject both horizontal and sloped continuous features: a long curve can
-    # cross a text row diagonally without forming a long run on any one row.
-    horizontal_span = max(
-        (_longest_horizontal_run(row) for row in ink),
-        default=0,
-    )
-    active_columns = int((ink.any(axis=0)).sum())
-    return max(horizontal_span, active_columns) >= minimum_run
+    if any(_longest_horizontal_run(row) >= minimum_run for row in ink):
+        return True
+
+    # Also find a single 8-connected diagonal stroke spanning most of the plot.
+    # Summing active columns would incorrectly treat separate letter glyphs as
+    # one long curve, so require actual pixel connectivity here.
+    import numpy as np
+
+    visited = np.zeros(ink.shape, dtype=bool)
+    height, width = ink.shape
+    for start_y, start_x in np.argwhere(ink):
+        if visited[start_y, start_x]:
+            continue
+        stack = [(int(start_y), int(start_x))]
+        visited[start_y, start_x] = True
+        min_x = max_x = int(start_x)
+        min_y = max_y = int(start_y)
+        pixel_count = 0
+        while stack:
+            current_y, current_x = stack.pop()
+            pixel_count += 1
+            min_x = min(min_x, current_x)
+            max_x = max(max_x, current_x)
+            min_y = min(min_y, current_y)
+            max_y = max(max_y, current_y)
+            for next_y in range(max(0, current_y - 1), min(height, current_y + 2)):
+                for next_x in range(max(0, current_x - 1), min(width, current_x + 2)):
+                    if ink[next_y, next_x] and not visited[next_y, next_x]:
+                        visited[next_y, next_x] = True
+                        stack.append((next_y, next_x))
+        component_width = max_x - min_x + 1
+        if (
+            component_width >= minimum_run
+            and pixel_count >= max(12, round(component_width * 0.55))
+        ):
+            return True
+    return False
 
 
 def _candidate_box(
@@ -454,6 +541,7 @@ def detect_inplot_legend_exclusion(
                     "confidence": raw_confidence,
                     "box": [round(float(value), 2) for value in bounds],
                 })
+    ocr_rows = _deduplicate_ocr_rows(ocr_rows)
     text_rows = _normalise_text_rows(
         ocr_rows, (x0, y0, x1, y1), min_ocr_confidence
     )
