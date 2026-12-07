@@ -166,7 +166,18 @@ def _read_inventory_statuses(path: Path) -> dict[str, str]:
 
 
 def _status_counts(tracks: list[dict]) -> dict[str, int]:
-    return dict(Counter(track["status"] for track in tracks))
+    observed = Counter(track["status"] for track in tracks)
+    declared = (
+        "CANDIDATE_REVIEW",
+        "UNRESOLVED_FRAGMENT_PATH",
+        "REJECTED_WEAK_PATH",
+    )
+    counts = {status: observed.get(status, 0) for status in declared}
+    counts.update({
+        status: count for status, count in observed.items()
+        if status not in counts
+    })
+    return counts
 
 
 def main() -> int:

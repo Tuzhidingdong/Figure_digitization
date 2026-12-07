@@ -140,7 +140,7 @@ def _achromatic_transition_penalty(
 def _column_nodes(
     pixels, contrast, mask, x0: int, y0: int, max_runs: int, max_height: int,
     *, achromatic_chroma_threshold: float = 12.0,
-    achromatic_ambiguity_spread: float = 12.0,
+    achromatic_ambiguity_spread: float = 16.0,
 ):
     import numpy as np
 
@@ -178,9 +178,16 @@ def _column_nodes(
                 float(np.percentile(core_lstar, 90) - np.percentile(core_lstar, 10))
                 if len(core_lstar) >= 3 else 0.0
             )
+            lstar_adjacent_step = max(
+                (
+                    abs(right - left)
+                    for left, right in itertools.pairwise(core_lstar)
+                ),
+                default=0.0,
+            )
             achromatic = chroma <= achromatic_chroma_threshold
             luminance_ambiguous = (
-                achromatic and lstar_spread >= achromatic_ambiguity_spread
+                achromatic and lstar_adjacent_step >= achromatic_ambiguity_spread
             )
             column.append({
                 "x": local_x + x0, "y": y + y0, "width": width,
@@ -188,6 +195,7 @@ def _column_nodes(
                 "peak_contrast": float(values[peak]), "reward": reward,
                 "_lstar": lightness, "_lab_chroma": chroma,
                 "_achromatic": achromatic, "_lstar_spread": lstar_spread,
+                "_lstar_adjacent_step": lstar_adjacent_step,
                 "_luminance_ambiguous": luminance_ambiguous,
             })
         column.sort(key=lambda node: (-node["reward"], node["y"], node["width"]))
@@ -199,7 +207,7 @@ def _best_path(
     nodes: list[dict], *, max_gap: int, max_slope: float,
     slope_step: float, max_slope_change: float, curve_cost: float,
     gap_cost: float, color_cost: float, width_cost: float, start_cost: float,
-    achromatic_max_lstar_step: float = 12.0,
+    achromatic_max_lstar_step: float = 24.0,
     achromatic_lstar_penalty: float = 3.5,
 ):
     import math
@@ -312,7 +320,7 @@ def _global_node_disjoint_paths(
     max_tracks: int, max_gap: int, max_slope: float,
     start_cost: float, gap_cost: float, angle_cost: float,
     color_cost: float, width_cost: float, max_graph_edges: int = 300_000,
-    achromatic_max_lstar_step: float = 12.0,
+    achromatic_max_lstar_step: float = 24.0,
     achromatic_lstar_penalty: float = 3.5,
 ) -> tuple[list[dict], dict]:
     """Select globally node-disjoint paths with successive-shortest-path min-cost flow.
@@ -1207,9 +1215,9 @@ def detect_monotonic_raster_trajectories(
     boundary_exclusion_fraction: float = 0.012,
     max_candidate_pixels: int = 250_000,
     achromatic_chroma_threshold: float = 12.0,
-    achromatic_max_lstar_step: float = 12.0,
+    achromatic_max_lstar_step: float = 24.0,
     achromatic_lstar_penalty: float = 3.5,
-    achromatic_ambiguity_spread: float = 12.0,
+    achromatic_ambiguity_spread: float = 16.0,
     enable_fragment_association: bool = True,
     fragment_association_max_gap_columns: int = 40,
     fragment_association_max_rgb_distance: float = 22.0,
