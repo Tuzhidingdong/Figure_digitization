@@ -1,0 +1,5 @@
+series,target_identity,source_line_style,run_a_points,run_b_points,correct_segments,mismatched_segments,bridged_or_shared_points,legend_contaminated_points,uncertain_segments,status,evidence_note
+Series 1,Modified Cu,red solid,0,0,N/A,N/A,N/A,N/A,N/A,NOT_TESTED (Owner STOP),No PlotTracer export exists; no calibration, extraction or project save was performed
+Series 2,Modified Cu with Zn,red dashed,0,0,N/A,N/A,N/A,N/A,N/A,NOT_TESTED (Owner STOP),No PlotTracer export exists; no calibration, extraction or project save was performed
+Series 3,Normal Cu,dark-gray solid,0,0,N/A,N/A,N/A,N/A,N/A,NOT_TESTED (Owner STOP),No PlotTracer export exists; no calibration, extraction or project save was performed
+Series 4,Normal Cu with Zn,light-gray dashed,0,0,N/A,N/A,N/A,N/A,N/A,NOT_TESTED (Owner STOP),No PlotTracer export exists; no calibration, extraction or project save was performed
