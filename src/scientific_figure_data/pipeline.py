@@ -1668,6 +1668,7 @@ def _extract_panel(
                     record.metadata = {
                         "reason": "VECTOR_PATH_CANDIDATES_REQUIRE_REVIEW",
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "data_family": family,
                         "chart_family_classification": classification,
@@ -1819,6 +1820,7 @@ def _extract_panel(
             record.metadata = {
                 "reason": "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY",
                 "trace_specification": trace_specification,
+                "vector_selection": vector_selection,
                 "chart_family_classification": classification,
                 "plot_detection": plot_detection,
                 "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,

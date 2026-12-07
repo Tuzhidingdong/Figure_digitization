@@ -1100,9 +1100,13 @@ def test_compound_vector_subpaths_group_by_color_dash_and_width_and_reject_decor
         fill_mode=1, closed=True,
     )
     grid = _compound_vector_path_object(
-        4, [[(0, 50), (15, 50), (30, 50), (45, 50), (60, 50), (75, 50), (90, 50), (100, 50)]],
+        4, [[(0, 50), (15, 50.2), (30, 49.8), (45, 50.2),
+             (60, 49.8), (75, 50.2), (90, 49.8), (100, 50)]],
     )
-    native = {"objects": [solid, dashed, filled, grid]}
+    short_tick = _compound_vector_path_object(
+        5, [[(50, 8), (50, 14)]],
+    )
+    native = {"objects": [solid, dashed, filled, grid, short_tick]}
     candidates = vector_path_candidates(native, (0, 0, 100, 100))
 
     assert len(candidates) == 4
