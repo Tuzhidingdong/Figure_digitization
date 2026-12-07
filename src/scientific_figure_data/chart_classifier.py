@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-
 from scientific_figure_data.context_index import extract_figure_caption_evidence
 
 TECHNIQUE_RULES = (
