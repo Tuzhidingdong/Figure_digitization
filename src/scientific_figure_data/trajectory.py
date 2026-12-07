@@ -90,9 +90,60 @@ def _mask(pixels, threshold: float, edge_fraction: float):
     return background, contrast, mask
 
 
-def _column_nodes(pixels, contrast, mask, x0: int, y0: int,
-                  max_runs: int, max_height: int):
+def _srgb_to_lab_lstar_chroma(rgb: list[int] | tuple[int, ...]) -> tuple[float, float]:
+    """Return CIELAB L* and chroma for an sRGB pixel using the D65 white point."""
+    import math
+
+    linear = []
+    for value in rgb:
+        channel = float(value) / 255.0
+        linear.append(
+            channel / 12.92 if channel <= 0.04045
+            else ((channel + 0.055) / 1.055) ** 2.4
+        )
+    red, green, blue = linear
+    x = (0.4124564 * red + 0.3575761 * green + 0.1804375 * blue) / 0.95047
+    y = 0.2126729 * red + 0.7151522 * green + 0.0721750 * blue
+    z = (0.0193339 * red + 0.1191920 * green + 0.9503041 * blue) / 1.08883
+    delta = 6.0 / 29.0
+
+    def transfer(value: float) -> float:
+        if value > delta ** 3:
+            return value ** (1.0 / 3.0)
+        return value / (3.0 * delta * delta) + 4.0 / 29.0
+
+    fx, fy, fz = transfer(x), transfer(y), transfer(z)
+    lightness = 116.0 * fy - 16.0
+    a_star = 500.0 * (fx - fy)
+    b_star = 200.0 * (fy - fz)
+    return lightness, math.hypot(a_star, b_star)
+
+
+def _achromatic_transition_penalty(
+    previous: dict,
+    current: dict,
+    *,
+    max_lstar_step: float,
+    luminance_penalty: float,
+) -> tuple[float | None, str | None]:
+    """Return a continuous L* cost, or fail closed at a layer/ambiguity boundary."""
+    if previous.get("_luminance_ambiguous") or current.get("_luminance_ambiguous"):
+        return None, "AMBIGUOUS_LUMINANCE"
+    if not previous.get("_achromatic") or not current.get("_achromatic"):
+        return 0.0, None
+    difference = abs(float(previous["_lstar"]) - float(current["_lstar"]))
+    if difference > max_lstar_step:
+        return None, "ACHROMATIC_LAYER_MISMATCH"
+    return luminance_penalty * difference / 100.0, None
+
+
+def _column_nodes(
+    pixels, contrast, mask, x0: int, y0: int, max_runs: int, max_height: int,
+    *, achromatic_chroma_threshold: float = 12.0,
+    achromatic_ambiguity_spread: float = 12.0,
+):
     import numpy as np
+
     nodes: list[dict[str, Any]] = []
     for local_x in range(mask.shape[1]):
         rows = np.flatnonzero(mask[:, local_x])
@@ -108,26 +159,49 @@ def _column_nodes(pixels, contrast, mask, x0: int, y0: int,
             y = int(run[peak])
             width = int(run.size)
             mean_score = float(np.mean(values))
-            reward = (0.30 + min(1.50, mean_score / 42.0)
-                      + min(0.18, 0.06 * (width - 1))
-                      - max(0, width - 5) * 0.10)
+            reward = (
+                0.30 + min(1.50, mean_score / 42.0)
+                + min(0.18, 0.06 * (width - 1))
+                - max(0, width - 5) * 0.10
+            )
             if reward <= 0:
                 continue
+
+            rgb = [int(value) for value in pixels[y, local_x]]
+            lightness, chroma = _srgb_to_lab_lstar_chroma(rgb)
+            core_rows = run[1:-1] if run.size >= 5 else run
+            core_lstar = [
+                _srgb_to_lab_lstar_chroma(pixels[int(row), local_x])[0]
+                for row in core_rows
+            ]
+            lstar_spread = (
+                float(np.percentile(core_lstar, 90) - np.percentile(core_lstar, 10))
+                if len(core_lstar) >= 3 else 0.0
+            )
+            achromatic = chroma <= achromatic_chroma_threshold
+            luminance_ambiguous = (
+                achromatic and lstar_spread >= achromatic_ambiguity_spread
+            )
             column.append({
                 "x": local_x + x0, "y": y + y0, "width": width,
-                "rgb": [int(v) for v in pixels[y, local_x]],
-                "contrast": mean_score, "peak_contrast": float(values[peak]),
-                "reward": reward,
+                "rgb": rgb, "contrast": mean_score,
+                "peak_contrast": float(values[peak]), "reward": reward,
+                "_lstar": lightness, "_lab_chroma": chroma,
+                "_achromatic": achromatic, "_lstar_spread": lstar_spread,
+                "_luminance_ambiguous": luminance_ambiguous,
             })
         column.sort(key=lambda node: (-node["reward"], node["y"], node["width"]))
         nodes.extend(column[:max_runs])
     return nodes
 
 
-def _best_path(nodes: list[dict], *, max_gap: int, max_slope: float,
-               slope_step: float, max_slope_change: float,
-               curve_cost: float, gap_cost: float, color_cost: float,
-               width_cost: float, start_cost: float):
+def _best_path(
+    nodes: list[dict], *, max_gap: int, max_slope: float,
+    slope_step: float, max_slope_change: float, curve_cost: float,
+    gap_cost: float, color_cost: float, width_cost: float, start_cost: float,
+    achromatic_max_lstar_step: float = 12.0,
+    achromatic_lstar_penalty: float = 3.5,
+):
     import math
     from bisect import bisect_left
 
@@ -163,7 +237,17 @@ def _best_path(nodes: list[dict], *, max_gap: int, max_slope: float,
             width_delta = abs(current["width"] - previous["width"]) / max(
                 1, current["width"], previous["width"]
             )
-            base = gap_cost * (dx - 1) + color_cost * color_delta + width_cost * width_delta
+            luminance_cost, refusal = _achromatic_transition_penalty(
+                previous, current,
+                max_lstar_step=achromatic_max_lstar_step,
+                luminance_penalty=achromatic_lstar_penalty,
+            )
+            if refusal is not None:
+                continue
+            base = (
+                gap_cost * (dx - 1) + color_cost * color_delta
+                + width_cost * width_delta + float(luminance_cost or 0.0)
+            )
             transition = curve_cost * np.abs(slopes - qs)
             valid = np.abs(slopes - qs) <= max_slope_change
             candidates = np.where(valid, scores[j, :count] - transition, -np.inf)
@@ -228,6 +312,8 @@ def _global_node_disjoint_paths(
     max_tracks: int, max_gap: int, max_slope: float,
     start_cost: float, gap_cost: float, angle_cost: float,
     color_cost: float, width_cost: float, max_graph_edges: int = 300_000,
+    achromatic_max_lstar_step: float = 12.0,
+    achromatic_lstar_penalty: float = 3.5,
 ) -> tuple[list[dict], dict]:
     """Select globally node-disjoint paths with successive-shortest-path min-cost flow.
 
@@ -265,6 +351,8 @@ def _global_node_disjoint_paths(
     node_edges = []
     transitions: list[tuple[int, int, list[Any], float]] = []
     transitions_by_node: list[list[tuple[int, list[Any]]]] = [[] for _ in range(count)]
+    achromatic_layer_edge_rejections = 0
+    ambiguous_luminance_edge_rejections = 0
     for index, node in enumerate(ordered):
         incoming, outgoing = 2 * index, 2 * index + 1
         add_edge(source, incoming, 1, start_cost)
@@ -299,9 +387,21 @@ def _global_node_disjoint_paths(
                     conf_a * angle_a + conf_b * angle_b
                 ) / max(1e-8, conf_a + conf_b)
                 tangent_error /= math.pi / 2.0
+                luminance_cost, refusal = _achromatic_transition_penalty(
+                    current, following,
+                    max_lstar_step=achromatic_max_lstar_step,
+                    luminance_penalty=achromatic_lstar_penalty,
+                )
+                if refusal == "ACHROMATIC_LAYER_MISMATCH":
+                    achromatic_layer_edge_rejections += 1
+                    continue
+                if refusal == "AMBIGUOUS_LUMINANCE":
+                    ambiguous_luminance_edge_rejections += 1
+                    continue
                 cost = (
                     gap_cost * (dx - 1) + angle_cost * tangent_error
                     + color_cost * rgb_delta + width_cost * width_delta
+                    + float(luminance_cost or 0.0)
                 )
                 edge = add_edge(2 * index + 1, 2 * next_index, 1, cost)
                 transitions.append((index, next_index, edge, cost))
@@ -419,6 +519,8 @@ def _global_node_disjoint_paths(
         "selected_node_count": len(selected),
         "transition_edges": len(transitions), "objective": round(objective, 6),
         "node_disjoint": True, "max_tracks": max_tracks,
+        "achromatic_layer_edge_rejections": achromatic_layer_edge_rejections,
+        "ambiguous_luminance_edge_rejections": ambiguous_luminance_edge_rejections,
     }
 
 
@@ -819,6 +921,164 @@ def _associate_dashed_path_fragments(
     }
 
 
+def _associate_fragment_candidates(
+    path_solutions: list[dict],
+    *,
+    enable: bool,
+    max_gap_columns: int,
+    max_rgb_distance: float = 22.0,
+) -> tuple[list[dict], dict]:
+    """Conservatively associate untouched contiguous source-pixel fragments.
+
+    Paths already joined or refused by the V5 dashed guard are left to that
+    existing decision. This adapter never inserts a bridge point or reuses a node.
+    """
+    if not enable:
+        return path_solutions, {
+            "status": "DISABLED", "input_fragment_count": 0,
+            "associated_group_count": 0, "ambiguous_fragment_count": 0,
+        }
+
+    fragments: list[dict] = []
+    fragment_to_solution: dict[str, int] = {}
+    for index, solution in enumerate(path_solutions):
+        association = solution.get("fragment_association", {})
+        if association.get("status") in {"AMBIGUOUS", "INCOMPLETE_BOUNDARY"}:
+            continue
+        if solution.get("continuation_breaks"):
+            continue
+        nodes = sorted(solution["nodes"], key=lambda node: (int(node["x"]), int(node["y"])))
+        if len(nodes) < 2 or any(
+            int(right["x"]) != int(left["x"]) + 1
+            for left, right in itertools.pairwise(nodes)
+        ):
+            continue
+        if any(node.get("_luminance_ambiguous") for node in nodes):
+            continue
+        fragment_id = f"V5PATH{index + 1:04d}"
+        fragments.append({
+            "fragment_id": fragment_id,
+            "points": [
+                {
+                    "x": int(node["x"]), "y": int(node["y"]),
+                    "width": int(node["width"]), "rgb": list(node["rgb"]),
+                    "source_marker": f"{fragment_id}:{node['x']}:{node['y']}",
+                }
+                for node in nodes
+            ],
+        })
+        fragment_to_solution[fragment_id] = index
+
+    if len(fragments) < 2:
+        return path_solutions, {
+            "status": "INSUFFICIENT_CONTIGUOUS_FRAGMENTS",
+            "input_fragment_count": len(fragments),
+            "associated_group_count": 0, "ambiguous_fragment_count": 0,
+        }
+
+    from .trajectory_association import AssociationConfig, associate_fragments
+
+    try:
+        association_result = associate_fragments(
+            fragments,
+            config=AssociationConfig(
+                max_gap_columns=max_gap_columns,
+                max_rgb_distance=max_rgb_distance,
+            ),
+        )
+    except ValueError as exc:
+        reason = str(exc)
+        if reason in {"fragment budget exceeded", "candidate-pair budget exceeded"}:
+            return path_solutions, {
+                "status": "SKIPPED_RESOURCE_BUDGET",
+                "reason": reason, "input_fragment_count": len(fragments),
+                "associated_group_count": 0, "ambiguous_fragment_count": 0,
+            }
+        raise
+
+    proposed = association_result["association_diagnostics"]["proposed_associations"]
+    ambiguous_ids = {
+        fragment_id
+        for item in proposed
+        if item.get("decision") == "REFUSED"
+        and "AMBIGUOUS_BEST_MATCH" in item.get("refusal_reasons", [])
+        for fragment_id in (
+            item["source_fragment_id"], item["target_fragment_id"]
+        )
+    }
+
+    output: list[dict] = []
+    consumed: set[int] = set()
+    associated_group_count = 0
+    for group in association_result["grouped_paths"]:
+        fragment_ids = list(group["source_fragment_ids"])
+        solution_indices = [fragment_to_solution[item] for item in fragment_ids]
+        consumed.update(solution_indices)
+        if len(fragment_ids) == 1:
+            original = path_solutions[solution_indices[0]]
+            if fragment_ids[0] in ambiguous_ids:
+                metadata = dict(original.get("fragment_association", {}))
+                metadata.update({
+                    "status": "AMBIGUOUS",
+                    "association_engine": "trajectory_association",
+                    "reason": "RECIPROCAL_UNIQUE_BEST_MATCH_NOT_ESTABLISHED",
+                })
+                output.append({**original, "fragment_association": metadata})
+            else:
+                output.append(original)
+            continue
+
+        associated_group_count += 1
+        group_nodes = [
+            node
+            for solution_index in solution_indices
+            for node in path_solutions[solution_index]["nodes"]
+        ]
+        group_nodes.sort(key=lambda node: (int(node["x"]), int(node["y"])))
+        coordinates = [(int(node["x"]), int(node["y"])) for node in group_nodes]
+        if len(coordinates) != len(set(coordinates)):
+            raise RuntimeError("trajectory association would duplicate source nodes")
+
+        classification_status = group["status"]
+        continuation_breaks = []
+        if classification_status == "ASSOCIATED_OCCLUSION_CANDIDATE":
+            for left_segment, right_segment in itertools.pairwise(group["segments"]):
+                left_x = max(int(point["x"]) for point in left_segment["points"])
+                right_x = min(int(point["x"]) for point in right_segment["points"])
+                continuation_breaks.append((left_x, right_x))
+
+        output.append({
+            "nodes": group_nodes,
+            "objective": sum(
+                float(path_solutions[index]["objective"]) for index in solution_indices
+            ),
+            "continuation_breaks": continuation_breaks,
+            "fragment_association": {
+                "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+                "association_engine": "trajectory_association",
+                "source_fragment_ids": fragment_ids,
+                "classification_status": classification_status,
+                "line_style_candidate": group["line_style_candidate"],
+                "association_evidence": group["association_evidence"],
+                "classification_evidence": group["classification_evidence"],
+            },
+        })
+
+    for index, solution in enumerate(path_solutions):
+        if index not in consumed:
+            output.append(solution)
+    output.sort(key=lambda item: (
+        -len(item["nodes"]), item["nodes"][0]["x"], item["nodes"][0]["y"]
+    ))
+    return output, {
+        "status": association_result["status"],
+        "input_fragment_count": len(fragments),
+        "associated_group_count": associated_group_count,
+        "ambiguous_fragment_count": len(ambiguous_ids),
+        "association_diagnostics": association_result["association_diagnostics"],
+    }
+
+
 def _stats(
     path: list[dict],
     plot_width: int,
@@ -946,6 +1206,13 @@ def detect_monotonic_raster_trajectories(
     min_dashed_active_fraction: float = 0.30,
     boundary_exclusion_fraction: float = 0.012,
     max_candidate_pixels: int = 250_000,
+    achromatic_chroma_threshold: float = 12.0,
+    achromatic_max_lstar_step: float = 12.0,
+    achromatic_lstar_penalty: float = 3.5,
+    achromatic_ambiguity_spread: float = 12.0,
+    enable_fragment_association: bool = True,
+    fragment_association_max_gap_columns: int = 40,
+    fragment_association_max_rgb_distance: float = 22.0,
     legend_ocr_rows: list[dict[str, Any]] | None = None,
 ) -> dict:
     """Discover globally competing review-only paths from original image pixels."""
@@ -970,6 +1237,20 @@ def detect_monotonic_raster_trajectories(
     region_height, region_width = pixels.shape[:2]
     if region_width < 32 or region_height < 16:
         return {"status": "NEEDS_REVIEW", "reason": "PLOT_BOX_TOO_SMALL", "tracks": [], **_track_status_summary([])}
+    numeric_settings = (
+        achromatic_chroma_threshold, achromatic_max_lstar_step,
+        achromatic_lstar_penalty, achromatic_ambiguity_spread,
+        fragment_association_max_rgb_distance,
+    )
+    if (
+        not all(np.isfinite(value) for value in numeric_settings)
+        or achromatic_chroma_threshold < 0
+        or achromatic_max_lstar_step <= 0
+        or achromatic_lstar_penalty < 0
+        or achromatic_ambiguity_spread < 0
+        or fragment_association_max_gap_columns < 1
+    ):
+        raise ValueError("Achromatic-layer and fragment-association settings are invalid")
     background, contrast, mask = _mask(pixels, min_contrast, boundary_exclusion_fraction)
     legend_exclusion = detect_inplot_legend_exclusion(
         path, (x0, y0, x1, y1), ocr_rows=legend_ocr_rows
@@ -997,7 +1278,9 @@ def detect_monotonic_raster_trajectories(
             "legend_exclusion": legend_exclusion, **_track_status_summary([]),
         }
     nodes = _column_nodes(
-        pixels, contrast, mask, x0, y0, max_nodes_per_column, max_run_height
+        pixels, contrast, mask, x0, y0, max_nodes_per_column, max_run_height,
+        achromatic_chroma_threshold=achromatic_chroma_threshold,
+        achromatic_ambiguity_spread=achromatic_ambiguity_spread,
     )
     if not nodes:
         return {
@@ -1012,6 +1295,8 @@ def detect_monotonic_raster_trajectories(
         max_slope=max_abs_slope, start_cost=start_penalty,
         gap_cost=gap_penalty, angle_cost=curvature_penalty,
         color_cost=color_penalty, width_cost=width_penalty,
+        achromatic_max_lstar_step=achromatic_max_lstar_step,
+        achromatic_lstar_penalty=achromatic_lstar_penalty,
     )
     if flow_diagnostics.get("status") in {"NODE_BUDGET_EXCEEDED", "EDGE_BUDGET_EXCEEDED"}:
         return {
@@ -1022,9 +1307,19 @@ def detect_monotonic_raster_trajectories(
             **_track_status_summary([]),
         }
 
-    path_solutions, fragment_association_diagnostics = _associate_dashed_path_fragments(
+    path_solutions, legacy_fragment_association_diagnostics = _associate_dashed_path_fragments(
         path_solutions, region_width, max_gap_columns
     )
+    path_solutions, generic_fragment_association_diagnostics = _associate_fragment_candidates(
+        path_solutions,
+        enable=enable_fragment_association,
+        max_gap_columns=fragment_association_max_gap_columns,
+        max_rgb_distance=fragment_association_max_rgb_distance,
+    )
+    fragment_association_diagnostics = {
+        **legacy_fragment_association_diagnostics,
+        "generic_association": generic_fragment_association_diagnostics,
+    }
 
     tracks = []
     minimum_solid_nodes = max(min_active_columns, round(region_width * 0.18))
@@ -1041,6 +1336,12 @@ def detect_monotonic_raster_trajectories(
         )
         ambiguous_association = fragment_association.get("status") == "AMBIGUOUS"
         incomplete_boundary = fragment_association.get("status") == "INCOMPLETE_BOUNDARY"
+        association_unresolved = (
+            fragment_association.get("classification_status") == "UNRESOLVED_FRAGMENT_PATH"
+        )
+        ambiguous_luminance = any(
+            node.get("_luminance_ambiguous") for node in path_nodes
+        )
         style = stats["line_style_candidate"]
         solid_style = style in {
             "SOLID_CANDIDATE", "SOLID_WITH_OCCLUSION_CANDIDATE"
@@ -1056,13 +1357,23 @@ def detect_monotonic_raster_trajectories(
             and stats["active_column_fraction"] >= min_dashed_active_fraction
             and stats["dash_periodicity_score"] >= 0.30
         )
-        eligible = (solid_eligible or dashed_eligible) and not ambiguous_association and not incomplete_boundary
+        eligible = (
+            (solid_eligible or dashed_eligible)
+            and not ambiguous_association and not incomplete_boundary
+            and not association_unresolved and not ambiguous_luminance
+        )
         if ambiguous_association:
             status = "UNRESOLVED_FRAGMENT_PATH"
             reason = "AMBIGUOUS_GEOMETRIC_CONTINUATION"
         elif incomplete_boundary:
             status = "UNRESOLVED_FRAGMENT_PATH"
             reason = "INCOMPLETE_BOUNDARY_DASH_RUN"
+        elif association_unresolved:
+            status = "UNRESOLVED_FRAGMENT_PATH"
+            reason = "FRAGMENT_ASSOCIATION_CLASSIFICATION_UNRESOLVED"
+        elif ambiguous_luminance:
+            status = "UNRESOLVED_FRAGMENT_PATH"
+            reason = "AMBIGUOUS_ACHROMATIC_LUMINANCE"
         elif eligible:
             status = "CANDIDATE_REVIEW"
             reason = "COHERENT_SOLID_PATH" if solid_eligible else "PERIODIC_DASH_PATTERN"
@@ -1148,6 +1459,13 @@ def detect_monotonic_raster_trajectories(
             "min_dashed_x_coverage": min_dashed_x_coverage,
             "min_dashed_active_fraction": min_dashed_active_fraction,
             "boundary_exclusion_fraction": boundary_exclusion_fraction,
+            "achromatic_chroma_threshold": achromatic_chroma_threshold,
+            "achromatic_max_lstar_step": achromatic_max_lstar_step,
+            "achromatic_lstar_penalty": achromatic_lstar_penalty,
+            "achromatic_ambiguity_spread": achromatic_ambiguity_spread,
+            "enable_fragment_association": enable_fragment_association,
+            "fragment_association_max_gap_columns": fragment_association_max_gap_columns,
+            "fragment_association_max_rgb_distance": fragment_association_max_rgb_distance,
         },
         "source_pixel_integrity": {
             "status": "PASS" if (
