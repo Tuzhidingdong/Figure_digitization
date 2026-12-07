@@ -2040,6 +2040,7 @@ def _extract_panel(
             record.metadata = {
                 "reason": "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY",
                 "trace_specification": trace_specification,
+                "color_detection": color_detection,
                 "vector_selection": vector_selection,
                 "chart_family_classification": classification,
                 "plot_detection": plot_detection,

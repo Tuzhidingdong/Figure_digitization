@@ -216,13 +216,17 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
     # several colored capacity traces and is expected to be eligible for
     # automatic hue-family extraction; keep this evidence compact and derived
     # from the detected panel geometry rather than hard-coded source pixels.
+    def is_upper_right_plot(panel):
+        frame_box = panel.get("plot_frame_bbox_pixels") or panel.get("bbox")
+        return (
+            isinstance(frame_box, list)
+            and len(frame_box) == 4
+            and frame_box[0] >= segmentation["image_size"][0] * 0.60
+            and frame_box[1] < segmentation["image_size"][1] * 0.25
+        )
+
     panel_c = next(
-        (
-            panel for panel in panel_map.values()
-            if panel.get("bbox")
-            and panel["bbox"][0] >= segmentation["image_size"][0] * 0.60
-            and panel["bbox"][1] < segmentation["image_size"][1] * 0.25
-        ),
+        (panel for panel in panel_map.values() if is_upper_right_plot(panel)),
         None,
     )
     panel_c_diagnostic = {"status": "PANEL_C_NOT_FOUND"}
