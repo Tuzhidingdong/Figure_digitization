@@ -608,3 +608,42 @@ def test_generic_fragment_association_is_configurable_off():
 
     assert associated == original
     assert diagnostics["status"] == "DISABLED"
+
+
+
+def test_generic_association_splits_internal_gaps_before_fragment_matching():
+    from scientific_figure_data.trajectory import _associate_fragment_candidates
+
+    nodes = []
+    for start in (10, 35, 60):
+        nodes.extend({
+            "x": x, "y": 100, "width": 3, "rgb": [88, 88, 88],
+            "reward": 1.5, "contrast": 120.0, "peak_contrast": 120.0,
+        } for x in range(start, start + 20))
+    original = [{
+        "nodes": nodes,
+        "objective": 40.0,
+        "continuation_breaks": [],
+        "fragment_association": {"status": "NOT_ASSOCIATED"},
+    }]
+
+    associated, diagnostics = _associate_fragment_candidates(
+        original, enable=True, max_gap_columns=40, plot_width=160
+    )
+
+    assert diagnostics["input_fragment_count"] == 3
+    assert diagnostics["associated_group_count"] == 1
+    assert diagnostics["applied_group_count"] == 1
+    assert len(associated) == 1
+    assert associated[0]["fragment_association"]["association_engine"] == (
+        "trajectory_association"
+    )
+    assert associated[0]["fragment_association"]["classification_status"] == (
+        "ASSOCIATED_DASHED_CANDIDATE"
+    )
+    coordinates = [(node["x"], node["y"]) for node in associated[0]["nodes"]]
+    assert coordinates == (
+        [(x, 100) for start in (10, 35, 60) for x in range(start, start + 20)]
+    )
+    assert len(coordinates) == len(set(coordinates))
+    assert not any(30 <= x < 35 or 55 <= x < 60 for x, _ in coordinates)

@@ -935,53 +935,84 @@ def _associate_fragment_candidates(
     enable: bool,
     max_gap_columns: int,
     max_rgb_distance: float = 22.0,
+    plot_width: int = 160,
 ) -> tuple[list[dict], dict]:
-    """Conservatively associate untouched contiguous source-pixel fragments.
+    """Associate real contiguous runs split out of otherwise incomplete paths.
 
-    Paths already joined or refused by the V5 dashed guard are left to that
-    existing decision. This adapter never inserts a bridge point or reuses a node.
+    Every supplied fragment is a contiguous source-pixel run. Ambiguous luminance
+    paths and paths already governed by the V5 dashed continuation guard are never
+    offered. A partial association cannot consume or discard unmatched source nodes.
     """
     if not enable:
         return path_solutions, {
             "status": "DISABLED", "input_fragment_count": 0,
-            "associated_group_count": 0, "ambiguous_fragment_count": 0,
+            "associated_group_count": 0, "applied_group_count": 0,
+            "ambiguous_fragment_count": 0,
         }
 
     fragments: list[dict] = []
     fragment_to_solution: dict[str, int] = {}
-    for index, solution in enumerate(path_solutions):
+    fragment_node_map: dict[str, list[dict]] = {}
+    fragment_counts: dict[int, int] = {}
+    orphan_counts: dict[int, int] = {}
+    parent_styles: dict[int, str] = {}
+
+    for solution_index, solution in enumerate(path_solutions):
         association = solution.get("fragment_association", {})
         if association.get("status") in {"AMBIGUOUS", "INCOMPLETE_BOUNDARY"}:
             continue
         if solution.get("continuation_breaks"):
             continue
-        nodes = sorted(solution["nodes"], key=lambda node: (int(node["x"]), int(node["y"])))
-        if len(nodes) < 2 or any(
-            int(right["x"]) != int(left["x"]) + 1
-            for left, right in itertools.pairwise(nodes)
-        ):
-            continue
+        nodes = sorted(
+            solution["nodes"],
+            key=lambda node: (int(node["x"]), int(node["y"])),
+        )
         if any(node.get("_luminance_ambiguous") for node in nodes):
             continue
-        fragment_id = f"V5PATH{index + 1:04d}"
-        fragments.append({
-            "fragment_id": fragment_id,
-            "points": [
-                {
-                    "x": int(node["x"]), "y": int(node["y"]),
-                    "width": int(node["width"]), "rgb": list(node["rgb"]),
-                    "source_marker": f"{fragment_id}:{node['x']}:{node['y']}",
-                }
-                for node in nodes
-            ],
-        })
-        fragment_to_solution[fragment_id] = index
+        runs: list[list[dict]] = []
+        current_run: list[dict] = []
+        for node in nodes:
+            if current_run and int(node["x"]) != int(current_run[-1]["x"]) + 1:
+                runs.append(current_run)
+                current_run = []
+            current_run.append(node)
+        if current_run:
+            runs.append(current_run)
+        if not runs:
+            continue
+
+        parent_styles[solution_index] = _stats(nodes, plot_width)["line_style_candidate"]
+        orphan_counts[solution_index] = sum(
+            len(run) for run in runs if len(run) < 2
+        )
+        for run_index, run in enumerate(runs):
+            if len(run) < 2:
+                continue
+            fragment_id = f"V5PATH{solution_index + 1:04d}SEG{run_index + 1:04d}"
+            fragments.append({
+                "fragment_id": fragment_id,
+                "points": [
+                    {
+                        "x": int(node["x"]), "y": int(node["y"]),
+                        "width": int(node["width"]), "rgb": list(node["rgb"]),
+                        "source_marker": (
+                            f"{fragment_id}:{node['x']}:{node['y']}"
+                        ),
+                    }
+                    for node in run
+                ],
+            })
+            fragment_to_solution[fragment_id] = solution_index
+            fragment_node_map[fragment_id] = run
+            fragment_counts[solution_index] = fragment_counts.get(solution_index, 0) + 1
 
     if len(fragments) < 2:
         return path_solutions, {
             "status": "INSUFFICIENT_CONTIGUOUS_FRAGMENTS",
             "input_fragment_count": len(fragments),
-            "associated_group_count": 0, "ambiguous_fragment_count": 0,
+            "associated_group_count": 0, "applied_group_count": 0,
+            "ambiguous_fragment_count": 0,
+            "orphan_singleton_node_count": sum(orphan_counts.values()),
         }
 
     from .trajectory_association import AssociationConfig, associate_fragments
@@ -1000,7 +1031,8 @@ def _associate_fragment_candidates(
             return path_solutions, {
                 "status": "SKIPPED_RESOURCE_BUDGET",
                 "reason": reason, "input_fragment_count": len(fragments),
-                "associated_group_count": 0, "ambiguous_fragment_count": 0,
+                "associated_group_count": 0, "applied_group_count": 0,
+                "ambiguous_fragment_count": 0,
             }
         raise
 
@@ -1016,36 +1048,65 @@ def _associate_fragment_candidates(
     }
 
     output: list[dict] = []
-    consumed: set[int] = set()
+    consumed_solutions: set[int] = set()
+    applied_group_count = 0
     associated_group_count = 0
+    partial_groups_by_solution: dict[int, list[dict]] = {}
+    ambiguous_solutions = {
+        fragment_to_solution[fragment_id]
+        for fragment_id in ambiguous_ids
+    }
     for group in association_result["grouped_paths"]:
         fragment_ids = list(group["source_fragment_ids"])
         solution_indices = [fragment_to_solution[item] for item in fragment_ids]
-        consumed.update(solution_indices)
-        if len(fragment_ids) == 1:
-            original = path_solutions[solution_indices[0]]
-            if fragment_ids[0] in ambiguous_ids:
-                metadata = dict(original.get("fragment_association", {}))
-                metadata.update({
-                    "status": "AMBIGUOUS",
-                    "association_engine": "trajectory_association",
-                    "reason": "RECIPROCAL_UNIQUE_BEST_MATCH_NOT_ESTABLISHED",
-                })
-                output.append({**original, "fragment_association": metadata})
-            else:
-                output.append(original)
-            continue
-
-        associated_group_count += 1
+        group_parent_counts: dict[int, int] = {}
+        for solution_index in solution_indices:
+            group_parent_counts[solution_index] = (
+                group_parent_counts.get(solution_index, 0) + 1
+            )
         group_nodes = [
-            node
-            for solution_index in solution_indices
-            for node in path_solutions[solution_index]["nodes"]
+            node for fragment_id in fragment_ids
+            for node in fragment_node_map[fragment_id]
         ]
         group_nodes.sort(key=lambda node: (int(node["x"]), int(node["y"])))
         coordinates = [(int(node["x"]), int(node["y"])) for node in group_nodes]
         if len(coordinates) != len(set(coordinates)):
             raise RuntimeError("trajectory association would duplicate source nodes")
+
+        is_associated = len(fragment_ids) > 1
+        if is_associated:
+            associated_group_count += 1
+            for solution_index in group_parent_counts:
+                partial_groups_by_solution.setdefault(solution_index, []).append({
+                    "source_fragment_ids": fragment_ids,
+                    "association_status": group["status"],
+                    "classification_evidence": group["classification_evidence"],
+                })
+
+        full_parent_coverage = is_associated and all(
+            group_parent_counts[solution_index] == fragment_counts[solution_index]
+            and orphan_counts.get(solution_index, 0) == 0
+            for solution_index in group_parent_counts
+        )
+        group_style = group["line_style_candidate"]
+        parent_style_compatible = all(
+            parent_styles[solution_index] in {
+                "DISCONTINUOUS_UNRESOLVED",
+                "SOLID_CANDIDATE",
+                "DASHED_CANDIDATE",
+            }
+            or (
+                group_style == "SOLID_WITH_OCCLUSION_CANDIDATE"
+                and parent_styles[solution_index].startswith("SOLID")
+            )
+            or (
+                group_style == "DASHED_CANDIDATE"
+                and parent_styles[solution_index] == "DASHED_CANDIDATE"
+            )
+            for solution_index in group_parent_counts
+        )
+        if not (full_parent_coverage and parent_style_compatible):
+            continue
 
         classification_status = group["status"]
         continuation_breaks = []
@@ -1058,23 +1119,62 @@ def _associate_fragment_candidates(
         output.append({
             "nodes": group_nodes,
             "objective": sum(
-                float(path_solutions[index]["objective"]) for index in solution_indices
+                float(path_solutions[index]["objective"])
+                for index in group_parent_counts
             ),
             "continuation_breaks": continuation_breaks,
             "fragment_association": {
-                "status": "GEOMETRIC_CONTINUATION_CONFIRMED",
+                "status": (
+                    "GEOMETRIC_CONTINUATION_CONFIRMED"
+                    if classification_status != "UNRESOLVED_FRAGMENT_PATH"
+                    else "ASSOCIATION_EVIDENCE_RETAINED_UNRESOLVED"
+                ),
                 "association_engine": "trajectory_association",
                 "source_fragment_ids": fragment_ids,
                 "classification_status": classification_status,
-                "line_style_candidate": group["line_style_candidate"],
+                "line_style_candidate": group_style,
                 "association_evidence": group["association_evidence"],
                 "classification_evidence": group["classification_evidence"],
             },
         })
+        consumed_solutions.update(group_parent_counts)
+        applied_group_count += 1
 
-    for index, solution in enumerate(path_solutions):
-        if index not in consumed:
+    for solution_index, solution in enumerate(path_solutions):
+        if solution_index in consumed_solutions:
+            continue
+        partial_groups = partial_groups_by_solution.get(solution_index, [])
+        ambiguous_parent = solution_index in ambiguous_solutions
+        if (
+            (partial_groups or ambiguous_parent)
+            and parent_styles.get(solution_index) == "DISCONTINUOUS_UNRESOLVED"
+        ):
+            metadata = dict(solution.get("fragment_association", {}))
+            metadata.update({
+                "status": (
+                    "AMBIGUOUS" if ambiguous_parent
+                    else "ASSOCIATION_PARTIAL_UNRESOLVED"
+                ),
+                "association_engine": "trajectory_association",
+                "classification_status": "UNRESOLVED_FRAGMENT_PATH",
+                "accepted_fragment_groups": partial_groups,
+                "unmatched_fragment_count": max(
+                    0,
+                    fragment_counts[solution_index]
+                    - sum(
+                        sum(
+                            fragment_to_solution[fragment_id] == solution_index
+                            for fragment_id in group["source_fragment_ids"]
+                        )
+                        for group in partial_groups
+                    ),
+                ),
+                "orphan_singleton_node_count": orphan_counts.get(solution_index, 0),
+            })
+            output.append({**solution, "fragment_association": metadata})
+        else:
             output.append(solution)
+
     output.sort(key=lambda item: (
         -len(item["nodes"]), item["nodes"][0]["x"], item["nodes"][0]["y"]
     ))
@@ -1082,6 +1182,12 @@ def _associate_fragment_candidates(
         "status": association_result["status"],
         "input_fragment_count": len(fragments),
         "associated_group_count": associated_group_count,
+        "applied_group_count": applied_group_count,
+        "partial_parent_solution_count": sum(
+            bool(groups) and index not in consumed_solutions
+            for index, groups in partial_groups_by_solution.items()
+        ),
+        "orphan_singleton_node_count": sum(orphan_counts.values()),
         "ambiguous_fragment_count": len(ambiguous_ids),
         "association_diagnostics": association_result["association_diagnostics"],
     }
@@ -1323,6 +1429,7 @@ def detect_monotonic_raster_trajectories(
         enable=enable_fragment_association,
         max_gap_columns=fragment_association_max_gap_columns,
         max_rgb_distance=fragment_association_max_rgb_distance,
+        plot_width=region_width,
     )
     fragment_association_diagnostics = {
         **legacy_fragment_association_diagnostics,
