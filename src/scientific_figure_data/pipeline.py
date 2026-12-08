@@ -59,7 +59,7 @@ def _attach_legend_ocr_context(
         return
 
     def compact(value: Any) -> str:
-        return re.sub(r"\\s+", " ", normalize_condition_text(value)).strip().casefold()
+        return re.sub(r"\s+", " ", normalize_condition_text(value)).strip().casefold()
 
     for index, record in enumerate(series_records):
         metadata = getattr(record, "metadata", None)
@@ -102,7 +102,7 @@ def _attach_legend_ocr_context(
                 seen.add(key)
                 selected.append(value)
         if selected:
-            contexts["SERIES"] = "\\n".join(selected)
+            contexts["SERIES"] = "\n".join(selected)
             metadata["condition_contexts"] = contexts
             metadata["legend_ocr_text_rows"] = matched
             record.metadata = metadata
