@@ -2966,7 +2966,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         from .legend_mask import detect_inplot_legend_exclusion
 
                         legend_context_result = detect_inplot_legend_exclusion(
-                            saved_crop, context_plot_box, ocr_rows=ocr_evidence or None,
+                            saved_crop, context_plot_box, ocr_rows=ocr_evidence,
                         )
                         _attach_legend_ocr_context(
                             extracted, legend_context_result.get("ocr_text_rows", [])
@@ -3009,7 +3009,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             from .marker_extractor import extract_marker_series
 
                             legend_result = legend_context_result or detect_inplot_legend_exclusion(
-                                saved_crop, marker_plot_box, ocr_rows=ocr_evidence or None,
+                                saved_crop, marker_plot_box, ocr_rows=ocr_evidence,
                             )
                             if legend_context_result is None:
                                 _attach_legend_ocr_context(
