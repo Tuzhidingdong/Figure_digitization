@@ -510,6 +510,165 @@ def test_red_solid_red_dashed_and_gray_pair_survive_legend_exclusion(
     assert integrity["interpolated_pixels"] == 0
 
 
+def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
+    tmp_path: Path,
+):
+    width, height, scale = 600, 400, 4
+    high = Image.new("RGB", (width * scale, height * scale), "white")
+    draw = ImageDraw.Draw(high)
+
+    def draw_scaled_line(points, color, line_width):
+        draw.line(
+            [(int(x * scale), int(y * scale)) for x, y in points],
+            fill=color, width=line_width * scale, joint="curve",
+        )
+
+    # A steep single-color solid stroke with Lanczos antialiasing. Its
+    # -1 px/column slope lies exactly on the detector's 0.5-step lattice.
+    draw_scaled_line([(90, 340), (360, 70)], (76, 76, 76), 4)
+
+    # A neighboring pale dashed series begins beyond the solid end, close in
+    # image space but outside the fragment-association range.
+    for left in (420, 450, 480, 510):
+        draw_scaled_line([(left, 55), (left + 18, 55)], (180, 180, 180), 2)
+
+    image = high.resize((width, height), Image.Resampling.LANCZOS)
+    source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
+    image.save(source)
+
+    result = detect_monotonic_raster_trajectories(
+        source, PLOT_BOX, max_tracks=10, min_active_columns=50
+    )
+    candidates = [
+        track for track in result["tracks"] if track["eligible_for_review"]
+    ]
+    dark = [
+        track for track in candidates
+        if sum(track["median_source_rgb"]) / 3 < 120
+    ]
+    light = [
+        track for track in candidates
+        if sum(track["median_source_rgb"]) / 3 > 150
+    ]
+    track_diagnostics = [
+        {
+            "track_id": track["track_id"],
+            "status": track["status"],
+            "eligible_for_review": track["eligible_for_review"],
+            "reason": track["review_reason"],
+            "style": track["line_style_candidate"],
+            "point_count": track["point_count"],
+            "x_coverage_fraction": track["x_coverage_fraction"],
+            "median_source_rgb": track["median_source_rgb"],
+            "x_range": track["x_range"],
+        }
+        for track in result["tracks"]
+    ]
+    failure_context = {
+        "tracks": track_diagnostics,
+        "flow_diagnostics": result["flow_diagnostics"],
+    }
+
+    print(json.dumps(failure_context, sort_keys=True))
+    assert len(dark) == 1, failure_context
+    assert len(light) == 1, failure_context
+    assert dark[0]["status"] == "CANDIDATE_REVIEW", dark[0]
+    assert dark[0]["line_style_candidate"].startswith("SOLID"), dark[0]
+    assert dark[0]["point_count"] >= 260, dark[0]
+    assert dark[0]["x_range"][0] <= 91, dark[0]
+    assert dark[0]["x_range"][1] >= 359, dark[0]
+    assert light[0]["status"] == "CANDIDATE_REVIEW", light[0]
+    assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", light[0]
+    assert light[0]["point_count"] >= 60, light[0]
+    assert dark[0]["median_source_rgb"] != light[0]["median_source_rgb"]
+
+    coordinates = [
+        (point["pixel_x"], point["pixel_y"])
+        for track in result["tracks"] for point in track["point_records"]
+    ]
+    assert len(coordinates) == len(set(coordinates))
+    integrity = result["source_pixel_integrity"]
+    assert integrity["status"] == "PASS"
+    assert integrity["node_disjoint"] is True
+    assert integrity["generated_pixels"] == 0
+    assert integrity["interpolated_pixels"] == 0
+
+
+def test_unimodal_antialiased_achromatic_profile_is_not_ambiguous():
+    # Antialiased diagonal rasterization can produce a jagged dark core;
+    # this exact profile contains a 10.9 L* core-phase offset.
+    profile = [78.4, 28.9, 32.7, 35.3, 24.4, 54.0]
+    core, spread, adjacent_step, ambiguous, unimodal_aa = (
+        trajectory._achromatic_luminance_profile_summary(
+            profile, ambiguity_spread=16.0
+        )
+    )
+
+    assert spread > 16.0
+    assert adjacent_step > 16.0
+    assert len(core) >= 2
+    assert max(core) - min(core) <= 12.0
+    assert ambiguous is False
+    assert unimodal_aa is True
+
+
+def test_low_spread_two_sided_antialias_profile_gets_transition_signature():
+    profile = [62.0, 48.0, 50.0, 49.0, 48.0, 50.0, 63.0]
+    core, spread, _, ambiguous, unimodal_aa = (
+        trajectory._achromatic_luminance_profile_summary(
+            profile, ambiguity_spread=16.0
+        )
+    )
+
+    assert spread < 16.0
+    assert len(core) >= 3
+    assert ambiguous is False
+    assert unimodal_aa is True
+
+
+def test_split_core_profile_never_gets_antialias_transition_signature():
+    profile = [78.0, 48.0, 50.0, 75.0, 52.0, 49.0, 80.0]
+    _, spread, _, ambiguous, unimodal_aa = (
+        trajectory._achromatic_luminance_profile_summary(
+            profile, ambiguity_spread=16.0
+        )
+    )
+
+    assert spread >= 16.0
+    assert ambiguous is True
+    assert unimodal_aa is False
+
+
+def test_unimodal_antialiased_achromatic_runs_tolerate_bounded_transition_jitter():
+    previous = {
+        "_achromatic": True,
+        "_luminance_ambiguous": False,
+        "_lstar_unimodal_aa": True,
+        "_lstar": 48.0,
+    }
+    current = {
+        "_achromatic": True,
+        "_luminance_ambiguous": False,
+        "_lstar_unimodal_aa": True,
+        "_lstar": 78.0,
+    }
+
+    penalty, refusal = trajectory._achromatic_transition_penalty(
+        previous, current, max_lstar_step=24.0, luminance_penalty=3.5
+    )
+    assert refusal is None
+    assert penalty is not None
+
+    # The same L* step remains fail-closed unless both runs have a
+    # unimodal-antialiasing signature.
+    current["_lstar_unimodal_aa"] = False
+    penalty, refusal = trajectory._achromatic_transition_penalty(
+        previous, current, max_lstar_step=24.0, luminance_penalty=3.5
+    )
+    assert penalty is None
+    assert refusal == "ACHROMATIC_LAYER_MISMATCH"
+
+
 def test_ambiguous_achromatic_convergence_run_is_not_connected_across_layers():
     import numpy as np
 

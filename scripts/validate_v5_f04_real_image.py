@@ -30,7 +30,8 @@ PR45_BASELINE_TRACKS = [
      "point_count": 297, "median_source_rgb": [250, 120, 123]},
     {"physical_curve": "dark_gray_solid", "track_id": "TR02",
      "status": "REJECTED_WEAK_PATH", "line_style_candidate": "SOLID_WITH_OCCLUSION_CANDIDATE",
-     "point_count": 52, "median_source_rgb": [117, 118, 117]},
+     "point_count": 52, "median_source_rgb": [117, 118, 117],
+     "reported_coverage_percent": 50.6},
     {"physical_curve": "light_gray_dashed", "track_id": "TR03",
      "status": "UNRESOLVED_FRAGMENT_PATH", "line_style_candidate": "DISCONTINUOUS_UNRESOLVED",
      "point_count": 38, "median_source_rgb": [200, 198, 198]},
@@ -42,6 +43,27 @@ PR45_BASELINE_STATUS_COUNTS = {
     "CANDIDATE_REVIEW": 2,
     "UNRESOLVED_FRAGMENT_PATH": 1,
     "REJECTED_WEAK_PATH": 1,
+}
+
+# Frozen PR #48 (T2) F04-P01 comparator, measured on the same source image.
+PR48_BASELINE_TRACKS = [
+    {"physical_curve": "red_solid", "track_id": "TR01",
+     "status": "CANDIDATE_REVIEW", "point_count": 297,
+     "reported_coverage_percent": 100.0},
+    {"physical_curve": "red_dashed", "track_id": "TR02",
+     "status": "CANDIDATE_REVIEW", "point_count": 39,
+     "reported_coverage_percent": 87.0},
+    {"physical_curve": "light_gray_dashed", "track_id": "TR03",
+     "status": "CANDIDATE_REVIEW", "point_count": 30,
+     "reported_coverage_percent": 67.3},
+    {"physical_curve": "dark_gray_solid", "track_id": "TR04",
+     "status": "UNRESOLVED_FRAGMENT_PATH", "point_count": 15,
+     "reported_coverage_percent": 23.2},
+]
+PR48_BASELINE_STATUS_COUNTS = {
+    "CANDIDATE_REVIEW": 3,
+    "UNRESOLVED_FRAGMENT_PATH": 1,
+    "REJECTED_WEAK_PATH": 0,
 }
 
 
@@ -66,11 +88,22 @@ def _physical_curve_inventory(tracks: list[dict]) -> dict[str, dict]:
         if track["line_style_candidate"] == "DASHED_CANDIDATE"
     ]
 
-    def describe(matches: list[dict], baseline_track: dict) -> dict:
+    def describe(
+        matches: list[dict], baseline_track: dict, pr48_track: dict
+    ) -> dict:
         baseline_fields = {
             "baseline_track_id": baseline_track["track_id"],
             "baseline_status": baseline_track["status"],
             "baseline_point_count": baseline_track["point_count"],
+            "baseline_reported_coverage_percent": baseline_track.get(
+                "reported_coverage_percent"
+            ),
+            "pr48_track_id": pr48_track["track_id"],
+            "pr48_status": pr48_track["status"],
+            "pr48_point_count": pr48_track["point_count"],
+            "pr48_reported_coverage_percent": pr48_track[
+                "reported_coverage_percent"
+            ],
         }
         if len(matches) != 1:
             return {
@@ -93,6 +126,9 @@ def _physical_curve_inventory(tracks: list[dict]) -> dict[str, dict]:
             "current_status": current_status,
             "current_line_style_candidate": track["line_style_candidate"],
             "current_point_count": track["point_count"],
+            "current_plot_width_x_coverage_percent": round(
+                100.0 * float(track.get("x_coverage_fraction", 0.0)), 2
+            ),
             "point_count_delta_vs_pr45": (
                 track["point_count"] - baseline_track["point_count"]
             ),
@@ -101,18 +137,21 @@ def _physical_curve_inventory(tracks: list[dict]) -> dict[str, dict]:
         }
 
     baselines = {item["physical_curve"]: item for item in PR45_BASELINE_TRACKS}
+    pr48_baselines = {item["physical_curve"]: item for item in PR48_BASELINE_TRACKS}
     return {
         "red_solid": describe(
-            [t for t in red_solid], baselines["red_solid"]
+            red_solid, baselines["red_solid"], pr48_baselines["red_solid"]
         ),
         "red_dashed": describe(
-            [t for t in red_dashed], baselines["red_dashed"]
+            red_dashed, baselines["red_dashed"], pr48_baselines["red_dashed"]
         ),
         "dark_gray_solid": describe(
-            gray_tracks[:1], baselines["dark_gray_solid"]
+            gray_tracks[:1], baselines["dark_gray_solid"],
+            pr48_baselines["dark_gray_solid"],
         ),
         "light_gray_dashed": describe(
-            gray_tracks[1:], baselines["light_gray_dashed"]
+            gray_tracks[1:], baselines["light_gray_dashed"],
+            pr48_baselines["light_gray_dashed"],
         ),
     }
 
@@ -234,6 +273,7 @@ def main() -> int:
             "status": track["status"],
             "line_style_candidate": track["line_style_candidate"],
             "point_count": track["point_count"],
+            "x_coverage_fraction": track.get("x_coverage_fraction", 0.0),
             "median_source_rgb": track["median_source_rgb"],
             "x_range": track["x_range"],
             "y_range": track["y_range"],
@@ -349,6 +389,11 @@ def main() -> int:
             "track_status_counts": PR45_BASELINE_STATUS_COUNTS,
             "physical_curves": PR45_BASELINE_TRACKS,
         },
+        "pr48_baseline": {
+            "track_count": len(PR48_BASELINE_TRACKS),
+            "track_status_counts": PR48_BASELINE_STATUS_COUNTS,
+            "physical_curves": PR48_BASELINE_TRACKS,
+        },
         "physical_curve_recovery": physical_curve_recovery,
         "physical_curve_identity_complete": physical_curve_identity_complete,
         "physical_curve_recovery_complete": physical_curve_recovery_complete,
@@ -408,14 +453,20 @@ def main() -> int:
         f"- PR #45 T1 baseline: 4 tracks / {json.dumps(PR45_BASELINE_STATUS_COUNTS, sort_keys=True)}",
         f"- Four physical curve identities mapped exactly once: {physical_curve_identity_complete}",
         f"- All four curves reached candidate review: {physical_curve_recovery_complete}",
-        "- Per-curve status and source-point comparison vs PR #45:",
+        "| Curve | PR #45 reported coverage / points / status | PR #48 reported coverage / points / status | T8 plot-width X coverage / points / status |",
+        "|---|---:|---:|---:|",
         *[
-            f"  - {name}: {item['recovery_status']}; "
-            f"PR45 {item['baseline_status']} / {item['baseline_point_count']} points; "
-            f"current {item.get('current_status', item.get('current_track_ids'))} / "
-            f"{item.get('current_point_count', item.get('current_point_counts'))} points"
+            f"| {name} | "
+            f"{(str(item['baseline_reported_coverage_percent']) + '%') if item['baseline_reported_coverage_percent'] is not None else 'not reported'} / "
+            f"{item['baseline_point_count']} / {item['baseline_status']} | "
+            f"{item['pr48_reported_coverage_percent']}% / {item['pr48_point_count']} / {item['pr48_status']} | "
+            f"{(str(item['current_plot_width_x_coverage_percent']) + '%') if 'current_plot_width_x_coverage_percent' in item else 'not recovered'} / "
+            f"{item.get('current_point_count', item.get('current_point_counts'))} / "
+            f"{item.get('current_status', item.get('current_track_ids'))} |"
             for name, item in physical_curve_recovery.items()
         ],
+        "",
+        "T8 reports the detector's plot-width-normalized X coverage separately; it is not equated with the historical per-curve recovery percentages.",
         f"- Baseline legend ROI candidate points: {baseline_legend_points}",
         f"- Current legend ROI candidate points: {current_legend_points}",
         f"- Legend-region false candidates reduced to zero: {current_legend_points == 0}",
