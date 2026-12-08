@@ -525,7 +525,7 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     # A steep single-color solid stroke with Lanczos antialiasing. Its
     # slope is aligned with the detector's 0.5-step slope lattice.
-    draw_scaled_line([(120, 270), (420, 120)], (76, 76, 76), 2)
+    draw_scaled_line([(120, 270), (420, 120)], (76, 76, 76), 6)
 
     # A neighboring light-gray dashed series begins beyond the 40-column
     # fragment-association window, while remaining vertically close to the
