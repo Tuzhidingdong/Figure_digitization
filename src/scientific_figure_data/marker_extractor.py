@@ -301,23 +301,34 @@ def extract_marker_series(
             75,
         )
     )
-    background_source = "BORDER_MEDIAN"
-    if border_spread > 24.0:
+    pixels = crop_rgb.reshape(-1, 3)
+    quantized = pixels.astype(np.int32) >> 3
+    bin_indices = (
+        (quantized[:, 0] << 10)
+        | (quantized[:, 1] << 5)
+        | quantized[:, 2]
+    )
+    histogram = np.bincount(bin_indices, minlength=32 ** 3)
+    dominant_bin = int(np.argmax(histogram))
+    dominant_pixels = pixels[bin_indices == dominant_bin]
+    dominant_rgb = np.median(dominant_pixels, axis=0)
+    dominant_fraction = len(dominant_pixels) / max(1, len(pixels))
+    dominant_border_distance = float(
+        np.linalg.norm(dominant_rgb.astype(np.float64) - border_median)
+    )
+    # A crop may start exactly on all four axis spines. In that case the
+    # border can be uniformly colored but still be a minority of the plot.
+    # Prefer the crop's dominant color only when it clearly occupies most
+    # pixels and differs materially from the sampled border color.
+    use_dominant_background = (
+        border_spread > 24.0
+        or (dominant_fraction >= 0.50 and dominant_border_distance > 24.0)
+    )
+    if use_dominant_background:
         background_source = "DOMINANT_PLOT_COLOR"
-        # A plot box can include two dark axis spines and two background edges.
-        # The border median then averages distinct colors into a nonexistent
-        # gray background and marks both the white canvas and spines as ink.
-        pixels = crop_rgb.reshape(-1, 3)
-        quantized = pixels.astype(np.int32) >> 3
-        bin_indices = (
-            (quantized[:, 0] << 10)
-            | (quantized[:, 1] << 5)
-            | quantized[:, 2]
-        )
-        histogram = np.bincount(bin_indices, minlength=32 ** 3)
-        dominant_bin = int(np.argmax(histogram))
-        background_rgb = np.median(pixels[bin_indices == dominant_bin], axis=0)
+        background_rgb = dominant_rgb
     else:
+        background_source = "BORDER_MEDIAN"
         background_rgb = border_median
     crop_lab = _rgb_to_lab(crop_rgb)
     background_lab = _rgb_to_lab(background_rgb.reshape(1, 1, 3))[0, 0]
@@ -462,6 +473,8 @@ def extract_marker_series(
             "background_rgb": [round(float(value), 2) for value in background_rgb],
             "background_source": background_source,
             "border_color_spread_p75": round(border_spread, 3),
+            "dominant_background_fraction": round(dominant_fraction, 4),
+            "dominant_border_distance_rgb": round(dominant_border_distance, 3),
             "legend_pixels_removed": int(sum(removed_pixels)),
             "density_window": density_window,
             "density_threshold": threshold,
