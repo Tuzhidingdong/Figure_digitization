@@ -203,7 +203,7 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     )
     monkeypatch.setattr(
         pipeline, "build_series_qc_report",
-        lambda *args, **kwargs: {"status": "PROVISIONAL"},
+        lambda *args, **kwargs: {"status": "PROVISIONAL", "components": {}},
     )
     monkeypatch.setattr(
         pipeline, "build_panel_comparison_sheet",
