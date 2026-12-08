@@ -557,3 +557,26 @@ def test_no_extracted_trace_is_distinct_from_missing_canonical_points_file(
     assert points == []
     assert source_file.endswith("figure-1__panel-a/panel_series.csv")
     assert status == "CANONICAL_POINTS_FILE_MISSING"
+
+
+
+def test_nfkc_ligatures_and_unparenthesized_panel_caption_form():
+    caption = (
+        "Figure 6: a) Eﬃciency was recorded at 5 mA·cm−2; "
+        "b) Eﬃciency was recorded at 10 mA·cm−2."
+    )
+    clause = extract_panel_caption_clause(caption, "a")
+    assert "Efficiency" in clause
+    assert "5 mA cm-2" in clause
+    assert "10 mA" not in clause
+
+    bound = bind_conditions(
+        [{
+            "name": "current_density",
+            "regex": r"(?P<value>\d+)\s*(?P<unit>mA\s*cm-2)",
+            "inheritance_scope": "panel",
+        }],
+        {"PANEL": clause},
+    )["current_density"]
+    assert bound["value"] == 5
+    assert bound["source_level"] == "PANEL"
