@@ -146,7 +146,7 @@ def test_p3_archived_dual_y_axes_survive_robust_alignment():
 
     assert [item["value"] for item in anchors["y_left_anchors"]] == [
         4000.0, 3000.0, 2000.0, 1000.0,
-    ], anchors
+    ], anchors["diagnostics"]
     assert [item["value"] for item in anchors["y_right_anchors"]] == [
         600.0, 450.0, 300.0, 150.0,
-    ], anchors
+    ], anchors["diagnostics"]
