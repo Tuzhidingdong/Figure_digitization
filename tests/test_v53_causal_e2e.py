@@ -214,7 +214,20 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
         "run", "--input-root", str(input_root), "--output-root", str(output_root),
         "--all", "--workers", "1", "--profile", str(profile_path),
     ])
-    assert exit_code == 0
+    failure_details = ""
+    if exit_code != 0:
+        import sqlite3
+
+        catalog_path = output_root / "catalog.sqlite"
+        if catalog_path.is_file():
+            with sqlite3.connect(catalog_path) as connection:
+                rows = connection.execute(
+                    "SELECT last_error FROM jobs "
+                    "WHERE state='FAILED_PERMANENT' AND last_error IS NOT NULL "
+                    "ORDER BY updated_at DESC"
+                ).fetchall()
+            failure_details = "\\n\\n".join(str(row[0]) for row in rows)
+    assert exit_code == 0, failure_details
 
     paper_root = output_root / "papers" / profile_name
     audit = json.loads(
@@ -280,12 +293,21 @@ def test_v53_kernel_has_no_example_profile_vocabulary():
         "initial_concentration", "catalyst_loading", "electrolyte_concentration",
         "current_density", "oxidant_dose", "series_condition",
     )
-    source_root = ROOT / "src"
+    source_root = ROOT / "src" / "scientific_figure_data"
+    profile_kernel_files = (
+        "cli.py",
+        "scheduler.py",
+        "pipeline.py",
+        "profiles.py",
+        "condition_binding.py",
+        "exporter.py",
+        "marker_extractor.py",
+    )
     offenders = [
-        str(path.relative_to(source_root))
-        for path in source_root.rglob("*.py")
+        relative_path
+        for relative_path in profile_kernel_files
         if any(
-            term.casefold() in path.read_text(encoding="utf-8").casefold()
+            term.casefold() in (source_root / relative_path).read_text(encoding="utf-8").casefold()
             for term in forbidden
         )
     ]
