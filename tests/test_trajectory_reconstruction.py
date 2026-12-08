@@ -526,13 +526,16 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     # A deliberately steep but continuous 170-column solid stroke. At this
     # slope each run has antialiased shoulders around one uniform dark core.
-    # A high-slope, single-color solid line with Lanczos antialiasing.
-    draw_scaled_line([(120, 300), (420, 90)], (76, 76, 76), 4)
+    def dark_curve_y(x):
+        return 65.0 + 180.0 * math.exp(-(x - 70.0) / 150.0)
 
-    # A neighboring pale dashed series begins immediately beyond the steep
-    # solid endpoint. Its x-runs do not overlap the solid, so the assertion
-    # measures independent recovery rather than cross-line path competition.
-    for left in (430, 476, 522):
+    # A smooth, steeply falling, single-color solid stroke with Lanczos AA.
+    dark_curve = [(x, dark_curve_y(x)) for x in range(70, 391)]
+    draw_scaled_line(dark_curve, (76, 76, 76), 3)
+
+    # A neighboring pale dashed series starts just beyond the solid's end.
+    # The x-ranges do not overlap, separating luminance recovery from path competition.
+    for left in (410, 466, 522):
         right = left + 40
         draw_scaled_line([(left, 45), (right, 45)], (180, 180, 180), 2)
 
@@ -612,6 +615,36 @@ def test_unimodal_antialiased_achromatic_profile_is_not_ambiguous():
     assert len(core) >= 2
     assert max(core) - min(core) <= 12.0
     assert ambiguous is False
+
+
+def test_unimodal_antialiased_achromatic_runs_tolerate_bounded_transition_jitter():
+    previous = {
+        "_achromatic": True,
+        "_luminance_ambiguous": False,
+        "_lstar_unimodal_aa": True,
+        "_lstar": 48.0,
+    }
+    current = {
+        "_achromatic": True,
+        "_luminance_ambiguous": False,
+        "_lstar_unimodal_aa": True,
+        "_lstar": 78.0,
+    }
+
+    penalty, refusal = trajectory._achromatic_transition_penalty(
+        previous, current, max_lstar_step=24.0, luminance_penalty=3.5
+    )
+    assert refusal is None
+    assert penalty is not None
+
+    # The same L* step remains fail-closed unless both runs have a
+    # unimodal-antialiasing signature.
+    current["_lstar_unimodal_aa"] = False
+    penalty, refusal = trajectory._achromatic_transition_penalty(
+        previous, current, max_lstar_step=24.0, luminance_penalty=3.5
+    )
+    assert penalty is None
+    assert refusal == "ACHROMATIC_LAYER_MISMATCH"
 
 
 def test_ambiguous_achromatic_convergence_run_is_not_connected_across_layers():

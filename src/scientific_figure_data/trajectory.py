@@ -133,7 +133,22 @@ def _achromatic_transition_penalty(
         return 0.0, None
     difference = abs(float(previous["_lstar"]) - float(current["_lstar"]))
     if difference > max_lstar_step:
-        return None, "ACHROMATIC_LAYER_MISMATCH"
+        # A diagonal stroke can shift its sampled dark-core pixels between
+        # columns as the raster phase changes. Permit a small, bounded extra
+        # step only when both runs independently show a single-core AA profile.
+        # Bimodal or otherwise ambiguous contact runs never receive this allowance.
+        aa_core_step_allowance = max(
+            8.0, min(12.0, float(max_lstar_step) * 0.5)
+        )
+        both_unimodal_aa = (
+            previous.get("_lstar_unimodal_aa") is True
+            and current.get("_lstar_unimodal_aa") is True
+        )
+        if (
+            not both_unimodal_aa
+            or difference > max_lstar_step + aa_core_step_allowance
+        ):
+            return None, "ACHROMATIC_LAYER_MISMATCH"
     return luminance_penalty * difference / 100.0, None
 
 
@@ -290,6 +305,11 @@ def _column_nodes(
                 "_lstar": lightness, "_lab_chroma": chroma,
                 "_achromatic": achromatic, "_lstar_spread": lstar_spread,
                 "_lstar_adjacent_step": lstar_adjacent_step,
+                "_lstar_unimodal_aa": bool(
+                    achromatic
+                    and lstar_spread >= achromatic_ambiguity_spread
+                    and not profile_ambiguous
+                ),
                 "_luminance_ambiguous": luminance_ambiguous,
             })
         column.sort(key=lambda node: (-node["reward"], node["y"], node["width"]))
