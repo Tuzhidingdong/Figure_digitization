@@ -301,7 +301,9 @@ def extract_marker_series(
             75,
         )
     )
+    background_source = "BORDER_MEDIAN"
     if border_spread > 24.0:
+        background_source = "DOMINANT_PLOT_COLOR"
         # A plot box can include two dark axis spines and two background edges.
         # The border median then averages distinct colors into a nonexistent
         # gray background and marks both the white canvas and spines as ink.
@@ -457,6 +459,9 @@ def extract_marker_series(
         "overlap_regions": overlaps,
         "diagnostics": {
             "foreground_pixels": int(foreground.sum()),
+            "background_rgb": [round(float(value), 2) for value in background_rgb],
+            "background_source": background_source,
+            "border_color_spread_p75": round(border_spread, 3),
             "legend_pixels_removed": int(sum(removed_pixels)),
             "density_window": density_window,
             "density_threshold": threshold,
