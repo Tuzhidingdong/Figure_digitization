@@ -1,0 +1,115 @@
+RUN ENVIRONMENT AND COMMANDS
+============================
+Task: L5 V5.2 (PR #49) 16-paper corpus rebenchmark vs the L2 baseline
+Date: 2026-12-08
+Evidence branch: report/v5.2-corpus-rebenchmark-20261208
+Tested PR #49 SHA: 699b8aaae5f62ec9348e2ec638a3dc92caadcc26
+  (branch feat/v5.2-corpus-ready-integration-20261207, verified as its remote head)
+L2 baseline: report/corpus-pilot-benchmark-20261207 @ 42cb0c46f50dc8cf2217d0b6957b37e9f3688e51
+
+Paths are desensitized: <REPO> project repository, <WORKTREE_RUN> detached run
+worktree, <WORKTREE_EVIDENCE> evidence worktree, <CORPUS_ROOT> Owner paper
+corpus, <STAGING> scratch directory, <OCR_DEPS> external temporary OCR directory.
+
+Host and interpreter
+--------------------
+- OS: Windows (win32), PowerShell 5.1
+- Python: 3.13.9, packaged by Anaconda, Inc. (64-bit)
+- Interpreter: D:\Software\Anacoda\python.exe
+- Installed base dependencies: pypdfium2 5.13.0, Pillow 12.0.0, numpy 2.2.6,
+  PyYAML 6.0.3, psutil 7.2.2
+- OCR (Run 2 only), mounted from <OCR_DEPS> on PYTHONPATH, no global install:
+  rapidocr 3.10.0 + onnxruntime 1.32.0 (models bundled locally, no download)
+- Import isolation: PYTHONPATH=<WORKTREE_RUN>\src
+
+Input corpus
+------------
+- Same 16 papers as L2, 4 per publisher, 248 pages, 34,512,717 bytes.
+- All 16 PDF SHA256 values re-verified identical to the L2 selection before
+  running: PDF_SHA256_MATCH_OK=16 MISMATCH=0 MISSING=0.
+- The 16 upstream preprocessed packages are the same L2 staging input; the
+  corpus PDFs were opened read-only and never copied into evidence.
+
+Commands
+--------
+1) Fetch the locked PR #49 ref and create worktrees:
+
+   git -C <REPO> fetch origin feat/v5.2-corpus-ready-integration-20261207
+   git -C <REPO> worktree add --detach <WORKTREE_RUN> 699b8aaae5f62ec9348e2ec638a3dc92caadcc26
+   git -C <REPO> worktree add -b report/v5.2-corpus-rebenchmark-20261208 <WORKTREE_EVIDENCE> 699b8aaae5f62ec9348e2ec638a3dc92caadcc26
+
+2) Run 1 (strict L2 alignment, OCR off, 16 papers):
+
+   $env:PYTHONPATH = '<WORKTREE_RUN>\src'
+   D:\Software\Anacoda\python.exe -m scientific_figure_data run `
+       --input-root <STAGING>\input `
+       --output-root <STAGING>\batch_out `
+       --all
+
+   Defaults: workers 1, max-attempts 2, render scale 1.5, memory soft/hard
+   1434/1843 MiB, temp-disk limit 2048 MiB, OCR off.
+
+3) Run 2 (production probe, OCR on, exactly the 3 L2 audit papers):
+
+   $env:PYTHONPATH = '<WORKTREE_RUN>\src;<OCR_DEPS>'
+   D:\Software\Anacoda\python.exe -m scientific_figure_data run `
+       --input-root <STAGING>\input3 `
+       --output-root <STAGING>\ocr3_out `
+       --all --ocr
+
+   input3 contains only the 3 audit packages.
+
+4) Metric aggregation:
+
+   python <STAGING>\compare_l2_l5.py
+   python <STAGING>\vector_candidate_recheck.py
+   python <STAGING>\segment_correlation.py
+   python <STAGING>\area_correlation.py
+   python <STAGING>\analyze_ocr3.py
+   python <STAGING>\build_final.py
+
+Driver script SHA256 (not committed; only sanitized statistics are committed):
+  085143E924D60C169BF936A0AEA55AE35EC051FF914F4F49E4D415746EB42C0A  run_batch_supervised.py
+  CB7A7E3E8879EF164A5A7755609AC6870A1287F0397E76F07874440B30E72EBA  compare_l2_l5.py
+  EE0D93323ADD6947ABBB22FFCA750BD12BE578EFA1EF13F59850B43505CD3BF1  vector_candidate_recheck.py
+  3AEF827777C36DF6E3EE19945597CEA0974500429FE20C121BBC75A793A3116E  run_ocr3_supervised.py
+  DAC7F8D1167923AFCBE153D6DBAE9BB27AB3CD62FAD3AB82CA0369FDEE031892  analyze_ocr3.py
+  81A3E1A9E939C357B2E38232B47513AD94BE72C09172AAE10E0716654CAC8EF0  build_final.py
+  4CACCAA2CDB58BBA2A6CB6027687657AADCF78414986065E7FD24AD1C7C3D039  segment_correlation.py
+  22F840F01D30FFE8BC389AAEE14632DE1149B76B2E521BE79C78A4436F1F3F7D  area_correlation.py
+
+Run 1 result (V5.2, OCR off, 16 papers)
+--------------------------------------
+- 16/16 processed, 0 failed, 0 retried, 0 timeouts, all NEEDS_REVIEW.
+- Elapsed 2907.242 s (vs L2 363.276 s, 8.0x); 0.33 papers/min (vs 2.643);
+  combined CPU 2817.703 s (vs 346.578 s); average 0.969 cores.
+- Peak parent+worker RSS 188.8 MiB (L2 219.6 MiB).
+- Figures 180 (=), panels 530 (L2 695), series 751 (L2 823).
+- NO_SUPPORTED_TRACE_SPECIFICATION 414/751 = 55.1% (L2 823/823 = 100%).
+- Non-empty series 12 (L2 0); vector-extracted series 0 (L2 0).
+- Per-paper wall mean 181.5 s, median 36 s, P95 674.25 s, max 921 s
+  (L2 22.5 / 9 / 101.75 / 146 s).
+
+Run 2 result (V5.2, OCR on, 3 audit papers)
+------------------------------------------
+- 3/3 processed, 0 failed, all NEEDS_REVIEW; elapsed 445.318 s, 0.404 papers/min,
+  CPU 431.641 s.
+- Wall per paper (no-OCR -> OCR): adfm 497 -> 252 s; c6ra 22 -> 70 s; jcis 85 -> 121 s.
+  Total 604 -> 443 s (-27%).
+- Sampled peak RSS per paper: 327.4 / 677.4 / 499.8 MiB; scheduler run peak 560.8 MiB.
+- X axis CALIBRATED_NUMERIC 16/131 series (12.2%); Y calibrated 16/131 (12.2%).
+- Extracted provisional series 2; non-empty 3; vector 0; body-text rejected 2.
+
+Deviation
+---------
+A first OCR invocation was launched over the whole 16-paper staged input instead
+of the 3 audit papers. It completed (1855.6 s, peak 746.8 MiB) and is kept only
+as a supplementary aggregate (743 series, 105 extracted, 126 non-empty, 16,049
+points, X calibrated 203, Y calibrated 274, body-text rejected 3). The specified
+Run 2 was then executed exactly on the 3 papers (input3, ocr3_out) and is the
+official Run 2 reported above.
+
+Notes
+-----
+- No global dependency installed; OCR came from the external temp directory.
+- No project source, test or config file modified.

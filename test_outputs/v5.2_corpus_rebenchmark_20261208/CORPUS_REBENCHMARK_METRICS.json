@@ -1,0 +1,1378 @@
+{
+  "schema_version": "1.0",
+  "task": "L5 V5.2 (PR #49) 16-paper corpus rebenchmark vs L2 baseline",
+  "generated_at_utc": "2026-12-08T02:47:12Z",
+  "locked_pr49_sha": "699b8aaae5f62ec9348e2ec638a3dc92caadcc26",
+  "baseline": {
+    "branch": "report/corpus-pilot-benchmark-20261207",
+    "sha": "42cb0c46f50dc8cf2217d0b6957b37e9f3688e51"
+  },
+  "evidence_branch": "report/v5.2-corpus-rebenchmark-20261208",
+  "corpus": {
+    "papers": 16,
+    "publishers": {
+      "Wiley": 4,
+      "ACS": 4,
+      "RSC": 4,
+      "Elsevier": 4
+    },
+    "pdf_sha256_all_match_l2": true
+  },
+  "environment": {
+    "platform": "Windows (win32)",
+    "python": "3.13.9 (Anaconda)",
+    "ocr_stack": "external temp dir, rapidocr 3.10.0 + onnxruntime 1.32.0",
+    "run1_defaults": "workers=1, OCR off, render scale 1.5, memory soft/hard 1434/1843 MiB"
+  },
+  "definitions": {
+    "nonempty_series": "series with points_count > 0 in digitization.json",
+    "vector_series": "extraction_method starts with PDFIUM_NATIVE_VECTOR; VECTOR_POLYLINE_VERTEX vs VECTOR_BEZIER_SAMPLED is recorded in metadata.vector_point_provenance",
+    "vector_candidate_recheck": "V5.2 vector_path_candidates() over the same 75 L2 MAIN figures, bboxes and native evidence; flatness_tolerance_pdf=0.5",
+    "body_text_rejected": "figure with panel_processing_status=SKIPPED_REJECTED_BODY_TEXT_REGION or panel_segmentation.status=REJECTED_BODY_TEXT_REGION",
+    "axis_calibration_hit": "x_calibration.status=CALIBRATED_NUMERIC; y_calibration.status in {CALIBRATED_NUMERIC, SERIES_RELATIVE_SIGNAL}",
+    "wall_seconds": "JOB_STARTED -> terminal job event (second resolution)",
+    "peak_rss": "process-tree RSS sampled every 0.5 s with psutil, attributed by job time window"
+  },
+  "run1_no_ocr": {
+    "l2_summary": {
+      "papers": 16,
+      "figures": 180,
+      "panels": 695,
+      "series": 823,
+      "series_nonempty_points": 0,
+      "series_nonempty_share": 0.0,
+      "series_vector_extracted": 0,
+      "series_vector_share": 0.0,
+      "series_methods": {
+        "UNRESOLVED": 823
+      },
+      "series_statuses": {
+        "NEEDS_REVIEW": 823
+      },
+      "series_reasons": {
+        "NO_SUPPORTED_TRACE_SPECIFICATION": 823
+      },
+      "no_supported_trace_specification": 823,
+      "no_supported_trace_share": 1.0,
+      "body_text_rejected_figures": 0,
+      "body_text_rejected_by_paper": {},
+      "wall_seconds_mean": 22.5,
+      "wall_seconds_median": 9.0,
+      "wall_seconds_p95": 101.75,
+      "wall_seconds_max": 146.0,
+      "peak_rss_mb_mean": 147.1,
+      "peak_rss_mb_p95": 219.6,
+      "peak_rss_mb_max": 219.6,
+      "run_elapsed_seconds": 363.276,
+      "run_peak_rss_mb": 219.6,
+      "throughput_papers_per_minute": 2.643,
+      "combined_cpu_seconds": 346.578,
+      "job_states": {
+        "NEEDS_REVIEW": 16
+      }
+    },
+    "l5_summary": {
+      "papers": 16,
+      "figures": 180,
+      "panels": 530,
+      "series": 751,
+      "series_nonempty_points": 12,
+      "series_nonempty_share": 0.016,
+      "series_vector_extracted": 0,
+      "series_vector_share": 0.0,
+      "series_methods": {
+        "UNRESOLVED": 414,
+        "PLOT_REGION_GEOMETRY_ONLY": 324,
+        "raster_achromatic_connected_path": 12,
+        "RASTER_COLOR": 1
+      },
+      "series_statuses": {
+        "NEEDS_REVIEW": 415,
+        "GEOMETRY_ONLY_NEEDS_REVIEW": 327,
+        "EXTRACTED_PROVISIONAL_NEEDS_REVIEW": 9
+      },
+      "series_reasons": {
+        "NO_SUPPORTED_TRACE_SPECIFICATION": 414,
+        "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY": 324,
+        "None": 13
+      },
+      "no_supported_trace_specification": 414,
+      "no_supported_trace_share": 0.5513,
+      "body_text_rejected_figures": 0,
+      "body_text_rejected_by_paper": {},
+      "wall_seconds_mean": 181.5,
+      "wall_seconds_median": 36.0,
+      "wall_seconds_p95": 674.25,
+      "wall_seconds_max": 921.0,
+      "peak_rss_mb_mean": 137.3,
+      "peak_rss_mb_p95": 183.7,
+      "peak_rss_mb_max": 190.0,
+      "run_elapsed_seconds": 2907.242,
+      "run_peak_rss_mb": 188.8,
+      "throughput_papers_per_minute": 0.33,
+      "combined_cpu_seconds": 2817.703,
+      "job_states": {
+        "NEEDS_REVIEW": 16
+      }
+    },
+    "delta": {
+      "figures": 0,
+      "panels": -165,
+      "panels_percent": -23.7,
+      "series": -72,
+      "no_supported_trace_specification": -409,
+      "no_supported_trace_share_pp": -44.9,
+      "series_nonempty": 12,
+      "vector_series": 0,
+      "wall_mean_ratio": 8.07,
+      "wall_total_ratio": 8.0,
+      "cpu_ratio": 8.13,
+      "throughput_ratio": 0.12
+    },
+    "by_publisher": {
+      "Wiley": {
+        "l2_panels": 253,
+        "l5_panels": 176,
+        "l2_series": 349,
+        "l5_series": 334,
+        "l2_nonempty": 0,
+        "l5_nonempty": 0,
+        "l2_vector": 0,
+        "l5_vector": 0,
+        "l2_body_text_rejected": 0,
+        "l5_body_text_rejected": 0,
+        "l2_wall_s": 196.0,
+        "l5_wall_s": 2340.0
+      },
+      "Elsevier": {
+        "l2_panels": 217,
+        "l5_panels": 182,
+        "l2_series": 217,
+        "l5_series": 182,
+        "l2_nonempty": 0,
+        "l5_nonempty": 0,
+        "l2_vector": 0,
+        "l5_vector": 0,
+        "l2_body_text_rejected": 0,
+        "l5_body_text_rejected": 0,
+        "l2_wall_s": 127.0,
+        "l5_wall_s": 465.0
+      },
+      "ACS": {
+        "l2_panels": 48,
+        "l5_panels": 45,
+        "l2_series": 48,
+        "l5_series": 54,
+        "l2_nonempty": 0,
+        "l5_nonempty": 12,
+        "l2_vector": 0,
+        "l5_vector": 0,
+        "l2_body_text_rejected": 0,
+        "l5_body_text_rejected": 0,
+        "l2_wall_s": 4.0,
+        "l5_wall_s": 6.0
+      },
+      "RSC": {
+        "l2_panels": 177,
+        "l5_panels": 127,
+        "l2_series": 209,
+        "l5_series": 181,
+        "l2_nonempty": 0,
+        "l5_nonempty": 0,
+        "l2_vector": 0,
+        "l5_vector": 0,
+        "l2_body_text_rejected": 0,
+        "l5_body_text_rejected": 0,
+        "l2_wall_s": 33.0,
+        "l5_wall_s": 93.0
+      }
+    },
+    "vector_candidate_recheck": {
+      "main_figures": 75,
+      "figures_with_candidates": 0,
+      "figure_share": 0.0,
+      "candidates_by_provenance": {},
+      "candidates_per_paper": {},
+      "note": "Same L2 MAIN figures, bboxes and native evidence; V5.2 preselector with flatness_tolerance_pdf=0.5 (default). L2 measured 0/75 figures with candidates."
+    },
+    "cost_drivers": {
+      "spearman_segments_vs_wall": 0.782,
+      "spearman_path_objects_vs_wall": 0.8,
+      "spearman_figure_megapixels_vs_wall": 0.85,
+      "seconds_per_figure_megapixel": 31.64,
+      "per_paper": [
+        {
+          "paper_id": "10.1002_adfm.201804975",
+          "wall_s": 497.0,
+          "native_pages": 5,
+          "path_segments": 4070,
+          "objects": 1219,
+          "path_objects": 235,
+          "image_objects": 4
+        },
+        {
+          "paper_id": "10.1002_advs.202522394",
+          "wall_s": 592.0,
+          "native_pages": 6,
+          "path_segments": 24,
+          "objects": 2382,
+          "path_objects": 12,
+          "image_objects": 6
+        },
+        {
+          "paper_id": "10.1002_bte2.20250083",
+          "wall_s": 921.0,
+          "native_pages": 6,
+          "path_segments": 40,
+          "objects": 1402,
+          "path_objects": 8,
+          "image_objects": 4
+        },
+        {
+          "paper_id": "10.1002_sus2.70102",
+          "wall_s": 330.0,
+          "native_pages": 6,
+          "path_segments": 28,
+          "objects": 5009,
+          "path_objects": 14,
+          "image_objects": 6
+        },
+        {
+          "paper_id": "10.1016_j.actbio.2026.06.025",
+          "wall_s": 192.0,
+          "native_pages": 11,
+          "path_segments": 130,
+          "objects": 13628,
+          "path_objects": 26,
+          "image_objects": 10
+        },
+        {
+          "paper_id": "10.1016_j.ensm.2024.103580",
+          "wall_s": 188.0,
+          "native_pages": 6,
+          "path_segments": 105,
+          "objects": 5309,
+          "path_objects": 21,
+          "image_objects": 6
+        },
+        {
+          "paper_id": "10.1016_j.jcis.2025.139652",
+          "wall_s": 85.0,
+          "native_pages": 7,
+          "path_segments": 90,
+          "objects": 8185,
+          "path_objects": 18,
+          "image_objects": 5
+        },
+        {
+          "paper_id": "10.1016_j.xphs.2021.08.003",
+          "wall_s": 0,
+          "native_pages": 0,
+          "path_segments": 0,
+          "objects": 0,
+          "path_objects": 0,
+          "image_objects": 0
+        },
+        {
+          "paper_id": "10.1021_accountsmr.5c00326",
+          "wall_s": 1.0,
+          "native_pages": 0,
+          "path_segments": 0,
+          "objects": 0,
+          "path_objects": 0,
+          "image_objects": 0
+        },
+        {
+          "paper_id": "10.1021_acsami.4c07239",
+          "wall_s": 1.0,
+          "native_pages": 0,
+          "path_segments": 0,
+          "objects": 0,
+          "path_objects": 0,
+          "image_objects": 0
+        },
+        {
+          "paper_id": "10.1021_acsomega.2c07322",
+          "wall_s": 3.0,
+          "native_pages": 1,
+          "path_segments": 5,
+          "objects": 66,
+          "path_objects": 1,
+          "image_objects": 0
+        },
+        {
+          "paper_id": "10.1021_polymscitech.4c00034",
+          "wall_s": 1.0,
+          "native_pages": 0,
+          "path_segments": 0,
+          "objects": 0,
+          "path_objects": 0,
+          "image_objects": 0
+        },
+        {
+          "paper_id": "10.1039_c6ra23261b",
+          "wall_s": 22.0,
+          "native_pages": 5,
+          "path_segments": 109,
+          "objects": 1462,
+          "path_objects": 22,
+          "image_objects": 5
+        },
+        {
+          "paper_id": "10.1039_d4cc06288d",
+          "wall_s": 20.0,
+          "native_pages": 3,
+          "path_segments": 20,
+          "objects": 756,
+          "path_objects": 4,
+          "image_objects": 4
+        },
+        {
+          "paper_id": "10.1039_d5sc02326b",
+          "wall_s": 1.0,
+          "native_pages": 0,
+          "path_segments": 0,
+          "objects": 0,
+          "path_objects": 0,
+          "image_objects": 0
+        },
+        {
+          "paper_id": "10.1039_d6ta02858f",
+          "wall_s": 50.0,
+          "native_pages": 7,
+          "path_segments": 35,
+          "objects": 1079,
+          "path_objects": 7,
+          "image_objects": 7
+        }
+      ]
+    }
+  },
+  "run2_ocr_3_papers": {
+    "papers": 3,
+    "run_elapsed_seconds": 445.318,
+    "run_peak_rss_mb": 560.8,
+    "wall_by_paper": {
+      "10.1002_adfm.201804975": 252.0,
+      "10.1016_j.jcis.2025.139652": 121.0,
+      "10.1039_c6ra23261b": 70.0
+    },
+    "rss_by_paper_mb": {
+      "10.1002_adfm.201804975": 327.4,
+      "10.1016_j.jcis.2025.139652": 499.8,
+      "10.1039_c6ra23261b": 677.4
+    },
+    "wall_no_ocr_same_3": 604.0,
+    "nonempty_series": 3,
+    "vector_series": 0,
+    "body_text_rejected": 2,
+    "x_calibrated": 16,
+    "y_calibrated": 16,
+    "extracted_series": 2,
+    "series_total": 131
+  },
+  "supplementary_ocr_16papers": {
+    "note": "First OCR invocation covered the whole staged corpus by mistake; the spec Run 2 above is the exact 3-paper run. This aggregate is supplementary only.",
+    "elapsed_seconds": 1855.551,
+    "peak_rss_mb": 746.8,
+    "series": 743,
+    "extracted": 105,
+    "nonempty": 126,
+    "total_points": 16049,
+    "body_text_rejected": 3
+  },
+  "manual_3_papers": {
+    "l2_vs_l5_no_ocr": {
+      "10.1002_adfm.201804975": [
+        {
+          "figure_id": "MAIN_FIG_P2_01",
+          "l2_panels": 5,
+          "l5_panels": 3,
+          "caption": "Figure 1.  Optical images of a) pure CFs and b) PANI/CFs. c) Raman spectra of CFs and PANI/CFs. d) The normalized sheet resistance of PANI/CFs \nat different bending states, where R0 is the initial resistance of PANI/CFs;"
+        },
+        {
+          "figure_id": "MAIN_FIG_P3_02",
+          "l2_panels": 5,
+          "l5_panels": 12,
+          "caption": "Figure 2.  a) XPS spectra of PANI/CFs at different states. b) The charge/discharge curve of Zn/PANI batteries at a current density of 0.05 Ag−1. c) Ex situ \nXPS spectra during the second cycle. d) The proposed redox mech"
+        },
+        {
+          "figure_id": "MAIN_FIG_P4_03",
+          "l2_panels": 13,
+          "l5_panels": 1,
+          "caption": "Figure  2c exhibits the ex situ XPS spectra of PANI/CFs \ncathode at selected charge/discharge states during the second \ncycle. There are obvious changes of eight peaks at 90 (Zn 3p), \n169 (S 2p), 232 (S 2s), 476/500 (Zn "
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_04",
+          "l2_panels": 5,
+          "l5_panels": 12,
+          "caption": "Figure 3.  a) Rate capability of PANI/CFs. b) CV curves of PANI/CFs at different scan rates. c) The corresponding log (peak current) versus \nlog (scan rate) plots at each redox peak. d) Surface-controlled capacity contri"
+        },
+        {
+          "figure_id": "MAIN_FIG_P6_05",
+          "l2_panels": 6,
+          "l5_panels": 12,
+          "caption": "Figure 4.  Schematic diagrams of a) flexible soft-packaged and b) cable-type quasi-solid-state batteries. Cycling performance of c) soft-packaged and \nd) cable-type quasi-solid-state batteries under different bending sta"
+        },
+        {
+          "figure_id": "SI_FIG_P10_17",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S17. SEM image of Zn anode after 3000 cycles in Zn(CF3SO3) electrolyte at 5 A g-1."
+        },
+        {
+          "figure_id": "SI_FIG_P2_01",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S1. Schematic diagram of the prepared process of PANI/CFs."
+        },
+        {
+          "figure_id": "SI_FIG_P2_02",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S2. FTIR spectra of PANI/CFs."
+        },
+        {
+          "figure_id": "SI_FIG_P3_03",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S3. XPS spectra of CFs and PANI/CFs."
+        },
+        {
+          "figure_id": "SI_FIG_P3_04",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S4. Schematic diagram: the structure change of PANI/CFs from initial state to"
+        },
+        {
+          "figure_id": "SI_FIG_P4_05",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S5. XPS spectra of PANIPANI/CFs at fully discharged and fully charged states in 1 M"
+        },
+        {
+          "figure_id": "SI_FIG_P4_06",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S6. Comparison of (a) cycling performance and (b) corresponding coulombic"
+        },
+        {
+          "figure_id": "SI_FIG_P5_07",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S7. SEM images of Zn anodes after 200 cycles in (a) Zn(CF3SO3) and (b) ZnSO4"
+        },
+        {
+          "figure_id": "SI_FIG_P5_08",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S8. CV curves of Zn/steel mesh batteries in 1 M Zn(CF3SO3)2 or 1 M ZnSO4 electrolyte,"
+        },
+        {
+          "figure_id": "SI_FIG_P6_09",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S9. First charge/discharge curve of CFs at a current density of 0.05 A g-1 between 0.5"
+        },
+        {
+          "figure_id": "SI_FIG_P6_10",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S10. XPS spectra (C 1s) of the PANI/CFs at different charge/discharge states in"
+        },
+        {
+          "figure_id": "SI_FIG_P7_11",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S11. EDS mapping images of SEM of PANI/CF cathodes at (a) fully discharge state"
+        },
+        {
+          "figure_id": "SI_FIG_P7_12",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S12. (a) FTIR and (b) Raman spectra of the PANI/CFs at different charge/discharge"
+        },
+        {
+          "figure_id": "SI_FIG_P8_13",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S13. Galvanostatic charge/discharge curves of the PANI/CFs in Zn(CF3SO3)2"
+        },
+        {
+          "figure_id": "SI_FIG_P8_14",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S14. Cycling performance of PANI/CFs in Zn(CF3SO3)2 electrolyte at 0.5 A g-1."
+        },
+        {
+          "figure_id": "SI_FIG_P9_15",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S15. SEM images of PANI/CFs electrode after 200 cycles in Zn(CF3SO3)2 electrolyte"
+        },
+        {
+          "figure_id": "SI_FIG_P9_16",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S16. Raman spectra of PANI/CFs electrode after 200 cycles in Zn(CF3SO3)2"
+        }
+      ],
+      "10.1039_c6ra23261b": [
+        {
+          "figure_id": "MAIN_FIG_P3_01",
+          "l2_panels": 4,
+          "l5_panels": 4,
+          "caption": "Fig. 2\nCyclic voltammograms after 6 cycles of NaZnHCF, KZnHCF,\nRbZnHCF and CsZnHCF in ANO3 (1 mol L\u00041), where A: Na (red line), K\n(black line), Rb (green line) and Cs (blue line), at 1 mV s\u00041. Inset: anodic/\ncathodic cha"
+        },
+        {
+          "figure_id": "MAIN_FIG_P3_02",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Fig. 1\nPorous framework of the Zn3A2[FeII(CN)6]2 series. A given cavity\naccommodates two A+ cations. The negative charge of the framework\naccumulates on the N atoms (tetrahedron corners). A small cation\nsuch as Na+ (yell"
+        },
+        {
+          "figure_id": "MAIN_FIG_P4_03",
+          "l2_panels": 12,
+          "l5_panels": 1,
+          "caption": "Fig. 2 shows the cyclic voltammetry curves recorded in an\naqueous solution of ANO3 (1 mol L\u00041) at 1 mV s\u00041 of the series of\nionic conductors under study. The redox processes observed in\nthe i–E curves correspond to the F"
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_04",
+          "l2_panels": 7,
+          "l5_panels": 3,
+          "caption": "Fig. S7† shows the behavior of NaZnHCF in NaNO3 (1 mol L\u00041)\nduring charging/discharging cycles at 0.36 C, where the system\nis reversible (for this study, 60 mA g\u00041 is dened as 1 C). In the\nrst charging cycle, a at pla"
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_05",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Fig. 3\n(A) Cyclic voltammograms and (B) EQCM measurements after 6\ncycles for NaZnHCF (red line) and CsZnHCF (black line) in ANO3 where\nA is Na or Cs (1 mol L\u00041) and CsZnHCF in NaNO3 (designated as\nCsNaZnHCF) (blue line) "
+        },
+        {
+          "figure_id": "MAIN_FIG_P6_06",
+          "l2_panels": 8,
+          "l5_panels": 2,
+          "caption": "Fig. 5 shows Nyquist plots for CsNaZnHCF at the following\npotentials: 0.7, 0.81 and 0.95 V/NHE (Fig. 5A) during the\ncharge process and 0.93 and 0.8 V/NHE (Fig. 5B) during\ndischarge. All the plots comprise a semicircle in"
+        },
+        {
+          "figure_id": "MAIN_FIG_P6_07",
+          "l2_panels": 4,
+          "l5_panels": 4,
+          "caption": "Fig. 4\n(A) Ex situ Raman spectra of CsNaZnHCF at diﬀerent potentials, (B) cycling life of CsNaZnHCF at 0.36 C, (C) galvanostatic charge/\ndischarge at diﬀerent rates and (D) galvanostatic charge/discharge at 0.36 C after "
+        },
+        {
+          "figure_id": "MAIN_FIG_P7_08",
+          "l2_panels": 9,
+          "l5_panels": 3,
+          "caption": "Fig. 5\nNyquist plots for CsZnHCF in NaNO3 at diﬀerent potentials: (A)\nduring oxidation and (B) during reduction and (C) the equivalent circuit."
+        },
+        {
+          "figure_id": "SI_FIG_P1_01",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S1. Powder X-ray Diffraction, with a Le Bail profile fitting for the materials under \nstudy, the index pattern is in agreement with: NaZnHCF (#PDF 01-074-1430), KZnHCF \n(#PDF 01-086-2067), RbZnHCF (#ICSD 157851) a"
+        },
+        {
+          "figure_id": "SI_FIG_P2_02",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S2. EDS spectra for the four considered compositions of zinc hexacyanoferrate, and"
+        },
+        {
+          "figure_id": "SI_FIG_P3_03",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S3.  Typical IR spectra for the series of Zinc Hexacyanoferrates under study in this"
+        },
+        {
+          "figure_id": "SI_FIG_P4_04",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S4. Thermogravimetric curves for the series of Zinc Hexacyanoferrates. The"
+        },
+        {
+          "figure_id": "SI_FIG_P5_05",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S5. Cyclic Voltammetry after 6 cycles of KZnHCF and RbZnHCF NaNO3 (1 mol L-1) at 1"
+        },
+        {
+          "figure_id": "SI_FIG_P6_06",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S6. EDS spectra recorded before and after electrochemical process."
+        },
+        {
+          "figure_id": "SI_FIG_P7_07",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S7. Galvanostatic charge/discharge profile for NaZnHCF in NaNO3 solution at 0.36 C"
+        },
+        {
+          "figure_id": "SI_FIG_P8_08",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Figure S8. Nyquist plot of NaZnHCF in NaNO3 at different potential during oxidation"
+        }
+      ],
+      "10.1016_j.jcis.2025.139652": [
+        {
+          "figure_id": "MAIN_FIG_P12_05",
+          "l2_panels": 10,
+          "l5_panels": 1,
+          "caption": "Fig. S17, both the Raman and FTIR spectra after 50 cycles retain the characteristic vibrational"
+        },
+        {
+          "figure_id": "MAIN_FIG_P13_06",
+          "l2_panels": 10,
+          "l5_panels": 4,
+          "caption": "Fig. 3. (a–d) The cycling behavior of Zn//Zn symmetric cells with/without LACT at different"
+        },
+        {
+          "figure_id": "MAIN_FIG_P15_07",
+          "l2_panels": 12,
+          "l5_panels": 11,
+          "caption": "Fig. 4. Electrochemical and interfacial characterization in Zn(OTf) and LACT/Zn(OTf)"
+        },
+        {
+          "figure_id": "MAIN_FIG_P19_08",
+          "l2_panels": 9,
+          "l5_panels": 9,
+          "caption": "Fig. 5. Comparative electrochemical performance of Zn//AVO full cells: cycling in different"
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_01",
+          "l2_panels": 1,
+          "l5_panels": 1,
+          "caption": "Scheme 1. Schematic illustrations of Zn deposition without/with LACT."
+        },
+        {
+          "figure_id": "MAIN_FIG_P7_02",
+          "l2_panels": 4,
+          "l5_panels": 2,
+          "caption": "Fig. 1. (a) Electrostatic potential diagram for LACT. (b) Binding energies diagram for different"
+        },
+        {
+          "figure_id": "MAIN_FIG_P9_03",
+          "l2_panels": 10,
+          "l5_panels": 12,
+          "caption": "Fig. 2. Electrochemical performance comparison in Zn(OTf) and LACT/Zn(OTf) electrolytes: (a)"
+        },
+        {
+          "figure_id": "MAIN_FIG_P9_04",
+          "l2_panels": 9,
+          "l5_panels": 1,
+          "caption": "Fig. S5, the adsorption energies of LACT on the three crystal planes are −2.61, −2.13, and −1.44 eV,"
+        }
+      ]
+    },
+    "l2_vs_l5_ocr": {
+      "10.1002_adfm.201804975": [
+        {
+          "figure_id": "MAIN_FIG_P2_01",
+          "l2_panels": 5,
+          "l5_ocr_panels": 3,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Figure 1.  Optical images of a) pure CFs and b) PANI/CFs. c) Raman spectra of CFs and PANI/CFs. d) The normalized sheet resistance of PANI/CFs \nat dif"
+        },
+        {
+          "figure_id": "MAIN_FIG_P3_02",
+          "l2_panels": 5,
+          "l5_ocr_panels": 12,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Figure 2.  a) XPS spectra of PANI/CFs at different states. b) The charge/discharge curve of Zn/PANI batteries at a current density of 0.05 Ag−1. c) Ex"
+        },
+        {
+          "figure_id": "MAIN_FIG_P4_03",
+          "l2_panels": 13,
+          "l5_ocr_panels": 1,
+          "l5_status": "SINGLE_PANEL_FRAME_RETAINED",
+          "caption": "Figure  2c exhibits the ex situ XPS spectra of PANI/CFs \ncathode at selected charge/discharge states during the second \ncycle. There are obvious chang"
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_04",
+          "l2_panels": 5,
+          "l5_ocr_panels": 12,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Figure 3.  a) Rate capability of PANI/CFs. b) CV curves of PANI/CFs at different scan rates. c) The corresponding log (peak current) versus \nlog (scan"
+        },
+        {
+          "figure_id": "MAIN_FIG_P6_05",
+          "l2_panels": 6,
+          "l5_ocr_panels": 12,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Figure 4.  Schematic diagrams of a) flexible soft-packaged and b) cable-type quasi-solid-state batteries. Cycling performance of c) soft-packaged and "
+        }
+      ],
+      "10.1039_c6ra23261b": [
+        {
+          "figure_id": "MAIN_FIG_P3_01",
+          "l2_panels": 4,
+          "l5_ocr_panels": 4,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 2\nCyclic voltammograms after 6 cycles of NaZnHCF, KZnHCF,\nRbZnHCF and CsZnHCF in ANO3 (1 mol L\u00041), where A: Na (red line), K\n(black line), Rb (gr"
+        },
+        {
+          "figure_id": "MAIN_FIG_P3_02",
+          "l2_panels": 1,
+          "l5_ocr_panels": 1,
+          "l5_status": "NO_CONFIDENT_PANEL_SPLIT",
+          "caption": "Fig. 1\nPorous framework of the Zn3A2[FeII(CN)6]2 series. A given cavity\naccommodates two A+ cations. The negative charge of the framework\naccumulates "
+        },
+        {
+          "figure_id": "MAIN_FIG_P4_03",
+          "l2_panels": 12,
+          "l5_ocr_panels": 1,
+          "l5_status": "NEEDS_REVIEW",
+          "caption": "Fig. 2 shows the cyclic voltammetry curves recorded in an\naqueous solution of ANO3 (1 mol L\u00041) at 1 mV s\u00041 of the series of\nionic conductors under stu"
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_04",
+          "l2_panels": 7,
+          "l5_ocr_panels": 1,
+          "l5_status": "NEEDS_REVIEW",
+          "caption": "Fig. S7† shows the behavior of NaZnHCF in NaNO3 (1 mol L\u00041)\nduring charging/discharging cycles at 0.36 C, where the system\nis reversible (for this stu"
+        },
+        {
+          "figure_id": "MAIN_FIG_P5_05",
+          "l2_panels": 1,
+          "l5_ocr_panels": 1,
+          "l5_status": "SINGLE_PANEL_FRAME_RETAINED",
+          "caption": "Fig. 3\n(A) Cyclic voltammograms and (B) EQCM measurements after 6\ncycles for NaZnHCF (red line) and CsZnHCF (black line) in ANO3 where\nA is Na or Cs ("
+        },
+        {
+          "figure_id": "MAIN_FIG_P6_06",
+          "l2_panels": 8,
+          "l5_ocr_panels": 2,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 5 shows Nyquist plots for CsNaZnHCF at the following\npotentials: 0.7, 0.81 and 0.95 V/NHE (Fig. 5A) during the\ncharge process and 0.93 and 0.8 V/"
+        },
+        {
+          "figure_id": "MAIN_FIG_P6_07",
+          "l2_panels": 4,
+          "l5_ocr_panels": 4,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 4\n(A) Ex situ Raman spectra of CsNaZnHCF at diﬀerent potentials, (B) cycling life of CsNaZnHCF at 0.36 C, (C) galvanostatic charge/\ndischarge at "
+        },
+        {
+          "figure_id": "MAIN_FIG_P7_08",
+          "l2_panels": 9,
+          "l5_ocr_panels": 3,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 5\nNyquist plots for CsZnHCF in NaNO3 at diﬀerent potentials: (A)\nduring oxidation and (B) during reduction and (C) the equivalent circuit."
+        }
+      ],
+      "10.1016_j.jcis.2025.139652": [
+        {
+          "figure_id": "MAIN_FIG_P5_01",
+          "l2_panels": 1,
+          "l5_ocr_panels": 1,
+          "l5_status": "NEEDS_REVIEW",
+          "caption": "Scheme 1. Schematic illustrations of Zn deposition without/with LACT."
+        },
+        {
+          "figure_id": "MAIN_FIG_P7_02",
+          "l2_panels": 4,
+          "l5_ocr_panels": 8,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 1. (a) Electrostatic potential diagram for LACT. (b) Binding energies diagram for different"
+        },
+        {
+          "figure_id": "MAIN_FIG_P9_03",
+          "l2_panels": 10,
+          "l5_ocr_panels": 5,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 2. Electrochemical performance comparison in Zn(OTf) and LACT/Zn(OTf) electrolytes: (a)"
+        },
+        {
+          "figure_id": "MAIN_FIG_P9_04",
+          "l2_panels": 9,
+          "l5_ocr_panels": 0,
+          "l5_status": "SKIPPED_REJECTED_BODY_TEXT_REGION",
+          "caption": "Fig. S5, the adsorption energies of LACT on the three crystal planes are −2.61, −2.13, and −1.44 eV,"
+        },
+        {
+          "figure_id": "MAIN_FIG_P12_05",
+          "l2_panels": 10,
+          "l5_ocr_panels": 0,
+          "l5_status": "SKIPPED_REJECTED_BODY_TEXT_REGION",
+          "caption": "Fig. S17, both the Raman and FTIR spectra after 50 cycles retain the characteristic vibrational"
+        },
+        {
+          "figure_id": "MAIN_FIG_P13_06",
+          "l2_panels": 10,
+          "l5_ocr_panels": 6,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 3. (a–d) The cycling behavior of Zn//Zn symmetric cells with/without LACT at different"
+        },
+        {
+          "figure_id": "MAIN_FIG_P15_07",
+          "l2_panels": 12,
+          "l5_ocr_panels": 8,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 4. Electrochemical and interfacial characterization in Zn(OTf) and LACT/Zn(OTf)"
+        },
+        {
+          "figure_id": "MAIN_FIG_P19_08",
+          "l2_panels": 9,
+          "l5_ocr_panels": 6,
+          "l5_status": "PROVISIONAL_PANELS_DETECTED",
+          "caption": "Fig. 5. Comparative electrochemical performance of Zn//AVO full cells: cycling in different"
+        }
+      ]
+    },
+    "verdict_summary_no_ocr": {
+      "improved": 9,
+      "regressed": 4,
+      "unchanged_exact": 3,
+      "unchanged_problematic": 2,
+      "no_verdict_truncated_caption": 3
+    }
+  },
+  "papers": [
+    {
+      "paper_id": "10.1002_adfm.201804975",
+      "publisher": "Wiley",
+      "pdf_filename": "10_1002_adfm_201804975.pdf",
+      "pdf_sha256": "dae2302235812899572bc048e35e2a9b4c6454162ff5a7fb84499330b9adf082",
+      "pdf_pages": 8,
+      "l2_figures": 22,
+      "l5_figures": 22,
+      "l2_panels": 51,
+      "l5_panels": 57,
+      "panel_delta": 6,
+      "l2_series": 53,
+      "l5_series": 62,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 5.0,
+      "l5_wall_s": 497.0,
+      "wall_ratio": 99.4,
+      "l2_rss_mb": 147.8,
+      "l5_rss_mb": 162.5,
+      "run2_ocr_wall_s": 252.0,
+      "run2_ocr_rss_mb": 327.4,
+      "run2_ocr_nonempty": 2,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 2,
+      "run2_ocr_y_calibrated": 10,
+      "run2_ocr_extracted": 2
+    },
+    {
+      "paper_id": "10.1002_advs.202522394",
+      "publisher": "Wiley",
+      "pdf_filename": "10_1002_advs_202522394.pdf",
+      "pdf_sha256": "01aa36368814669ce28a9d29ce1b5d20b659bba11d53086e096f4d823142b1e5",
+      "pdf_pages": 14,
+      "l2_figures": 6,
+      "l5_figures": 6,
+      "l2_panels": 56,
+      "l5_panels": 43,
+      "panel_delta": -13,
+      "l2_series": 123,
+      "l5_series": 161,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 33.0,
+      "l5_wall_s": 592.0,
+      "wall_ratio": 17.94,
+      "l2_rss_mb": 160.5,
+      "l5_rss_mb": 171.0,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1002_bte2.20250083",
+      "publisher": "Wiley",
+      "pdf_filename": "10_1002_bte2_20250083.pdf",
+      "pdf_sha256": "eb09c5a9e6cfdbaa8daeaf6279c2368a1a65d10b435f10e46265e5258440f778",
+      "pdf_pages": 9,
+      "l2_figures": 9,
+      "l5_figures": 9,
+      "l2_panels": 89,
+      "l5_panels": 36,
+      "panel_delta": -53,
+      "l2_series": 89,
+      "l5_series": 36,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 146.0,
+      "l5_wall_s": 921.0,
+      "wall_ratio": 6.31,
+      "l2_rss_mb": 219.6,
+      "l5_rss_mb": 190.0,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1002_sus2.70102",
+      "publisher": "Wiley",
+      "pdf_filename": "10_1002_sus2_70102.pdf",
+      "pdf_sha256": "a35f9963835602e41b4a9877cf79bd7b219e84788770cc73a633225551f3829e",
+      "pdf_pages": 13,
+      "l2_figures": 6,
+      "l5_figures": 6,
+      "l2_panels": 57,
+      "l5_panels": 40,
+      "panel_delta": -17,
+      "l2_series": 84,
+      "l5_series": 75,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 12.0,
+      "l5_wall_s": 330.0,
+      "wall_ratio": 27.5,
+      "l2_rss_mb": 219.6,
+      "l5_rss_mb": 152.5,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1016_j.actbio.2026.06.025",
+      "publisher": "Elsevier",
+      "pdf_filename": "10_1016_j_actbio_2026_06_025.pdf",
+      "pdf_sha256": "809c50cb609239623f3a41c09c97134cbb5ae37f8389426133beaa2381673f0b",
+      "pdf_pages": 67,
+      "l2_figures": 13,
+      "l5_figures": 13,
+      "l2_panels": 102,
+      "l5_panels": 72,
+      "panel_delta": -30,
+      "l2_series": 102,
+      "l5_series": 72,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 87.0,
+      "l5_wall_s": 192.0,
+      "wall_ratio": 2.21,
+      "l2_rss_mb": 218.2,
+      "l5_rss_mb": 180.0,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1016_j.ensm.2024.103580",
+      "publisher": "Elsevier",
+      "pdf_filename": "10_1016_j_ensm_2024_103580.pdf",
+      "pdf_sha256": "357699bb16b38106f1cb4757ad19bbdf5547d18072f330323953c27506802759",
+      "pdf_pages": 34,
+      "l2_figures": 6,
+      "l5_figures": 6,
+      "l2_panels": 50,
+      "l5_panels": 69,
+      "panel_delta": 19,
+      "l2_series": 50,
+      "l5_series": 69,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 8.0,
+      "l5_wall_s": 188.0,
+      "wall_ratio": 23.5,
+      "l2_rss_mb": 156.4,
+      "l5_rss_mb": 181.6,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1016_j.jcis.2025.139652",
+      "publisher": "Elsevier",
+      "pdf_filename": "10_1016_j_jcis_2025_139652.pdf",
+      "pdf_sha256": "f6316a857d92242ad76a4bce6d2f3c3b4254b8e6fb100601d40cb0686fe550d3",
+      "pdf_pages": 33,
+      "l2_figures": 8,
+      "l5_figures": 8,
+      "l2_panels": 65,
+      "l5_panels": 41,
+      "panel_delta": -24,
+      "l2_series": 65,
+      "l5_series": 41,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 32.0,
+      "l5_wall_s": 85.0,
+      "wall_ratio": 2.66,
+      "l2_rss_mb": 174.2,
+      "l5_rss_mb": 156.7,
+      "run2_ocr_wall_s": 121.0,
+      "run2_ocr_rss_mb": 499.8,
+      "run2_ocr_nonempty": 1,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 2,
+      "run2_ocr_x_calibrated": 7,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1016_j.xphs.2021.08.003",
+      "publisher": "Elsevier",
+      "pdf_filename": "10_1016_j_xphs_2021_08_003.pdf",
+      "pdf_sha256": "0de0463f524b722c92909c66296a3e3e36b7957d5698e0074f52771fb2f69595",
+      "pdf_pages": 9,
+      "l2_figures": 0,
+      "l5_figures": 0,
+      "l2_panels": 0,
+      "l5_panels": 0,
+      "panel_delta": 0,
+      "l2_series": 0,
+      "l5_series": 0,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 0.0,
+      "l5_wall_s": 0.0,
+      "wall_ratio": "",
+      "l2_rss_mb": 71.9,
+      "l5_rss_mb": 82.3,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1021_accountsmr.5c00326",
+      "publisher": "ACS",
+      "pdf_filename": "10_1021_accountsmr_5c00326.pdf",
+      "pdf_sha256": "79db4433958a618c430e9063b4aaeecbf7e0a757010712579b6adcec2d3063b3",
+      "pdf_pages": 8,
+      "l2_figures": 0,
+      "l5_figures": 0,
+      "l2_panels": 0,
+      "l5_panels": 0,
+      "panel_delta": 0,
+      "l2_series": 0,
+      "l5_series": 0,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 1.0,
+      "l5_wall_s": 1.0,
+      "wall_ratio": 1.0,
+      "l2_rss_mb": 84.9,
+      "l5_rss_mb": 82.3,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1021_acsami.4c07239",
+      "publisher": "ACS",
+      "pdf_filename": "10_1021_acsami_4c07239.pdf",
+      "pdf_sha256": "55fb84a610e0fb69951130c0e00f6915156981b1f1f79826874f8c54a8660152",
+      "pdf_pages": 7,
+      "l2_figures": 15,
+      "l5_figures": 15,
+      "l2_panels": 15,
+      "l5_panels": 15,
+      "panel_delta": 0,
+      "l2_series": 15,
+      "l5_series": 15,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 1.0,
+      "l5_wall_s": 1.0,
+      "wall_ratio": 1.0,
+      "l2_rss_mb": 104.0,
+      "l5_rss_mb": 101.3,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1021_acsomega.2c07322",
+      "publisher": "ACS",
+      "pdf_filename": "10_1021_acsomega_2c07322.pdf",
+      "pdf_sha256": "4d4bfbcff51ca4a54759539c5585d8b6181cc67a17c158644278dd66b27d7609",
+      "pdf_pages": 8,
+      "l2_figures": 7,
+      "l5_figures": 7,
+      "l2_panels": 13,
+      "l5_panels": 10,
+      "panel_delta": -3,
+      "l2_series": 13,
+      "l5_series": 19,
+      "l2_nonempty": 0,
+      "l5_nonempty": 12,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 9,
+      "l2_wall_s": 1.0,
+      "l5_wall_s": 3.0,
+      "wall_ratio": 3.0,
+      "l2_rss_mb": 104.0,
+      "l5_rss_mb": 105.7,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1021_polymscitech.4c00034",
+      "publisher": "ACS",
+      "pdf_filename": "10_1021_polymscitech_4c00034.pdf",
+      "pdf_sha256": "30f32114171252632f5ef2727d67cf06e42194898928b848ef6917af40ff8a71",
+      "pdf_pages": 7,
+      "l2_figures": 20,
+      "l5_figures": 20,
+      "l2_panels": 20,
+      "l5_panels": 20,
+      "panel_delta": 0,
+      "l2_series": 20,
+      "l5_series": 20,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 1.0,
+      "l5_wall_s": 1.0,
+      "wall_ratio": 1.0,
+      "l2_rss_mb": 98.1,
+      "l5_rss_mb": 106.4,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1039_c6ra23261b",
+      "publisher": "RSC",
+      "pdf_filename": "10_1039_c6ra23261b.pdf",
+      "pdf_sha256": "7b7243378ae206ac1d29d21003485f3218bbe0f39a7285b9b797405440d1ed7b",
+      "pdf_pages": 8,
+      "l2_figures": 16,
+      "l5_figures": 16,
+      "l2_panels": 54,
+      "l5_panels": 27,
+      "panel_delta": -27,
+      "l2_series": 54,
+      "l5_series": 27,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 12.0,
+      "l5_wall_s": 22.0,
+      "wall_ratio": 1.83,
+      "l2_rss_mb": 159.4,
+      "l5_rss_mb": 130.2,
+      "run2_ocr_wall_s": 70.0,
+      "run2_ocr_rss_mb": 677.4,
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 7,
+      "run2_ocr_y_calibrated": 6,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1039_d4cc06288d",
+      "publisher": "RSC",
+      "pdf_filename": "10_1039_d4cc06288d.pdf",
+      "pdf_sha256": "73973d60fb58619350088f28ba73a28102c89a3f0b45c5eda331920c00745747",
+      "pdf_pages": 4,
+      "l2_figures": 22,
+      "l5_figures": 22,
+      "l2_panels": 49,
+      "l5_panels": 43,
+      "panel_delta": -6,
+      "l2_series": 67,
+      "l5_series": 88,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 10.0,
+      "l5_wall_s": 20.0,
+      "wall_ratio": 2.0,
+      "l2_rss_mb": 156.0,
+      "l5_rss_mb": 145.8,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1039_d5sc02326b",
+      "publisher": "RSC",
+      "pdf_filename": "10_1039_d5sc02326b.pdf",
+      "pdf_sha256": "ba429238a62de18a2e22b8e9d3a9e1d540c691e62dea0ca128dd0c35ccd2352e",
+      "pdf_pages": 6,
+      "l2_figures": 22,
+      "l5_figures": 22,
+      "l2_panels": 22,
+      "l5_panels": 22,
+      "panel_delta": 0,
+      "l2_series": 22,
+      "l5_series": 22,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 1.0,
+      "l5_wall_s": 1.0,
+      "wall_ratio": 1.0,
+      "l2_rss_mb": 114.0,
+      "l5_rss_mb": 102.2,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    },
+    {
+      "paper_id": "10.1039_d6ta02858f",
+      "publisher": "RSC",
+      "pdf_filename": "10_1039_d6ta02858f.pdf",
+      "pdf_sha256": "0abf613e4e459295f46d7333cbebee941f63b632f07ead671e460742b8c3a25f",
+      "pdf_pages": 13,
+      "l2_figures": 8,
+      "l5_figures": 8,
+      "l2_panels": 52,
+      "l5_panels": 35,
+      "panel_delta": -17,
+      "l2_series": 66,
+      "l5_series": 44,
+      "l2_nonempty": 0,
+      "l5_nonempty": 0,
+      "l2_vector": 0,
+      "l5_vector": 0,
+      "l2_body_text_rejected": 0,
+      "l5_body_text_rejected": 0,
+      "l5_extracted": 0,
+      "l2_wall_s": 10.0,
+      "l5_wall_s": 50.0,
+      "wall_ratio": 5.0,
+      "l2_rss_mb": 164.7,
+      "l5_rss_mb": 146.5,
+      "run2_ocr_wall_s": "",
+      "run2_ocr_rss_mb": "",
+      "run2_ocr_nonempty": 0,
+      "run2_ocr_vector": 0,
+      "run2_ocr_body_text_rejected": 0,
+      "run2_ocr_x_calibrated": 0,
+      "run2_ocr_y_calibrated": 0,
+      "run2_ocr_extracted": 0
+    }
+  ]
+}
