@@ -24,6 +24,7 @@ from .pdf_backend import PdfiumBackend
 from .raster import (map_explicit_polyline, trace_monotonic_color,
                      detect_monotonic_color_branches)
 from .profiles import profile_registry_fingerprint
+from .condition_binding import extract_panel_caption_clause, normalize_condition_text
 from .plot_region import (
     detect_plot_box, detect_single_trace_color, detect_chromatic_color_families,
     detect_achromatic_trace_family, detect_colored_y_axis_spines,
@@ -37,6 +38,74 @@ from .reconstruction import render_series_artifacts, build_panel_comparison_shee
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+def _attach_legend_ocr_context(
+    series_records: list[Any], legend_text_rows: Any,
+) -> None:
+    """Attach the best-matching in-plot legend OCR line to each series context."""
+    if not isinstance(legend_text_rows, list) or not series_records:
+        return
+
+    rows = []
+    for row in legend_text_rows:
+        if isinstance(row, dict):
+            value = normalize_condition_text(row.get("text", "")).strip()
+        else:
+            value = normalize_condition_text(row).strip()
+        if value and value.casefold() not in {item.casefold() for item in rows}:
+            rows.append(value)
+    if not rows:
+        return
+
+    def compact(value: Any) -> str:
+        return re.sub(r"\\s+", " ", normalize_condition_text(value)).strip().casefold()
+
+    for index, record in enumerate(series_records):
+        metadata = getattr(record, "metadata", None)
+        if not isinstance(metadata, dict):
+            metadata = {}
+        contexts = metadata.get("condition_contexts")
+        if not isinstance(contexts, dict):
+            contexts = {}
+
+        aliases = [
+            metadata.get("legend_label"),
+            metadata.get("series_context"),
+            getattr(record, "label", None),
+        ]
+        normalized_aliases = [compact(value) for value in aliases if compact(value)]
+        matched = [
+            row for row in rows
+            if any(
+                alias == compact(row)
+                or (len(alias) >= 3 and (alias in compact(row) or compact(row) in alias))
+                for alias in normalized_aliases
+            )
+        ]
+        if not matched and len(rows) == len(series_records):
+            matched = [rows[index]]
+        elif not matched and len(series_records) == 1:
+            matched = rows
+
+        fragments = [
+            contexts.get("SERIES", ""),
+            getattr(record, "label", ""),
+            *matched,
+        ]
+        selected = []
+        seen = set()
+        for fragment in fragments:
+            value = normalize_condition_text(fragment).strip()
+            key = value.casefold()
+            if value and key not in seen:
+                seen.add(key)
+                selected.append(value)
+        if selected:
+            contexts["SERIES"] = "\\n".join(selected)
+            metadata["condition_contexts"] = contexts
+            metadata["legend_ocr_text_rows"] = matched
+            record.metadata = metadata
 
 
 ALGORITHM_VERSION = "2.1.0"
@@ -2832,23 +2901,37 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 native_summary, ocr_evidence, pdf_sha256, snapshot.input_fingerprint,
                 native_file_path, crop_mapping,
             )
+            figure_caption = str(
+                source_figure.get("caption") or source_figure.get("title") or ""
+            )
+            panel_label = (
+                panel.get("panel_label") or panel.get("label")
+                or panel.get("letter") or panel_id
+            )
+            panel_caption_clause = extract_panel_caption_clause(
+                figure_caption, panel_label
+            )
             for item in extracted:
                 item.metadata["ocr_status"] = ocr_status
                 if isinstance(task_profile, dict):
                     panel_axis_text = [
                         panel.get("caption") or panel.get("title"),
+                        panel_caption_clause,
                         panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
                         panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
                     ]
                     item.metadata["condition_contexts"] = {
                         "PAPER": paper_condition_text,
-                        "FIGURE": str(source_figure.get("caption") or source_figure.get("title") or ""),
-                        "PANEL": "\n".join(str(value) for value in panel_axis_text if value),
+                        "FIGURE": figure_caption,
+                        "PANEL": "\n".join(
+                            str(value) for value in panel_axis_text if value
+                        ),
                         "SERIES": str(
                             item.metadata.get("legend_label")
                             or item.metadata.get("series_context")
                             or item.label or ""
                         ),
+                        "FIGURE_ID": str(figure_id),
                     }
 
             if saved_crop is not None and isinstance(task_profile, dict):
@@ -2880,6 +2963,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
 
                             legend_result = detect_inplot_legend_exclusion(
                                 saved_crop, marker_plot_box, ocr_rows=ocr_evidence,
+                            )
+                            _attach_legend_ocr_context(
+                                extracted, legend_result.get("ocr_text_rows", [])
                             )
                             legend_boxes = legend_result.get("legend_exclusion_boxes", [])
                             marker_audit_path = (
