@@ -48,7 +48,8 @@ _ALGORITHM_SOURCE_FILES = (
     "axis_text.py", "raster.py", "calibration.py", "semantics.py",
     "entities.py", "context_index.py", "storage.py", "profiles.py",
     "qc.py", "hashing.py", "ocr.py", "panel_segmentation.py", "trace_spec.py",
-    "reconstruction.py", "semantic_extraction.py",
+    "reconstruction.py", "semantic_extraction.py", "marker_extractor.py",
+    "condition_binding.py", "exporter.py",
 )
 _ALGORITHM_FINGERPRINT_CACHE: str | None = None
 
@@ -2433,6 +2434,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         paper_dir, paper_output / "context",
         memory_budget_bytes=int(options.get("context_memory_budget", 500_000)),
     )
+    task_profile = options.get("task_profile")
+    paper_condition_text = ""
+    if isinstance(task_profile, dict):
+        paper_condition_text = "\n".join(
+            str(row.get("value") or row.get("snippet") or "")
+            for row in context.search("statement", limit=1000)
+            if isinstance(row, dict) and (row.get("value") or row.get("snippet"))
+        )[:24000]
     context_index_bytes = _directory_size(paper_output / "context")
     figures_raw, inventory_path = _inventory(paper_dir, snapshot)
     semantic_figures_for_pass1 = [
@@ -2475,6 +2484,8 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     figures: list[dict] = []
     panels: list[dict] = []
     series: list[SeriesRecord] = []
+    marker_series_candidates: list[dict[str, Any]] = []
+    marker_extraction_diagnostics: list[dict[str, Any]] = []
     review_needed = pdf_integrity_issue or "main_pdf" in snapshot.missing_roles
     backend = None
     native_evidence_by_page: dict[int, dict] = {}
@@ -2823,6 +2834,142 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             for item in extracted:
                 item.metadata["ocr_status"] = ocr_status
+                if isinstance(task_profile, dict):
+                    panel_axis_text = [
+                        panel.get("caption") or panel.get("title"),
+                        panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
+                        panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
+                    ]
+                    item.metadata["condition_contexts"] = {
+                        "PAPER": paper_condition_text,
+                        "FIGURE": str(source_figure.get("caption") or source_figure.get("title") or ""),
+                        "PANEL": "\n".join(str(value) for value in panel_axis_text if value),
+                        "SERIES": str(
+                            item.metadata.get("legend_label")
+                            or item.metadata.get("series_context")
+                            or item.label or ""
+                        ),
+                    }
+
+            if saved_crop is not None and isinstance(task_profile, dict):
+                morphology = task_profile.get("chart_morphology")
+                morphology = morphology if isinstance(morphology, dict) else {}
+                if morphology.get("marker_line") or morphology.get("scatter"):
+                    marker_plot_box = None
+                    for extracted_item in extracted:
+                        candidate_box = extracted_item.metadata.get("plot_box_pixels")
+                        if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                            marker_plot_box = tuple(int(round(float(v))) for v in candidate_box)
+                            break
+                    if marker_plot_box is None:
+                        try:
+                            marker_detection = detect_plot_box(saved_crop)
+                            candidate_box = marker_detection.get("pixel_bbox")
+                            if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                                marker_plot_box = tuple(int(round(float(v))) for v in candidate_box)
+                        except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
+                            marker_extraction_diagnostics.append({
+                                "figure_id": figure_id, "panel_id": panel_id,
+                                "status": "PLOT_BOX_UNAVAILABLE",
+                                "reason": f"{type(exc).__name__}: {exc}",
+                            })
+                    if marker_plot_box is not None:
+                        try:
+                            from .legend_mask import detect_inplot_legend_exclusion
+                            from .marker_extractor import extract_marker_series
+
+                            legend_result = detect_inplot_legend_exclusion(
+                                saved_crop, marker_plot_box, ocr_rows=ocr_evidence,
+                            )
+                            legend_boxes = legend_result.get("legend_exclusion_boxes", [])
+                            marker_audit_path = (
+                                paper_output / "evidence" / f"{figure_id}_{panel_id}_marker_audit.png"
+                            )
+                            marker_result = extract_marker_series(
+                                saved_crop, marker_plot_box,
+                                legend_exclusion_boxes=legend_boxes,
+                                audit_path=marker_audit_path,
+                            )
+                            source_image = saved_crop.relative_to(paper_output).as_posix()
+                            run_fingerprint = sha256_json({
+                                "paper_id": snapshot.paper_id, "figure_id": figure_id,
+                                "panel_id": panel_id, "plot_box": marker_result.get("plot_box"),
+                            })[:20]
+                            for marker_series in marker_result.get("series", []):
+                                marker_points = [
+                                    {**point, "point_provenance": "DIRECT_MARKER_CENTROID"}
+                                    for point in marker_series.get("points", [])
+                                ]
+                                series_digest = sha256_json({
+                                    "run": run_fingerprint,
+                                    "source_series_id": marker_series.get("series_id"),
+                                    "points": marker_points,
+                                })[:20]
+                                marker_series_candidates.append({
+                                    "candidate_id": f"marker-{series_digest}",
+                                    "candidate_type": "RASTER_MARKER_SERIES",
+                                    "paper_id": snapshot.paper_id,
+                                    "figure_id": figure_id,
+                                    "panel_id": panel_id,
+                                    "source_image": source_image,
+                                    "source_series_id": marker_series.get("series_id"),
+                                    "label": None,
+                                    "extraction_method": "DIRECT_MARKER_CENTROID",
+                                    "extraction_status": marker_result.get("status"),
+                                    "point_count": len(marker_points),
+                                    "points": marker_points,
+                                    "trace_provenance": {
+                                        "point_provenance": "DIRECT_MARKER_CENTROID",
+                                        "source_pixel_integrity": marker_result.get("source_pixel_integrity", {}),
+                                        "overlap_regions": marker_result.get("overlap_regions", []),
+                                    },
+                                    "legend_exclusion": {
+                                        "status": legend_result.get("status"),
+                                        "reason": legend_result.get("reason"),
+                                        "boxes": legend_boxes,
+                                        "pixels_removed": marker_result.get("diagnostics", {}).get(
+                                            "legend_pixels_removed", 0
+                                        ),
+                                    },
+                                    "diagnostics": marker_result.get("diagnostics", {}),
+                                    "audit_image": (
+                                        marker_audit_path.relative_to(paper_output).as_posix()
+                                        if marker_result.get("audit_image_path") else None
+                                    ),
+                                })
+                            if marker_result.get("overlap_regions"):
+                                marker_series_candidates.append({
+                                    "candidate_id": f"marker-overlap-{run_fingerprint}",
+                                    "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+                                    "paper_id": snapshot.paper_id,
+                                    "figure_id": figure_id,
+                                    "panel_id": panel_id,
+                                    "source_image": source_image,
+                                    "extraction_method": "DIRECT_MARKER_CENTROID",
+                                    "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+                                    "point_count": 0,
+                                    "points": [],
+                                    "provenance": "DENSE_OVERLAP_UNCERTAIN",
+                                    "trace_provenance": {
+                                        "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+                                        "overlap_regions": marker_result.get("overlap_regions", []),
+                                    },
+                                    "legend_exclusion": {
+                                        "status": legend_result.get("status"),
+                                        "boxes": legend_boxes,
+                                    },
+                                })
+                        except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
+                            marker_extraction_diagnostics.append({
+                                "figure_id": figure_id, "panel_id": panel_id,
+                                "status": "MARKER_EXTRACTION_FAILED",
+                                "reason": f"{type(exc).__name__}: {exc}",
+                            })
+                            snapshot.warnings.append(
+                                f"MARKER_EXTRACTION_FAILED:{figure_id}/{panel_id}:"
+                                f"{type(exc).__name__}"
+                            )
+
             append_panel_series_csv(paper_output, figure_id, panel_id, extracted)
             has_points = any(item.points for item in extracted)
             needs_series_review = any(
@@ -2842,7 +2989,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             item, saved_crop, paper_output / "reconstructed",
                             plot_box=tuple(item.metadata.get("plot_box_pixels") or ()),
                         )
-                    except (OSError, ValueError, TypeError, OptionalDependencyError) as exc:
+                    except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
                         rendering = {
                             "status": "RENDER_FAILED",
                             "reason": f"{type(exc).__name__}: {exc}",
@@ -3070,7 +3217,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 panel_comparison_items, comparison_path
             )
             panel_comparison["path"] = comparison_path.relative_to(paper_output).as_posix()
-        except (OSError, ValueError, TypeError, OptionalDependencyError) as exc:
+        except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
             panel_comparison = {
                 "status": "RENDER_FAILED",
                 "reason": f"{type(exc).__name__}: {exc}",
@@ -3144,7 +3291,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                "algorithm_implementation_fingerprint": stage_state["algorithm_implementation_fingerprint"],
                "profile_config_fingerprint": stage_state["profile_config_fingerprint"],
                "llm_tokens": 0,
-               "panel_comparison": panel_comparison},
+               "panel_comparison": panel_comparison,
+               **({
+                   "marker_series_candidates": marker_series_candidates,
+                   "marker_extraction_diagnostics": marker_extraction_diagnostics,
+               } if isinstance(task_profile, dict) else {})},
     )
     return {
         "cached": False, "snapshot": snapshot.to_dict(), "figures": figures, "panels": panels,
