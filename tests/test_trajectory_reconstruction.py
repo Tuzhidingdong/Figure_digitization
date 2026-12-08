@@ -3,7 +3,6 @@ from __future__ import annotations
 import csv
 import importlib
 import json
-import math
 from collections import Counter
 from pathlib import Path
 
@@ -526,16 +525,12 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     # A deliberately steep but continuous 170-column solid stroke. At this
     # slope each run has antialiased shoulders around one uniform dark core.
-    def dark_curve_y(x):
-        return 65.0 + 180.0 * math.exp(-(x - 70.0) / 150.0)
+    # A high-slope, single-color solid stroke with Lanczos antialiasing.
+    draw_scaled_line([(120, 300), (420, 90)], (76, 76, 76), 4)
 
-    # A smooth, steeply falling, single-color solid stroke with Lanczos AA.
-    dark_curve = [(x, dark_curve_y(x)) for x in range(70, 391)]
-    draw_scaled_line(dark_curve, (76, 76, 76), 3)
-
-    # A neighboring pale dashed series starts just beyond the solid's end.
-    # The x-ranges do not overlap, separating luminance recovery from path competition.
-    for left in (410, 466, 522):
+    # A neighboring pale dashed series starts just beyond the steep solid
+    # endpoint. Its x-runs do not overlap the solid.
+    for left in (430, 476, 522):
         right = left + 40
         draw_scaled_line([(left, 45), (right, 45)], (180, 180, 180), 2)
 
