@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from scientific_figure_data.axis_text import extract_numeric_axis_anchors
+from scientific_figure_data.calibration import calibration_to_dict, fit_linear_axis
+from scientific_figure_data.plot_region import detect_plot_box
+
+
+def _ocr_number(text: str, x: float, y: float, confidence: float = 0.99) -> dict:
+    half_width, half_height = 7.0, 5.0
+    return {
+        "text": text,
+        "confidence": confidence,
+        "polygon": [
+            [x - half_width, y - half_height],
+            [x + half_width, y - half_height],
+            [x + half_width, y + half_height],
+            [x - half_width, y + half_height],
+        ],
+    }
+
+
+def _y_axis_rows(
+    values: list[str],
+    positions: list[float],
+    *,
+    x: float = 65.0,
+    confidence: float = 0.99,
+) -> list[dict]:
+    return [
+        _ocr_number(value, x, position, confidence)
+        for value, position in zip(values, positions)
+    ]
+
+
+def test_low_confidence_numeric_outlier_is_dropped_and_axis_calibrates():
+    rows = _y_axis_rows(
+        ["120", "90", "60", "30"],
+        [45.0, 95.0, 145.0, 195.0],
+    )
+    rows.append(_ocr_number("00", 65.0, 120.0, confidence=0.57))
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert [item["value"] for item in extracted["y_left_anchors"]] == [
+        120.0, 90.0, 60.0, 30.0,
+    ]
+    dropped = extracted["diagnostics"]["y_left"]["outliers"]
+    assert any(
+        item["text"] == "00" and item["reason"] == "LOW_CONFIDENCE"
+        for item in dropped
+    )
+
+    calibration = fit_linear_axis("y", extracted["y_left_anchors"])
+    assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
+    assert calibration.rmse < 1e-8
+
+
+def test_inside_spine_margin_vertical_column_is_accepted_as_left_y_axis():
+    rows = _y_axis_rows(
+        ["120", "90", "60", "30"],
+        [45.0, 95.0, 145.0, 195.0],
+        x=65.0,
+    )
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert len(extracted["y_left_anchors"]) == 4
+    assert extracted["diagnostics"]["y_left"]["vertical_column_aligned"] is True
+    calibration = fit_linear_axis("y", extracted["y_left_anchors"])
+    assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
+
+
+def test_scattered_numeric_labels_remain_fail_closed():
+    rows = _y_axis_rows(
+        ["4", "91", "13", "72", "28"],
+        [35.0, 75.0, 115.0, 155.0, 195.0],
+    )
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert extracted["y_left_anchors"] == []
+    assert extracted["status"] == "NO_CONFIDENT_NUMERIC_TICKS"
+    assert (
+        extracted["diagnostics"]["y_left"]["status"]
+        == "NO_ROBUST_LINEAR_CONSENSUS"
+    )
+
+
+def test_plot_box_gray_frame_uses_relaxed_threshold_fallback(tmp_path: Path):
+    image_path = tmp_path / "gray_plot_frame.png"
+    image = Image.new("RGB", (320, 260), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((35, 25, 290, 230), outline=(172, 172, 172), width=3)
+    image.save(image_path)
+
+    detected = detect_plot_box(image_path)
+
+    assert detected["status"] == "PROVISIONAL_PLOT_BOX", detected
+    assert detected["pixel_bbox"][0] == 35
+    assert detected["diagnostics"]["source"] == "RELAXED_178_THRESHOLD_FALLBACK"
+
+
+def test_plot_box_open_l_axis_uses_explicit_l_axis_fallback(tmp_path: Path):
+    image_path = tmp_path / "open_l_plot.png"
+    image = Image.new("RGB", (320, 260), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((45, 25, 45, 230), fill=(25, 25, 25), width=3)
+    draw.line((45, 230, 290, 230), fill=(25, 25, 25), width=3)
+    image.save(image_path)
+
+    detected = detect_plot_box(image_path)
+
+    assert detected["status"] == "PROVISIONAL_PLOT_BOX", detected
+    assert detected["diagnostics"]["source"] == "OPEN_L_AXIS_FALLBACK"
+    assert detected["pixel_bbox"][0] <= 48
+    assert detected["pixel_bbox"][3] >= 227
