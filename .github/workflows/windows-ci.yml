@@ -16,6 +16,8 @@ on:
       - feat/v5-gray-split-and-association-20261207
       - feat/v5.2-corpus-ready-integration-20261207
       - fix/v5.2-achromatic-core-luminance-20261208
+      - feat/v5.3-generic-marker-extractor-20261208
+      - feat/v5.3-causal-engine-integration-20261208
   pull_request:
     branches:
       - main
@@ -32,6 +34,8 @@ on:
       - fix/v5-status-fail-closed-20261130
       - feat/v5-inplot-legend-mask-20261207
       - feat/v5.2-corpus-ready-integration-20261207
+      - fix/v5.2-achromatic-core-luminance-20261208
+      - feat/v5.3-causal-engine-integration-20261208
   workflow_dispatch:
 
 jobs:
@@ -72,11 +76,16 @@ jobs:
         run: |
           ruff check tests/test_panel_segmentation_guardrails.py src/scientific_figure_data/vector_paths.py src/scientific_figure_data/panel_segmentation.py src/scientific_figure_data/chart_classifier.py src/scientific_figure_data/context_index.py src/scientific_figure_data/trace_spec.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
+      - name: Run focused marker extractor Ruff checks
+        run: ruff check src/scientific_figure_data/marker_extractor.py tests/test_marker_extractor.py
+      - name: Run focused V5.3 integration Ruff checks
+        run: ruff check src/scientific_figure_data/profiles.py src/scientific_figure_data/condition_binding.py src/scientific_figure_data/marker_extractor.py src/scientific_figure_data/exporter.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/scheduler.py src/scientific_figure_data/cli.py tests/test_task_profiles.py tests/test_condition_binding.py tests/test_marker_extractor.py tests/test_v53_causal_e2e.py
       - name: Run focused reconstruction and legend-mask tests
         run: python -m pytest -q tests/test_trajectory_reconstruction.py tests/test_legend_mask.py
       - name: Run focused fragment association tests
         run: python -m pytest -q tests/test_trajectory_association.py
+      - name: Run focused marker extractor tests
+        run: python -m pytest -q tests/test_marker_extractor.py
       - name: Run full test suite
         run: python -m pytest -q
 
