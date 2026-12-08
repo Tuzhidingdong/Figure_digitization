@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/task_profile.schema.json",
+  "title": "External Task Profile",
+  "description": "Domain-neutral selection, chart morphology, and condition extraction contract.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile_id",
+    "version",
+    "target_selection",
+    "chart_morphology",
+    "condition_slots"
+  ],
+  "properties": {
+    "profile_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "version": {"type": "string", "minLength": 1},
+    "description": {"type": "string"},
+    "target_selection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "caption_include_patterns": {"$ref": "#/$defs/regexArray"},
+        "caption_exclude_patterns": {"$ref": "#/$defs/regexArray"},
+        "x_axis_patterns": {"$ref": "#/$defs/regexArray"},
+        "y_axis_patterns": {"$ref": "#/$defs/regexArray"},
+        "expected_units": {"$ref": "#/$defs/regexArray"}
+      }
+    },
+    "chart_morphology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "continuous_line",
+        "marker_line",
+        "scatter",
+        "dual_y_allowed"
+      ],
+      "properties": {
+        "continuous_line": {"type": "boolean"},
+        "marker_line": {"type": "boolean"},
+        "scatter": {"type": "boolean"},
+        "dual_y_allowed": {"type": "boolean"}
+      }
+    },
+    "condition_slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot_name",
+          "value_type",
+          "unit_patterns",
+          "extraction_regexes",
+          "inheritance_scope",
+          "required",
+          "explicit_absent_patterns"
+        ],
+        "properties": {
+          "slot_name": {"type": "string", "minLength": 1},
+          "value_type": {
+            "type": "string",
+            "enum": ["string", "number", "integer", "boolean", "range", "categorical"]
+          },
+          "unit_patterns": {"$ref": "#/$defs/regexArray"},
+          "extraction_regexes": {"$ref": "#/$defs/regexArray"},
+          "inheritance_scope": {
+            "type": "string",
+            "enum": ["paper", "figure", "panel", "series", "none"]
+          },
+          "required": {"type": "boolean"},
+          "explicit_absent_patterns": {"$ref": "#/$defs/regexArray"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "regexArray": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1}
+    }
+  }
+}

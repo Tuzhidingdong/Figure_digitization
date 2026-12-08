@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -7,12 +10,25 @@ _REPOSITORY_PROFILE_ROOT = Path(__file__).resolve().parents[2] / "configs" / "pr
 _PACKAGE_PROFILE_ROOT = Path(__file__).resolve().parent / "configs" / "profiles"
 PROFILE_ROOT = _REPOSITORY_PROFILE_ROOT if _REPOSITORY_PROFILE_ROOT.is_dir() else _PACKAGE_PROFILE_ROOT
 
+_TASK_PROFILE_REQUIRED = ("profile_id", "version", "target_selection", "chart_morphology", "condition_slots")
+_SELECTION_FIELDS = (
+    "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
+    "y_axis_patterns", "expected_units",
+)
+_MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
+_SLOT_FIELDS = (
+    "slot_name", "value_type", "unit_patterns", "extraction_regexes",
+    "inheritance_scope", "required", "explicit_absent_patterns",
+)
+_VALUE_TYPES = {"string", "number", "integer", "boolean", "range", "categorical"}
+_INHERITANCE_SCOPES = {"paper", "figure", "panel", "series", "none"}
+
 
 def _read_yaml(path: Path) -> dict[str, Any]:
     try:
         import yaml
     except ImportError as exc:
-        raise RuntimeError("PyYAML is required to load domain profiles; install the base package.") from exc
+        raise RuntimeError("PyYAML is required to load profile configuration files.") from exc
     if not path.is_file():
         return {}
     with path.open("r", encoding="utf-8") as handle:
@@ -57,6 +73,225 @@ def load_profile(name: str, profile_root: Path | None = None, _seen: set[str] | 
     combined["profile_name"] = key
     combined["profile_root"] = str(directory)
     return combined
+
+
+def _resolve_task_profile_path(path_or_name: str | Path, profile_root: Path | None = None) -> Path:
+    supplied = Path(path_or_name).expanduser()
+    if supplied.is_file():
+        return supplied.resolve()
+    root = (profile_root or PROFILE_ROOT).expanduser().resolve()
+    candidates = [root / supplied]
+    if not supplied.suffix:
+        candidates.extend(root / f"{supplied}{suffix}" for suffix in (".yaml", ".yml", ".json"))
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    raise FileNotFoundError(f"Task Profile not found: {path_or_name}")
+
+
+def _validate_pattern_list(value: Any, path: str, errors: list[str]) -> None:
+    if not isinstance(value, list):
+        errors.append(f"{path} must be an array of regular-expression strings")
+        return
+    for index, pattern in enumerate(value):
+        if not isinstance(pattern, str) or not pattern:
+            errors.append(f"{path}[{index}] must be a non-empty string")
+            continue
+        try:
+            re.compile(pattern, re.IGNORECASE)
+        except re.error as exc:
+            errors.append(f"{path}[{index}] is not a valid regular expression: {exc}")
+
+
+def validate_task_profile(profile: Any) -> dict[str, Any]:
+    """Validate the portable Task Profile contract and all executable expressions."""
+    if not isinstance(profile, dict):
+        raise ValueError("Task Profile must be a mapping")
+    errors: list[str] = []
+    allowed_top_level = {*_TASK_PROFILE_REQUIRED, "description"}
+    errors.extend(
+        f"unsupported top-level field: {key}"
+        for key in sorted(set(profile) - allowed_top_level)
+    )
+    for key in _TASK_PROFILE_REQUIRED:
+        if key not in profile:
+            errors.append(f"missing required field: {key}")
+    if not isinstance(profile.get("profile_id"), str) or not profile.get("profile_id", "").strip():
+        errors.append("profile_id must be a non-empty string")
+    elif not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", profile["profile_id"]):
+        errors.append("profile_id must contain only letters, digits, dot, underscore, or hyphen")
+    if not isinstance(profile.get("version"), str) or not profile.get("version", "").strip():
+        errors.append("version must be a non-empty string")
+    if "description" in profile and not isinstance(profile["description"], str):
+        errors.append("description must be a string")
+
+    selection = profile.get("target_selection")
+    if not isinstance(selection, dict):
+        errors.append("target_selection must be a mapping")
+    else:
+        unknown = set(selection) - set(_SELECTION_FIELDS)
+        errors.extend(f"target_selection contains unsupported field: {key}" for key in sorted(unknown))
+        for field in _SELECTION_FIELDS:
+            if field in selection:
+                _validate_pattern_list(selection[field], f"target_selection.{field}", errors)
+
+    morphology = profile.get("chart_morphology")
+    if not isinstance(morphology, dict):
+        errors.append("chart_morphology must be a mapping")
+    else:
+        unknown = set(morphology) - set(_MORPHOLOGY_FIELDS)
+        errors.extend(f"chart_morphology contains unsupported field: {key}" for key in sorted(unknown))
+        for field in _MORPHOLOGY_FIELDS:
+            if field not in morphology:
+                errors.append(f"chart_morphology.{field} is required")
+            elif not isinstance(morphology[field], bool):
+                errors.append(f"chart_morphology.{field} must be a boolean")
+
+    slots = profile.get("condition_slots")
+    if not isinstance(slots, list):
+        errors.append("condition_slots must be an array")
+    else:
+        seen_slots: set[str] = set()
+        for index, slot in enumerate(slots):
+            prefix = f"condition_slots[{index}]"
+            if not isinstance(slot, dict):
+                errors.append(f"{prefix} must be a mapping")
+                continue
+            unknown = set(slot) - set(_SLOT_FIELDS)
+            errors.extend(f"{prefix} contains unsupported field: {key}" for key in sorted(unknown))
+            for field in _SLOT_FIELDS:
+                if field not in slot:
+                    errors.append(f"{prefix}.{field} is required")
+            slot_name = slot.get("slot_name")
+            if not isinstance(slot_name, str) or not slot_name.strip():
+                errors.append(f"{prefix}.slot_name must be a non-empty string")
+            elif slot_name in seen_slots:
+                errors.append(f"{prefix}.slot_name must be unique: {slot_name}")
+            else:
+                seen_slots.add(slot_name)
+            if slot.get("value_type") not in _VALUE_TYPES:
+                errors.append(f"{prefix}.value_type must be one of {sorted(_VALUE_TYPES)}")
+            if slot.get("inheritance_scope") not in _INHERITANCE_SCOPES:
+                errors.append(f"{prefix}.inheritance_scope must be one of {sorted(_INHERITANCE_SCOPES)}")
+            if "required" in slot and not isinstance(slot["required"], bool):
+                errors.append(f"{prefix}.required must be a boolean")
+            for field in ("unit_patterns", "extraction_regexes", "explicit_absent_patterns"):
+                if field in slot:
+                    _validate_pattern_list(slot[field], f"{prefix}.{field}", errors)
+    if errors:
+        raise ValueError("Invalid Task Profile: " + "; ".join(errors))
+    return profile
+
+
+def load_task_profile(
+    path_or_name: str | Path,
+    profile_root: Path | None = None,
+) -> dict[str, Any]:
+    """Load and fail closed on an external YAML or JSON Task Profile."""
+    path = _resolve_task_profile_path(path_or_name, profile_root)
+    try:
+        if path.suffix.lower() == ".json":
+            value = json.loads(path.read_text(encoding="utf-8-sig"))
+        else:
+            try:
+                import yaml
+            except ImportError as exc:
+                raise RuntimeError("PyYAML is required to load YAML Task Profiles.") from exc
+            value = yaml.safe_load(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Unable to parse Task Profile {path}: {exc}") from exc
+    return validate_task_profile(value)
+
+
+def _plain_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (str, int, float)):
+        return str(value)
+    if isinstance(value, Mapping):
+        return " ".join(_plain_text(item) for item in value.values())
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        return " ".join(_plain_text(item) for item in value)
+    return ""
+
+
+def _axis_text(axis_hints: Any) -> tuple[str, str, str]:
+    if not isinstance(axis_hints, Mapping):
+        text = _plain_text(axis_hints)
+        return "", "", text
+    x_keys = ("x", "x_axis", "x_label", "x_axis_label", "x_title")
+    y_keys = ("y", "y_axis", "y_label", "y_axis_label", "y_title")
+    x_text = " ".join(_plain_text(axis_hints.get(key)) for key in x_keys)
+    y_text = " ".join(_plain_text(axis_hints.get(key)) for key in y_keys)
+    all_text = _plain_text(axis_hints)
+    return x_text, y_text, all_text
+
+
+def _pattern_evidence(patterns: Any, text: str, field: str, source: str) -> list[dict[str, str]]:
+    evidence: list[dict[str, str]] = []
+    if not text:
+        return evidence
+    for pattern in patterns or []:
+        match = re.search(pattern, text, flags=re.IGNORECASE)
+        if match:
+            evidence.append({
+                "field": field,
+                "pattern": pattern,
+                "source": source,
+                "matched_text": match.group(0),
+            })
+    return evidence
+
+
+def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) -> dict[str, Any]:
+    """Apply deterministic profile rules and return exact regex match evidence."""
+    if not isinstance(profile, dict) or not isinstance(profile.get("target_selection"), dict):
+        raise ValueError("A validated Task Profile is required for target matching")
+    selection = profile["target_selection"]
+    caption_text = _plain_text(caption)
+    x_text, y_text, all_axis_text = _axis_text(axis_hints)
+
+    excluded = _pattern_evidence(
+        selection.get("caption_exclude_patterns"), caption_text,
+        "caption_exclude_patterns", "caption",
+    )
+    if excluded:
+        return {
+            "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+            "profile_id": profile.get("profile_id"),
+            "reason": "EXCLUDED_BY_PROFILE_PATTERN",
+            "evidence": excluded,
+        }
+
+    evidence: list[dict[str, str]] = []
+    evidence.extend(_pattern_evidence(
+        selection.get("caption_include_patterns"), caption_text,
+        "caption_include_patterns", "caption",
+    ))
+    evidence.extend(_pattern_evidence(
+        selection.get("x_axis_patterns"), x_text,
+        "x_axis_patterns", "x_axis",
+    ))
+    evidence.extend(_pattern_evidence(
+        selection.get("y_axis_patterns"), y_text,
+        "y_axis_patterns", "y_axis",
+    ))
+    evidence.extend(_pattern_evidence(
+        selection.get("expected_units"), all_axis_text or caption_text,
+        "expected_units", "axis_hints",
+    ))
+    has_positive_rules = any(selection.get(field) for field in (
+        "caption_include_patterns", "x_axis_patterns", "y_axis_patterns", "expected_units",
+    ))
+    matched = bool(evidence) or not has_positive_rules
+    return {
+        "status": "MATCHED" if matched else "SKIPPED_OUT_OF_PROFILE_SCOPE",
+        "profile_id": profile.get("profile_id"),
+        "reason": "POSITIVE_PATTERN_MATCH" if matched and evidence else (
+            "NO_POSITIVE_SELECTION_RULES" if matched else "NO_POSITIVE_PATTERN_MATCHED"
+        ),
+        "evidence": evidence,
+    }
 
 
 def profile_registry_fingerprint(profile_root: Path | None = None) -> str:

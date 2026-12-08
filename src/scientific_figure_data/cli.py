@@ -75,6 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-render-long-edge", type=int, default=3200)
     run.add_argument("--max-open-pdfs", type=int, default=1)
     run.add_argument("--batch-size", type=int, default=1000)
+    run.add_argument("--profile", type=str, default=None,
+                     help="external YAML/JSON Task Profile path or bundled profile name")
     run.add_argument("--qc-thresholds", type=Path,
                      help="Optional JSON/YAML QC thresholds; calibrated values must be evidence-backed")
     run.add_argument("--ocr", action="store_true")
@@ -274,6 +276,11 @@ def _run(args) -> int:
             external_path_root=corpus_root,
         )
 
+    task_profile = None
+    if args.profile:
+        from .profiles import load_task_profile
+        task_profile = load_task_profile(args.profile)
+
     options = {
         "memory_soft_limit_mb": args.memory_soft_limit,
         "memory_hard_limit_mb": args.memory_limit,
@@ -295,6 +302,8 @@ def _run(args) -> int:
         "skipped_by_selection": 0,
         "upstream_skipped_rows": skipped_upstream_rows,
     }
+    if task_profile is not None:
+        options["task_profile"] = task_profile
     if corpus_root is not None:
         options["corpus_root"] = str(corpus_root)
         options["upstream_paper_ids"] = {
@@ -356,6 +365,11 @@ def _run(args) -> int:
                 continue
             options["eligible_papers"] += 1
             if args.resume and selected_states is not None and storage_id not in selected_states:
+                if task_profile is not None:
+                    # A new profile changes the eligible Figure/Panel set; do not reuse
+                    # profile-free cached results when resuming with a Task Profile.
+                    yield (paper, current_snapshot)
+                    continue
                 previous_fingerprint = prior_fingerprints.get(storage_id)
                 previous_job_state = prior_job_states.get(storage_id)
                 if previous_fingerprint is None or previous_job_state is None:
