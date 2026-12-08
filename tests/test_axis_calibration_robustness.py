@@ -105,6 +105,84 @@ def test_plot_box_gray_frame_uses_relaxed_threshold_fallback(tmp_path: Path):
     assert detected["diagnostics"]["source"] == "RELAXED_178_THRESHOLD_FALLBACK"
 
 
+def test_plot_box_dominant_relaxed_frame_prefers_main_frame(tmp_path: Path):
+    """A main frame containing a wide/short in-plot legend box stays dominant."""
+    image_path = tmp_path / "dominant_main_frame.png"
+    image = Image.new("RGB", (460, 365), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((60, 40, 420, 330), outline=(172, 172, 172), width=3)
+    draw.rectangle((200, 150, 380, 170), outline=(172, 172, 172), width=2)
+    image.save(image_path)
+
+    detected = detect_plot_box(image_path)
+
+    assert detected["status"] == "PROVISIONAL_PLOT_BOX", detected
+    assert detected["diagnostics"]["source"] == "DOMINANT_RELAXED_PLOT_FRAME"
+    left, top, right, bottom = detected["pixel_bbox"]
+    assert abs(left - 61) <= 2 and abs(top - 41) <= 2
+    assert abs(right - 419) <= 2 and abs(bottom - 329) <= 2
+    assert detected["diagnostics"]["selection_rule"] in {
+        "CONTAINS_ALL_CANDIDATES",
+        "AREA_RATIO_GE_1.8_AND_PANEL_COVERAGE_GE_35PCT",
+    }
+    assert detected["diagnostics"]["suppressed_candidates"]
+
+
+def test_plot_box_equal_parallel_frames_remain_fail_closed(tmp_path: Path):
+    """Two similar, mutually non-containing subplot frames must stay ambiguous."""
+    image_path = tmp_path / "two_equal_subplots.png"
+    image = Image.new("RGB", (320, 260), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((20, 20, 150, 230), outline=(172, 172, 172), width=3)
+    draw.rectangle((170, 20, 300, 230), outline=(172, 172, 172), width=3)
+    image.save(image_path)
+
+    detected = detect_plot_box(image_path)
+
+    assert detected["status"] == "NEEDS_REVIEW", detected
+    assert detected["reason"] == "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES"
+    assert len(detected["candidate_boxes"]) >= 2
+
+
+def test_shared_origin_duplicate_zero_x_ticks_calibrate():
+    """The Y-axis copy of a shared origin 0 must not veto the X tick row."""
+    rows = [
+        _ocr_number("0", 68.0, 233.0),   # Y-axis origin copy, near the left column
+        _ocr_number("0", 85.5, 242.0),   # X-axis origin copy, on the baseline row
+        _ocr_number("100", 159.5, 242.0),
+        _ocr_number("200", 234.0, 242.0),
+    ]
+    rows += _y_axis_rows(["120", "90", "60", "30"], [45.0, 95.0, 145.0, 195.0])
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [0.0, 100.0, 200.0]
+    disambiguation = extracted["diagnostics"]["x"]["shared_origin_disambiguation"]
+    assert disambiguation["applied"] is True
+    assert any(
+        item["reason"] == "SHARED_ORIGIN_Y_AXIS_LABEL"
+        for item in disambiguation["dropped"]
+    )
+    calibration = fit_linear_axis("x", extracted["x_anchors"])
+    assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
+
+
+def test_scrambled_x_ticks_with_duplicate_zero_remain_fail_closed():
+    """Duplicate-origin cleanup must not manufacture a consensus for bad ticks."""
+    rows = [
+        _ocr_number("0", 68.0, 233.0),
+        _ocr_number("0", 85.5, 242.0),
+        _ocr_number("7", 120.0, 242.0),
+        _ocr_number("91", 180.0, 242.0),
+        _ocr_number("13", 240.0, 242.0),
+    ]
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert extracted["x_anchors"] == []
+    assert extracted["diagnostics"]["x"]["status"] == "NO_ROBUST_LINEAR_CONSENSUS"
+
+
 def test_plot_box_open_l_axis_uses_explicit_l_axis_fallback(tmp_path: Path):
     image_path = tmp_path / "open_l_plot.png"
     image = Image.new("RGB", (320, 260), "white")

@@ -58,6 +58,134 @@ def _linear_fit(items: list[dict]) -> tuple[float, float, float]:
     return slope, intercept, rmse
 
 
+def _disambiguate_duplicate_x_values(
+    items: list[dict],
+    y_left_items: list[dict],
+    *,
+    row_tolerance: float = 2.0,
+) -> tuple[list[dict], dict]:
+    """Drop the Y-axis copy of a shared-origin X tick label.
+
+    A bottom-left origin can be OCR'd twice (for example two ``0`` labels). One
+    copy belongs to the left Y tick column and sits away from the X baseline
+    row; the other belongs to the X row. Only a geometrically unambiguous loser
+    is removed. Ties keep all copies so the monotonic linear consensus remains
+    fail-closed.
+    """
+
+    def center_x(item: dict) -> float | None:
+        evidence = item.get("evidence") or {}
+        value = evidence.get("pixel_x", evidence.get("center_x_pdf"))
+        return None if value is None else float(value)
+
+    def center_y(item: dict) -> float | None:
+        evidence = item.get("evidence") or {}
+        value = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+        return None if value is None else float(value)
+
+    def median(values: list[float]) -> float | None:
+        if not values:
+            return None
+        ordered = sorted(values)
+        return ordered[len(ordered) // 2]
+
+    groups: dict[float, list[dict]] = {}
+    for item in items:
+        groups.setdefault(round(float(item["value"]), 6), []).append(item)
+    duplicate_values = sorted(value for value, group in groups.items() if len(group) > 1)
+    if not duplicate_values:
+        return items, {"applied": False, "reason": "NO_DUPLICATE_VALUES"}
+
+    baseline_y = median([
+        value for item in items
+        if round(float(item["value"]), 6) not in duplicate_values
+        for value in [center_y(item)] if value is not None
+    ])
+    if baseline_y is None:
+        baseline_y = median([
+            value for item in items for value in [center_y(item)] if value is not None
+        ])
+    y_column_x = median([
+        value for item in y_left_items for value in [center_x(item)] if value is not None
+    ])
+
+    kept: list[dict] = []
+    dropped: list[dict] = []
+    for value in sorted(groups):
+        group = groups[value]
+        if len(group) == 1:
+            kept.extend(group)
+            continue
+        survivors = []
+        for item in group:
+            cx, cy = center_x(item), center_y(item)
+            if cx is None or cy is None or baseline_y is None:
+                survivors.append(item)
+                continue
+            distance_to_column = (
+                abs(cx - y_column_x) if y_column_x is not None else None
+            )
+            distance_to_row = abs(cy - baseline_y)
+            if (
+                distance_to_column is not None
+                and distance_to_row > row_tolerance
+                and distance_to_column < distance_to_row
+            ):
+                evidence = item.get("evidence") or {}
+                dropped.append({
+                    "text": evidence.get("text"),
+                    "value": float(value),
+                    "pixel_x": round(cx, 2),
+                    "pixel_y": round(cy, 2),
+                    "distance_to_y_column": round(distance_to_column, 2),
+                    "distance_to_x_baseline": round(distance_to_row, 2),
+                    "reason": "SHARED_ORIGIN_Y_AXIS_LABEL",
+                })
+            else:
+                survivors.append(item)
+        if len(survivors) > 1 and baseline_y is not None:
+            def row_distance(item: dict) -> float:
+                value = center_y(item)
+                return abs((baseline_y if value is None else value) - baseline_y)
+
+            ranked = sorted(
+                survivors,
+                key=lambda item: (
+                    row_distance(item),
+                    -float(((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)),
+                ),
+            )
+            best_distance = row_distance(ranked[0])
+            second_distance = row_distance(ranked[1])
+            if second_distance - best_distance > row_tolerance:
+                for item in ranked[1:]:
+                    evidence = item.get("evidence") or {}
+                    dropped.append({
+                        "text": evidence.get("text"),
+                        "value": float(value),
+                        "pixel_x": round(center_x(item) or 0.0, 2),
+                        "pixel_y": round(center_y(item) or 0.0, 2),
+                        "distance_to_x_baseline": round(row_distance(item), 2),
+                        "reason": "OFF_X_AXIS_BASELINE",
+                    })
+                survivors = ranked[:1]
+        kept.extend(survivors)
+
+    kept_ids = {id(item) for item in kept}
+    kept = [item for item in items if id(item) in kept_ids]
+    diagnostics = {
+        "applied": True,
+        "duplicate_values": duplicate_values,
+        "x_baseline_y": round(baseline_y, 2) if baseline_y is not None else None,
+        "y_tick_column_x": round(y_column_x, 2) if y_column_x is not None else None,
+        "row_tolerance": row_tolerance,
+        "dropped": dropped,
+        "kept_count": len(kept),
+        "input_count": len(items),
+    }
+    return kept, diagnostics
+
+
 def _robust_monotonic_subset(
     items: list[dict],
     *,
@@ -486,6 +614,10 @@ def extract_numeric_axis_anchors(
     y_left_values = normalize(y_left_candidates)
     y_right_values = normalize(y_right_candidates)
 
+    x_values, x_duplicate_diagnostics = _disambiguate_duplicate_x_values(
+        x_values, y_left_values
+    )
+
     x_row_aligned = _horizontal_row_aligned(
         x_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
@@ -535,7 +667,7 @@ def extract_numeric_axis_anchors(
                   else "NO_CONFIDENT_NUMERIC_TICKS",
         "min_confidence": min_confidence,
         "diagnostics": {
-            "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned},
+            "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned, "shared_origin_disambiguation": x_duplicate_diagnostics},
             "y_left": {
                 **left_diagnostics,
                 "vertical_column_aligned": y_left_column,
@@ -629,6 +761,9 @@ def extract_native_numeric_axis_anchors(
     x_values = normalize(x_candidates)
     y_left_values = normalize(y_left_candidates)
     y_right_values = normalize(y_right_candidates)
+    x_values, x_duplicate_diagnostics = _disambiguate_duplicate_x_values(
+        x_values, y_left_values
+    )
     x_row_aligned = _horizontal_row_aligned(
         x_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
@@ -674,7 +809,7 @@ def extract_native_numeric_axis_anchors(
                   else "NO_NATIVE_NUMERIC_TICKS",
         "source": "PDF_NATIVE_TEXT",
         "diagnostics": {
-            "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned},
+            "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned, "shared_origin_disambiguation": x_duplicate_diagnostics},
             "y_left": {
                 **left_diagnostics,
                 "vertical_column_aligned": y_left_column,
