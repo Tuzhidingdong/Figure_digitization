@@ -281,24 +281,40 @@ def _select_vertical_column(
             vertical_span = max(pixels) - min(pixels)
             if vertical_span < minimum_vertical_span:
                 continue
-            confidence_sum = sum(
+            confidences = [
                 float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
                 for item in subset
-            )
+            ]
+            confident_count = sum(value >= min_confidence for value in confidences)
+            confidence_sum = sum(confidences)
             clusters.append({
                 "items": subset,
                 "spread": spread,
                 "vertical_span": vertical_span,
+                "confident_count": confident_count,
                 "confidence_sum": confidence_sum,
-                "score": (len(subset), vertical_span, confidence_sum, -spread),
+                "score": (
+                    confident_count, len(subset), vertical_span,
+                    confidence_sum, -spread,
+                ),
             })
 
     best = max(clusters, key=lambda cluster: cluster["score"], default=None)
     selected = best["items"] if best else []
-    support_fraction = len(selected) / max(1, len(eligible))
-    minimum_count = 3 if len(eligible) >= 3 else 2
+    confidence_eligible_count = sum(
+        float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
+        >= min_confidence
+        for _, item in eligible
+    )
+    selected_confident_count = sum(
+        float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
+        >= min_confidence
+        for item in selected
+    )
+    support_fraction = selected_confident_count / max(1, confidence_eligible_count)
+    minimum_count = 3 if confidence_eligible_count >= 3 else 2
     aligned = (
-        len(selected) >= minimum_count
+        selected_confident_count >= minimum_count
         and support_fraction >= 0.50
     )
     if not aligned:
@@ -336,8 +352,10 @@ def _select_vertical_column(
         "status": "VERTICAL_COLUMN_SELECTED" if aligned else "NO_DOMINANT_VERTICAL_COLUMN",
         "input_count": len(items),
         "eligible_count": len(eligible),
+        "confidence_eligible_count": confidence_eligible_count,
         "selected_count": len(selected),
-        "support_fraction": support_fraction if selected else 0.0,
+        "selected_confident_count": selected_confident_count,
+        "support_fraction": support_fraction if aligned else 0.0,
         "minimum_support_fraction": 0.50,
         "minimum_count": minimum_count,
         "horizontal_tolerance": tolerance,
