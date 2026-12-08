@@ -294,7 +294,29 @@ def extract_marker_series(
         ],
         axis=0,
     )
-    background_rgb = np.median(border, axis=0)
+    border_median = np.median(border, axis=0)
+    border_spread = float(
+        np.percentile(
+            np.linalg.norm(border.astype(np.float64) - border_median, axis=1),
+            75,
+        )
+    )
+    if border_spread > 24.0:
+        # A plot box can include two dark axis spines and two background edges.
+        # The border median then averages distinct colors into a nonexistent
+        # gray background and marks both the white canvas and spines as ink.
+        pixels = crop_rgb.reshape(-1, 3)
+        quantized = pixels.astype(np.int32) >> 3
+        bin_indices = (
+            (quantized[:, 0] << 10)
+            | (quantized[:, 1] << 5)
+            | quantized[:, 2]
+        )
+        histogram = np.bincount(bin_indices, minlength=32 ** 3)
+        dominant_bin = int(np.argmax(histogram))
+        background_rgb = np.median(pixels[bin_indices == dominant_bin], axis=0)
+    else:
+        background_rgb = border_median
     crop_lab = _rgb_to_lab(crop_rgb)
     background_lab = _rgb_to_lab(background_rgb.reshape(1, 1, 3))[0, 0]
     delta_e = np.linalg.norm(crop_lab - background_lab, axis=2)
