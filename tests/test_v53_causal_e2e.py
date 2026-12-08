@@ -292,6 +292,23 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     assert {"PAPER", "FIGURE", "PANEL", "SERIES"}.issubset(bound_levels)
 
 
+def test_auto_segmented_panels_use_caption_label_order():
+    figure = {
+        "panel_segmentation": {
+            "caption_panel_labels": ["a", "b"],
+        },
+    }
+    assert pipeline._panel_caption_label(
+        {"panel_id": "auto-00", "label": None}, 1, figure
+    ) == "a"
+    assert pipeline._panel_caption_label(
+        {"panel_id": "auto-01", "label": None}, 2, figure
+    ) == "b"
+    assert pipeline._panel_caption_label(
+        {"panel_id": "manual-panel", "label": "c"}, 3, figure
+    ) == "c"
+
+
 def test_v53_kernel_has_no_example_profile_vocabulary():
     forbidden = (
         "example_azib_ce", "example_catalysis_kinetics", "coulombic efficiency",
