@@ -142,19 +142,19 @@ def _marker_features(mask, rgb, center_x: float, center_y: float, radius: int):
     import numpy as np
 
     height, width = mask.shape
-    left = max(0, int(math.floor(center_x)) - radius)
+    left = max(0, math.floor(center_x) - radius)
     right = min(width, int(math.floor(center_x)) + radius + 1)
-    top = max(0, int(math.floor(center_y)) - radius)
+    top = max(0, math.floor(center_y) - radius)
     bottom = min(height, int(math.floor(center_y)) + radius + 1)
     local_mask = mask[top:bottom, left:right].copy()
     yy, xx = np.ogrid[top:bottom, left:right]
     disk = (xx - center_x) ** 2 + (yy - center_y) ** 2 <= radius**2
     local_mask &= disk
     locations = np.argwhere(local_mask)
-    area = int(len(locations))
+    area = len(locations)
     if area:
         source_pixels = rgb[top:bottom, left:right][local_mask]
-        source_rgb = [int(round(value)) for value in np.median(source_pixels, axis=0)]
+        source_rgb = [round(value) for value in np.median(source_pixels, axis=0)]
         local_lab = _rgb_to_lab(source_pixels)
         median_lab = np.median(local_lab, axis=0)
         source_lab = [round(float(value), 3) for value in median_lab]
@@ -306,7 +306,7 @@ def extract_marker_series(
         )
 
     threshold = min_density if min_density is not None else max(
-        16, int(round(density_window * density_window * 0.22))
+        16, round(density_window * density_window * 0.22)
     )
     score = _box_sum(foreground, density_window)
     dense_mask = score >= threshold
