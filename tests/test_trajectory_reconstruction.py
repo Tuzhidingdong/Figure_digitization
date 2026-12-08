@@ -529,12 +529,12 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
             fill=color, width=line_width * scale, joint="curve",
         )
 
-    draw_scaled_line(dark_curve, (76, 76, 76), 5)
+    draw_scaled_line(dark_curve, (76, 76, 76), 3)
 
     for left in range(70, 520, 30):
         right = min(left + 16, 530)
         dash = [(x, curve_y(x) + 18.0) for x in range(left, right + 1)]
-        draw_scaled_line(dash, (180, 180, 180), 3)
+        draw_scaled_line(dash, (180, 180, 180), 2)
 
     image = high.resize((width, height), Image.Resampling.LANCZOS)
     source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
@@ -565,6 +565,8 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
             "x_coverage_fraction": track["x_coverage_fraction"],
             "median_source_rgb": track["median_source_rgb"],
             "x_range": track["x_range"],
+            "fragment_association": track["fragment_association"],
+            "continuation_gaps_columns": track["continuation_gaps_columns"],
         }
         for track in result["tracks"]
     ]
