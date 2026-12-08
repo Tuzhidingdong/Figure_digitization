@@ -2,8 +2,15 @@ import csv
 import json
 from pathlib import Path
 
-from scientific_figure_data.condition_binding import bind_conditions
-from scientific_figure_data.exporter import export_causal_ready_bundle
+from scientific_figure_data.condition_binding import (
+    bind_conditions,
+    extract_panel_caption_clause,
+)
+from scientific_figure_data.exporter import (
+    _read_causal_curve,
+    export_causal_ready_bundle,
+)
+from scientific_figure_data.pipeline import _attach_legend_ocr_context
 
 
 def test_four_level_inheritance_and_lower_level_override():
@@ -343,3 +350,233 @@ def test_four_series_export_shared_controls_contrasts_and_original_curve_referen
     assert curve["points"][0]["source_reference"]["csv_row"] == 2
     assert curve["source_file"].endswith("figure-2__panel-a/panel_series.csv")
     assert "derived metrics" in curve["point_semantics"].lower()
+
+
+
+def test_figure_panel_caption_and_nfkc_normalization_keep_contextual_values():
+    figure_caption = (
+        "Figure 5. (a) The test was run at 5 mA·cm−2 and 1 mAh·cm−2. "
+        "(b) The comparison was run at 20 mA·cm−2 and 2 mAh·cm−2."
+    )
+    panel_clause = extract_panel_caption_clause(figure_caption, "panel-a")
+    assert "5 mA cm-2" in panel_clause
+    assert "1 mAh cm-2" in panel_clause
+    assert "20 mA" not in panel_clause
+
+    slots = [
+        {
+            "name": "current_density",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mA\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "areal_capacity",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mAh\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "measurement_temperature",
+            "regex": (
+                r"(?:dried|annealed|measured)\s+at\s*"
+                r"(?P<value>-?\d+(?:\.\d+)?)\s*(?P<unit>°C)"
+            ),
+            "inheritance_scope": "paper",
+        },
+    ]
+    bound = bind_conditions(
+        slots,
+        {
+            "PAPER": (
+                "The precursor was dried at 60 °C and annealed at 80 °C. "
+                "The tests in Fig. 5a were measured at -10 °C."
+            ),
+            "FIGURE": figure_caption,
+            "PANEL": (
+                panel_clause
+                + "\nAxis OCR: current density 5 mA cm−2; areal capacity 1 mAh cm−2."
+            ),
+            "SERIES": "Control sample",
+            "FIGURE_ID": "F5",
+        },
+    )
+
+    assert bound["current_density"]["value"] == 5
+    assert bound["current_density"]["unit"] == "mA cm-2"
+    assert bound["current_density"]["source_level"] == "PANEL"
+    assert bound["areal_capacity"]["value"] == 1
+    assert bound["areal_capacity"]["unit"] == "mAh cm-2"
+    assert bound["areal_capacity"]["source_level"] == "PANEL"
+    temperature = bound["measurement_temperature"]
+    assert temperature["status"] == "REPORTED"
+    assert temperature["value"] == -10
+    assert temperature["source_level"] == "PAPER"
+    assert "measured at -10 °C" in temperature["source_span"]["text"]
+
+
+def test_paper_context_anchor_and_exclude_patterns_are_generic():
+    slot = {
+        "name": "temperature",
+        "regex": r"(?P<value>\d+)\s*°C",
+        "inheritance_scope": "paper",
+        "context_anchor_patterns": [r"\btest(?:ing)?\b"],
+        "context_exclude_patterns": [r"\bprecursor\b"],
+    }
+    bound = bind_conditions(
+        [slot],
+        {
+            "PAPER": (
+                "The precursor batch was dried at 60 °C and annealed at 80 °C. "
+                "The testing protocol used 25 °C."
+            ),
+            "FIGURE": "",
+            "PANEL": "",
+            "SERIES": "",
+        },
+    )["temperature"]
+
+    assert bound["status"] == "REPORTED"
+    assert bound["value"] == 25
+    assert bound["source_level"] == "PAPER"
+    assert bound["source_span"]["text"] == "25 °C"
+
+
+def test_specific_context_value_wins_over_conflicting_paper_evidence():
+    bound = bind_conditions(
+        [{
+            "name": "temperature",
+            "regex": r"Temperature\s*[:=]\s*(?P<value>\d+)\s*(?P<unit>°C)",
+        }],
+        {
+            "PAPER": "Temperature: 60 °C. Temperature: 80 °C.",
+            "FIGURE": "Temperature: 25 °C.",
+            "PANEL": "",
+            "SERIES": "",
+        },
+    )["temperature"]
+
+    assert bound["status"] == "REPORTED"
+    assert bound["value"] == 25
+    assert bound["source_level"] == "FIGURE"
+
+
+class _SeriesContextRecord:
+    def __init__(self, series_id, label):
+        self.series_id = series_id
+        self.label = label
+        self.metadata = {
+            "condition_contexts": {
+                "PAPER": "",
+                "FIGURE": "",
+                "PANEL": "",
+                "SERIES": label,
+                "FIGURE_ID": "F1",
+            }
+        }
+
+
+def test_legend_ocr_rows_feed_series_context_and_contrast_variables(tmp_path: Path):
+    extracted = [
+        _SeriesContextRecord("series-control", "Series 1"),
+        _SeriesContextRecord("series-treatment", "Series 2"),
+    ]
+    _attach_legend_ocr_context(
+        extracted,
+        [
+            {"text": "Control sample", "confidence": 0.98},
+            {"text": "Treatment sample", "confidence": 0.97},
+        ],
+    )
+    assert "Control sample" in extracted[0].metadata["condition_contexts"]["SERIES"]
+    assert "Treatment sample" not in extracted[0].metadata["condition_contexts"]["SERIES"]
+    assert "Treatment sample" in extracted[1].metadata["condition_contexts"]["SERIES"]
+
+    records = [
+        {
+            "paper_id": "paper-legend",
+            "figure_id": "figure-1",
+            "panel_id": "panel-a",
+            "series_id": item.series_id,
+            "measurement_id": f"measurement-{index}",
+            "label": item.label,
+            "technique": None,
+            "domain": None,
+            "metadata_json": json.dumps(item.metadata),
+            "extraction_method": "TEST",
+            "extraction_status": "EXTRACTED",
+            "qc_status": "PASS",
+            "review_state": "REVIEWED_ACCEPTED",
+            "y_axis_side": "LEFT",
+        }
+        for index, item in enumerate(extracted, 1)
+    ]
+    result = export_causal_ready_bundle(
+        _FakeCatalog(records),
+        tmp_path,
+        tmp_path / "causal-legend",
+        condition_slots=[{
+            "name": "sample_group",
+            "regex": r"(?P<value>Control|Treatment)\s+sample",
+            "inheritance_scope": "series",
+        }],
+    )
+    panel = result["bundle"]["panels"][0]
+    assert (
+        panel["contrast_variables"]["sample_group"]["comparison_status"]
+        == "CONFIRMED_DIFFERENCE"
+    )
+    assert len(panel["contrast_variables"]["sample_group"]["by_series"]) == 2
+
+
+def test_no_extracted_trace_is_distinct_from_missing_canonical_points_file(
+    tmp_path: Path,
+):
+    record = {
+        "paper_id": "paper-status",
+        "figure_id": "figure-1",
+        "panel_id": "panel-a",
+        "series_id": "series-target",
+    }
+    points_path = (
+        tmp_path / "papers" / "paper-status" / "series"
+        / "figure-1__panel-a" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True)
+    points_path.write_text(
+        "series_id,point_index,x_value,x_label,y_value,pixel_x,pixel_y\n"
+        "series-other,0,0,,1,10,20\n",
+        encoding="utf-8",
+    )
+
+    points, source_file, status = _read_causal_curve(tmp_path, record)
+    assert points == []
+    assert source_file.endswith("figure-1__panel-a/panel_series.csv")
+    assert status == "NO_EXTRACTED_TRACE"
+
+    points_path.unlink()
+    points, source_file, status = _read_causal_curve(tmp_path, record)
+    assert points == []
+    assert source_file.endswith("figure-1__panel-a/panel_series.csv")
+    assert status == "CANONICAL_POINTS_FILE_MISSING"
+
+
+
+def test_nfkc_ligatures_and_unparenthesized_panel_caption_form():
+    caption = (
+        "Figure 6: a) Eﬃciency was recorded at 5 mA·cm−2; "
+        "b) Eﬃciency was recorded at 10 mA·cm−2."
+    )
+    clause = extract_panel_caption_clause(caption, "a")
+    assert "Efficiency" in clause
+    assert "5 mA cm-2" in clause
+    assert "10 mA" not in clause
+
+    bound = bind_conditions(
+        [{
+            "name": "current_density",
+            "regex": r"(?P<value>\d+)\s*(?P<unit>mA\s*cm-2)",
+            "inheritance_scope": "panel",
+        }],
+        {"PANEL": clause},
+    )["current_density"]
+    assert bound["value"] == 5
+    assert bound["source_level"] == "PANEL"

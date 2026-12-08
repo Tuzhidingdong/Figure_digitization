@@ -555,6 +555,10 @@ def _causal_contexts_for_series(
             result[level] = "\n".join(str(part) for part in value if part is not None)
         else:
             result[level] = str(value or "")
+    figure_id = supplied.get(
+        "FIGURE_ID", supplied.get("figure_id", metadata.get("figure_id") or record.get("figure_id") or "")
+    )
+    result["FIGURE_ID"] = str(figure_id or "")
     return result
 
 
@@ -623,7 +627,7 @@ def _read_causal_curve(
                     "csv_row": reader.line_num,
                 },
             })
-    status = "AVAILABLE" if points else "NO_POINTS_FOR_SERIES"
+    status = "AVAILABLE" if points else "NO_EXTRACTED_TRACE"
     return points, relative_path, status
 
 
@@ -807,6 +811,9 @@ def export_causal_ready_bundle(
         "condition_status_contract": [
             "REPORTED", "EXPLICIT_ABSENT", "NOT_REPORTED",
             "CONFLICTING_EVIDENCE",
+        ],
+        "curve_status_contract": [
+            "AVAILABLE", "NO_EXTRACTED_TRACE", "CANONICAL_POINTS_FILE_MISSING",
         ],
         "raw_curve_policy": (
             "Preserve original canonical point values and pixel coordinates. "
