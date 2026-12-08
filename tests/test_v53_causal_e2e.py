@@ -318,20 +318,12 @@ def test_v53_kernel_has_no_example_profile_vocabulary():
         "precursor", "annealed", "electrolyte", "adsorption",
     )
     source_root = ROOT / "src" / "scientific_figure_data"
-    profile_kernel_files = (
-        "cli.py",
-        "scheduler.py",
-        "pipeline.py",
-        "profiles.py",
-        "condition_binding.py",
-        "exporter.py",
-        "marker_extractor.py",
-    )
+    source_files = sorted(source_root.rglob("*.py"))
     offenders = [
-        relative_path
-        for relative_path in profile_kernel_files
+        path.relative_to(source_root).as_posix()
+        for path in source_files
         if any(
-            term.casefold() in (source_root / relative_path).read_text(encoding="utf-8").casefold()
+            term.casefold() in path.read_text(encoding="utf-8").casefold()
             for term in forbidden
         )
     ]
