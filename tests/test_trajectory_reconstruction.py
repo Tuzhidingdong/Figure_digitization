@@ -527,16 +527,11 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     # slope each run has antialiased shoulders around one uniform dark core.
     draw_scaled_line([(120, 290), (290, 70)], (76, 76, 76), 3)
 
-    # Three regular pale dashes run parallel to the steep solid stroke.
-    # Their centerlines remain 24 px apart, so the series cannot touch or
-    # share source pixels even through the steepest part of the stroke.
-    def dark_y(x):
-        return 290.0 - (220.0 / 170.0) * (x - 120.0)
-
+    # A neighboring light-gray dashed series. Its final dash approaches
+    # the dark trace's endpoint to within 14 px but never touches it.
     for left in (120, 176, 232):
         right = left + 40
-        points = [(x, dark_y(x) + 24.0) for x in range(left, right + 1)]
-        draw_scaled_line(points, (180, 180, 180), 2)
+        draw_scaled_line([(left, 80), (right, 80)], (180, 180, 180), 2)
 
     image = high.resize((width, height), Image.Resampling.LANCZOS)
     source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
