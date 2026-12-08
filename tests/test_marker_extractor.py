@@ -3,10 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
-pytest.importorskip("numpy")
-Image = pytest.importorskip("PIL.Image")
-ImageDraw = pytest.importorskip("PIL.ImageDraw")
+from PIL import Image, ImageDraw
 
 from scientific_figure_data.marker_extractor import extract_marker_series
 
