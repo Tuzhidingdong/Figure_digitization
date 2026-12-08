@@ -33,7 +33,10 @@ condition_slots:
   - slot_name: cycle_count
     value_type: integer
     unit_patterns: ['(?i)cycles?']
-    extraction_regexes: ['(?i)(\d+)\s*cycles?']
+    extraction_regexes:
+      - '(?i)(\d+)\s*cycles?'
+      - '(?i)(?:after|over|within|for)\s+(\d+)\s*cycles?'
+      - '(?i)(\d+)(?:st|nd|rd|th)\s+cycle'
     inheritance_scope: figure
     required: true
     explicit_absent_patterns: ['(?i)cycle count not reported', '(?i)unspecified number of cycles']
@@ -42,21 +45,33 @@ condition_slots:
     unit_patterns:
       - '(?i)mA\s*/\s*g'
       - '(?i)A\s*/\s*g'
-      - '(?i)mA\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2)'
+      - '(?i)mA\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:(?:-|−|–)\s*2|2)'
+      - '(?i)mA\s*cm\s*(?:-2|⁻²)'
     extraction_regexes:
-      - '(?i)(\d+(?:\.\d+)?)\s*(mA\s*/\s*g|A\s*/\s*g|mA\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2))'
+      - '(?i)(\d+(?:\.\d+)?)\s*(mA\s*/\s*g|A\s*/\s*g|mA\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:(?:-|−|–)\s*2|2))'
+      - '(?i)(\d+(?:\.\d+)?)\s*mA\s*cm\s*(?:-2|⁻²)'
     inheritance_scope: panel
     required: false
     explicit_absent_patterns: ['(?i)current density not reported']
+    context_anchor_patterns:
+      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: areal_capacity
     value_type: number
     unit_patterns:
-      - '(?i)mAh\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2)'
+      - '(?i)mAh\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:(?:-|−|–)\s*2|2)'
+      - '(?i)mAh\s*cm\s*(?:-2|⁻²)'
     extraction_regexes:
-      - '(?i)(\d+(?:\.\d+)?)\s*(mAh\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2))'
+      - '(?i)(\d+(?:\.\d+)?)\s*(mAh\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:(?:-|−|–)\s*2|2))'
+      - '(?i)(\d+(?:\.\d+)?)\s*mAh\s*cm\s*(?:-2|⁻²)'
     inheritance_scope: panel
     required: false
     explicit_absent_patterns: []
+    context_anchor_patterns:
+      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: electrolyte_concentration
     value_type: number
     unit_patterns: ['(?i)mol\s*/\s*L', '(?i)M\b', '(?i)m\b']
@@ -82,10 +97,16 @@ condition_slots:
   - slot_name: voltage_window
     value_type: range
     unit_patterns: ['(?i)V\b', '(?i)volt(?:s)?']
-    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*V\b']
+    extraction_regexes:
+      - '(?i)(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*V\b'
+      - '(?i)(?:voltage\s+window|cut-?off(?:\s+voltage)?)\s*[:=]?\s*(?P<value>\d+(?:\.\d+)?)\s*V\b'
     inheritance_scope: figure
     required: false
     explicit_absent_patterns: ['(?i)voltage window not reported']
+    context_anchor_patterns:
+      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition
     value_type: categorical
     unit_patterns: []
