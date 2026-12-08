@@ -4,6 +4,7 @@ import os
 import shutil
 import time
 import json
+import ntpath
 import traceback
 from collections import deque
 from dataclasses import replace
@@ -19,6 +20,36 @@ from .manifest import storage_paper_id
 from .adapter import snapshot_paper, validate_disjoint_roots
 from .storage import connect_catalog, Catalog
 from .hashing import atomic_write_json, sha256_json
+
+
+_WINDOWS_EXTENDED_PATH_THRESHOLD = 240
+
+
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _windows_extended_path(path: Path | str, *, force: bool = False) -> str:
+    """Return a Windows extended-length path when needed (or explicitly requested).
+
+    The extended-length prefix bypasses the legacy MAX_PATH limit even when
+    the system-wide LongPathsEnabled policy is disabled, including for UNC paths.
+    """
+    raw_path = os.fspath(path)
+    if not _is_windows():
+        return raw_path
+    if raw_path.startswith("\\\\?\\"):
+        return raw_path
+    absolute_path = ntpath.abspath(raw_path)
+    if not force and len(absolute_path) < _WINDOWS_EXTENDED_PATH_THRESHOLD:
+        return absolute_path
+    if absolute_path.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + absolute_path[2:]
+    return "\\\\?\\" + absolute_path
+
+
+def _filesystem_path(path: Path | str, *, force: bool = False) -> Path:
+    return Path(_windows_extended_path(path, force=force))
 
 
 def _worker_initializer(
@@ -248,9 +279,9 @@ def _task_profile_pre_filter(
     """Build a read-only hardlink overlay with only in-scope Figures and Panels."""
     from .profiles import match_target_figure
 
-    source_paper = (input_root / paper_relative).resolve()
+    source_paper = _filesystem_path(input_root / paper_relative, force=True).resolve()
     inventory_relative = _profile_inventory_relative_path(snapshot)
-    source_inventory = (source_paper / inventory_relative).resolve()
+    source_inventory = _filesystem_path(source_paper / inventory_relative, force=True).resolve()
     try:
         source_inventory.relative_to(source_paper)
     except ValueError as exc:
@@ -327,6 +358,9 @@ def _task_profile_pre_filter(
                 "figure_id": figure_id,
                 "reason": "PANEL_MATCH",
                 "evidence": figure_match.get("evidence", []),
+                "match_priority": figure_match.get("match_priority"),
+                "match_priority_score": figure_match.get("match_priority_score", 0),
+                "match_components": figure_match.get("match_components", []),
                 "matched_panel_ids": [
                     item["panel_id"] for item in matched_panel_records
                     if item["figure_id"] == figure_id
@@ -340,6 +374,9 @@ def _task_profile_pre_filter(
                 "figure_id": figure_id,
                 "reason": figure_match.get("reason"),
                 "evidence": figure_match.get("evidence", []),
+                "match_priority": figure_match.get("match_priority"),
+                "match_priority_score": figure_match.get("match_priority_score", 0),
+                "match_components": figure_match.get("match_components", []),
                 "matched_panel_ids": [],
             })
         else:
@@ -361,6 +398,15 @@ def _task_profile_pre_filter(
         "matched_panels": len(matched_panel_records),
         "skipped_panels": len(skipped_panel_records),
     }
+    matched_figure_records.sort(
+        key=lambda item: (
+            -int(item.get("match_priority_score", 0)),
+            str(item.get("figure_id", "")),
+        )
+    )
+    for rank, record in enumerate(matched_figure_records, 1):
+        record["match_rank"] = rank
+
     audit = {
         "schema_version": "1.0",
         "status": (
@@ -390,30 +436,46 @@ def _task_profile_pre_filter(
         )
         return Path(), filtered_snapshot, audit
 
-    overlay_root = Path(tempfile.mkdtemp(prefix="sfd-task-profile-", dir=tempfile.gettempdir()))
-    overlay_paper = overlay_root / paper_relative
+    overlay_key = sha256_json({
+        "paper_relative": paper_relative,
+        "profile_id": profile_id,
+        "input_fingerprint": snapshot.input_fingerprint,
+    })[:8]
+    temp_directory = _windows_extended_path(tempfile.gettempdir(), force=True)
+    overlay_root = Path(tempfile.mkdtemp(
+        prefix=f"pf_{overlay_key}_",
+        dir=temp_directory,
+    ))
+    overlay_root = _filesystem_path(overlay_root, force=True)
+    overlay_paper = _filesystem_path(overlay_root / paper_relative, force=True)
     overlay_paper.mkdir(parents=True, exist_ok=True)
 
     def link_or_copy(source: Path, destination: Path) -> None:
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        source_path = _filesystem_path(source, force=True)
+        destination_path = _filesystem_path(destination, force=True)
+        destination_path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            if source.is_symlink():
+            if source_path.is_symlink():
                 raise OSError("source is a symbolic link")
-            os.link(source, destination)
+            os.link(source_path, destination_path)
         except OSError:
-            shutil.copy2(source, destination)
+            # Cross-volume links, permissions, and Windows filesystem limits all
+            # fall back to a normal copy using the same extended-length paths.
+            shutil.copy2(source_path, destination_path)
 
     try:
-        for directory, dirnames, filenames in os.walk(source_paper):
+        for directory, dirnames, filenames in os.walk(
+            _windows_extended_path(source_paper, force=True)
+        ):
             dirnames.sort()
             source_directory = Path(directory)
             relative_directory = source_directory.relative_to(source_paper)
-            target_directory = overlay_paper / relative_directory
+            target_directory = _filesystem_path(overlay_paper / relative_directory, force=True)
             target_directory.mkdir(parents=True, exist_ok=True)
             for filename in sorted(filenames):
-                source_file = source_directory / filename
+                source_file = _filesystem_path(source_directory / filename, force=True)
                 relative_file = source_file.relative_to(source_paper)
-                target_file = overlay_paper / relative_file
+                target_file = _filesystem_path(overlay_paper / relative_file, force=True)
                 if relative_file == inventory_relative:
                     target_file.parent.mkdir(parents=True, exist_ok=True)
                     target_file.write_text(
@@ -428,12 +490,11 @@ def _task_profile_pre_filter(
             relative_artifact = Path(artifact.path)
             if relative_artifact.is_absolute() or ".." in relative_artifact.parts:
                 continue
-            source_file = input_root / relative_artifact
-            target_file = overlay_root / relative_artifact
+            source_file = _filesystem_path(input_root / relative_artifact, force=True)
+            target_file = _filesystem_path(overlay_root / relative_artifact, force=True)
             if source_file.is_file() and not target_file.exists():
                 link_or_copy(source_file, target_file)
 
-        from .hashing import sha256_json
         filtered_snapshot = replace(
             snapshot,
             input_fingerprint=sha256_json({
@@ -444,7 +505,7 @@ def _task_profile_pre_filter(
             warnings=[*snapshot.warnings, f"TASK_PROFILE_PREFILTER_APPLIED:{profile_id}"],
         )
     except Exception:
-        shutil.rmtree(overlay_root, ignore_errors=True)
+        shutil.rmtree(_filesystem_path(overlay_root, force=True), ignore_errors=True)
         raise
     return overlay_root, filtered_snapshot, audit
 
