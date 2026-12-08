@@ -368,7 +368,303 @@ def export_dataset(catalog: Catalog, output_root: Path, destination: Path,
             else:
                 data_stream.write("[")
             first_json_row = True
-            series_iterator = catalog.iter_query_series(
+            series_iterator = catalog.iter_query_series(selected_filters, batch_size=series_batch_size)
+
+            def panel_key(row):
+                return (row["paper_id"], row["figure_id"], row["panel_id"])
+
+            for key, grouped_records in groupby(series_iterator, key=panel_key):
+                panel_records = list(grouped_records)
+                record_map = {record["series_id"]: record for record in panel_records}
+                associations_map = {}
+                for record in panel_records:
+                    series_count += 1
+                    raw_associations = catalog.series_associations(record["series_id"])
+                    associations = _normalized_associations(raw_associations)
+                    associations_map[record["series_id"]] = associations
+                    series_metadata = _decode_json(record.get("metadata_json"), {})
+                    warnings = _series_compatibility_warnings(record, associations, series_metadata)
+                    for warning in warnings:
+                        add_warning(record["series_id"], warning)
+
+                    metadata_record = {
+                        "export_schema_version": "1.2",
+                        "paper_id": record["paper_id"],
+                        "input_fingerprint": record.get("input_fingerprint"),
+                        "series_id": record["series_id"],
+                        "measurement_id": record.get("measurement_id"),
+                        "figure_id": record["figure_id"],
+                        "panel_id": record["panel_id"],
+                        "technique": record.get("technique"),
+                        "domain": record.get("domain"),
+                        "label": record.get("label"),
+                        "x_unit": record.get("x_unit"),
+                        "y_unit": record.get("y_unit"),
+                        "x_unit_raw": record.get("x_unit"),
+                        "y_unit_raw": record.get("y_unit"),
+                        "standardization_status": (
+                            series_metadata.get("standardization", {}).get("status", "NOT_PERFORMED")
+                            if isinstance(series_metadata.get("standardization"), dict)
+                            else "NOT_PERFORMED"
+                        ),
+                        "standardization_request": series_metadata.get("standardization"),
+                        "x_value_standardized": None,
+                        "y_value_standardized": None,
+                        "x_unit_standardized": None,
+                        "y_unit_standardized": None,
+                        "standardization_method_id": None,
+                        "standardization_evidence_id": None,
+                        "y_axis_side": record.get("y_axis_side"),
+                        "scale_type": record.get("scale_type", "UNKNOWN"),
+                        "baseline_comparable": record.get("baseline_comparable"),
+                        "offset_value": record.get("offset_value"),
+                        "normalization_provenance": _decode_json(
+                            record.get("normalization_provenance_json"), None
+                        ),
+                        "subject_links": associations["subject_links"],
+                        "conditions": associations["conditions"],
+                        "series_metadata": series_metadata,
+                        "qc_status": record.get("qc_status"),
+                        "review_state": record.get("review_state"),
+                        "extraction_status": record.get("extraction_status"),
+                        "compatibility_status": "NOT_HARMONIZED",
+                        "compatibility_warnings": warnings,
+                        "source_manifest": f"papers/{record['paper_id']}/paper_manifest.json",
+                        "source_digitization": f"papers/{record['paper_id']}/digitization.json",
+                    }
+                    metadata_stream.write(json.dumps(metadata_record, ensure_ascii=False) + "\n")
+
+                paper_id, figure_id, panel_id = key
+                points_path = (
+                    output_root / "papers" / paper_id / "series" /
+                    f"{figure_id}__{panel_id}" / "panel_series.csv"
+                )
+                if not points_path.is_file():
+                    for series_id in record_map:
+                        add_warning(series_id, "CANONICAL_POINTS_FILE_MISSING")
+                    continue
+                with points_path.open("r", newline="", encoding="utf-8") as points_stream:
+                    for point in csv.DictReader(points_stream):
+                        record = record_map.get(point["series_id"])
+                        if record is None:
+                            continue
+                        row = _make_row(record, point, associations_map[record["series_id"]])
+                        for axis in ("x", "y"):
+                            axis_status = row[f"{axis}_standardization_status"]
+                            if axis_status.startswith("UNRESOLVED") or axis_status == "INVALID_CONFIGURATION":
+                                add_warning(
+                                    record["series_id"],
+                                    f"STANDARDIZATION_{axis.upper()}_{axis_status}",
+                                )
+                        if csv_writer:
+                            csv_writer.writerow(row)
+                        else:
+                            if not first_json_row:
+                                data_stream.write(",")
+                            data_stream.write(json.dumps(row, ensure_ascii=False))
+                            first_json_row = False
+                        point_count += 1
+            if fmt == "json":
+                data_stream.write("]\n")
+            data_stream.flush()
+        finally:
+            data_stream.close()
+
+    manifest = {
+        "schema_version": "1.2",
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "row_granularity": "one_row_per_digitized_series_point",
+        "raw_value_policy": (
+            "x_value/y_value and *_raw columns retain the reconstructed original axis values "
+            "and units. Standardized columns are populated only when digitization_overrides.json "
+            "explicitly requests a target unit and the deterministic dimensional factor table "
+            "supports the exact conversion. The original columns are never overwritten."
+        ),
+        "standardization_policy": (
+            "Per-axis x_target_unit/y_target_unit requests are opt-in. Each axis reports its own "
+            "status. Unsupported or missing-unit conversions remain unresolved. Electrode-reference "
+            "scale conversions are separate and are never performed by dimensional unit factors."
+        ),
+        "subject_condition_policy": (
+            "Every point row carries its series-level subject links and measurement conditions "
+            "as JSON; series_metadata.jsonl remains a companion audit record."
+        ),
+        "format": fmt,
+        "filters": selected_filters,
+        "include_review_required": include_review_required,
+        "series_count": series_count,
+        "point_count": point_count,
+        "data_file": data_path.name,
+        "series_metadata_file": series_metadata_path.name,
+        "warnings_file": warning_path.name,
+        "warning_counts": warning_counts,
+        "warning_sample_count": len(warning_samples),
+        "warning_samples": warning_samples,
+        "compatibility_policy": (
+            "No automatic merging or conversion across unresolved reference scales, units, "
+            "capacity bases, cell scopes, analyte metrics, or experimental conditions. "
+            "Rows carry compatibility_status=NOT_HARMONIZED until a separate validated "
+            "harmonization stage is implemented."
+        ),
+        "qc_policy": (
+            "Only REVIEWED_ACCEPTED records are included when include_review_required=false. "
+            "Unreviewed rows remain explicitly flagged otherwise."
+        ),
+        "streaming": {
+            "series_batch_size": series_batch_size,
+            "point_rows_buffered": 1,
+            "warnings_written_incrementally": True,
+        },
+    }
+    atomic_write_json(destination / "export_manifest.json", manifest)
+    return manifest
+
+
+def _causal_contexts_for_series(
+    record: dict, metadata: dict, contexts_by_series: dict[str, dict] | None,
+) -> dict[str, str]:
+    supplied = {}
+    if isinstance(contexts_by_series, dict):
+        candidate = contexts_by_series.get(str(record.get("series_id")))
+        if isinstance(candidate, dict):
+            supplied = candidate
+    embedded = metadata.get("condition_contexts")
+    if isinstance(embedded, dict):
+        supplied = {**embedded, **supplied}
+
+    panel_parts = [
+        metadata.get("panel_caption"),
+        metadata.get("panel_context"),
+        metadata.get("axis_text"),
+        metadata.get("x_axis_label"),
+        metadata.get("y_axis_label"),
+    ]
+    defaults = {
+        "PAPER": metadata.get("paper_context") or metadata.get("paper_text") or "",
+        "FIGURE": metadata.get("figure_caption") or metadata.get("figure_context") or "",
+        "PANEL": "\n".join(str(value) for value in panel_parts if value),
+        "SERIES": (
+            metadata.get("series_context") or metadata.get("legend_label")
+            or record.get("label") or ""
+        ),
+    }
+    result = {}
+    for level, default in defaults.items():
+        value = supplied.get(level, supplied.get(level.lower(), default))
+        if isinstance(value, (list, tuple)):
+            result[level] = "\n".join(str(part) for part in value if part is not None)
+        else:
+            result[level] = str(value or "")
+    figure_id = supplied.get(
+        "FIGURE_ID", supplied.get("figure_id", metadata.get("figure_id") or record.get("figure_id") or "")
+    )
+    result["FIGURE_ID"] = str(figure_id or "")
+    return result
+
+
+def _causal_condition_identity(condition: dict) -> str:
+    return json.dumps(
+        {
+            "status": condition.get("status"),
+            "value": condition.get("value"),
+            "unit": condition.get("unit"),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def _causal_csv_value(value: Any) -> Any:
+    if value in (None, ""):
+        return None
+    number = _optional_float(value)
+    return number if number is not None else value
+
+
+def _read_causal_curve(
+    output_root: Path, record: dict,
+) -> tuple[list[dict], str | None, str]:
+    paper_id = str(record["paper_id"])
+    figure_id = str(record["figure_id"])
+    panel_id = str(record["panel_id"])
+    series_id = str(record["series_id"])
+    points_path = (
+        output_root / "papers" / paper_id / "series"
+        / f"{figure_id}__{panel_id}" / "panel_series.csv"
+    )
+    relative_path = points_path.relative_to(output_root).as_posix()
+    if not points_path.is_file():
+        return [], relative_path, "CANONICAL_POINTS_FILE_MISSING"
+
+    points = []
+    with points_path.open("r", newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            if row.get("series_id") != series_id:
+                continue
+            x_numeric = _optional_float(row.get("x_value"))
+            x_label = row.get("x_label") or None
+            x_value = x_numeric if x_numeric is not None else x_label
+            points.append({
+                "point_index": _optional_int(row.get("point_index")),
+                "x": x_value,
+                "y": _optional_float(row.get("y_value")),
+                "x_raw": row.get("x_value") or None,
+                "x_label_raw": x_label,
+                "y_raw": row.get("y_value") or None,
+                "pixel_x": _optional_float(row.get("pixel_x")),
+                "pixel_y": _optional_float(row.get("pixel_y")),
+                "pixel_xy": [
+                    _optional_float(row.get("pixel_x")),
+                    _optional_float(row.get("pixel_y")),
+                ],
+                "path_segment_index": _optional_int(row.get("path_segment_index")),
+                "y_axis_side": row.get("y_axis_side") or None,
+                "y_mapping_status": row.get("y_mapping_status") or None,
+                "source_reference": {
+                    "file": relative_path,
+                    "csv_row": reader.line_num,
+                },
+            })
+    status = "AVAILABLE" if points else "NO_EXTRACTED_TRACE"
+    return points, relative_path, status
+
+
+def export_causal_ready_bundle(
+    catalog: Catalog,
+    output_root: Path,
+    destination: Path,
+    filters: dict | None = None,
+    condition_slots: list[dict] | dict | None = None,
+    contexts_by_series: dict[str, dict] | None = None,
+    include_review_required: bool = True,
+    series_batch_size: int = 250,
+) -> dict:
+    """Export raw curves, condition bindings, and deterministic within-panel groups.
+
+    Condition text is supplied through contexts_by_series or the series metadata
+    condition_contexts object. The rule engine uses only caller-supplied slot
+    specifications; it contains no discipline-specific vocabulary.
+    """
+    import hashlib
+
+    from .condition_binding import bind_conditions
+
+    selected_filters = dict(filters or {})
+    if not include_review_required:
+        selected_filters["review_state"] = "REVIEWED_ACCEPTED"
+    destination.mkdir(parents=True, exist_ok=True)
+
+    panels = []
+    series_count = 0
+    point_count = 0
+    missing_curve_count = 0
+
+    def panel_key(row):
+        return (row["paper_id"], row["figure_id"], row["panel_id"])
+
+    series_iterator = catalog.iter_query_series(
         selected_filters, batch_size=series_batch_size
     )
     marker_candidates_by_panel = _load_marker_candidates_by_panel(
@@ -634,7 +930,7 @@ def export_dataset(catalog: Catalog, output_root: Path, destination: Path,
         append_marker_candidates(key, panel_series)
         append_panel(key, panel_series)
 
-    # Preserve marker-only panels when the ordinary curve catalogue is empty.
+    # Also retain panels where marker candidates are the only extracted series.
     for marker_only_key in sorted(marker_candidates_by_panel):
         marker_only_series = []
         append_marker_candidates(marker_only_key, marker_only_series)
@@ -714,7 +1010,7 @@ def _load_marker_candidates_by_panel(
 
 
 def _map_marker_axis_value(calibration: Any, pixel_value: Any) -> float | None:
-    """Return a physical value only when a valid numeric calibration is present."""
+    """Map a marker centroid only when a numeric calibration is explicitly valid."""
     if not isinstance(calibration, dict) or pixel_value is None:
         return None
     if calibration.get("status") != "CALIBRATED_NUMERIC":
