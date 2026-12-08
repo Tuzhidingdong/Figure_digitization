@@ -8,7 +8,7 @@ import pytest
 
 from scientific_figure_data.models import InputArtifact, PaperSnapshot
 from scientific_figure_data.profiles import load_task_profile, match_target_figure
-from scientific_figure_data import pipeline
+from scientific_figure_data import pipeline, scheduler
 from scientific_figure_data.scheduler import _process_paper_task
 from scientific_figure_data.cli import build_parser
 
@@ -96,12 +96,17 @@ def test_unrelated_figure_is_deterministically_skipped():
 
 
 def test_profile_matcher_module_contains_no_domain_vocabulary():
-    source = (ROOT / "src" / "scientific_figure_data" / "profiles.py").read_text(encoding="utf-8")
+    source_root = ROOT / "src"
     forbidden = re.compile(
-        r"\b(?:battery|zinc|mof|pms|catalysis|coulomb|electrochemical)\b",
+        r"\b(?:battery|zinc|mof|pms|catalysis|coulomb|electrochemical|azib)\b",
         re.IGNORECASE,
     )
-    assert forbidden.search(source) is None
+    offenders = [
+        str(path.relative_to(source_root))
+        for path in source_root.rglob("*.py")
+        if forbidden.search(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == []
 
 
 def test_scheduler_filters_figures_and_panels_in_a_temporary_overlay(tmp_path, monkeypatch):
@@ -233,3 +238,141 @@ def test_profile_validator_rejects_unknown_top_level_fields(tmp_path):
     path.write_text(json.dumps(profile), encoding="utf-8")
     with pytest.raises(ValueError, match="unsupported top-level field"):
         load_task_profile(path)
+
+
+
+def _profile_test_snapshot(input_root: Path, inventory_path: Path) -> PaperSnapshot:
+    return PaperSnapshot(
+        paper_id="paper",
+        source_dir="paper",
+        detected_upstream_version=None,
+        adapter_version="test",
+        created_at="2026-01-01T00:00:00+00:00",
+        artifacts=[InputArtifact(
+            path="paper/figure_inventory.json",
+            role="figure_inventory",
+            size_bytes=inventory_path.stat().st_size,
+            mtime_ns=inventory_path.stat().st_mtime_ns,
+            sha256="test-input-hash",
+        )],
+        input_fingerprint="long-path-test-fingerprint",
+    )
+
+
+@pytest.mark.parametrize(
+    "caption",
+    (
+        "Coulombic e\uFB03ciency versus cycle number",
+        "Coulombic efficiencies versus cycle number",
+    ),
+)
+def test_profile_caption_matching_normalizes_ligatures_and_plural(caption):
+    profile = load_task_profile("example_azib_ce")
+    result = match_target_figure(
+        caption,
+        {"x_label": "Cycle number", "y_label": "CE (%)"},
+        profile,
+    )
+    assert result["status"] == "MATCHED"
+    assert result["match_priority"] == "CAPTION_AND_AXIS"
+    assert result["match_priority_score"] > 0
+
+
+def test_profile_matcher_normalizes_unicode_minus_and_superscript_units():
+    profile = load_task_profile("example_azib_ce")
+    profile["target_selection"]["caption_include_patterns"] = [r"cm-2"]
+    result = match_target_figure(
+        "Areal capacity: 1 mAh cm⁻²",
+        {},
+        profile,
+    )
+    assert result["status"] == "MATCHED"
+    assert result["evidence"][0]["matched_text"] == "cm-2"
+
+
+def test_example_ce_profile_regexes_cover_common_unicode_units_and_values():
+    profile = load_task_profile("example_azib_ce")
+    slots = {slot["slot_name"]: slot for slot in profile["condition_slots"]}
+    cases = (
+        ("current_density", "5 mA cm−2"),
+        ("current_density", "5 mA/cm2"),
+        ("current_density", "5 mA·cm-2"),
+        ("areal_capacity", "1 mAh cm-2"),
+        ("areal_capacity", "1 mAh cm⁻²"),
+        ("electrolyte_concentration", "2 m ZnSO4"),
+        ("electrolyte_concentration", "0.1 M"),
+        ("temperature", "25 °C"),
+        ("temperature", "300 K"),
+        ("voltage_window", "2.5–4.2 V"),
+    )
+    for slot_name, sample in cases:
+        slot = slots[slot_name]
+        assert any(
+            re.search(pattern, sample, flags=re.IGNORECASE)
+            for pattern in slot["extraction_regexes"]
+        ), (slot_name, sample)
+
+
+def test_scheduler_windows_path_helper_uses_extended_drive_and_unc_prefixes(monkeypatch):
+    monkeypatch.setattr(scheduler, "_is_windows", lambda: True)
+    drive_path = "C:\\" + "\\".join(["deep_segment_" + "x" * 65] * 4)
+    unc_path = "\\\\server\\share\\" + "\\".join(["deep_segment_" + "y" * 65] * 4)
+    assert scheduler._windows_extended_path(drive_path).startswith("\\\\?\\C:\\")
+    assert scheduler._windows_extended_path(unc_path).startswith("\\\\?\\UNC\\")
+    assert scheduler._windows_extended_path("C:\\short\\file.txt") == "C:\\short\\file.txt"
+
+
+def test_scheduler_overlay_handles_long_temp_root_and_hardlink_fallback(tmp_path, monkeypatch):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    inventory_path = paper_dir / "figure_inventory.json"
+    inventory_path.write_text(json.dumps({
+        "figures": [
+            {"figure_id": "F-caption", "caption": "Coulombic efficiency overview"},
+            {
+                "figure_id": "F-both",
+                "caption": "Coulombic efficiencies by cycle number",
+                "x_label": "Cycle number",
+                "y_label": "Coulombic efficiency (%)",
+            },
+        ]
+    }), encoding="utf-8")
+    (paper_dir / "asset.bin").write_bytes(b"overlay-copy-fallback")
+    snapshot = _profile_test_snapshot(input_root, inventory_path)
+
+    long_temp_root = tmp_path
+    while len(str(long_temp_root)) < 280:
+        long_temp_root = Path(scheduler._windows_extended_path(
+            long_temp_root / ("segment_" + "x" * 70),
+            force=True,
+        ))
+        long_temp_root.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(scheduler.tempfile, "gettempdir", lambda: str(long_temp_root))
+
+    def fail_hardlink(*args, **kwargs):
+        raise OSError("simulated hardlink failure")
+
+    monkeypatch.setattr(scheduler.os, "link", fail_hardlink)
+    overlay_root, _, audit = scheduler._task_profile_pre_filter(
+        input_root,
+        "paper",
+        snapshot,
+        load_task_profile("example_azib_ce"),
+    )
+    try:
+        assert overlay_root.is_dir()
+        assert len(str(overlay_root)) > 260
+        assert re.fullmatch(r"pf_[0-9a-f]{8}_\w+", overlay_root.name)
+        assert (overlay_root / "paper" / "asset.bin").read_bytes() == b"overlay-copy-fallback"
+        assert [item["figure_id"] for item in audit["matched_figures"]] == [
+            "F-both", "F-caption"
+        ]
+        assert audit["matched_figures"][0]["match_priority"] == "CAPTION_AND_AXIS"
+        assert audit["matched_figures"][0]["match_rank"] == 1
+        assert audit["matched_figures"][1]["match_rank"] == 2
+    finally:
+        scheduler.shutil.rmtree(
+            scheduler._filesystem_path(overlay_root, force=True),
+            ignore_errors=True,
+        )
