@@ -259,12 +259,12 @@ def _select_vertical_column(
         evidence = item.get("evidence") or {}
         confidence = float(evidence.get("confidence", 1.0) or 0.0)
         center = evidence.get("pixel_x", evidence.get("center_x_pdf"))
-        if confidence < min_confidence:
-            rejected.append((item, "LOW_CONFIDENCE"))
-            continue
         if center is None:
             rejected.append((item, "MISSING_HORIZONTAL_COORDINATE"))
             continue
+        # Keep low-confidence candidates during geometric clustering when they
+        # share the true column; the numeric selector below must emit the
+        # canonical LOW_CONFIDENCE outlier diagnostic for them.
         eligible.append((float(center), item))
 
     tolerance = max(8.0, plot_width * 0.04)
@@ -307,17 +307,29 @@ def _select_vertical_column(
     selected_ids = {id(item) for item in selected}
     for _, item in eligible:
         if id(item) not in selected_ids:
-            rejected.append((item, "OUTSIDE_DOMINANT_VERTICAL_COLUMN"))
+            evidence = item.get("evidence") or {}
+            confidence = float(evidence.get("confidence", 1.0) or 0.0)
+            rejected.append((
+                item,
+                "LOW_CONFIDENCE" if confidence < min_confidence
+                else "OUTSIDE_DOMINANT_VERTICAL_COLUMN",
+            ))
 
     outlier_diagnostics = []
     for item, reason in rejected:
         evidence = item.get("evidence") or {}
+        confidence = float(evidence.get("confidence", 1.0) or 0.0)
         outlier_diagnostics.append({
             "text": evidence.get("text"),
             "pixel": float(item["pixel"]),
             "pixel_x": evidence.get("pixel_x", evidence.get("center_x_pdf")),
-            "confidence": float(evidence.get("confidence", 1.0) or 0.0),
+            "confidence": confidence,
             "reason": reason,
+            "geometry_reason": (
+                "OUTSIDE_DOMINANT_VERTICAL_COLUMN"
+                if id(item) not in selected_ids and reason == "LOW_CONFIDENCE"
+                else None
+            ),
         })
 
     diagnostics = {
