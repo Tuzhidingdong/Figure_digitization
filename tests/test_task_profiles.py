@@ -142,6 +142,15 @@ def test_scheduler_filters_figures_and_panels_in_a_temporary_overlay(tmp_path, m
                 "x_label": "Distance",
                 "y_label": "Intensity",
             },
+            {
+                "figure_id": "F3",
+                "caption": "(a) Coulombic efficiency versus cycle number; (e) SEM morphology",
+                "panel_segmentation": {"caption_panel_labels": ["A", "E"]},
+                "panels": [
+                    {"panel_id": "auto-01"},
+                    {"panel_id": "auto-02"},
+                ],
+            },
         ]
     }
     inventory_path = paper_dir / "figure_inventory.json"
@@ -185,11 +194,25 @@ def test_scheduler_filters_figures_and_panels_in_a_temporary_overlay(tmp_path, m
         snapshot,
     )
 
-    assert [item["figure_id"] for item in captured["figures"]] == ["F1"]
+    assert [item["figure_id"] for item in captured["figures"]] == ["F1", "F3"]
     assert [item["panel_id"] for item in captured["figures"][0]["panels"]] == ["P1"]
+    assert [item["panel_id"] for item in captured["figures"][1]["panels"]] == ["auto-01"]
     assert captured["snapshot"].input_fingerprint != "original-fingerprint"
-    assert result["profile_prefilter_audit"]["summary"]["matched_figures"] == 1
-    assert result["profile_prefilter_audit"]["summary"]["skipped_figures"] == 1
+    audit = result["profile_prefilter_audit"]
+    assert audit["summary"]["matched_figures"] == 2
+    assert audit["summary"]["skipped_figures"] == 1
+    assert audit["summary"]["matched_panels"] == 2
+    assert audit["summary"]["skipped_panels"] == 2
+    inherited_panel_audit = [
+        item for item in audit["matched_panels"] if item["figure_id"] == "F3"
+    ]
+    inherited_panel_skip_audit = [
+        item for item in audit["skipped_panels"] if item["figure_id"] == "F3"
+    ]
+    assert inherited_panel_audit[0]["panel_label"] == "A"
+    assert inherited_panel_audit[0]["panel_filter_status"] == "MATCHED_SUBCAPTION"
+    assert inherited_panel_skip_audit[0]["panel_label"] == "E"
+    assert inherited_panel_skip_audit[0]["panel_filter_status"] == "EXCLUDED_SUBCAPTION"
     assert json.loads(inventory_path.read_text(encoding="utf-8")) == inventory
 
 
