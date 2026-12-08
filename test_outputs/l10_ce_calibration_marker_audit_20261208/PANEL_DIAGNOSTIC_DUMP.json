@@ -1,0 +1,1988 @@
+{
+ "schema_version": "1.0",
+ "task": "L10 micro-diagnostic on L9 CE figures: Y calibration and marker extractor",
+ "source_commit": "c714ebb8c32bc2d06fb0754e3f5dc9cb6413d02b",
+ "source_run": "L9 official short-root run (read-only)",
+ "date": "2026-12-08",
+ "sanitization": "paper IDs, figure/panel IDs, numeric diagnostics and short axis-label tokens only; no images, captions or body text",
+ "papers": [
+  {
+   "paper_id": "10.1016_j.cej.2024.154795",
+   "publisher": "Elsevier",
+   "profile_matched_figure_ids": [
+    "MAIN_FIG_P5_01"
+   ],
+   "target_figure": "MAIN_FIG_P5_01",
+   "panel_layout": [
+    {
+     "panel_id": "auto-frame-01",
+     "bbox": [
+      934,
+      22,
+      1288,
+      290
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      42,
+      38,
+      304,
+      230
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      976,
+      60,
+      1238,
+      252
+     ],
+     "plot_frame_score": 0.7663454861111112,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       934,
+       22,
+       1288,
+       290
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-02",
+     "bbox": [
+      0,
+      16,
+      648,
+      364
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      38,
+      50,
+      348,
+      298
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      38,
+      66,
+      348,
+      314
+     ],
+     "plot_frame_score": 0.570761385536492,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       0,
+       16,
+       648,
+       364
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-03",
+     "bbox": [
+      978,
+      276,
+      1337,
+      556
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      44,
+      40,
+      318,
+      240
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      1022,
+      316,
+      1296,
+      516
+     ],
+     "plot_frame_score": 0.7815974756690998,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       978,
+       276,
+       1337,
+       556
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-04",
+     "bbox": [
+      295,
+      370,
+      957,
+      594
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      79,
+      32,
+      575,
+      192
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      374,
+      402,
+      870,
+      562
+     ],
+     "plot_frame_score": 0.8304166666666667,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       295,
+       370,
+       957,
+       594
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-05",
+     "bbox": [
+      581,
+      462,
+      1236,
+      694
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      45,
+      33,
+      329,
+      199
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      626,
+      495,
+      910,
+      661
+     ],
+     "plot_frame_score": 0.7310896579274846,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       581,
+       462,
+       1236,
+       694
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-06",
+     "bbox": [
+      887,
+      753,
+      1337,
+      1040
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      24,
+      41,
+      410,
+      246
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      911,
+      794,
+      1297,
+      999
+     ],
+     "plot_frame_score": 0.9532180272968533,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       887,
+       753,
+       1337,
+       1040
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-07",
+     "bbox": [
+      0,
+      849,
+      941,
+      1025
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      122,
+      25,
+      910,
+      151
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      122,
+      874,
+      910,
+      1000
+     ],
+     "plot_frame_score": 0.7557553655264924,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1337,
+       1080
+      ],
+      "crop_bbox_source_pixels": [
+       0,
+       849,
+       941,
+       1025
+      ],
+      "render_scale": 1.0
+     }
+    }
+   ],
+   "panels": [
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-01",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-01_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       42,
+       38,
+       304,
+       230
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": {
+       "x": "UNRESOLVED",
+       "y": "UNRESOLVED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": false,
+       "y": false
+      },
+      "axis_label_evidence": {
+       "x_label": "MZnSO4",
+       "y_left_label": null,
+       "y_right_label": null,
+       "status": "AXIS_LABEL_CANDIDATES_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "NEEDS_REVIEW",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "MULTIPLE_CHROMATIC_FAMILIES",
+       "saturated_pixel_count": 4348,
+       "dominant_family_pixels": 2236,
+       "dominant_family_purity": 0.5142594296228151
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 15,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-02",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       38,
+       50,
+       348,
+       298
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "REQUESTED_LEFT_Y_AXIS_NOT_CALIBRATED"
+      },
+      "axis_calibration_status": {
+       "x": "UNRESOLVED",
+       "y": "UNRESOLVED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": false,
+       "y": false
+      },
+      "axis_label_evidence": {
+       "x_label": null,
+       "y_left_label": "Coulombic efficiency (%)",
+       "y_right_label": null,
+       "status": "AXIS_LABEL_CANDIDATES_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "NEEDS_REVIEW",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "MULTIPLE_CHROMATIC_FAMILIES",
+       "saturated_pixel_count": 784,
+       "dominant_family_pixels": 476,
+       "dominant_family_purity": 0.6071428571428571
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 13,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-03",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-03_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       44,
+       40,
+       318,
+       240
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": {
+       "x": "UNRESOLVED",
+       "y": "UNRESOLVED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": false,
+       "y": false
+      },
+      "axis_label_evidence": {
+       "x_label": null,
+       "y_left_label": null,
+       "y_right_label": null,
+       "status": "NO_AXIS_LABELS_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "NEEDS_REVIEW",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "MULTIPLE_CHROMATIC_FAMILIES",
+       "saturated_pixel_count": 3412,
+       "dominant_family_pixels": 496,
+       "dominant_family_purity": 0.14536928487690504
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 9,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-04",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-04_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       79,
+       32,
+       575,
+       192
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": {
+       "x": "UNRESOLVED",
+       "y": "EVIDENCE_AVAILABLE_NOT_APPLIED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": false,
+       "y": true
+      },
+      "axis_label_evidence": {
+       "x_label": "62 mV",
+       "y_left_label": null,
+       "y_right_label": "Overpotential (V vs. Zn/Zn2",
+       "status": "AXIS_LABEL_CANDIDATES_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "UNIQUE_CHROMATIC_FAMILY",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "UNIQUE_CHROMATIC_FAMILY",
+       "reason": null,
+       "saturated_pixel_count": 19620,
+       "dominant_family_pixels": 17238,
+       "dominant_family_purity": 0.8785932721712538
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 11,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-05",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-05_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       45,
+       33,
+       329,
+       199
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {},
+      "axis_calibration_status": {
+       "x": "EVIDENCE_AVAILABLE_NOT_APPLIED",
+       "y": "EVIDENCE_AVAILABLE_NOT_APPLIED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": true,
+       "y": true
+      },
+      "axis_label_evidence": {
+       "x_label": null,
+       "y_left_label": null,
+       "y_right_label": null,
+       "status": "NO_AXIS_LABELS_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "NEEDS_REVIEW",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "MULTIPLE_CHROMATIC_FAMILIES",
+       "saturated_pixel_count": 10272,
+       "dominant_family_pixels": 8617,
+       "dominant_family_purity": 0.838882398753894
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 15,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-06",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-06_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       24,
+       41,
+       410,
+       246
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": {
+       "x": "EVIDENCE_AVAILABLE_NOT_APPLIED",
+       "y": "UNRESOLVED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": true,
+       "y": false
+      },
+      "axis_label_evidence": {
+       "x_label": null,
+       "y_left_label": null,
+       "y_right_label": null,
+       "status": "NO_AXIS_LABELS_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "NEEDS_REVIEW",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "MULTIPLE_CHROMATIC_FAMILIES",
+       "saturated_pixel_count": 1633,
+       "dominant_family_pixels": 550,
+       "dominant_family_purity": 0.3368034292712799
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 11,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_01",
+     "panel_id": "auto-frame-07",
+     "series": [
+      {
+       "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-07_unassigned",
+       "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       122,
+       25,
+       910,
+       151
+      ],
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": null,
+      "calibration_errors": {},
+      "axis_calibration_status": {
+       "x": "EVIDENCE_AVAILABLE_NOT_APPLIED",
+       "y": "EVIDENCE_AVAILABLE_NOT_APPLIED"
+      },
+      "axis_calibration_evidence_available": {
+       "x": true,
+       "y": true
+      },
+      "axis_label_evidence": {
+       "x_label": null,
+       "y_left_label": null,
+       "y_right_label": null,
+       "status": "NO_AXIS_LABELS_FOUND"
+      },
+      "y_axis_text_color_association": null,
+      "series_axis_assignment": null,
+      "trace_specification": {
+       "status": "READY",
+       "reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+       "specification_type": "PLOT_REGION_GEOMETRY_ONLY",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": "NOT_ESTABLISHED",
+       "color_family_status": "NEEDS_REVIEW",
+       "chart_family": "UNCLASSIFIED"
+      },
+      "color_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "MULTIPLE_CHROMATIC_FAMILIES",
+       "saturated_pixel_count": 6948,
+       "dominant_family_pixels": 1360,
+       "dominant_family_purity": 0.19573978123200922
+      },
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 18,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    }
+   ],
+   "marker_extraction": {
+    "extractor_invoked_on_panels": [
+     "auto-frame-01",
+     "auto-frame-02",
+     "auto-frame-03",
+     "auto-frame-04",
+     "auto-frame-05",
+     "auto-frame-06",
+     "auto-frame-07"
+    ],
+    "candidates_total": 11,
+    "marker_series_candidates": 4,
+    "marker_series_points_total": 5,
+    "overlap_candidates_dense_uncertain": 11,
+    "marker_extraction_diagnostics": [],
+    "candidates": [
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-01",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 7,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "RASTER_MARKER_SERIES",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-02",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 1,
+      "point_provenance": "DIRECT_MARKER_CENTROID",
+      "overlap_region_count": 10,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": [
+       "background_rgb",
+       "background_source",
+       "border_color_spread_p75",
+       "candidate_count",
+       "density_threshold",
+       "density_window",
+       "dominant_background_fraction",
+       "dominant_border_distance_rgb",
+       "foreground_pixels",
+       "legend_pixels_removed",
+       "overlap_region_count",
+       "rejected_region_count"
+      ]
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-02",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 10,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-03",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 6,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "RASTER_MARKER_SERIES",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-04",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 2,
+      "point_provenance": "DIRECT_MARKER_CENTROID",
+      "overlap_region_count": 13,
+      "legend_exclusion_status": "NO_IN_PLOT_TEXT_ROWS",
+      "diagnostic_keys": [
+       "background_rgb",
+       "background_source",
+       "border_color_spread_p75",
+       "candidate_count",
+       "density_threshold",
+       "density_window",
+       "dominant_background_fraction",
+       "dominant_border_distance_rgb",
+       "foreground_pixels",
+       "legend_pixels_removed",
+       "overlap_region_count",
+       "rejected_region_count"
+      ]
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-04",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 13,
+      "legend_exclusion_status": "NO_IN_PLOT_TEXT_ROWS",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "RASTER_MARKER_SERIES",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-05",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 1,
+      "point_provenance": "DIRECT_MARKER_CENTROID",
+      "overlap_region_count": 6,
+      "legend_exclusion_status": "NO_IN_PLOT_TEXT_ROWS",
+      "diagnostic_keys": [
+       "background_rgb",
+       "background_source",
+       "border_color_spread_p75",
+       "candidate_count",
+       "density_threshold",
+       "density_window",
+       "dominant_background_fraction",
+       "dominant_border_distance_rgb",
+       "foreground_pixels",
+       "legend_pixels_removed",
+       "overlap_region_count",
+       "rejected_region_count"
+      ]
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-05",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 6,
+      "legend_exclusion_status": "NO_IN_PLOT_TEXT_ROWS",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "RASTER_MARKER_SERIES",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-06",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 1,
+      "point_provenance": "DIRECT_MARKER_CENTROID",
+      "overlap_region_count": 8,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": [
+       "background_rgb",
+       "background_source",
+       "border_color_spread_p75",
+       "candidate_count",
+       "density_threshold",
+       "density_window",
+       "dominant_background_fraction",
+       "dominant_border_distance_rgb",
+       "foreground_pixels",
+       "legend_pixels_removed",
+       "overlap_region_count",
+       "rejected_region_count"
+      ]
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-06",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 8,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P5_01",
+      "panel_id": "auto-frame-07",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 13,
+      "legend_exclusion_status": "NO_IN_PLOT_TEXT_ROWS",
+      "diagnostic_keys": []
+     }
+    ]
+   },
+   "ocr_reprobe": [
+    {
+     "probe": "ocr_reprobe_cej_f01",
+     "image": null,
+     "records": null,
+     "plot_box": null,
+     "numeric_tokens": [],
+     "numeric_token_count_by_region": {},
+     "extract_numeric_axis_anchors": null
+    }
+   ]
+  },
+  {
+   "paper_id": "10.1021_acsami.4c15737",
+   "publisher": "ACS",
+   "profile_matched_figure_ids": [
+    "MAIN_FIG_P6_05"
+   ],
+   "target_figure": "MAIN_FIG_P6_05",
+   "panel_layout": [
+    {
+     "panel_id": "auto-frame-01",
+     "bbox": [
+      4,
+      0,
+      185,
+      294
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      21,
+      29,
+      152,
+      250
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      25,
+      29,
+      156,
+      250
+     ],
+     "plot_frame_score": 0.7420106242731973,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "EXTRACTED_NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1256,
+       715
+      ],
+      "crop_bbox_source_pixels": [
+       4,
+       0,
+       185,
+       294
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-frame-02",
+     "bbox": [
+      0,
+      0,
+      1256,
+      715
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": [
+      90,
+      29,
+      1222,
+      636
+     ],
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": [
+      90,
+      29,
+      1222,
+      636
+     ],
+     "plot_frame_score": 0.7769058479005121,
+     "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+     "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+     "status": "EXTRACTED_NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1256,
+       715
+      ],
+      "crop_bbox_source_pixels": [
+       0,
+       0,
+       1256,
+       715
+      ],
+      "render_scale": 1.0
+     }
+    }
+   ],
+   "panels": [
+    {
+     "figure_id": "MAIN_FIG_P6_05",
+     "panel_id": "auto-frame-01",
+     "series": [
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-01_unassigned_auto_chromatic_01",
+       "extraction_method": "RASTER_COLOR",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": "CALIBRATED_NUMERIC",
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-01_unassigned_auto_chromatic_02",
+       "extraction_method": "RASTER_COLOR",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": "CALIBRATED_NUMERIC",
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-01_unassigned_auto_chromatic_03_branch_01",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 15,
+       "x_calibration_status": "CALIBRATED_NUMERIC",
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-01_unassigned_auto_chromatic_03_branch_02",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 10,
+       "x_calibration_status": "CALIBRATED_NUMERIC",
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       21,
+       29,
+       152,
+       250
+      ],
+      "axis_text_evidence": {
+       "native": null,
+       "source": "OCR",
+       "ocr_status": "NUMERIC_TICKS_CANDIDATES_FOUND",
+       "x_anchors": [
+        {
+         "pixel": 74.0,
+         "value": 0.0
+        },
+        {
+         "pixel": 85.5,
+         "value": 0.0
+        },
+        {
+         "pixel": 159.5,
+         "value": 100.0
+        }
+       ],
+       "y_left_anchors": [],
+       "y_right_anchors": [],
+       "y_left_evidence_count": 0,
+       "y_right_evidence_count": 0,
+       "x_evidence": [
+        {
+         "text": "0",
+         "value": 0.0,
+         "confidence": 0.99956,
+         "pixel_x": 74.0,
+         "pixel_y": 273.0
+        },
+        {
+         "text": "0",
+         "value": 0.0,
+         "confidence": 0.99985,
+         "pixel_x": 85.5,
+         "pixel_y": 289.0
+        },
+        {
+         "text": "100",
+         "value": 100.0,
+         "confidence": 0.99998,
+         "pixel_x": 159.5,
+         "pixel_y": 289.0
+        }
+       ],
+       "y_left_evidence": [],
+       "y_right_evidence": []
+      },
+      "x_calibration": {
+       "axis": "x",
+       "unit": null,
+       "slope": 1.2346634671207959,
+       "intercept": -97.95254867051128,
+       "anchors": [
+        {
+         "pixel": 74.0,
+         "value": 0.0
+        },
+        {
+         "pixel": 85.5,
+         "value": 0.0
+        },
+        {
+         "pixel": 159.5,
+         "value": 100.0
+        }
+       ],
+       "rmse": 5.841591292174752,
+       "status": "CALIBRATED_NUMERIC"
+      },
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "x_label": null,
+       "y_left_label": null,
+       "y_right_label": "Avg.CÈ: 98.0%",
+       "status": "AXIS_LABEL_CANDIDATES_FOUND"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "READY",
+       "reason": null,
+       "specification_type": "CHROMATIC_CONNECTED_2D_RASTER_PATH",
+       "numeric_mapping_status": "PARTIALLY_CALIBRATED",
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": "TIME_SERIES"
+      },
+      "color_detection": {
+       "status": "UNIQUE_CHROMATIC_FAMILY",
+       "reason": null,
+       "saturated_pixel_count": null,
+       "dominant_family_pixels": null,
+       "dominant_family_purity": null
+      },
+      "chart_family_classification": {
+       "chart_family": "TIME_SERIES",
+       "status": "PROVISIONAL_TEXT_CLASSIFICATION",
+       "confidence": 0.85
+      },
+      "plot_detection": {},
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 12,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P6_05",
+     "panel_id": "auto-frame-02",
+     "series": [
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_01",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "EXTRACTED_PROVISIONAL_NEEDS_REVIEW",
+       "points_count": 46,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_02",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "EXTRACTED_PROVISIONAL_NEEDS_REVIEW",
+       "points_count": 671,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_03",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "EXTRACTED_PROVISIONAL_NEEDS_REVIEW",
+       "points_count": 210,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_04",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "EXTRACTED_PROVISIONAL_NEEDS_REVIEW",
+       "points_count": 672,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_05",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "EXTRACTED_PROVISIONAL_NEEDS_REVIEW",
+       "points_count": 285,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_06",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "GEOMETRY_ONLY_NEEDS_REVIEW",
+       "points_count": 350,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_07",
+       "extraction_method": "raster_color_connected_path",
+       "extraction_status": "EXTRACTED_PROVISIONAL_NEEDS_REVIEW",
+       "points_count": 330,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_02",
+       "extraction_method": "RASTER_COLOR",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      },
+      {
+       "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_03",
+       "extraction_method": "RASTER_COLOR",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": [
+       90,
+       29,
+       1222,
+       636
+      ],
+      "axis_text_evidence": {
+       "native": null,
+       "source": "OCR",
+       "ocr_status": "NO_CONFIDENT_NUMERIC_TICKS",
+       "x_anchors": [],
+       "y_left_anchors": [],
+       "y_right_anchors": [],
+       "y_left_evidence_count": 0,
+       "y_right_evidence_count": 0,
+       "x_evidence": [],
+       "y_left_evidence": [],
+       "y_right_evidence": []
+      },
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "x_label": "Time (h)",
+       "y_left_label": "Voltage",
+       "y_right_label": null,
+       "status": "AXIS_LABEL_CANDIDATES_FOUND"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "READY",
+       "reason": null,
+       "specification_type": "CHROMATIC_CONNECTED_2D_RASTER_PATH",
+       "numeric_mapping_status": "PIXEL_GEOMETRY_ONLY",
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": "TIME_SERIES"
+      },
+      "color_detection": {
+       "status": "UNIQUE_CHROMATIC_FAMILY",
+       "reason": null,
+       "saturated_pixel_count": null,
+       "dominant_family_pixels": null,
+       "dominant_family_purity": null
+      },
+      "chart_family_classification": {
+       "chart_family": "TIME_SERIES",
+       "status": "PROVISIONAL_TEXT_CLASSIFICATION",
+       "confidence": 0.85
+      },
+      "plot_detection": {},
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 106,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    }
+   ],
+   "marker_extraction": {
+    "extractor_invoked_on_panels": [
+     "auto-frame-01",
+     "auto-frame-02"
+    ],
+    "candidates_total": 3,
+    "marker_series_candidates": 1,
+    "marker_series_points_total": 1,
+    "overlap_candidates_dense_uncertain": 3,
+    "marker_extraction_diagnostics": [],
+    "candidates": [
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P6_05",
+      "panel_id": "auto-frame-01",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 8,
+      "legend_exclusion_status": "NO_LEGEND_PAIR_FOUND",
+      "diagnostic_keys": []
+     },
+     {
+      "candidate_type": "RASTER_MARKER_SERIES",
+      "figure_id": "MAIN_FIG_P6_05",
+      "panel_id": "auto-frame-02",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 1,
+      "point_provenance": "DIRECT_MARKER_CENTROID",
+      "overlap_region_count": 50,
+      "legend_exclusion_status": "LEGEND_EXCLUSION_DETECTED",
+      "diagnostic_keys": [
+       "background_rgb",
+       "background_source",
+       "border_color_spread_p75",
+       "candidate_count",
+       "density_threshold",
+       "density_window",
+       "dominant_background_fraction",
+       "dominant_border_distance_rgb",
+       "foreground_pixels",
+       "legend_pixels_removed",
+       "overlap_region_count",
+       "rejected_region_count"
+      ]
+     },
+     {
+      "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+      "figure_id": "MAIN_FIG_P6_05",
+      "panel_id": "auto-frame-02",
+      "extraction_method": "DIRECT_MARKER_CENTROID",
+      "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+      "point_count": 0,
+      "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+      "overlap_region_count": 50,
+      "legend_exclusion_status": "LEGEND_EXCLUSION_DETECTED",
+      "diagnostic_keys": []
+     }
+    ]
+   },
+   "ocr_reprobe": [
+    {
+     "probe": "ocr_reprobe_acsami_f01",
+     "image": null,
+     "records": null,
+     "plot_box": null,
+     "numeric_tokens": [],
+     "numeric_token_count_by_region": {},
+     "extract_numeric_axis_anchors": null
+    },
+    {
+     "probe": "ocr_reprobe_acsami_f02",
+     "image": null,
+     "records": null,
+     "plot_box": null,
+     "numeric_tokens": [],
+     "numeric_token_count_by_region": {},
+     "extract_numeric_axis_anchors": null
+    }
+   ]
+  },
+  {
+   "paper_id": "10.1021_acs.nanolett.2c02514",
+   "publisher": "ACS",
+   "profile_matched_figure_ids": [
+    "MAIN_FIG_P20_05",
+    "SI_FIG_P11_02",
+    "SI_FIG_P12_04",
+    "SI_FIG_P17_10",
+    "SI_FIG_P17_11"
+   ],
+   "target_figure": "MAIN_FIG_P20_05",
+   "panel_layout": [
+    {
+     "panel_id": "auto-01",
+     "bbox": [
+      0,
+      0,
+      1336,
+      611
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": null,
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": null,
+     "plot_frame_score": null,
+     "segmentation_status": "PROVISIONAL_GEOMETRY_SPLIT",
+     "segmentation_provenance": "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1336,
+       977
+      ],
+      "crop_bbox_source_pixels": [
+       0,
+       0,
+       1336,
+       611
+      ],
+      "render_scale": 1.0
+     }
+    },
+    {
+     "panel_id": "auto-02",
+     "bbox": [
+      0,
+      611,
+      1336,
+      977
+     ],
+     "bbox_coordinate_space": "IMAGE_PIXELS",
+     "plot_box": null,
+     "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+     "plot_frame_bbox_pixels": null,
+     "plot_frame_score": null,
+     "segmentation_status": "PROVISIONAL_GEOMETRY_SPLIT",
+     "segmentation_provenance": "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+     "status": "NEEDS_REVIEW",
+     "crop_mapping": {
+      "coordinate_space": "SOURCE_IMAGE_PIXELS",
+      "source_image_size": [
+       1336,
+       977
+      ],
+      "crop_bbox_source_pixels": [
+       0,
+       611,
+       1336,
+       977
+      ],
+      "render_scale": 1.0
+     }
+    }
+   ],
+   "panels": [
+    {
+     "figure_id": "MAIN_FIG_P20_05",
+     "panel_id": "auto-01",
+     "series": [
+      {
+       "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-01_unassigned",
+       "extraction_method": "UNRESOLVED",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": null,
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "status": "NOT_RUN"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "NEEDS_REVIEW",
+       "reason": "PLOT_REGION_UNRESOLVED",
+       "specification_type": null,
+       "numeric_mapping_status": null,
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": null
+      },
+      "color_detection": null,
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+       "horizontal_candidates": 0,
+       "vertical_candidates": 1
+      },
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 97,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "MAIN_FIG_P20_05",
+     "panel_id": "auto-02",
+     "series": [
+      {
+       "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-02_unassigned",
+       "extraction_method": "UNRESOLVED",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": null,
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "status": "NOT_RUN"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "NEEDS_REVIEW",
+       "reason": "PLOT_REGION_UNRESOLVED",
+       "specification_type": null,
+       "numeric_mapping_status": null,
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": null
+      },
+      "color_detection": null,
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": {
+       "status": "NEEDS_REVIEW",
+       "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+       "horizontal_candidates": 0,
+       "vertical_candidates": 5
+      },
+      "ocr_status": {
+       "status": "FIGURE_OCR_REUSED",
+       "record_count": 39,
+       "source": "FULL_FIGURE_OCR"
+      }
+     }
+    },
+    {
+     "figure_id": "SI_FIG_P11_02",
+     "panel_id": "1",
+     "series": [
+      {
+       "series_id": "10.1021_acs.nanolett.2c02514__SI_FIG_P11_02_1_unassigned",
+       "extraction_method": "UNRESOLVED",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": null,
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "status": "NOT_RUN"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "NEEDS_REVIEW",
+       "reason": "SOURCE_IMAGE_UNAVAILABLE",
+       "specification_type": null,
+       "numeric_mapping_status": null,
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": null
+      },
+      "color_detection": null,
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "NOT_RUN",
+       "reason": "NO_SAVED_PANEL_IMAGE"
+      }
+     }
+    },
+    {
+     "figure_id": "SI_FIG_P12_04",
+     "panel_id": "1",
+     "series": [
+      {
+       "series_id": "10.1021_acs.nanolett.2c02514__SI_FIG_P12_04_1_unassigned",
+       "extraction_method": "UNRESOLVED",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": null,
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "status": "NOT_RUN"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "NEEDS_REVIEW",
+       "reason": "SOURCE_IMAGE_UNAVAILABLE",
+       "specification_type": null,
+       "numeric_mapping_status": null,
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": null
+      },
+      "color_detection": null,
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "NOT_RUN",
+       "reason": "NO_SAVED_PANEL_IMAGE"
+      }
+     }
+    },
+    {
+     "figure_id": "SI_FIG_P17_10",
+     "panel_id": "1",
+     "series": [
+      {
+       "series_id": "10.1021_acs.nanolett.2c02514__SI_FIG_P17_10_1_unassigned",
+       "extraction_method": "UNRESOLVED",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": null,
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "status": "NOT_RUN"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "NEEDS_REVIEW",
+       "reason": "SOURCE_IMAGE_UNAVAILABLE",
+       "specification_type": null,
+       "numeric_mapping_status": null,
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": null
+      },
+      "color_detection": null,
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "NOT_RUN",
+       "reason": "NO_SAVED_PANEL_IMAGE"
+      }
+     }
+    },
+    {
+     "figure_id": "SI_FIG_P17_11",
+     "panel_id": "1",
+     "series": [
+      {
+       "series_id": "10.1021_acs.nanolett.2c02514__SI_FIG_P17_11_1_unassigned",
+       "extraction_method": "UNRESOLVED",
+       "extraction_status": "NEEDS_REVIEW",
+       "points_count": 0,
+       "x_calibration_status": null,
+       "y_calibration_status": null
+      }
+     ],
+     "shared": {
+      "plot_box_pixels": null,
+      "axis_text_evidence": null,
+      "x_calibration": null,
+      "y_calibration": null,
+      "y_axis_calibrations": {},
+      "calibration_errors": {
+       "x": "ValueError: At least two numeric anchors are required for linear calibration",
+       "y": "ValueError: At least two numeric anchors are required for linear calibration"
+      },
+      "axis_calibration_status": null,
+      "axis_calibration_evidence_available": null,
+      "axis_label_evidence": {
+       "status": "NOT_RUN"
+      },
+      "y_axis_text_color_association": "NOT_EVALUATED",
+      "series_axis_assignment": {
+       "status": "UNRESOLVED",
+       "selected_side": null,
+       "available_sides": [],
+       "reason": null
+      },
+      "trace_specification": {
+       "status": "NEEDS_REVIEW",
+       "reason": "SOURCE_IMAGE_UNAVAILABLE",
+       "specification_type": null,
+       "numeric_mapping_status": null,
+       "trace_identification_status": null,
+       "color_family_status": null,
+       "chart_family": null
+      },
+      "color_detection": null,
+      "chart_family_classification": {
+       "chart_family": "UNCLASSIFIED",
+       "status": "NEEDS_REVIEW",
+       "confidence": null
+      },
+      "plot_detection": null,
+      "ocr_status": {
+       "status": "NOT_RUN",
+       "reason": "NO_SAVED_PANEL_IMAGE"
+      }
+     }
+    }
+   ],
+   "marker_extraction": {
+    "extractor_invoked_on_panels": [],
+    "candidates_total": 0,
+    "marker_series_candidates": 0,
+    "marker_series_points_total": 0,
+    "overlap_candidates_dense_uncertain": 0,
+    "marker_extraction_diagnostics": [],
+    "candidates": []
+   },
+   "ocr_reprobe": [
+    {
+     "probe": "ocr_reprobe_nanolett_a01",
+     "image": null,
+     "records": null,
+     "plot_box": null,
+     "numeric_tokens": [],
+     "numeric_token_count_by_region": {},
+     "extract_numeric_axis_anchors": null
+    }
+   ]
+  }
+ ],
+ "nanolett_dark_coverage": {
+  "165": {
+   "image_size": [
+    1336,
+    611
+   ],
+   "max_row_coverage": 0.5404,
+   "max_column_coverage": 0.7954,
+   "rows_at_or_above_0_62": 0,
+   "columns_at_or_above_0_62": 1,
+   "detector_minimum_side_coverage": 0.62
+  },
+  "178": {
+   "image_size": [
+    1336,
+    611
+   ],
+   "max_row_coverage": 0.851,
+   "max_column_coverage": 0.7971,
+   "rows_at_or_above_0_62": 1,
+   "columns_at_or_above_0_62": 1,
+   "detector_minimum_side_coverage": 0.62
+  }
+ }
+}
