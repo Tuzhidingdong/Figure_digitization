@@ -1,7 +1,110 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
+
+
+def _integral_image(mask):
+    """Build a uint32 summed-area table for a bounded analysis raster."""
+    import numpy as np
+
+    height, width = mask.shape
+    integral = np.zeros((height + 1, width + 1), dtype=np.uint32)
+    np.cumsum(mask, axis=0, dtype=np.uint32, out=integral[1:, 1:])
+    np.cumsum(
+        integral[1:, 1:], axis=1, dtype=np.uint32, out=integral[1:, 1:]
+    )
+    return integral
+
+
+def _integral_mean(integral, y0: int, y1: int, x0: int, x1: int) -> float:
+    """Return the mean of a half-open rectangle using four table reads."""
+    area = (y1 - y0) * (x1 - x0)
+    if area <= 0:
+        return 0.0
+    total = (
+        int(integral[y1, x1])
+        - int(integral[y0, x1])
+        - int(integral[y1, x0])
+        + int(integral[y0, x0])
+    )
+    return total / float(area)
+
+
+def _intersection_over_union(first, second) -> float:
+    ax0, ay0, ax1, ay1 = first
+    bx0, by0, bx1, by1 = second
+    ix0, iy0, ix1, iy1 = max(ax0, bx0), max(ay0, by0), min(ax1, bx1), min(ay1, by1)
+    intersection = max(0, ix1 - ix0) * max(0, iy1 - iy0)
+    area_a = max(1, ax1 - ax0) * max(1, ay1 - ay0)
+    area_b = max(1, bx1 - bx0) * max(1, by1 - by0)
+    return intersection / max(1, area_a + area_b - intersection)
+
+
+def _deduplicate_plot_candidates(candidates, width: int, height: int):
+    """Preserve greedy IoU suppression while comparing only nearby boxes.
+
+    Oversized boxes are kept in a fallback list so every possible overlapping
+    pair is still considered. The grid is only a broad phase: the original
+    0.72 IoU threshold remains the sole suppression criterion.
+    """
+    if not candidates:
+        return []
+
+    cell_size = max(32, min(width, height) // 24)
+    max_cells_per_box = 256
+    buckets: dict[tuple[int, int], list[int]] = {}
+    oversized_indices: list[int] = []
+    deduplicated = []
+
+    for candidate in candidates:
+        box = candidate["pixel_bbox"]
+        x0, y0, x1, y1 = [int(value) for value in box]
+        grid_x0, grid_y0 = x0 // cell_size, y0 // cell_size
+        grid_x1 = max(x0, x1 - 1) // cell_size
+        grid_y1 = max(y0, y1 - 1) // cell_size
+        cell_count = (grid_x1 - grid_x0 + 1) * (grid_y1 - grid_y0 + 1)
+
+        candidate_cells = None
+        if cell_count <= max_cells_per_box:
+            candidate_cells = [
+                (gx, gy)
+                for gy in range(grid_y0, grid_y1 + 1)
+                for gx in range(grid_x0, grid_x1 + 1)
+            ]
+            possible_prior_indices = set(oversized_indices)
+            for cell in candidate_cells:
+                possible_prior_indices.update(buckets.get(cell, ()))
+            prior_indices = sorted(possible_prior_indices)
+        else:
+            # Large candidates can touch most cells. Check all accepted boxes,
+            # but use a constant-time AABB gate before computing IoU.
+            prior_indices = range(len(deduplicated))
+
+        explained = False
+        for prior_index in prior_indices:
+            prior_box = deduplicated[prior_index]["pixel_bbox"]
+            px0, py0, px1, py1 = prior_box
+            if x0 >= px1 or px0 >= x1 or y0 >= py1 or py0 >= y1:
+                continue
+            if _intersection_over_union(box, prior_box) >= 0.72:
+                explained = True
+                break
+        if explained:
+            continue
+
+        candidate_index = len(deduplicated)
+        deduplicated.append(candidate)
+        if candidate_cells is None:
+            oversized_indices.append(candidate_index)
+        else:
+            for cell in candidate_cells:
+                buckets.setdefault(cell, []).append(candidate_index)
+
+    return deduplicated
+
+
 
 
 def detect_plot_box(
@@ -135,6 +238,8 @@ def detect_plot_box_candidates(
     minimum_line_fraction: float = 0.12,
     minimum_adjacent_coverage: float = 0.50,
     max_axis_lines: int = 20,
+    _source_image: Any | None = None,
+    _analysis_cache: dict | None = None,
 ) -> dict:
     """Detect multiple independent chart frames in one source figure.
 
@@ -158,80 +263,117 @@ def detect_plot_box_candidates(
             "Plot-frame detection requires Pillow and NumPy: pip install '.[images]'"
         ) from exc
 
-    with Image.open(image_path) as source:
-        original_width, original_height = source.size
-        if original_width < 100 or original_height < 100:
-            return {
-                "status": "NEEDS_REVIEW",
-                "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
-                "image_size": [original_width, original_height],
-                "candidates": [],
-            }
-        max_analysis_pixels = 5_000_000
-        analysis_scale = min(
-            1.0,
-            (max_analysis_pixels / float(original_width * original_height)) ** 0.5,
+    prepared = (
+        _analysis_cache.get("plot_region_prepared")
+        if isinstance(_analysis_cache, dict) else None
+    )
+    if prepared is None:
+        source_context = (
+            nullcontext(_source_image)
+            if _source_image is not None
+            else Image.open(image_path)
         )
-        analysis_width = max(100, int(original_width * analysis_scale))
-        analysis_height = max(100, int(original_height * analysis_scale))
-        # Integer rounding must never push the resized image over the explicit
-        # memory bound. Correct the larger dimension for any residual excess.
-        while analysis_width * analysis_height > max_analysis_pixels:
-            if analysis_width >= analysis_height:
-                analysis_width -= 1
-            else:
-                analysis_height -= 1
-        analysis_scale = min(
-            analysis_width / float(original_width),
-            analysis_height / float(original_height),
-        )
-        # Resize the source image before RGB conversion. Converting a very
-        # large CMYK/RGBA/grayscale raster first would allocate a full-resolution
-        # RGB buffer and defeat the bounded five-megapixel analysis path.
-        resized = None
-        analysis_image = source
-        if (analysis_width, analysis_height) != (original_width, original_height):
-            resampling = getattr(Image, "Resampling", Image).BOX
-            resized = source.resize(
-                (analysis_width, analysis_height),
-                resample=resampling,
+        with source_context as source:
+            original_width, original_height = source.size
+            if original_width < 100 or original_height < 100:
+                return {
+                    "status": "NEEDS_REVIEW",
+                    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+                    "image_size": [original_width, original_height],
+                    "candidates": [],
+                }
+            max_analysis_pixels = 5_000_000
+            analysis_scale = min(
+                1.0,
+                (max_analysis_pixels / float(original_width * original_height)) ** 0.5,
             )
-            analysis_image = resized
-        converted = None
-        try:
-            converted = (
-                analysis_image
-                if analysis_image.mode == "RGB"
-                else analysis_image.convert("RGB")
+            analysis_width = max(100, int(original_width * analysis_scale))
+            analysis_height = max(100, int(original_height * analysis_scale))
+            # Integer rounding must never push the resized image over the
+            # explicit memory bound.
+            while analysis_width * analysis_height > max_analysis_pixels:
+                if analysis_width >= analysis_height:
+                    analysis_width -= 1
+                else:
+                    analysis_height -= 1
+            analysis_scale = min(
+                analysis_width / float(original_width),
+                analysis_height / float(original_height),
             )
-            rgb = np.asarray(converted, dtype=np.uint8)
-        finally:
-            if converted is not None and converted is not analysis_image:
-                converted.close()
-            if resized is not None:
-                resized.close()
-    height, width = rgb.shape[:2]
+            # Resize before RGB conversion to avoid an unbounded full-resolution
+            # RGB allocation for large CMYK/RGBA sources.
+            resized = None
+            analysis_image = source
+            if (analysis_width, analysis_height) != (original_width, original_height):
+                resampling = getattr(Image, "Resampling", Image).BOX
+                resized = source.resize(
+                    (analysis_width, analysis_height),
+                    resample=resampling,
+                )
+                analysis_image = resized
+            converted = None
+            try:
+                converted = (
+                    analysis_image
+                    if analysis_image.mode == "RGB"
+                    else analysis_image.convert("RGB")
+                )
+                rgb = np.asarray(converted, dtype=np.uint8)
+            finally:
+                if converted is not None and converted is not analysis_image:
+                    converted.close()
+                if resized is not None:
+                    resized.close()
 
-    luminance = (
-        0.2126 * rgb[:, :, 0].astype(np.float32)
-        + 0.7152 * rgb[:, :, 1].astype(np.float32)
-        + 0.0722 * rgb[:, :, 2].astype(np.float32)
-    )
-    chroma = (
-        rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
-    )
-    dark = luminance <= 178.0
-    # Use mostly achromatic ink to locate axes. Saturated data traces can be
-    # long and nearly horizontal/vertical, so counting them as frame lines
-    # creates false plot rectangles and can suppress the true panel candidates.
-    axis_ink = dark & (chroma <= 65)
-    chromatic_axis_ink = (chroma >= 80) & (luminance <= 220)
-    # Colored Y-axis spines/ticks are useful vertical-edge evidence. A normal
-    # colored data trace occupies only a few pixels per X column and therefore
-    # does not pass the same long-line coverage threshold.
-    vertical_ink = axis_ink | chromatic_axis_ink
-    row_profile = axis_ink.mean(axis=1)
-    column_profile = vertical_ink.mean(axis=0)
+        height, width = rgb.shape[:2]
+        luminance = (
+            0.2126 * rgb[:, :, 0].astype(np.float32)
+            + 0.7152 * rgb[:, :, 1].astype(np.float32)
+            + 0.0722 * rgb[:, :, 2].astype(np.float32)
+        )
+        chroma = (
+            rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
+        )
+        dark = luminance <= 178.0
+        # Mostly achromatic ink locates axes; saturated data traces can be
+        # long and nearly horizontal/vertical and must not dominate the scan.
+        axis_ink = dark & (chroma <= 65)
+        chromatic_axis_ink = (chroma >= 80) & (luminance <= 220)
+        vertical_ink = axis_ink | chromatic_axis_ink
+        row_profile = axis_ink.mean(axis=1)
+        column_profile = vertical_ink.mean(axis=0)
+
+        # Standard and relaxed region passes share threshold-independent
+        # raster planes and summed-area tables through _analysis_cache.
+        prepared = {
+            "original_width": original_width,
+            "original_height": original_height,
+            "width": width,
+            "height": height,
+            "analysis_scale": analysis_scale,
+            "axis_ink": axis_ink,
+            "vertical_ink": vertical_ink,
+            "row_profile": row_profile,
+            "column_profile": column_profile,
+            "axis_integral": _integral_image(axis_ink),
+            "vertical_integral": _integral_image(vertical_ink),
+            "chroma_integral": _integral_image(chroma >= 32),
+        }
+        if isinstance(_analysis_cache, dict):
+            _analysis_cache["plot_region_prepared"] = prepared
+
+    original_width = prepared["original_width"]
+    original_height = prepared["original_height"]
+    width = prepared["width"]
+    height = prepared["height"]
+    analysis_scale = prepared["analysis_scale"]
+    axis_ink = prepared["axis_ink"]
+    vertical_ink = prepared["vertical_ink"]
+    row_profile = prepared["row_profile"]
+    column_profile = prepared["column_profile"]
+    axis_integral = prepared["axis_integral"]
+    vertical_integral = prepared["vertical_integral"]
+    chroma_integral = prepared["chroma_integral"]
 
     def line_positions(profile, dimension):
         raw = [
@@ -286,11 +428,22 @@ def detect_plot_box_candidates(
             aspect = box_width / max(1, box_height)
             if not 0.20 <= aspect <= 5.0:
                 continue
+            area_fraction = (box_width * box_height) / float(width * height)
+            if area_fraction < 0.035:
+                continue
 
-            horizontal_top = float(axis_ink[max(0, top - 1):min(height, top + 2), left:right].mean())
-            horizontal_bottom = float(axis_ink[max(0, bottom - 1):min(height, bottom + 2), left:right].mean())
-            vertical_left = float(vertical_ink[top:bottom, max(0, left - 1):min(width, left + 2)].mean())
-            vertical_right = float(vertical_ink[top:bottom, max(0, right - 1):min(width, right + 2)].mean())
+            horizontal_top = _integral_mean(
+                axis_integral, max(0, top - 1), min(height, top + 2), left, right
+            )
+            horizontal_bottom = _integral_mean(
+                axis_integral, max(0, bottom - 1), min(height, bottom + 2), left, right
+            )
+            vertical_left = _integral_mean(
+                vertical_integral, top, bottom, max(0, left - 1), min(width, left + 2)
+            )
+            vertical_right = _integral_mean(
+                vertical_integral, top, bottom, max(0, right - 1), min(width, right + 2)
+            )
             sides = (horizontal_top, horizontal_bottom, vertical_left, vertical_right)
 
             adjacent = max(
@@ -308,20 +461,15 @@ def detect_plot_box_candidates(
             if strongest[1] < minimum_adjacent_coverage:
                 continue
 
-            area_fraction = (box_width * box_height) / float(width * height)
-            if area_fraction < 0.035:
-                continue
             size_score = max(0.25, 1.0 - max(0.0, area_fraction - 0.38) * 1.7)
-            interior = rgb[
-                min(height - 1, top + 2):max(top + 3, bottom - 1),
-                min(width - 1, left + 2):max(left + 3, right - 1),
-            ].astype(np.int16)
-            if interior.size:
-                chroma_fraction = float(
-                    ((interior.max(axis=2) - interior.min(axis=2)) >= 32).mean()
-                )
-            else:
-                chroma_fraction = 0.0
+            interior_y0 = min(height - 1, top + 2)
+            interior_y1 = min(height, max(top + 3, bottom - 1))
+            interior_x0 = min(width - 1, left + 2)
+            interior_x1 = min(width, max(left + 3, right - 1))
+            chroma_fraction = _integral_mean(
+                chroma_integral,
+                interior_y0, interior_y1, interior_x0, interior_x1,
+            )
             chroma_score = min(1.0, chroma_fraction / 0.018)
             side_score = 0.55 * adjacent + 0.45 * (sum(strongest[:2]) / 2.0)
             score = 0.55 * side_score + 0.22 * size_score + 0.23 * chroma_score
@@ -375,8 +523,14 @@ def detect_plot_box_candidates(
         )
         if not horizontal_segments:
             continue
+        horizontal_band_y0 = max(0, y - 1)
+        horizontal_band_y1 = min(height, y + 2)
         horizontal_coverage_by_segment = {
-            segment: float(horizontal_band[:, segment[0]:segment[1]].mean())
+            segment: _integral_mean(
+                axis_integral,
+                horizontal_band_y0, horizontal_band_y1,
+                segment[0], segment[1],
+            )
             for segment in horizontal_segments
         }
         for x in columns:
@@ -401,8 +555,10 @@ def detect_plot_box_candidates(
                         vertical_side = "bottom"
                     else:
                         continue
-                    vertical_coverage = float(
-                        vertical_band[vertical_start:vertical_end, :].mean()
+                    vertical_coverage = _integral_mean(
+                        vertical_integral,
+                        vertical_start, vertical_end,
+                        max(0, x - 1), min(width, x + 2),
                     )
                     adjacent = min(horizontal_coverage, vertical_coverage)
                     if adjacent < minimum_adjacent_coverage:
@@ -417,13 +573,13 @@ def detect_plot_box_candidates(
                         continue
                     x0, x1 = horizontal_start, horizontal_end
                     y0, y1 = vertical_start, vertical_end
-                    interior = rgb[
-                        min(height - 1, y0 + 2):max(y0 + 3, y1 - 1),
-                        min(width - 1, x0 + 2):max(x0 + 3, x1 - 1),
-                    ].astype(np.int16)
-                    chroma_fraction = (
-                        float(((interior.max(axis=2) - interior.min(axis=2)) >= 32).mean())
-                        if interior.size else 0.0
+                    interior_y0 = min(height - 1, y0 + 2)
+                    interior_y1 = min(height, max(y0 + 3, y1 - 1))
+                    interior_x0 = min(width - 1, x0 + 2)
+                    interior_x1 = min(width, max(x0 + 3, x1 - 1))
+                    chroma_fraction = _integral_mean(
+                        chroma_integral,
+                        interior_y0, interior_y1, interior_x0, interior_x1,
                     )
                     chroma_score = min(1.0, chroma_fraction / 0.018)
                     size_score = max(0.25, 1.0 - max(0.0, area_fraction - 0.38) * 1.7)
@@ -458,22 +614,7 @@ def detect_plot_box_candidates(
         item["pixel_bbox"][1], item["pixel_bbox"][0],
     ))
 
-    def intersection_over_union(first, second):
-        ax0, ay0, ax1, ay1 = first
-        bx0, by0, bx1, by1 = second
-        ix0, iy0, ix1, iy1 = max(ax0, bx0), max(ay0, by0), min(ax1, bx1), min(ay1, by1)
-        intersection = max(0, ix1 - ix0) * max(0, iy1 - iy0)
-        area_a = max(1, ax1 - ax0) * max(1, ay1 - ay0)
-        area_b = max(1, bx1 - bx0) * max(1, by1 - by0)
-        return intersection / max(1, area_a + area_b - intersection)
-
-    deduplicated = []
-    for candidate in candidates:
-        box = candidate["pixel_bbox"]
-        if any(intersection_over_union(box, prior["pixel_bbox"]) >= 0.72
-               for prior in deduplicated):
-            continue
-        deduplicated.append(candidate)
+    deduplicated = _deduplicate_plot_candidates(candidates, width, height)
 
     # Remove an enclosing rectangle when one or more similarly supported
     # internal frames explain the chart area more precisely.
