@@ -16,6 +16,7 @@ on:
       - feat/v5-gray-split-and-association-20261207
       - feat/v5.2-corpus-ready-integration-20261207
       - fix/v5.2-achromatic-core-luminance-20261208
+      - feat/v5.3-generic-task-profile-funnel-20261208
   pull_request:
     branches:
       - main
@@ -32,6 +33,7 @@ on:
       - fix/v5-status-fail-closed-20261130
       - feat/v5-inplot-legend-mask-20261207
       - feat/v5.2-corpus-ready-integration-20261207
+      - fix/v5.2-achromatic-core-luminance-20261208
   workflow_dispatch:
 
 jobs:

@@ -1,0 +1,74 @@
+profile_id: example_catalysis_kinetics
+version: "1.0"
+description: >
+  Example Task Profile for normalized concentration versus time kinetic plots.
+  It demonstrates an independent profile vocabulary using the same generic matcher.
+
+target_selection:
+  caption_include_patterns:
+    - '(?i)degradation\s+kinetics'
+    - '(?i)normalized\s+concentration'
+    - '(?i)concentration\s+ratio'
+  caption_exclude_patterns:
+    - '(?i)\bXRD\b'
+    - '(?i)adsorption\s+isotherm'
+  x_axis_patterns:
+    - '(?i)\btime\b'
+    - '(?i)reaction\s+time'
+  y_axis_patterns:
+    - '(?i)C\s*/\s*C_?0'
+    - '(?i)normalized\s+concentration'
+  expected_units:
+    - '(?i)\bmin(?:ute)?s?\b'
+    - '(?i)\bh(?:our)?s?\b'
+    - '(?i)dimensionless'
+
+chart_morphology:
+  continuous_line: true
+  marker_line: true
+  scatter: true
+  dual_y_allowed: true
+
+condition_slots:
+  - slot_name: initial_concentration
+    value_type: number
+    unit_patterns: ['(?i)mg\s*/\s*L', '(?i)mmol\s*/\s*L']
+    extraction_regexes: ['(?i)initial\s+concentration\s*(?:of|:|=)?\s*(\d+(?:\.\d+)?)\s*(mg\s*/\s*L|mmol\s*/\s*L)']
+    inheritance_scope: paper
+    required: false
+    explicit_absent_patterns: ['(?i)initial concentration not reported']
+  - slot_name: catalyst_loading
+    value_type: number
+    unit_patterns: ['(?i)g\s*/\s*L', '(?i)mg\s*/\s*L']
+    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(g\s*/\s*L|mg\s*/\s*L)\s*(?:catalyst|solid)']
+    inheritance_scope: figure
+    required: false
+    explicit_absent_patterns: ['(?i)catalyst loading not specified']
+  - slot_name: oxidant_dose
+    value_type: number
+    unit_patterns: ['(?i)mmol\s*/\s*L', '(?i)mM\b']
+    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(mmol\s*/\s*L|mM\b)']
+    inheritance_scope: panel
+    required: false
+    explicit_absent_patterns: ['(?i)no oxidant added', '(?i)oxidant dose not reported']
+  - slot_name: solution_ph
+    value_type: number
+    unit_patterns: ['(?i)\bpH\b']
+    extraction_regexes: ['(?i)\bpH\s*(?:=|:)?\s*(\d+(?:\.\d+)?)']
+    inheritance_scope: figure
+    required: false
+    explicit_absent_patterns: ['(?i)pH not adjusted', '(?i)pH not reported']
+  - slot_name: reaction_temperature
+    value_type: number
+    unit_patterns: ['(?i)°\s*C', '(?i)K\b']
+    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(°\s*C|K\b)']
+    inheritance_scope: paper
+    required: false
+    explicit_absent_patterns: ['(?i)ambient temperature', '(?i)temperature not reported']
+  - slot_name: reaction_time
+    value_type: number
+    unit_patterns: ['(?i)min(?:ute)?s?', '(?i)h(?:our)?s?']
+    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(min(?:ute)?s?|h(?:our)?s?)']
+    inheritance_scope: figure
+    required: false
+    explicit_absent_patterns: ['(?i)reaction time not reported']

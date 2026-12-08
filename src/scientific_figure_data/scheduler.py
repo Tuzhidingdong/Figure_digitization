@@ -6,6 +6,8 @@ import time
 import json
 import traceback
 from collections import deque
+from dataclasses import replace
+import tempfile
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
@@ -177,20 +179,314 @@ def _shutdown_executor_bounded(
     }
 
 
+def _profile_axis_hints(item: dict, inherited: dict | None = None) -> dict:
+    hints = dict(inherited or {})
+    supplied = item.get("axis_hints")
+    if isinstance(supplied, dict):
+        hints.update(supplied)
+    axes = item.get("axes")
+    if isinstance(axes, dict):
+        hints.update(axes)
+    for key in (
+        "x_label", "x_axis_label", "x_axis_title", "x_axis",
+        "y_label", "y_axis_label", "y_axis_title", "y_axis",
+    ):
+        if item.get(key) not in (None, ""):
+            hints[key] = item[key]
+    return hints
+
+
+def _profile_inventory_payload(data: object) -> tuple[list, tuple[str, ...] | None]:
+    if isinstance(data, list):
+        return data, None
+    if isinstance(data, dict):
+        for key in ("figures", "items", "figure_inventory", "figure_index"):
+            value = data.get(key)
+            if isinstance(value, list):
+                return value, (key,)
+            if isinstance(value, dict) and isinstance(value.get("figures"), list):
+                return value["figures"], (key, "figures")
+    raise ValueError("Task Profile pre-filter requires a readable Figure inventory array")
+
+
+def _set_profile_inventory_payload(data: object, figures: list, container: tuple[str, ...] | None):
+    if container is None:
+        return figures
+    result = dict(data)
+    target = result
+    for key in container[:-1]:
+        target[key] = dict(target[key])
+        target = target[key]
+    target[container[-1]] = figures
+    return result
+
+
+def _profile_inventory_relative_path(snapshot: PaperSnapshot) -> Path:
+    preferred = {"figure_inventory": 0, "evidence_index": 1}
+    candidates = sorted(
+        (
+            artifact for artifact in snapshot.artifacts
+            if artifact.role in preferred and Path(artifact.path).suffix.lower() == ".json"
+        ),
+        key=lambda item: (preferred[item.role], item.path.casefold()),
+    )
+    if not candidates:
+        raise ValueError("Task Profile pre-filter cannot find a Figure inventory artifact")
+    artifact_path = Path(candidates[0].path)
+    try:
+        return artifact_path.relative_to(Path(snapshot.source_dir))
+    except ValueError:
+        return Path(artifact_path.name)
+
+
+def _task_profile_pre_filter(
+    input_root: Path,
+    paper_relative: str,
+    snapshot: PaperSnapshot,
+    profile: dict,
+) -> tuple[Path, PaperSnapshot, dict]:
+    """Build a read-only hardlink overlay with only in-scope Figures and Panels."""
+    from .profiles import match_target_figure
+
+    source_paper = (input_root / paper_relative).resolve()
+    inventory_relative = _profile_inventory_relative_path(snapshot)
+    source_inventory = (source_paper / inventory_relative).resolve()
+    try:
+        source_inventory.relative_to(source_paper)
+    except ValueError as exc:
+        raise ValueError("Task Profile inventory path escapes the source paper directory") from exc
+    if not source_inventory.is_file():
+        raise FileNotFoundError(f"Task Profile inventory artifact is missing: {source_inventory}")
+    try:
+        import json
+        with source_inventory.open("r", encoding="utf-8-sig") as handle:
+            original_payload = json.load(handle)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Unable to read Task Profile Figure inventory: {exc}") from exc
+
+    figures, container = _profile_inventory_payload(original_payload)
+    filtered_figures = []
+    matched_figure_records = []
+    skipped_figure_records = []
+    matched_panel_records = []
+    skipped_panel_records = []
+    total_panels = 0
+
+    for index, raw_figure in enumerate(figures, 1):
+        if not isinstance(raw_figure, dict):
+            skipped_figure_records.append({
+                "figure_id": f"Figure{index}",
+                "reason": "INVALID_FIGURE_RECORD",
+                "evidence": [],
+            })
+            continue
+        figure = dict(raw_figure)
+        figure_id = str(figure.get("figure_id") or figure.get("id") or f"Figure{index}")
+        figure_caption = figure.get("caption") or figure.get("title")
+        figure_axes = _profile_axis_hints(figure)
+        figure_match = match_target_figure(figure_caption, figure_axes, profile)
+        if figure_match.get("reason") == "EXCLUDED_BY_PROFILE_PATTERN":
+            skipped_figure_records.append({
+                "figure_id": figure_id,
+                "reason": figure_match["reason"],
+                "evidence": figure_match.get("evidence", []),
+            })
+            continue
+
+        panels = figure.get("panels")
+        if isinstance(panels, list) and panels:
+            selected_panels = []
+            for panel_index, raw_panel in enumerate(panels, 1):
+                total_panels += 1
+                panel = dict(raw_panel) if isinstance(raw_panel, dict) else {"label": str(raw_panel)}
+                panel_id = str(panel.get("panel_id") or panel.get("id") or panel_index)
+                panel_caption = panel.get("caption") or panel.get("title") or figure_caption
+                panel_axes = _profile_axis_hints(panel, figure_axes)
+                panel_match = match_target_figure(panel_caption, panel_axes, profile)
+                record = {
+                    "figure_id": figure_id,
+                    "panel_id": panel_id,
+                    "reason": panel_match.get("reason"),
+                    "evidence": panel_match.get("evidence", []),
+                }
+                if panel_match["status"] == "MATCHED":
+                    selected_panels.append(panel)
+                    matched_panel_records.append(record)
+                else:
+                    skipped_panel_records.append(record)
+            if not selected_panels:
+                skipped_figure_records.append({
+                    "figure_id": figure_id,
+                    "reason": "NO_PANELS_MATCHED",
+                    "evidence": figure_match.get("evidence", []),
+                })
+                continue
+            figure["panels"] = selected_panels
+            filtered_figures.append(figure)
+            matched_figure_records.append({
+                "figure_id": figure_id,
+                "reason": "PANEL_MATCH",
+                "evidence": figure_match.get("evidence", []),
+                "matched_panel_ids": [
+                    item["panel_id"] for item in matched_panel_records
+                    if item["figure_id"] == figure_id
+                ],
+            })
+            continue
+
+        if figure_match["status"] == "MATCHED":
+            filtered_figures.append(figure)
+            matched_figure_records.append({
+                "figure_id": figure_id,
+                "reason": figure_match.get("reason"),
+                "evidence": figure_match.get("evidence", []),
+                "matched_panel_ids": [],
+            })
+        else:
+            skipped_figure_records.append({
+                "figure_id": figure_id,
+                "reason": figure_match.get("reason"),
+                "evidence": figure_match.get("evidence", []),
+            })
+
+    filtered_payload = _set_profile_inventory_payload(
+        original_payload, filtered_figures, container,
+    )
+    profile_id = str(profile.get("profile_id") or "unnamed")
+    summary = {
+        "total_figures": len(figures),
+        "matched_figures": len(filtered_figures),
+        "skipped_figures": len(skipped_figure_records),
+        "total_panels": total_panels,
+        "matched_panels": len(matched_panel_records),
+        "skipped_panels": len(skipped_panel_records),
+    }
+    audit = {
+        "schema_version": "1.0",
+        "status": (
+            "MATCHED" if filtered_figures else "SKIPPED_OUT_OF_PROFILE_SCOPE"
+        ),
+        "profile_id": profile_id,
+        "profile_version": profile.get("version"),
+        "summary": summary,
+        "matched_figures": matched_figure_records,
+        "skipped_figures": skipped_figure_records,
+        "matched_panels": matched_panel_records,
+        "skipped_panels": skipped_panel_records,
+    }
+
+    if not filtered_figures:
+        fingerprint = __import__("hashlib").sha256(
+            json.dumps({
+                "base_input_fingerprint": snapshot.input_fingerprint,
+                "task_profile": profile,
+                "prefilter_audit": audit,
+            }, sort_keys=True, ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
+        filtered_snapshot = replace(
+            snapshot,
+            input_fingerprint=fingerprint,
+            warnings=[*snapshot.warnings, f"TASK_PROFILE_PREFILTER_APPLIED:{profile_id}"],
+        )
+        return Path(), filtered_snapshot, audit
+
+    overlay_root = Path(tempfile.mkdtemp(prefix="sfd-task-profile-", dir=tempfile.gettempdir()))
+    overlay_paper = overlay_root / paper_relative
+    overlay_paper.mkdir(parents=True, exist_ok=True)
+
+    def link_or_copy(source: Path, destination: Path) -> None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if source.is_symlink():
+                raise OSError("source is a symbolic link")
+            os.link(source, destination)
+        except OSError:
+            shutil.copy2(source, destination)
+
+    try:
+        for directory, dirnames, filenames in os.walk(source_paper):
+            dirnames.sort()
+            source_directory = Path(directory)
+            relative_directory = source_directory.relative_to(source_paper)
+            target_directory = overlay_paper / relative_directory
+            target_directory.mkdir(parents=True, exist_ok=True)
+            for filename in sorted(filenames):
+                source_file = source_directory / filename
+                relative_file = source_file.relative_to(source_paper)
+                target_file = overlay_paper / relative_file
+                if relative_file == inventory_relative:
+                    target_file.parent.mkdir(parents=True, exist_ok=True)
+                    target_file.write_text(
+                        json.dumps(filtered_payload, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+                else:
+                    link_or_copy(source_file, target_file)
+
+        # Preserve any manifest-referenced artifacts stored outside the paper folder.
+        for artifact in snapshot.artifacts:
+            relative_artifact = Path(artifact.path)
+            if relative_artifact.is_absolute() or ".." in relative_artifact.parts:
+                continue
+            source_file = input_root / relative_artifact
+            target_file = overlay_root / relative_artifact
+            if source_file.is_file() and not target_file.exists():
+                link_or_copy(source_file, target_file)
+
+        from .hashing import sha256_json
+        filtered_snapshot = replace(
+            snapshot,
+            input_fingerprint=sha256_json({
+                "base_input_fingerprint": snapshot.input_fingerprint,
+                "task_profile": profile,
+                "prefilter_audit": audit,
+            }),
+            warnings=[*snapshot.warnings, f"TASK_PROFILE_PREFILTER_APPLIED:{profile_id}"],
+        )
+    except Exception:
+        shutil.rmtree(overlay_root, ignore_errors=True)
+        raise
+    return overlay_root, filtered_snapshot, audit
+
+
 def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
                         options: dict, input_snapshot: PaperSnapshot) -> dict:
     from .pipeline import process_paper
     cpu_started = time.process_time()
-    result = process_paper(
-        Path(input_root), Path(paper_relative), Path(output_root), options,
-        input_snapshot=input_snapshot,
-    )
-    import tempfile
+    profile = options.get("task_profile")
+    if not profile:
+        result = process_paper(
+            Path(input_root), Path(paper_relative), Path(output_root), options,
+            input_snapshot=input_snapshot,
+        )
+    else:
+        overlay_root, filtered_snapshot, audit = _task_profile_pre_filter(
+            Path(input_root), paper_relative, input_snapshot, profile,
+        )
+        if not audit["summary"]["matched_figures"]:
+            result = {
+                "snapshot": filtered_snapshot.to_dict(),
+                "figures": [],
+                "panels": [],
+                "series": [],
+                "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+                "job_state": JobState.COMPLETED.value,
+                "profile_prefilter_audit": audit,
+                "resource_usage": {},
+            }
+        else:
+            try:
+                result = process_paper(
+                    overlay_root, Path(paper_relative), Path(output_root), options,
+                    input_snapshot=filtered_snapshot,
+                )
+                result["profile_prefilter_audit"] = audit
+            finally:
+                shutil.rmtree(overlay_root, ignore_errors=True)
     result["_worker_pid"] = os.getpid()
     result["_worker_cpu_seconds"] = max(0.0, time.process_time() - cpu_started)
     result["_worker_temp_directory"] = tempfile.gettempdir()
     return result
-
 
 def _free_disk_bytes(path: Path) -> int | None:
     try:
@@ -384,6 +680,10 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
     catalog = Catalog(output_root / "catalog.sqlite")
     results = {"completed": 0, "completed_with_review": 0, "blocked_review_locked": 0,
                "failed": 0, "retried": 0, "cached": 0, "active_jobs_skipped": 0}
+    profile_prefilter_totals = {
+        "papers": 0, "matched_figures": 0, "skipped_figures": 0,
+        "matched_panels": 0, "skipped_panels": 0, "fully_skipped_papers": 0,
+    }
     source = iter(paper_paths)
     retry_queue = deque()
     source_exhausted = False
@@ -567,6 +867,24 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                 paper, paper_id, worker_slot = running.pop(future)
                 try:
                     result = future.result()
+                    profile_audit = result.get("profile_prefilter_audit")
+                    if isinstance(profile_audit, dict):
+                        snapshot_record = result.get("snapshot") or {}
+                        audit_paper_id = str(snapshot_record.get("paper_id") or paper_id)
+                        audit_path = output_root / "papers" / audit_paper_id / "profile_prefilter_audit.json"
+                        atomic_write_json(audit_path, profile_audit)
+                        summary = profile_audit.get("summary") or {}
+                        profile_prefilter_totals["papers"] += 1
+                        for key in ("matched_figures", "skipped_figures", "matched_panels", "skipped_panels"):
+                            profile_prefilter_totals[key] += int(summary.get(key, 0))
+                        if profile_audit.get("status") == "SKIPPED_OUT_OF_PROFILE_SCOPE":
+                            profile_prefilter_totals["fully_skipped_papers"] += 1
+                        ledger.event(paper_id, "PROFILE_PREFILTER", {
+                            "profile_id": profile_audit.get("profile_id"),
+                            "status": profile_audit.get("status"),
+                            "summary": summary,
+                            "audit_path": audit_path.relative_to(output_root).as_posix(),
+                        })
                     worker_temp = result.get("_worker_temp_directory")
                     if worker_temp:
                         matched = Path(worker_temp).resolve() == run_temp_directory.resolve()
@@ -819,5 +1137,15 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
         ]
     finally:
         report_con.close()
+    if options.get("task_profile"):
+        report["task_profile"] = {
+            "profile_id": options["task_profile"].get("profile_id"),
+            "version": options["task_profile"].get("version"),
+        }
+        report["profile_prefilter"] = {
+            **profile_prefilter_totals,
+            "audit_artifact": "papers/<paper_id>/profile_prefilter_audit.json",
+            "decision_mode": "DETERMINISTIC_REGEX_NO_LLM",
+        }
     atomic_write_json(output_root / "run_report.json", report)
     return report
