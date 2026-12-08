@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import importlib
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -525,13 +526,16 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     # A deliberately steep but continuous 170-column solid stroke. At this
     # slope each run has antialiased shoulders around one uniform dark core.
-    dark_line = [(120, 290), (290, 70)]
-    draw_scaled_line(dark_line, (76, 76, 76), 3)
+    def dark_curve_y(x):
+        return 65.0 + 250.0 * math.exp(-(x - 70.0) / 150.0)
+
+    dark_curve = [(x, dark_curve_y(x)) for x in range(70, 391)]
+    draw_scaled_line(dark_curve, (76, 76, 76), 3)
 
     # A neighboring pale dashed series begins just beyond the steep solid
-    # endpoint. It is spatially close but has no overlapping x-runs, allowing
-    # this regression to isolate luminance handling from path competition.
-    for left in (320, 376, 432, 488):
+    # curve's right edge. The x-ranges do not overlap, so luminance separation
+    # is exercised without introducing same-column path competition.
+    for left in (410, 466, 522):
         right = left + 40
         draw_scaled_line([(left, 45), (right, 45)], (180, 180, 180), 2)
 
@@ -578,8 +582,8 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     assert dark[0]["status"] == "CANDIDATE_REVIEW", dark[0]
     assert dark[0]["line_style_candidate"].startswith("SOLID"), dark[0]
     assert dark[0]["point_count"] >= 150, dark[0]
-    assert dark[0]["x_range"][0] <= 123, dark[0]
-    assert dark[0]["x_range"][1] >= 287, dark[0]
+    assert dark[0]["x_range"][0] <= 73, dark[0]
+    assert dark[0]["x_range"][1] >= 388, dark[0]
     assert light[0]["status"] == "CANDIDATE_REVIEW", light[0]
     assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", light[0]
     assert light[0]["point_count"] >= 100, light[0]
