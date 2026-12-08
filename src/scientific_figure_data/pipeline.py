@@ -3043,10 +3043,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 audit_path=marker_audit_path,
                             )
                             source_image = saved_crop.relative_to(paper_output).as_posix()
-                            marker_axis_calibration = {
-                                "x": calibration_to_dict(x_cal) if x_cal else None,
-                                "y": calibration_to_dict(y_cal) if y_cal else None,
-                            }
+                            marker_axis_calibration = {"x": None, "y": None}
                             marker_condition_contexts = {}
                             for extracted_item in extracted:
                                 item_metadata = (
