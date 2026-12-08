@@ -1,12 +1,77 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 CONTEXT_LEVELS = ("PAPER", "FIGURE", "PANEL", "SERIES")
 EXTRACTION_METHOD = "RULE_EXTRACTED"
+
+_TEXT_TRANSLATION = str.maketrans({
+    "\u2212": "-",
+    "\u2010": "-",
+    "\u2011": "-",
+    "\u2012": "-",
+    "\u2013": "-",
+    "\u2014": "-",
+    "\uFE63": "-",
+    "\uFF0D": "-",
+    "\u00B7": " ",
+    "\u22C5": " ",
+    "\u2219": " ",
+    "\u2022": " ",
+    "\u30FB": " ",
+})
+_PANEL_MARKER = re.compile(
+    r"(?<![A-Za-z0-9])(?:\(\s*(?P<parenthesized>[A-Za-z])\s*\)"
+    r"|(?P<closed>[A-Za-z])\s*\))"
+)
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+(?=[A-Z(])|\n+")
+
+
+def normalize_condition_text(value: Any) -> str:
+    """Apply compatibility normalization before deterministic condition matching."""
+    return unicodedata.normalize("NFKC", str(value or "")).translate(
+        _TEXT_TRANSLATION
+    )
+
+
+def _panel_label_token(panel_label: Any) -> str | None:
+    label = normalize_condition_text(panel_label).strip().casefold()
+    if not label:
+        return None
+    match = re.search(r"(?:subpanel|panel|p)[\s_-]*([a-z])$", label)
+    if match:
+        return match.group(1)
+    match = re.fullmatch(r"\(?([a-z])\)?", label)
+    return match.group(1) if match else None
+
+
+def extract_panel_caption_clause(
+    figure_caption: Any, panel_label: Any,
+) -> str:
+    """Return the sub-caption belonging to one alphabetically labelled panel.
+
+    Both "(a) ... (b) ..." and "a) ... b) ..." forms are supported. Unknown
+    panel labels or captions without sub-caption markers return an empty string.
+    """
+    caption = normalize_condition_text(figure_caption).strip()
+    token = _panel_label_token(panel_label)
+    if not caption or token is None:
+        return ""
+
+    markers = list(_PANEL_MARKER.finditer(caption))
+    for index, marker in enumerate(markers):
+        marker_label = (
+            marker.group("parenthesized") or marker.group("closed") or ""
+        ).casefold()
+        if marker_label != token:
+            continue
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(caption)
+        return caption[marker.end():end].strip(" \t\r\n :;,")
+    return ""
 
 
 def _as_patterns(value: Any) -> list[Any]:
@@ -49,9 +114,11 @@ def _context_text(contexts: Mapping[str, Any], level: str) -> str:
     if value is None:
         return ""
     if isinstance(value, str):
-        return value
+        return normalize_condition_text(value)
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        return "\n".join(str(part) for part in value if part is not None)
+        return normalize_condition_text(
+            "\n".join(str(part) for part in value if part is not None)
+        )
     raise TypeError(f"{level} context must be text or a sequence of text fragments")
 
 
@@ -60,10 +127,10 @@ def _pattern_value(pattern: Any) -> tuple[str, dict[str, Any]]:
         expression = pattern.get("regex") or pattern.get("pattern")
         if not isinstance(expression, str) or not expression:
             raise ValueError("A condition pattern mapping must define regex or pattern")
-        return expression, dict(pattern)
+        return normalize_condition_text(expression), dict(pattern)
     if not isinstance(pattern, str) or not pattern:
         raise ValueError("Condition patterns must be non-empty regular expressions")
-    return pattern, {}
+    return normalize_condition_text(pattern), {}
 
 
 def _captured_value(match: re.Match[str]) -> Any:
@@ -74,7 +141,7 @@ def _captured_value(match: re.Match[str]) -> Any:
     )
     if selected is None:
         selected = next((value for value in match.groups() if value is not None), match.group(0))
-    raw = str(selected).strip()
+    raw = normalize_condition_text(selected).strip()
     try:
         numeric = Decimal(raw.replace(",", ""))
     except InvalidOperation:
@@ -99,9 +166,111 @@ def _normalized_value(value: Any, unit: Any) -> tuple[str, str]:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         normalized_value = Decimal(str(value)).normalize().to_eng_string()
     else:
-        normalized_value = str(value).strip().casefold()
-    normalized_unit = str(unit or "").strip().casefold()
+        normalized_value = normalize_condition_text(value).strip().casefold()
+    normalized_unit = normalize_condition_text(unit).strip().casefold() if unit else ""
     return normalized_value, normalized_unit
+
+
+def _sentence_spans(text: str) -> list[tuple[int, int]]:
+    spans = []
+    start = 0
+    for boundary in _SENTENCE_BOUNDARY.finditer(text):
+        if boundary.start() > start:
+            spans.append((start, boundary.start()))
+        start = boundary.end()
+    if start < len(text):
+        spans.append((start, len(text)))
+    return spans
+
+
+def _figure_reference_pattern(contexts: Mapping[str, Any]) -> re.Pattern[str] | None:
+    figure_id = contexts.get("FIGURE_ID", contexts.get("figure_id", ""))
+    number_match = re.search(r"\d+", str(figure_id or ""))
+    if not number_match:
+        return None
+    figure_number = str(int(number_match.group(0)))
+    expression = (
+        r"\b(?:fig(?:ure)?\.?)\s*0*" + re.escape(figure_number)
+        + r"(?:\s*(?:[a-z]|\([a-z]\)))?(?=$|[^A-Za-z0-9])"
+    )
+    return re.compile(expression, re.IGNORECASE)
+
+
+def _matches_any_pattern(text: str, patterns: list[Any]) -> bool:
+    for pattern_value in patterns:
+        expression, options = _pattern_value(pattern_value)
+        flags = re.IGNORECASE | re.MULTILINE
+        if options.get("case_sensitive") is True:
+            flags &= ~re.IGNORECASE
+        if re.search(expression, text, flags):
+            return True
+    return False
+
+
+def _paper_scoped_text(
+    slot_spec: Mapping[str, Any],
+    text: str,
+    contexts: Mapping[str, Any],
+) -> str:
+    """Keep figure/slot-anchored sentences while preserving original offsets."""
+    if not text:
+        return ""
+    sentences = [
+        (start, end, text[start:end])
+        for start, end in _sentence_spans(text)
+        if text[start:end].strip()
+    ]
+    if not sentences:
+        return ""
+
+    anchor_patterns = _as_patterns(slot_spec.get("context_anchor_patterns"))
+    exclude_patterns = _as_patterns(slot_spec.get("context_exclude_patterns"))
+    figure_pattern = _figure_reference_pattern(contexts)
+
+    eligible = []
+    figure_hits = []
+    anchor_hits = []
+    for start, end, sentence in sentences:
+        if _matches_any_pattern(sentence, exclude_patterns):
+            continue
+        eligible.append((start, end))
+        has_figure_reference = bool(
+            figure_pattern and figure_pattern.search(sentence)
+        )
+        has_anchor = _matches_any_pattern(sentence, anchor_patterns)
+        if has_figure_reference:
+            figure_hits.append((start, end))
+        if has_anchor:
+            anchor_hits.append((start, end))
+
+    if anchor_patterns:
+        selected = set(figure_hits) | set(anchor_hits)
+    elif figure_hits:
+        selected = set(figure_hits)
+    else:
+        # Backward compatibility: without a usable Figure reference or explicit
+        # anchors, non-excluded PAPER text remains searchable.
+        selected = set(eligible)
+
+    if not selected:
+        return ""
+    retained = list(text)
+    for start, end in sentences_to_mask(sentences, selected):
+        for index in range(start, end):
+            if retained[index] not in "\r\n":
+                retained[index] = " "
+    return "".join(retained)
+
+
+def sentences_to_mask(
+    sentences: list[tuple[int, int, str]],
+    selected: set[tuple[int, int]],
+) -> list[tuple[int, int]]:
+    return [
+        (start, end)
+        for start, end, _ in sentences
+        if (start, end) not in selected
+    ]
 
 
 def _extract_at_level(
@@ -132,12 +301,11 @@ def _extract_at_level(
             unit = groups.get("unit") or pattern_options.get("unit") or spec.get("unit")
             value_matches.append({
                 "value": _captured_value(match),
-                "unit": str(unit).strip() if unit not in (None, "") else None,
+                "unit": normalize_condition_text(unit).strip()
+                if unit not in (None, "") else None,
                 "span": _match_span(match, level),
             })
 
-    # A single source statement that asserts both presence and explicit absence
-    # is contradictory, just like multiple distinct values at the same level.
     distinct_values = {
         _normalized_value(item["value"], item["unit"]) for item in value_matches
     }
@@ -190,19 +358,16 @@ def bind_conditions(
     slot_specs: Any,
     contexts: Mapping[str, Any],
 ) -> dict[str, dict[str, Any]]:
-    """Bind generic condition slots through PAPER → SERIES text contexts.
+    """Bind generic condition slots by the most-specific available text context.
 
-    Each lower-level mention overrides the inherited value. An explicit absence
-    and same-level conflicts are values in the evidence model, not missing data.
-    The function is deterministic and does not call an LLM/VLM or infer from
-    domain names.
+    Matching is deterministic, uses caller-supplied regular expressions only,
+    and has no LLM/VLM or discipline-specific vocabulary dependency.
     """
     if not isinstance(contexts, Mapping):
         raise TypeError("contexts must map PAPER, FIGURE, PANEL, and SERIES to source text")
 
     result: dict[str, dict[str, Any]] = {}
     for slot_name, spec in _slot_items(slot_specs):
-        binding: dict[str, Any] | None = None
         inheritance_scope = str(
             spec.get("inheritance_scope", spec.get("scope", "paper")) or "paper"
         ).upper()
@@ -214,12 +379,20 @@ def bind_conditions(
             CONTEXT_LEVELS[CONTEXT_LEVELS.index(inheritance_scope):]
             if inheritance_scope in CONTEXT_LEVELS else ()
         )
-        for level in active_levels:
-            extracted = _extract_at_level(
-                slot_name, spec, _context_text(contexts, level), level
-            )
+
+        binding = None
+        # Inspect the narrowest context first. Once any evidence is present at a
+        # specific level (including explicit absence or conflict), broader text
+        # cannot overwrite it.
+        for level in reversed(active_levels):
+            level_text = _context_text(contexts, level)
+            if level == "PAPER":
+                level_text = _paper_scoped_text(spec, level_text, contexts)
+            extracted = _extract_at_level(slot_name, spec, level_text, level)
             if extracted is not None:
                 binding = extracted
+                break
+
         if binding is None:
             binding = {
                 "slot": slot_name,
