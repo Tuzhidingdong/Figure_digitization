@@ -518,3 +518,314 @@ def export_dataset(catalog: Catalog, output_root: Path, destination: Path,
     }
     atomic_write_json(destination / "export_manifest.json", manifest)
     return manifest
+
+
+def _causal_contexts_for_series(
+    record: dict, metadata: dict, contexts_by_series: dict[str, dict] | None,
+) -> dict[str, str]:
+    supplied = {}
+    if isinstance(contexts_by_series, dict):
+        candidate = contexts_by_series.get(str(record.get("series_id")))
+        if isinstance(candidate, dict):
+            supplied = candidate
+    embedded = metadata.get("condition_contexts")
+    if isinstance(embedded, dict):
+        supplied = {**embedded, **supplied}
+
+    panel_parts = [
+        metadata.get("panel_caption"),
+        metadata.get("panel_context"),
+        metadata.get("axis_text"),
+        metadata.get("x_axis_label"),
+        metadata.get("y_axis_label"),
+    ]
+    defaults = {
+        "PAPER": metadata.get("paper_context") or metadata.get("paper_text") or "",
+        "FIGURE": metadata.get("figure_caption") or metadata.get("figure_context") or "",
+        "PANEL": "\n".join(str(value) for value in panel_parts if value),
+        "SERIES": (
+            metadata.get("series_context") or metadata.get("legend_label")
+            or record.get("label") or ""
+        ),
+    }
+    result = {}
+    for level, default in defaults.items():
+        value = supplied.get(level, supplied.get(level.lower(), default))
+        if isinstance(value, (list, tuple)):
+            result[level] = "\n".join(str(part) for part in value if part is not None)
+        else:
+            result[level] = str(value or "")
+    return result
+
+
+def _causal_condition_identity(condition: dict) -> str:
+    return json.dumps(
+        {
+            "status": condition.get("status"),
+            "value": condition.get("value"),
+            "unit": condition.get("unit"),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def _causal_csv_value(value: Any) -> Any:
+    if value in (None, ""):
+        return None
+    number = _optional_float(value)
+    return number if number is not None else value
+
+
+def _read_causal_curve(
+    output_root: Path, record: dict,
+) -> tuple[list[dict], str | None, str]:
+    paper_id = str(record["paper_id"])
+    figure_id = str(record["figure_id"])
+    panel_id = str(record["panel_id"])
+    series_id = str(record["series_id"])
+    points_path = (
+        output_root / "papers" / paper_id / "series"
+        / f"{figure_id}__{panel_id}" / "panel_series.csv"
+    )
+    relative_path = points_path.relative_to(output_root).as_posix()
+    if not points_path.is_file():
+        return [], relative_path, "CANONICAL_POINTS_FILE_MISSING"
+
+    points = []
+    with points_path.open("r", newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            if row.get("series_id") != series_id:
+                continue
+            x_numeric = _optional_float(row.get("x_value"))
+            x_label = row.get("x_label") or None
+            x_value = x_numeric if x_numeric is not None else x_label
+            points.append({
+                "point_index": _optional_int(row.get("point_index")),
+                "x": x_value,
+                "y": _optional_float(row.get("y_value")),
+                "x_raw": row.get("x_value") or None,
+                "x_label_raw": x_label,
+                "y_raw": row.get("y_value") or None,
+                "pixel_x": _optional_float(row.get("pixel_x")),
+                "pixel_y": _optional_float(row.get("pixel_y")),
+                "pixel_xy": [
+                    _optional_float(row.get("pixel_x")),
+                    _optional_float(row.get("pixel_y")),
+                ],
+                "path_segment_index": _optional_int(row.get("path_segment_index")),
+                "y_axis_side": row.get("y_axis_side") or None,
+                "y_mapping_status": row.get("y_mapping_status") or None,
+                "source_reference": {
+                    "file": relative_path,
+                    "csv_row": reader.line_num,
+                },
+            })
+    status = "AVAILABLE" if points else "NO_POINTS_FOR_SERIES"
+    return points, relative_path, status
+
+
+def export_causal_ready_bundle(
+    catalog: Catalog,
+    output_root: Path,
+    destination: Path,
+    filters: dict | None = None,
+    condition_slots: list[dict] | dict | None = None,
+    contexts_by_series: dict[str, dict] | None = None,
+    include_review_required: bool = True,
+    series_batch_size: int = 250,
+) -> dict:
+    """Export raw curves, condition bindings, and deterministic within-panel groups.
+
+    Condition text is supplied through contexts_by_series or the series metadata
+    condition_contexts object. The rule engine uses only caller-supplied slot
+    specifications; it contains no discipline-specific vocabulary.
+    """
+    import hashlib
+
+    from .condition_binding import bind_conditions
+
+    selected_filters = dict(filters or {})
+    if not include_review_required:
+        selected_filters["review_state"] = "REVIEWED_ACCEPTED"
+    destination.mkdir(parents=True, exist_ok=True)
+
+    panels = []
+    series_count = 0
+    point_count = 0
+    missing_curve_count = 0
+
+    def panel_key(row):
+        return (row["paper_id"], row["figure_id"], row["panel_id"])
+
+    series_iterator = catalog.iter_query_series(
+        selected_filters, batch_size=series_batch_size
+    )
+    for key, grouped_records in groupby(series_iterator, key=panel_key):
+        panel_records = list(grouped_records)
+        panel_series = []
+        for record in panel_records:
+            series_count += 1
+            series_id = str(record["series_id"])
+            metadata = _decode_json(record.get("metadata_json"), {})
+            metadata = metadata if isinstance(metadata, dict) else {}
+            associations = _normalized_associations(
+                catalog.series_associations(series_id)
+            )
+            contexts = _causal_contexts_for_series(
+                record, metadata, contexts_by_series
+            )
+            bound_conditions = bind_conditions(condition_slots or [], contexts)
+            points, source_file, curve_status = _read_causal_curve(
+                output_root, record
+            )
+            point_count += len(points)
+            if curve_status != "AVAILABLE":
+                missing_curve_count += 1
+
+            data_object = {
+                "series_id": series_id,
+                "measurement_id": record.get("measurement_id"),
+                "object_name": record.get("label"),
+                "series_label": record.get("label"),
+                "technique": record.get("technique"),
+                "domain": record.get("domain"),
+                "subject_links": associations["subject_links"],
+                "measurement_links": associations["measurement_links"],
+            }
+            panel_series.append({
+                "series_id": series_id,
+                "data_object": data_object,
+                "conditions": {
+                    "rule_bound_conditions": bound_conditions,
+                    "linked_experiment_conditions": associations["conditions"],
+                    "linked_unresolved_paper_conditions": (
+                        associations["unresolved_paper_conditions"]
+                    ),
+                    "linked_synthesis_processes": associations["synthesis_processes"],
+                },
+                "raw_curve": {
+                    "status": curve_status,
+                    "source_file": source_file,
+                    "points": points,
+                    "point_count": len(points),
+                    "point_semantics": (
+                        "Original reconstructed x/y values; no interpolation, "
+                        "smoothing, normalization, or derived metrics."
+                    ),
+                },
+                "trace_provenance": {
+                    "extraction_method": record.get("extraction_method"),
+                    "extraction_status": record.get("extraction_status"),
+                    "qc_status": record.get("qc_status"),
+                    "review_state": record.get("review_state"),
+                    "y_axis_side": record.get("y_axis_side"),
+                    "metadata": metadata,
+                    "source_digitization": (
+                        f"papers/{record['paper_id']}/digitization.json"
+                    ),
+                },
+                "_bound_conditions": bound_conditions,
+            })
+
+        paper_id, figure_id, panel_id = key
+        group_key = json.dumps(
+            [str(paper_id), str(figure_id), str(panel_id)],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        group_digest = hashlib.sha256(group_key.encode("utf-8")).hexdigest()[:20]
+        panel_contrast_group_id = f"pcg-{group_digest}"
+
+        slot_names = sorted({
+            slot for item in panel_series for slot in item["_bound_conditions"]
+        })
+        shared_controls = {}
+        contrast_variables = {}
+        unresolved_variables = {}
+        for slot_name in slot_names:
+            by_series = {
+                item["series_id"]: item["_bound_conditions"][slot_name]
+                for item in panel_series
+            }
+            conditions = list(by_series.values())
+            statuses = {item.get("status") for item in conditions}
+            identities = {
+                _causal_condition_identity(item) for item in conditions
+            }
+            fully_known = statuses.issubset({"REPORTED", "EXPLICIT_ABSENT"})
+            if fully_known and len(identities) == 1:
+                shared_controls[slot_name] = conditions[0]
+            elif fully_known and len(identities) > 1:
+                contrast_variables[slot_name] = {
+                    "comparison_status": "CONFIRMED_DIFFERENCE",
+                    "by_series": by_series,
+                }
+            else:
+                unresolved_variables[slot_name] = {
+                    "comparison_status": "INCOMPLETE_OR_CONFLICTING_EVIDENCE",
+                    "by_series": by_series,
+                }
+
+        for item in panel_series:
+            item["panel_contrast_group_id"] = panel_contrast_group_id
+            item.pop("_bound_conditions", None)
+
+        condition_statuses = [
+            condition.get("status")
+            for item in panel_series
+            for condition in item["conditions"]["rule_bound_conditions"].values()
+        ]
+        has_unresolved = any(
+            status in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
+            for status in condition_statuses
+        )
+        panels.append({
+            "panel_contrast_group_id": panel_contrast_group_id,
+            "paper_id": paper_id,
+            "figure_id": figure_id,
+            "panel_id": panel_id,
+            "series_count": len(panel_series),
+            "shared_controls": shared_controls,
+            "contrast_variables": contrast_variables,
+            "unresolved_variables": unresolved_variables,
+            "causal_readiness": (
+                "NOT_READY_UNRESOLVED_CONDITIONS"
+                if has_unresolved else "READY_FOR_CAUSAL_REVIEW"
+            ),
+            "series": panel_series,
+        })
+
+    bundle = {
+        "schema_version": "1.0",
+        "bundle_type": "CAUSAL_READY_FIGURE_DATA",
+        "extraction_method": "DETERMINISTIC_RULES_ONLY",
+        "llm_vlm_dependency": False,
+        "condition_binding_levels": ["PAPER", "FIGURE", "PANEL", "SERIES"],
+        "condition_status_contract": [
+            "REPORTED", "EXPLICIT_ABSENT", "NOT_REPORTED",
+            "CONFLICTING_EVIDENCE",
+        ],
+        "raw_curve_policy": (
+            "Preserve original canonical point values and pixel coordinates. "
+            "No derived metrics, interpolation, smoothing, or curve normalization."
+        ),
+        "filters": selected_filters,
+        "panel_count": len(panels),
+        "series_count": series_count,
+        "point_count": point_count,
+        "missing_curve_count": missing_curve_count,
+        "panels": panels,
+    }
+    bundle_path = destination / "causal_ready_bundle.json"
+    atomic_write_json(bundle_path, bundle)
+    return {
+        "bundle": bundle,
+        "bundle_path": str(bundle_path),
+        "panel_count": len(panels),
+        "series_count": series_count,
+        "point_count": point_count,
+        "missing_curve_count": missing_curve_count,
+    }

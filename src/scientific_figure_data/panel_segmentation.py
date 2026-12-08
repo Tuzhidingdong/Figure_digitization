@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -589,14 +588,16 @@ def detect_panel_regions(
                 continue
 
             crop = source.crop((region_x0, region_y0, region_x1, region_y1))
-            temporary_path = None
+            # Standard and relaxed passes inspect the same pixels. Keep the
+            # crop in memory and share threshold-independent decoded planes;
+            # do not encode a temporary PNG only to decode it again.
+            analysis_cache = {}
             try:
-                with tempfile.NamedTemporaryFile(
-                    suffix=".png", prefix="figure-panel-scan-", delete=False
-                ) as temporary:
-                    temporary_path = Path(temporary.name)
-                crop.save(temporary_path, format="PNG")
-                local_detection = detect_plot_box_candidates(temporary_path)
+                local_detection = detect_plot_box_candidates(
+                    image_path,
+                    _source_image=crop,
+                    _analysis_cache=analysis_cache,
+                )
                 local_candidates = local_detection.get("candidates", [])
                 frame_detections.append({
                     "region_bbox": [
@@ -607,16 +608,16 @@ def detect_panel_regions(
                     "detection": local_detection,
                 })
                 if not local_candidates:
-                    # Compact/multi-trace panels may have weak borders or
-                    # several colored vertical features. Retry only this
-                    # bounded crop with a more permissive line search; global
-                    # defaults and single-plot behavior remain unchanged.
+                    # Reuse the same decoded raster, ink planes and integral
+                    # images while changing only the established retry thresholds.
                     relaxed_detection = detect_plot_box_candidates(
-                        temporary_path,
+                        image_path,
                         max_candidates=16,
                         minimum_line_fraction=0.06,
                         minimum_adjacent_coverage=0.34,
                         max_axis_lines=48,
+                        _source_image=crop,
+                        _analysis_cache=analysis_cache,
                     )
                     local_candidates = relaxed_detection.get("candidates", [])
                     frame_detections.append({
@@ -634,11 +635,6 @@ def detect_panel_regions(
                     )
             finally:
                 crop.close()
-                if temporary_path is not None:
-                    try:
-                        temporary_path.unlink()
-                    except OSError:
-                        pass
 
     def intersection_over_union(first, second):
         ax0, ay0, ax1, ay1 = first

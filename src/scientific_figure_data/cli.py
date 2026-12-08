@@ -9,7 +9,7 @@ from pathlib import Path
 from .adapter import (
     discover_papers, ensure_unique_paper_ids, snapshot_paper, validate_disjoint_roots,
 )
-from .exporter import export_dataset
+from .exporter import export_causal_ready_bundle, export_dataset
 from .hashing import atomic_write_json, sha256_file
 from .manifest import storage_paper_id
 from .pipeline import bundle_is_intact, processing_stage_state
@@ -75,6 +75,8 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--max-render-long-edge", type=int, default=3200)
     run.add_argument("--max-open-pdfs", type=int, default=1)
     run.add_argument("--batch-size", type=int, default=1000)
+    run.add_argument("--profile", type=str, default=None,
+                     help="external YAML/JSON Task Profile path or bundled profile name")
     run.add_argument("--qc-thresholds", type=Path,
                      help="Optional JSON/YAML QC thresholds; calibrated values must be evidence-backed")
     run.add_argument("--ocr", action="store_true")
@@ -274,6 +276,11 @@ def _run(args) -> int:
             external_path_root=corpus_root,
         )
 
+    task_profile = None
+    if args.profile:
+        from .profiles import load_task_profile
+        task_profile = load_task_profile(args.profile)
+
     options = {
         "memory_soft_limit_mb": args.memory_soft_limit,
         "memory_hard_limit_mb": args.memory_limit,
@@ -295,6 +302,8 @@ def _run(args) -> int:
         "skipped_by_selection": 0,
         "upstream_skipped_rows": skipped_upstream_rows,
     }
+    if task_profile is not None:
+        options["task_profile"] = task_profile
     if corpus_root is not None:
         options["corpus_root"] = str(corpus_root)
         options["upstream_paper_ids"] = {
@@ -356,6 +365,11 @@ def _run(args) -> int:
                 continue
             options["eligible_papers"] += 1
             if args.resume and selected_states is not None and storage_id not in selected_states:
+                if task_profile is not None:
+                    # A new profile changes the eligible Figure/Panel set; do not reuse
+                    # profile-free cached results when resuming with a Task Profile.
+                    yield (paper, current_snapshot)
+                    continue
                 previous_fingerprint = prior_fingerprints.get(storage_id)
                 previous_job_state = prior_job_states.get(storage_id)
                 if previous_fingerprint is None or previous_job_state is None:
@@ -396,6 +410,36 @@ def _run(args) -> int:
 
     result = run_corpus(input_root, output_root, selected_papers(), args.workers,
                         args.max_attempts, args.lease_seconds, args.dry_run, options)
+    if task_profile is not None and not args.dry_run:
+        causal_exports = []
+        catalog = Catalog(output_root / "catalog.sqlite")
+        try:
+            for paper_root in sorted((output_root / "papers").glob("*")):
+                if not paper_root.is_dir():
+                    continue
+                if not (
+                    (paper_root / "digitization.json").is_file()
+                    or (paper_root / "profile_prefilter_audit.json").is_file()
+                ):
+                    continue
+                exported = export_causal_ready_bundle(
+                    catalog,
+                    output_root,
+                    paper_root,
+                    filters={"paper_id": paper_root.name},
+                    condition_slots=task_profile.get("condition_slots", []),
+                )
+                causal_exports.append({
+                    "paper_id": paper_root.name,
+                    "path": str(paper_root / "causal_ready_bundle.json"),
+                    "panel_count": exported.get("panel_count", 0),
+                    "series_count": exported.get("series_count", 0),
+                    "point_count": exported.get("point_count", 0),
+                    "missing_curve_count": exported.get("missing_curve_count", 0),
+                })
+        finally:
+            catalog.close()
+        result["causal_ready_exports"] = causal_exports
     print(json.dumps(result, indent=2))
     return 0 if result.get("failed", 0) == 0 else 1
 
