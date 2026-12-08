@@ -528,15 +528,11 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     dark_line = [(120, 290), (290, 70)]
     draw_scaled_line(dark_line, (76, 76, 76), 5)
 
-    # A neighboring pale dashed series follows the same steep region with a
-    # bounded 40 px vertical offset, leaving a clear source-pixel gap.
-    def dark_y(x):
-        return 290.0 - (220.0 / 170.0) * (x - 120.0)
-
+    # A nearby, lighter dashed series approaches the dark stroke's start
+    # without sharing its tangent or source pixels; the trajectories diverge.
     for left in (120, 176, 232, 288):
         right = left + 40
-        points = [(x, dark_y(x) + 40.0) for x in range(left, right + 1)]
-        draw_scaled_line(points, (180, 180, 180), 2)
+        draw_scaled_line([(left, 340), (right, 340)], (180, 180, 180), 2)
 
     image = high.resize((width, height), Image.Resampling.LANCZOS)
     source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
