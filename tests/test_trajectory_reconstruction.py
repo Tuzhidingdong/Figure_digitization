@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import importlib
+import itertools
 import json
 from collections import Counter
 from pathlib import Path
@@ -527,7 +528,7 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     draw_scaled_line(dark_curve, (76, 76, 76), 5)
 
     def curve_y(x):
-        for (x0, y0), (x1, y1) in zip(dark_curve, dark_curve[1:]):
+        for (x0, y0), (x1, y1) in itertools.pairwise(dark_curve):
             if x0 <= x <= x1:
                 fraction = (x - x0) / (x1 - x0)
                 return y0 + fraction * (y1 - y0)
