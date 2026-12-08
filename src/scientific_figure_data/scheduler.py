@@ -495,7 +495,6 @@ def _task_profile_pre_filter(
             if source_file.is_file() and not target_file.exists():
                 link_or_copy(source_file, target_file)
 
-        from .hashing import sha256_json
         filtered_snapshot = replace(
             snapshot,
             input_fingerprint=sha256_json({
