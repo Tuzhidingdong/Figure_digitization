@@ -1,0 +1,51 @@
+ranking,rank,function,file_path,line,ncalls,tottime_s,cumtime_s
+cumtime,1,process_paper,src/scientific_figure_data/pipeline.py,2335,1,0.0247,228.1714
+cumtime,2,detect_panel_regions,src/scientific_figure_data/panel_segmentation.py,118,5,0.1058,223.046
+cumtime,3,detect_plot_box_candidates,src/scientific_figure_data/plot_region.py,129,102,9.8555,219.6526
+cumtime,4,<method 'reduce' of 'numpy.ufunc' objects>,~,0,1723086,180.1951,180.1951
+cumtime,5,<method 'max' of 'numpy.ndarray' objects>,~,0,26456,0.0973,83.4152
+cumtime,6,_amax,numpy/_core/_methods.py,42,26456,0.0333,83.3179
+cumtime,7,<method 'min' of 'numpy.ndarray' objects>,~,0,23497,0.1025,82.893
+cumtime,8,_amin,numpy/_core/_methods.py,46,23497,0.0348,82.7905
+cumtime,9,<method 'mean' of 'numpy.ndarray' objects>,~,0,1668732,1.5356,29.8273
+cumtime,10,_mean,numpy/_core/_methods.py,118,1668761,6.4113,28.2923
+cumtime,11,<method 'astype' of 'numpy.ndarray' objects>,~,0,25990,6.5871,6.5871
+cumtime,12,_count_reduce_items,numpy/_core/_methods.py,76,1668761,5.1756,5.8772
+cumtime,13,<built-in method builtins.any>,~,0,24250,0.1904,4.8103
+cumtime,14,<genexpr>,src/scientific_figure_data/plot_region.py,473,1072150,0.5211,4.6144
+cumtime,15,intersection_over_union,src/scientific_figure_data/plot_region.py,461,1069462,2.4042,4.0933
+cumtime,16,save,PIL/Image.py,2457,112,0.0033,3.431
+cumtime,17,_save,PIL/PngImagePlugin.py,1307,112,0.0039,3.3779
+cumtime,18,_save,PIL/ImageFile.py,629,112,0.0018,3.3678
+cumtime,19,_encode_tile,PIL/ImageFile.py,657,112,0.0032,3.3648
+cumtime,20,<method 'encode' of 'ImagingEncoder' objects>,~,0,2543,3.0027,3.0027
+cumtime,21,<built-in method builtins.max>,~,0,12269448,2.0491,2.0499
+cumtime,22,_extract_panel,src/scientific_figure_data/pipeline.py,1041,57,0.0171,1.3927
+cumtime,23,load,PIL/ImageFile.py,274,437,0.0145,1.2234
+cumtime,24,<method 'decode' of 'ImagingDecoder' objects>,~,0,1117,1.1272,1.1272
+cumtime,25,build_panel_comparison_sheet,src/scientific_figure_data/reconstruction.py,214,1,0.0043,1.0493
+tottime,1,<method 'reduce' of 'numpy.ufunc' objects>,~,0,1723086,180.1951,180.1951
+tottime,2,detect_plot_box_candidates,src/scientific_figure_data/plot_region.py,129,102,9.8555,219.6526
+tottime,3,<method 'astype' of 'numpy.ndarray' objects>,~,0,25990,6.5871,6.5871
+tottime,4,_mean,numpy/_core/_methods.py,118,1668761,6.4113,28.2923
+tottime,5,_count_reduce_items,numpy/_core/_methods.py,76,1668761,5.1756,5.8772
+tottime,6,<method 'encode' of 'ImagingEncoder' objects>,~,0,2543,3.0027,3.0027
+tottime,7,intersection_over_union,src/scientific_figure_data/plot_region.py,461,1069462,2.4042,4.0933
+tottime,8,<built-in method builtins.max>,~,0,12269448,2.0491,2.0499
+tottime,9,<method 'mean' of 'numpy.ndarray' objects>,~,0,1668732,1.5356,29.8273
+tottime,10,<method 'decode' of 'ImagingDecoder' objects>,~,0,1117,1.1272,1.1272
+tottime,11,<built-in method builtins.min>,~,0,5522905,1.0004,1.0005
+tottime,12,<built-in method _io.open>,~,0,890,0.9835,1.0119
+tottime,13,<built-in method numpy.lib.array_utils.normalize_axis_index>,~,0,3337242,0.7015,0.7015
+tottime,14,<built-in method builtins.isinstance>,~,0,1737825,0.5551,0.5582
+tottime,15,<built-in method builtins.hasattr>,~,0,1691755,0.5536,0.5545
+tottime,16,<genexpr>,src/scientific_figure_data/plot_region.py,473,1072150,0.5211,4.6144
+tottime,17,<built-in method builtins.issubclass>,~,0,1670152,0.4345,0.4345
+tottime,18,<method 'write' of '_io.BufferedRandom' objects>,~,0,1582,0.3973,0.3973
+tottime,19,<built-in method numpy.asanyarray>,~,0,1673023,0.3905,0.3905
+tottime,20,<method 'read' of '_io.BufferedReader' objects>,~,0,5547,0.3235,0.3235
+tottime,21,<built-in method builtins.any>,~,0,24250,0.1904,4.8103
+tottime,22,contiguous_segments,src/scientific_figure_data/plot_region.py,350,4070,0.182,0.2172
+tottime,23,<method 'update' of '_hashlib.HASH' objects>,~,0,309,0.1541,0.1541
+tottime,24,<built-in method _wmi.exec_query>,~,0,2,0.1515,0.1515
+tottime,25,<method 'sort' of 'numpy.ndarray' objects>,~,0,35,0.1506,0.1506

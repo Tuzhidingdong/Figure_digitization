@@ -1,0 +1,2035 @@
+{
+  "schema_version": "1.0",
+  "task": "L6 probe B - V5.2 vector preselector gate histogram on the 75 MAIN figures",
+  "source_commit": "699b8aaae5f62ec9348e2ec638a3dc92caadcc26",
+  "parameters": {
+    "flatness_tolerance_pdf": 0.5,
+    "min_segments": 7,
+    "min_plot_width_fraction": 0.12,
+    "min_inside_fraction": 0.85
+  },
+  "figures": {
+    "main_figures": 75,
+    "with_native_page": 75,
+    "bbox_source": {
+      "media_asset_metadata": 75
+    },
+    "page_rotation": {
+      "0": 75
+    },
+    "raster_backed_bbox_contains_image": 54,
+    "image_overlap_ge_0.5": 54,
+    "image_overlap_histogram": {
+      ">=0.99": 54,
+      "none": 18,
+      "[0.5,0.9)": 3
+    }
+  },
+  "bbox_convention": {
+    "evidence": "For every audited figure the upstream bbox overlaps the embedded IMAGE object only after y = page_height - y; direct overlap is low. Upstream figure bboxes therefore use a top-left origin (PyMuPDF convention) while PDFium native geometry uses bottom-left PDF page space.",
+    "direct_bbox": {
+      "path_objects": 388,
+      "object_gates_ordered": {
+        "non_path_object": 47495,
+        "path_object": 388,
+        "stroke_enabled_not_true": 350,
+        "passed_object_gates": 31,
+        "subpath": 31,
+        "short_lt_min_segments": 31,
+        "fill_mode_not_zero": 7
+      },
+      "object_gate_details": {
+        "stroke_enabled": {
+          "False": 350
+        },
+        "fill_mode": {
+          "1": 7
+        },
+        "parsed_none_reason": {},
+        "short_len": {
+          "2": 31
+        },
+        "short_dashed": {
+          "false": 31
+        },
+        "inside": {}
+      },
+      "real_candidates_total": 0,
+      "instrumented_accepted_total": 0,
+      "figures_with_candidates": 0
+    },
+    "yflipped_bbox": {
+      "path_objects": 388,
+      "object_gates_ordered": {
+        "non_path_object": 47495,
+        "path_object": 388,
+        "stroke_enabled_not_true": 350,
+        "passed_object_gates": 31,
+        "subpath": 31,
+        "short_lt_min_segments": 31,
+        "fill_mode_not_zero": 7
+      },
+      "object_gate_details": {
+        "stroke_enabled": {
+          "False": 350
+        },
+        "fill_mode": {
+          "1": 7
+        },
+        "parsed_none_reason": {},
+        "short_len": {
+          "2": 31
+        },
+        "short_dashed": {
+          "false": 31
+        },
+        "inside": {}
+      },
+      "real_candidates_total": 0,
+      "instrumented_accepted_total": 0,
+      "figures_with_candidates": 0
+    }
+  },
+  "gate_histogram": {
+    "direct_bbox": {
+      "non_path_object": 47495,
+      "path_object": 388,
+      "stroke_enabled_not_true": 350,
+      "passed_object_gates": 31,
+      "subpath": 31,
+      "short_lt_min_segments": 31,
+      "fill_mode_not_zero": 7
+    },
+    "yflipped_bbox": {
+      "non_path_object": 47495,
+      "path_object": 388,
+      "stroke_enabled_not_true": 350,
+      "passed_object_gates": 31,
+      "subpath": 31,
+      "short_lt_min_segments": 31,
+      "fill_mode_not_zero": 7
+    }
+  },
+  "gate_histogram_share_of_path_objects": {
+    "direct_bbox": {
+      "non_path_object": 122.4098,
+      "path_object": 1.0,
+      "stroke_enabled_not_true": 0.9021,
+      "passed_object_gates": 0.0799,
+      "subpath": 0.0799,
+      "short_lt_min_segments": 0.0799,
+      "fill_mode_not_zero": 0.018
+    },
+    "yflipped_bbox": {
+      "non_path_object": 122.4098,
+      "path_object": 1.0,
+      "stroke_enabled_not_true": 0.9021,
+      "passed_object_gates": 0.0799,
+      "subpath": 0.0799,
+      "short_lt_min_segments": 0.0799,
+      "fill_mode_not_zero": 0.018
+    }
+  },
+  "short_subpath_length_histogram": {
+    "direct_bbox": {
+      "2": 31
+    },
+    "yflipped_bbox": {
+      "2": 31
+    }
+  },
+  "short_subpath_dashed": {
+    "direct_bbox": {
+      "False": 31
+    },
+    "yflipped_bbox": {
+      "False": 31
+    }
+  },
+  "inside_fraction_histogram": {
+    "direct_bbox": {},
+    "yflipped_bbox": {}
+  },
+  "verification": {
+    "figures_checked": 75,
+    "direct_matches_real": 75,
+    "yflipped_matches_real": 75
+  },
+  "per_figure": [
+    {
+      "paper": "10.1002_adfm.201804975",
+      "figure_id": "MAIN_FIG_P2_01",
+      "page": 2,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        80.25,
+        443.79,
+        512.19,
+        678.81
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        80.25,
+        103.5519995117188,
+        512.19,
+        338.57199951171873
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_adfm.201804975",
+      "figure_id": "MAIN_FIG_P3_02",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        47.09,
+        64.87,
+        551.03,
+        485.83
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        47.09,
+        296.53199951171877,
+        551.03,
+        717.4919995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_adfm.201804975",
+      "figure_id": "MAIN_FIG_P4_03",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        21.0,
+        568.51,
+        278.77
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        503.59199951171877,
+        568.51,
+        761.3619995117188
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_adfm.201804975",
+      "figure_id": "MAIN_FIG_P5_04",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        113.06,
+        64.87,
+        485.06,
+        493.57
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        113.06,
+        288.79199951171876,
+        485.06,
+        717.4919995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_adfm.201804975",
+      "figure_id": "MAIN_FIG_P6_05",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        80.25,
+        64.87,
+        512.19,
+        262.45
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        80.25,
+        519.9119995117187,
+        512.19,
+        717.4919995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_advs.202522394",
+      "figure_id": "MAIN_FIG_P3_01",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        45.52,
+        26.52,
+        549.76,
+        541.29
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        45.52,
+        241.0719995117188,
+        549.76,
+        755.8419995117188
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_advs.202522394",
+      "figure_id": "MAIN_FIG_P4_02",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        45.52,
+        26.06,
+        549.52,
+        516.28
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        45.52,
+        266.0819995117188,
+        549.52,
+        756.3019995117188
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_advs.202522394",
+      "figure_id": "MAIN_FIG_P6_03",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        45.52,
+        26.78,
+        549.76,
+        604.29
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        45.52,
+        178.0719995117188,
+        549.76,
+        755.5819995117188
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_advs.202522394",
+      "figure_id": "MAIN_FIG_P8_04",
+      "page": 8,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        45.52,
+        26.61,
+        549.76,
+        624.28
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        45.52,
+        158.08199951171878,
+        549.76,
+        755.7519995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_advs.202522394",
+      "figure_id": "MAIN_FIG_P10_05",
+      "page": 10,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        45.52,
+        26.78,
+        549.76,
+        640.29
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        45.52,
+        142.0719995117188,
+        549.76,
+        755.5819995117188
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_advs.202522394",
+      "figure_id": "MAIN_FIG_P12_06",
+      "page": 12,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        95.02,
+        26.22,
+        499.9,
+        638.29
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        95.02,
+        144.0719995117188,
+        499.9,
+        756.1419995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P2_01",
+      "page": 2,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        21.0,
+        568.51,
+        224.72
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        557.6419995117187,
+        568.51,
+        761.3619995117188
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P3_02",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        349.45,
+        568.51,
+        493.22
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        289.1419995117187,
+        568.51,
+        432.91199951171876
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P3_03",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        39.64,
+        27.96,
+        555.64,
+        329.15
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        39.64,
+        453.2119995117188,
+        555.64,
+        754.4019995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P4_04",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        39.64,
+        27.96,
+        555.64,
+        557.4
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        39.64,
+        224.96199951171877,
+        555.64,
+        754.4019995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P5_05",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        57.95,
+        27.96,
+        537.45,
+        675.94
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        57.95,
+        106.4219995117187,
+        537.45,
+        754.4019995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P6_06",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        349.72,
+        568.51,
+        404.5
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        377.86199951171875,
+        568.51,
+        432.6419995117187
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P6_07",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        444.92,
+        568.51,
+        477.92
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        304.44199951171873,
+        568.51,
+        337.44199951171873
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P6_08",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        21.0,
+        568.51,
+        182.72
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        599.6419995117187,
+        568.51,
+        761.3619995117188
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_bte2.20250083",
+      "figure_id": "MAIN_FIG_P7_09",
+      "page": 7,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        39.64,
+        27.96,
+        555.64,
+        480.46
+      ],
+      "has_native": true,
+      "page_height": 782.3619995117188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        39.64,
+        301.90199951171877,
+        555.64,
+        754.4019995117187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_sus2.70102",
+      "figure_id": "MAIN_FIG_P2_01",
+      "page": 2,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        53.89,
+        35.66,
+        558.13,
+        412.26
+      ],
+      "has_native": true,
+      "page_height": 799.3699951171875,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        53.89,
+        387.1099951171875,
+        558.13,
+        763.7099951171875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_sus2.70102",
+      "figure_id": "MAIN_FIG_P4_02",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        53.89,
+        34.98,
+        558.13,
+        442.26
+      ],
+      "has_native": true,
+      "page_height": 799.3699951171875,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        53.89,
+        357.1099951171875,
+        558.13,
+        764.3899951171875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_sus2.70102",
+      "figure_id": "MAIN_FIG_P5_03",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        53.89,
+        35.35,
+        557.89,
+        436.27
+      ],
+      "has_native": true,
+      "page_height": 799.3699951171875,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        53.89,
+        363.0999951171875,
+        557.89,
+        764.0199951171875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_sus2.70102",
+      "figure_id": "MAIN_FIG_P7_04",
+      "page": 7,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        53.89,
+        35.07,
+        557.89,
+        447.27
+      ],
+      "has_native": true,
+      "page_height": 799.3699951171875,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        53.89,
+        352.0999951171875,
+        557.89,
+        764.2999951171874
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_sus2.70102",
+      "figure_id": "MAIN_FIG_P8_05",
+      "page": 8,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        53.89,
+        35.15,
+        557.89,
+        518.27
+      ],
+      "has_native": true,
+      "page_height": 799.3699951171875,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        53.89,
+        281.0999951171875,
+        557.89,
+        764.2199951171875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1002_sus2.70102",
+      "figure_id": "MAIN_FIG_P10_06",
+      "page": 10,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        53.89,
+        35.58,
+        557.89,
+        511.26
+      ],
+      "has_native": true,
+      "page_height": 799.3699951171875,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        53.89,
+        288.1099951171875,
+        557.89,
+        763.7899951171875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P6_01",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        262.5,
+        426.75,
+        364.5
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        427.5,
+        426.75,
+        529.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P13_02",
+      "page": 13,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        9.0,
+        584.4,
+        31.78
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        760.22,
+        584.4,
+        783.0
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P13_03",
+      "page": 13,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        81.43,
+        584.4,
+        520.03
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        271.97,
+        584.4,
+        710.5699999999999
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P16_04",
+      "page": 16,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        21.0,
+        584.4,
+        109.78
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        682.22,
+        584.4,
+        771.0
+      ],
+      "image_overlap_max": 0.0251,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P18_05",
+      "page": 18,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        411.0
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        381.0,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P20_06",
+      "page": 20,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        638.25
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        153.75,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P23_07",
+      "page": 23,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        648.0
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        144.0,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P28_08",
+      "page": 28,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        21.0,
+        584.4,
+        104.53
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        687.47,
+        584.4,
+        771.0
+      ],
+      "image_overlap_max": 0.0182,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P28_09",
+      "page": 28,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        113.53,
+        584.4,
+        385.78
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        406.22,
+        584.4,
+        678.47
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P31_10",
+      "page": 31,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        21.0,
+        584.4,
+        109.78
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        682.22,
+        584.4,
+        771.0
+      ],
+      "image_overlap_max": 0.0251,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P33_11",
+      "page": 33,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        527.25
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        264.75,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P35_12",
+      "page": 35,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        510.0
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        282.0,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.actbio.2026.06.025",
+      "figure_id": "MAIN_FIG_P37_13",
+      "page": 37,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        654.75
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        137.25,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.ensm.2024.103580",
+      "figure_id": "MAIN_FIG_P5_01",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        475.5
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        316.5,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.ensm.2024.103580",
+      "figure_id": "MAIN_FIG_P8_02",
+      "page": 8,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        67.5,
+        578.25,
+        435.75
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        356.25,
+        578.25,
+        724.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.ensm.2024.103580",
+      "figure_id": "MAIN_FIG_P10_03",
+      "page": 10,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        529.5
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        262.5,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.ensm.2024.103580",
+      "figure_id": "MAIN_FIG_P12_04",
+      "page": 12,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        145.5,
+        578.25,
+        416.25
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        375.75,
+        578.25,
+        646.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.ensm.2024.103580",
+      "figure_id": "MAIN_FIG_P14_05",
+      "page": 14,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        523.5
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        268.5,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.ensm.2024.103580",
+      "figure_id": "MAIN_FIG_P17_06",
+      "page": 17,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        592.5
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        199.5,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P5_01",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        9.0,
+        584.4,
+        29.95
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        762.05,
+        584.4,
+        783.0
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P7_02",
+      "page": 7,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        480.75
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        311.25,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P9_03",
+      "page": 9,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        467.25
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        324.75,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P9_04",
+      "page": 9,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        540.28,
+        584.4,
+        740.2
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        51.799999999999955,
+        584.4,
+        251.72000000000003
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P12_05",
+      "page": 12,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        27.6,
+        21.0,
+        584.4,
+        400.45
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        27.6,
+        391.55,
+        584.4,
+        771.0
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P13_06",
+      "page": 13,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        546.75
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        245.25,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P15_07",
+      "page": 15,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        579.75
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        212.25,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1016_j.jcis.2025.139652",
+      "figure_id": "MAIN_FIG_P19_08",
+      "page": 19,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        33.75,
+        28.5,
+        578.25,
+        525.0
+      ],
+      "has_native": true,
+      "page_height": 792.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        33.75,
+        267.0,
+        578.25,
+        763.5
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1021_acsomega.2c07322",
+      "figure_id": "MAIN_FIG_P7_01",
+      "page": 7,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.75,
+        21.0,
+        568.25,
+        171.25
+      ],
+      "has_native": true,
+      "page_height": 842.0,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.75,
+        670.75,
+        568.25,
+        821.0
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P3_01",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        61.86,
+        510.81,
+        272.77,
+        686.71
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        61.86,
+        92.81801513671871,
+        272.77,
+        268.71801513671875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P3_02",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        80.85,
+        44.57,
+        253.85,
+        222.74
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        80.85,
+        556.7880151367187,
+        253.85,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P4_03",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        21.0,
+        568.51,
+        284.76
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        494.76801513671876,
+        568.51,
+        758.5280151367188
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P5_04",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        21.0,
+        568.51,
+        118.93
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        660.5980151367187,
+        568.51,
+        758.5280151367188
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P5_05",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        43.44,
+        505.31,
+        291.08,
+        686.77
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        43.44,
+        92.75801513671877,
+        291.08,
+        274.21801513671875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P6_06",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        401.81,
+        568.51,
+        507.68
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        271.84801513671874,
+        568.51,
+        377.71801513671875
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P6_07",
+      "page": 6,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        84.31,
+        44.57,
+        510.99,
+        364.13
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        84.31,
+        415.39801513671875,
+        510.99,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_c6ra23261b",
+      "figure_id": "MAIN_FIG_P7_08",
+      "page": 7,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        48.37,
+        44.57,
+        286.17,
+        203.18
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        48.37,
+        576.3480151367187,
+        286.17,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d4cc06288d",
+      "figure_id": "MAIN_FIG_P2_01",
+      "page": 2,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        43.44,
+        43.83,
+        291.08,
+        250.18
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        43.44,
+        529.3480151367187,
+        291.08,
+        735.6980151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d4cc06288d",
+      "figure_id": "MAIN_FIG_P2_02",
+      "page": 2,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        304.22,
+        487.11,
+        551.87,
+        668.29
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        304.22,
+        111.23801513671879,
+        551.87,
+        292.41801513671874
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d4cc06288d",
+      "figure_id": "MAIN_FIG_P3_03",
+      "page": 3,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        304.22,
+        43.83,
+        551.87,
+        251.93
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        304.22,
+        527.5980151367187,
+        551.87,
+        735.6980151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d4cc06288d",
+      "figure_id": "MAIN_FIG_P4_04",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        188.33,
+        568.51,
+        221.33
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        558.1980151367187,
+        568.51,
+        591.1980151367187
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d4cc06288d",
+      "figure_id": "MAIN_FIG_P4_05",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        43.44,
+        43.83,
+        291.08,
+        182.26
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        43.44,
+        597.2680151367188,
+        291.08,
+        735.6980151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P2_01",
+      "page": 2,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        64.47,
+        44.57,
+        530.95,
+        312.65
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        64.47,
+        466.8780151367188,
+        530.95,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P4_02",
+      "page": 4,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        50.3,
+        44.57,
+        545.08,
+        193.31
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        50.3,
+        586.2180151367188,
+        545.08,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P5_03",
+      "page": 5,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        64.47,
+        44.57,
+        530.95,
+        343.66
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        64.47,
+        435.8680151367187,
+        530.95,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P7_04",
+      "page": 7,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        50.3,
+        44.57,
+        545.08,
+        600.03
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        50.3,
+        179.49801513671878,
+        545.08,
+        734.9580151367187
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P8_05",
+      "page": 8,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        64.47,
+        329.0,
+        530.95,
+        696.75
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        64.47,
+        82.77801513671875,
+        530.95,
+        450.52801513671875
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P9_06",
+      "page": 9,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        26.76,
+        21.0,
+        568.51,
+        145.18
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        26.76,
+        634.3480151367187,
+        568.51,
+        758.5280151367188
+      ],
+      "image_overlap_max": 0.0,
+      "raster_backed": false,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P9_07",
+      "page": 9,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        50.3,
+        426.45,
+        545.08,
+        706.67
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        50.3,
+        72.85801513671879,
+        545.08,
+        353.07801513671876
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    },
+    {
+      "paper": "10.1039_d6ta02858f",
+      "figure_id": "MAIN_FIG_P10_08",
+      "page": 10,
+      "bbox_source": "media_asset_metadata",
+      "bbox": [
+        50.3,
+        149.91,
+        545.08,
+        696.75
+      ],
+      "has_native": true,
+      "page_height": 779.5280151367188,
+      "page_rotation": 0,
+      "bbox_yflipped": [
+        50.3,
+        82.77801513671875,
+        545.08,
+        629.6180151367188
+      ],
+      "image_overlap_max": 1.0,
+      "raster_backed": true,
+      "direct_real": 0,
+      "flipped_real": 0
+    }
+  ]
+}
