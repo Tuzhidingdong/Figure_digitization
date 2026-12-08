@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 import math
 import re
 from typing import Any
+
+_LOGGER = logging.getLogger(__name__)
 
 NUMBER_RE = re.compile(
     r"^[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$"
@@ -33,20 +36,227 @@ def _parse_numeric(text: str) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _linear_fit(items: list[dict]) -> tuple[float, float, float]:
+    """Return slope, intercept and RMSE for value = slope * pixel + intercept."""
+    pixels = [float(item["pixel"]) for item in items]
+    values = [float(item["value"]) for item in items]
+    xbar = sum(pixels) / len(pixels)
+    ybar = sum(values) / len(values)
+    denominator = sum((pixel - xbar) ** 2 for pixel in pixels)
+    if denominator <= 1e-12:
+        raise ValueError("axis anchors have identical pixel coordinates")
+    slope = sum(
+        (pixel - xbar) * (value - ybar)
+        for pixel, value in zip(pixels, values)
+    ) / denominator
+    intercept = ybar - slope * xbar
+    residuals = [
+        slope * pixel + intercept - value
+        for pixel, value in zip(pixels, values)
+    ]
+    rmse = math.sqrt(sum(value * value for value in residuals) / len(residuals))
+    return slope, intercept, rmse
+
+
+def _robust_monotonic_subset(
+    items: list[dict],
+    *,
+    min_confidence: float = 0.90,
+    residual_fraction: float = 0.035,
+) -> tuple[list[dict], dict]:
+    """Select the largest confidence-aware, strictly monotonic linear consensus.
+
+    Pairwise line hypotheses make the selection tolerant to isolated OCR errors.
+    When three or more eligible candidates exist, at least three must agree with
+    one fitted line; two points alone cannot validate an otherwise scattered axis.
+    """
+    ordered = sorted(items, key=lambda item: float(item["pixel"]))
+    eligible = []
+    rejected = []
+    for item in ordered:
+        evidence = item.get("evidence") or {}
+        confidence = float(evidence.get("confidence", 1.0) or 0.0)
+        if confidence < min_confidence:
+            rejected.append({
+                "text": evidence.get("text"),
+                "pixel": float(item["pixel"]),
+                "value": float(item["value"]),
+                "confidence": confidence,
+                "reason": "LOW_CONFIDENCE",
+            })
+        else:
+            eligible.append(item)
+
+    value_span = (
+        max(float(item["value"]) for item in eligible)
+        - min(float(item["value"]) for item in eligible)
+        if eligible else 0.0
+    )
+    tolerance = max(1e-6, value_span * residual_fraction)
+    minimum_support = 3 if len(eligible) >= 3 else 2
+    best_items: list[dict] = []
+    best_fit = None
+    best_key = None
+
+    for first_index in range(len(eligible) - 1):
+        first = eligible[first_index]
+        for second_index in range(first_index + 1, len(eligible)):
+            second = eligible[second_index]
+            delta_pixel = float(second["pixel"]) - float(first["pixel"])
+            delta_value = float(second["value"]) - float(first["value"])
+            if delta_pixel <= 1e-9 or abs(delta_value) <= 1e-9:
+                continue
+            slope = delta_value / delta_pixel
+            intercept = float(first["value"]) - slope * float(first["pixel"])
+            consensus = [
+                item for item in eligible
+                if abs(
+                    slope * float(item["pixel"]) + intercept - float(item["value"])
+                ) <= tolerance
+            ]
+            if len(consensus) < minimum_support:
+                continue
+
+            for _ in range(2):
+                try:
+                    slope, intercept, _ = _linear_fit(consensus)
+                except ValueError:
+                    consensus = []
+                    break
+                refined = [
+                    item for item in eligible
+                    if abs(
+                        slope * float(item["pixel"]) + intercept - float(item["value"])
+                    ) <= tolerance
+                ]
+                if len(refined) == len(consensus):
+                    consensus = refined
+                    break
+                consensus = refined
+                if len(consensus) < minimum_support:
+                    break
+            if len(consensus) < minimum_support:
+                continue
+
+            consensus.sort(key=lambda item: float(item["pixel"]))
+            direction = 1 if slope > 0 else -1
+            differences = [
+                float(right["value"]) - float(left["value"])
+                for left, right in zip(consensus, consensus[1:])
+            ]
+            if not differences or not all(direction * value > 1e-9 for value in differences):
+                continue
+
+            try:
+                slope, intercept, rmse = _linear_fit(consensus)
+            except ValueError:
+                continue
+            residuals = [
+                abs(slope * float(item["pixel"]) + intercept - float(item["value"]))
+                for item in consensus
+            ]
+            maximum_residual = max(residuals, default=0.0)
+            if maximum_residual > tolerance:
+                continue
+            confidence_sum = sum(
+                float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
+                for item in consensus
+            )
+            pixel_coverage = (
+                float(consensus[-1]["pixel"]) - float(consensus[0]["pixel"])
+            )
+            score = (len(consensus), confidence_sum, -rmse, pixel_coverage)
+            if best_key is None or score > best_key:
+                best_key = score
+                best_items = consensus
+                best_fit = {
+                    "slope": slope,
+                    "intercept": intercept,
+                    "rmse": rmse,
+                    "max_abs_residual": maximum_residual,
+                }
+
+    selected_ids = {id(item) for item in best_items}
+    if best_items:
+        for item in eligible:
+            if id(item) in selected_ids:
+                continue
+            evidence = item.get("evidence") or {}
+            rejected.append({
+                "text": evidence.get("text"),
+                "pixel": float(item["pixel"]),
+                "value": float(item["value"]),
+                "confidence": float(evidence.get("confidence", 1.0) or 0.0),
+                "reason": "NON_MONOTONIC_OR_NONLINEAR_OUTLIER",
+            })
+    else:
+        for item in eligible:
+            evidence = item.get("evidence") or {}
+            rejected.append({
+                "text": evidence.get("text"),
+                "pixel": float(item["pixel"]),
+                "value": float(item["value"]),
+                "confidence": float(evidence.get("confidence", 1.0) or 0.0),
+                "reason": "NO_ROBUST_LINEAR_CONSENSUS",
+            })
+
+    diagnostics = {
+        "status": "ROBUST_LINEAR_CONSENSUS_SELECTED" if best_items else "NO_ROBUST_LINEAR_CONSENSUS",
+        "input_count": len(ordered),
+        "eligible_count": len(eligible),
+        "selected_count": len(best_items),
+        "residual_tolerance": tolerance,
+        "fit": best_fit,
+        "outliers": rejected,
+    }
+    if rejected:
+        _LOGGER.warning(
+            "Dropped numeric axis tick candidates: %s",
+            [
+                {
+                    "text": item["text"],
+                    "confidence": item["confidence"],
+                    "reason": item["reason"],
+                }
+                for item in rejected
+            ],
+        )
+    return best_items, diagnostics
+
+
+def _vertical_column_aligned(
+    items: list[dict],
+    *,
+    plot_width: float,
+    plot_height: float,
+) -> bool:
+    """Require a narrow horizontal column spanning a meaningful vertical range."""
+    if len(items) < 2:
+        return False
+    centers = []
+    for item in items:
+        evidence = item.get("evidence") or {}
+        center = evidence.get("pixel_x", evidence.get("center_x_pdf"))
+        if center is None:
+            continue
+        centers.append(float(center))
+    if len(centers) < 2:
+        return False
+    horizontal_spread = max(centers) - min(centers)
+    if horizontal_spread > max(8.0, plot_width * 0.04):
+        return False
+    pixels = [float(item["pixel"]) for item in items]
+    vertical_span = max(pixels) - min(pixels)
+    return vertical_span >= max(18.0, plot_height * 0.25)
+
+
 def _monotonic_anchors(anchors: list[dict]) -> bool:
-    if len(anchors) < 2:
-        return False
-    ordered = sorted(anchors, key=lambda item: item["pixel"])
-    pixels = [item["pixel"] for item in ordered]
-    values = [item["value"] for item in ordered]
-    if len(set(round(value, 5) for value in pixels)) < 2:
-        return False
-    differences = [b - a for a, b in zip(values, values[1:])]
-    differences = [value for value in differences if abs(value) > 1e-9]
-    if not differences:
-        return False
-    direction = 1 if differences[0] > 0 else -1
-    return all(direction * value >= -1e-9 for value in differences)
+    """Compatibility predicate backed by the robust monotonic line selector."""
+    selected, _ = _robust_monotonic_subset(
+        [{"pixel": item["pixel"], "value": item["value"]} for item in anchors],
+        min_confidence=0.0,
+    )
+    return len(selected) >= 2
 
 
 def extract_numeric_axis_anchors(
@@ -78,7 +288,7 @@ def extract_numeric_axis_anchors(
         text = str(row.get("text", "")).strip()
         value = _parse_numeric(text)
         center = _box_center(row.get("polygon"))
-        if confidence < min_confidence or value is None or center is None:
+        if value is None or center is None:
             continue
         cx, cy = center
         item = {
@@ -97,12 +307,15 @@ def extract_numeric_axis_anchors(
         ):
             x_candidates.append({"pixel": cx, "value": value, "evidence": item})
         elif (
-            x0 - margin_x <= cx < x0
+            x0 - margin_x <= cx <= x0 + margin_x
             and y0 - y_edge_tolerance <= cy <= y1 + y_edge_tolerance
         ):
+            # A conservative outer frame may include the true tick-label gutter.
+            # The full candidate column is validated below for narrow X alignment,
+            # vertical span, monotonicity and linear residual before it is accepted.
             y_left_candidates.append({"pixel": cy, "value": value, "evidence": item})
         elif (
-            x1 < cx <= x1 + margin_x
+            x1 - margin_x <= cx <= x1 + margin_x
             and y0 - y_edge_tolerance <= cy <= y1 + y_edge_tolerance
         ):
             y_right_candidates.append({"pixel": cy, "value": value, "evidence": item})
@@ -121,30 +334,53 @@ def extract_numeric_axis_anchors(
         return sorted(values, key=lambda item: item["pixel"])
 
     x_values = normalize(x_candidates)
-    y_left = normalize(y_left_candidates)
-    y_right = normalize(y_right_candidates)
+    y_left_values = normalize(y_left_candidates)
+    y_right_values = normalize(y_right_candidates)
 
-    x_anchors = [{"pixel": item["pixel"], "value": item["value"]} for item in x_values]
-    y_left_anchors = [{"pixel": item["pixel"], "value": item["value"]} for item in y_left]
-    y_right_anchors = [{"pixel": item["pixel"], "value": item["value"]} for item in y_right]
+    y_left_column = _vertical_column_aligned(
+        y_left_values, plot_width=x1 - x0, plot_height=y1 - y0
+    )
+    y_right_column = _vertical_column_aligned(
+        y_right_values, plot_width=x1 - x0, plot_height=y1 - y0
+    )
+    y_left = y_left_values if y_left_column else []
+    y_right = y_right_values if y_right_column else []
 
-    if not _monotonic_anchors(x_anchors):
-        x_anchors = []
-    if not _monotonic_anchors(y_left_anchors):
-        y_left_anchors = []
-    if not _monotonic_anchors(y_right_anchors):
-        y_right_anchors = []
+    selected_x, x_diagnostics = _robust_monotonic_subset(
+        x_values, min_confidence=min_confidence
+    )
+    selected_left, left_diagnostics = _robust_monotonic_subset(
+        y_left, min_confidence=min_confidence
+    )
+    selected_right, right_diagnostics = _robust_monotonic_subset(
+        y_right, min_confidence=min_confidence
+    )
+
+    x_anchors = [
+        {"pixel": item["pixel"], "value": item["value"]} for item in selected_x
+    ]
+    y_left_anchors = [
+        {"pixel": item["pixel"], "value": item["value"]} for item in selected_left
+    ]
+    y_right_anchors = [
+        {"pixel": item["pixel"], "value": item["value"]} for item in selected_right
+    ]
 
     return {
         "x_anchors": x_anchors,
         "y_left_anchors": y_left_anchors,
         "y_right_anchors": y_right_anchors,
-        "x_evidence": [item["evidence"] for item in x_values] if x_anchors else [],
-        "y_left_evidence": [item["evidence"] for item in y_left] if y_left_anchors else [],
-        "y_right_evidence": [item["evidence"] for item in y_right] if y_right_anchors else [],
+        "x_evidence": [item["evidence"] for item in selected_x],
+        "y_left_evidence": [item["evidence"] for item in selected_left],
+        "y_right_evidence": [item["evidence"] for item in selected_right],
         "status": "NUMERIC_TICKS_CANDIDATES_FOUND" if x_anchors or y_left_anchors or y_right_anchors
                   else "NO_CONFIDENT_NUMERIC_TICKS",
         "min_confidence": min_confidence,
+        "diagnostics": {
+            "x": x_diagnostics,
+            "y_left": {**left_diagnostics, "vertical_column_aligned": y_left_column},
+            "y_right": {**right_diagnostics, "vertical_column_aligned": y_right_column},
+        },
         "provisional": True,
     }
 
@@ -195,12 +431,14 @@ def extract_native_numeric_axis_anchors(
                 "pixel": (cx - crop_left) * render_scale,
                 "value": value, "evidence": evidence,
             })
-        elif x0 - margin_x <= cx < x0 and y0 <= cy <= y1:
+        elif x0 - margin_x <= cx <= x0 + margin_x and y0 <= cy <= y1:
+            evidence["center_x_pdf"] = cx
             y_left_candidates.append({
                 "pixel": (crop_top - cy) * render_scale,
                 "value": value, "evidence": evidence,
             })
-        elif x1 < cx <= x1 + margin_x and y0 <= cy <= y1:
+        elif x1 - margin_x <= cx <= x1 + margin_x and y0 <= cy <= y1:
+            evidence["center_x_pdf"] = cx
             y_right_candidates.append({
                 "pixel": (crop_top - cy) * render_scale,
                 "value": value, "evidence": evidence,
@@ -221,27 +459,49 @@ def extract_native_numeric_axis_anchors(
         return sorted(by_pixel.values(), key=lambda item: item["pixel"])
 
     x_values = normalize(x_candidates)
-    y_left = normalize(y_left_candidates)
-    y_right = normalize(y_right_candidates)
-    x_anchors = [{"pixel": item["pixel"], "value": item["value"]} for item in x_values]
-    y_left_anchors = [{"pixel": item["pixel"], "value": item["value"]} for item in y_left]
-    y_right_anchors = [{"pixel": item["pixel"], "value": item["value"]} for item in y_right]
-    if not _monotonic_anchors(x_anchors):
-        x_anchors = []
-    if not _monotonic_anchors(y_left_anchors):
-        y_left_anchors = []
-    if not _monotonic_anchors(y_right_anchors):
-        y_right_anchors = []
+    y_left_values = normalize(y_left_candidates)
+    y_right_values = normalize(y_right_candidates)
+    y_left_column = _vertical_column_aligned(
+        y_left_values, plot_width=x1 - x0, plot_height=y1 - y0
+    )
+    y_right_column = _vertical_column_aligned(
+        y_right_values, plot_width=x1 - x0, plot_height=y1 - y0
+    )
+    y_left = y_left_values if y_left_column else []
+    y_right = y_right_values if y_right_column else []
+    selected_x, x_diagnostics = _robust_monotonic_subset(
+        x_values, min_confidence=0.0
+    )
+    selected_left, left_diagnostics = _robust_monotonic_subset(
+        y_left, min_confidence=0.0
+    )
+    selected_right, right_diagnostics = _robust_monotonic_subset(
+        y_right, min_confidence=0.0
+    )
+    x_anchors = [
+        {"pixel": item["pixel"], "value": item["value"]} for item in selected_x
+    ]
+    y_left_anchors = [
+        {"pixel": item["pixel"], "value": item["value"]} for item in selected_left
+    ]
+    y_right_anchors = [
+        {"pixel": item["pixel"], "value": item["value"]} for item in selected_right
+    ]
     return {
         "x_anchors": x_anchors,
         "y_left_anchors": y_left_anchors,
         "y_right_anchors": y_right_anchors,
-        "x_evidence": [item["evidence"] for item in x_values] if x_anchors else [],
-        "y_left_evidence": [item["evidence"] for item in y_left] if y_left_anchors else [],
-        "y_right_evidence": [item["evidence"] for item in y_right] if y_right_anchors else [],
+        "x_evidence": [item["evidence"] for item in selected_x],
+        "y_left_evidence": [item["evidence"] for item in selected_left],
+        "y_right_evidence": [item["evidence"] for item in selected_right],
         "status": "NATIVE_NUMERIC_TICKS_FOUND" if x_anchors or y_left_anchors or y_right_anchors
                   else "NO_NATIVE_NUMERIC_TICKS",
         "source": "PDF_NATIVE_TEXT",
+        "diagnostics": {
+            "x": x_diagnostics,
+            "y_left": {**left_diagnostics, "vertical_column_aligned": y_left_column},
+            "y_right": {**right_diagnostics, "vertical_column_aligned": y_right_column},
+        },
         "provisional": True,
     }
 
