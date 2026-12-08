@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -118,3 +119,34 @@ def test_plot_box_open_l_axis_uses_explicit_l_axis_fallback(tmp_path: Path):
     assert detected["diagnostics"]["source"] == "OPEN_L_AXIS_FALLBACK"
     assert detected["pixel_bbox"][0] <= 48
     assert detected["pixel_bbox"][3] >= 227
+
+
+def test_p3_archived_dual_y_axes_survive_robust_alignment():
+    """Real archived OCR keeps both well-aligned Y tick columns."""
+    fixture = Path(__file__).parent / "fixtures" / "real_figures" / "P3_02_ocr.json"
+    payload = json.loads(fixture.read_text(encoding="utf-8"))
+    panel_x0, panel_y0, panel_x1, panel_y1 = (838.0, 0.0, 1393.0, 394.0)
+    local_rows = []
+    for row in payload["rows"]:
+        polygon = row.get("polygon")
+        if not isinstance(polygon, list) or not polygon:
+            continue
+        points = [(float(point[0]), float(point[1])) for point in polygon]
+        cx = sum(point[0] for point in points) / len(points)
+        cy = sum(point[1] for point in points) / len(points)
+        if not (panel_x0 <= cx < panel_x1 and panel_y0 <= cy < panel_y1):
+            continue
+        local = dict(row)
+        local["polygon"] = [
+            [point[0] - panel_x0, point[1] - panel_y0] for point in points
+        ]
+        local_rows.append(local)
+
+    anchors = extract_numeric_axis_anchors(local_rows, (124.0, 34.0, 480.0, 334.0))
+
+    assert [item["value"] for item in anchors["y_left_anchors"]] == [
+        4000.0, 3000.0, 2000.0, 1000.0,
+    ], anchors
+    assert [item["value"] for item in anchors["y_right_anchors"]] == [
+        600.0, 450.0, 300.0, 150.0,
+    ], anchors
