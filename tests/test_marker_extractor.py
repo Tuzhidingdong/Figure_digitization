@@ -88,7 +88,7 @@ def test_axis_spines_on_plot_box_edges_do_not_bias_background_estimate(tmp_path)
         f"overlaps={result['overlap_regions']}; "
         f"rejected={result['rejected_regions']}"
     )
-    assert sorted(series["point_count"] for series in result["series"]) == [5, 5]
+    assert sorted(series["point_count"] for series in result["series"]) == [5, 5], result
     assert result["diagnostics"]["candidate_count"] == 10
     for expected in red_centers + blue_centers:
         point = _nearest_point(result["points"], expected)
