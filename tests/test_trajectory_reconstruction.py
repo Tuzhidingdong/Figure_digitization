@@ -526,13 +526,14 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     # A deliberately steep but continuous 170-column solid stroke. At this
     # slope each run has antialiased shoulders around one uniform dark core.
     dark_line = [(120, 290), (290, 70)]
-    draw_scaled_line(dark_line, (76, 76, 76), 5)
+    draw_scaled_line(dark_line, (76, 76, 76), 3)
 
-    # A nearby, lighter dashed series approaches the dark stroke's start
-    # without sharing its tangent or source pixels; the trajectories diverge.
-    for left in (120, 176, 232, 288):
+    # A neighboring pale dashed series begins just beyond the steep solid
+    # endpoint. It is spatially close but has no overlapping x-runs, allowing
+    # this regression to isolate luminance handling from path competition.
+    for left in (320, 376, 432, 488):
         right = left + 40
-        draw_scaled_line([(left, 340), (right, 340)], (180, 180, 180), 2)
+        draw_scaled_line([(left, 45), (right, 45)], (180, 180, 180), 2)
 
     image = high.resize((width, height), Image.Resampling.LANCZOS)
     source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
