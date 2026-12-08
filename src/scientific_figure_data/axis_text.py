@@ -237,32 +237,112 @@ def _robust_monotonic_subset(
     return best_items, diagnostics
 
 
-def _vertical_column_aligned(
+def _select_vertical_column(
     items: list[dict],
     *,
     plot_width: float,
     plot_height: float,
     min_confidence: float = 0.0,
-) -> bool:
-    """Require a narrow, confidence-supported column spanning a vertical range."""
-    aligned = []
+) -> tuple[list[dict], dict]:
+    """Select the strongest narrow X-aligned tick column from a margin band.
+
+    Numeric annotations can fall inside the same generous edge margin as true
+    tick labels. A single label far from the dominant column must not veto the
+    whole axis. Use a bounded sliding window to retain the largest vertical
+    column, then let the numeric monotonic/linear consensus reject value
+    outliers. Requiring at least half of the margin candidates and three labels
+    when three or more exist keeps isolated in-plot numbers fail-closed.
+    """
+    eligible = []
+    rejected = []
     for item in items:
         evidence = item.get("evidence") or {}
         confidence = float(evidence.get("confidence", 1.0) or 0.0)
-        if confidence < min_confidence:
-            continue
         center = evidence.get("pixel_x", evidence.get("center_x_pdf"))
-        if center is not None:
-            aligned.append((float(center), float(item["pixel"])))
-    if len(aligned) < 2:
-        return False
-    centers = [item[0] for item in aligned]
-    horizontal_spread = max(centers) - min(centers)
-    if horizontal_spread > max(8.0, plot_width * 0.04):
-        return False
-    pixels = [item[1] for item in aligned]
-    vertical_span = max(pixels) - min(pixels)
-    return vertical_span >= max(18.0, plot_height * 0.25)
+        if confidence < min_confidence:
+            rejected.append((item, "LOW_CONFIDENCE"))
+            continue
+        if center is None:
+            rejected.append((item, "MISSING_HORIZONTAL_COORDINATE"))
+            continue
+        eligible.append((float(center), item))
+
+    tolerance = max(8.0, plot_width * 0.04)
+    minimum_vertical_span = max(18.0, plot_height * 0.25)
+    ordered = sorted(eligible, key=lambda pair: pair[0])
+    clusters = []
+    for start in range(len(ordered)):
+        for end in range(start + 1, len(ordered)):
+            spread = ordered[end][0] - ordered[start][0]
+            if spread > tolerance:
+                break
+            subset = [item for _, item in ordered[start:end + 1]]
+            pixels = [float(item["pixel"]) for item in subset]
+            vertical_span = max(pixels) - min(pixels)
+            if vertical_span < minimum_vertical_span:
+                continue
+            confidence_sum = sum(
+                float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
+                for item in subset
+            )
+            clusters.append({
+                "items": subset,
+                "spread": spread,
+                "vertical_span": vertical_span,
+                "confidence_sum": confidence_sum,
+                "score": (len(subset), vertical_span, confidence_sum, -spread),
+            })
+
+    best = max(clusters, key=lambda cluster: cluster["score"], default=None)
+    selected = best["items"] if best else []
+    support_fraction = len(selected) / max(1, len(eligible))
+    minimum_count = 3 if len(eligible) >= 3 else 2
+    aligned = (
+        len(selected) >= minimum_count
+        and support_fraction >= 0.50
+    )
+    if not aligned:
+        selected = []
+
+    selected_ids = {id(item) for item in selected}
+    for _, item in eligible:
+        if id(item) not in selected_ids:
+            rejected.append((item, "OUTSIDE_DOMINANT_VERTICAL_COLUMN"))
+
+    outlier_diagnostics = []
+    for item, reason in rejected:
+        evidence = item.get("evidence") or {}
+        outlier_diagnostics.append({
+            "text": evidence.get("text"),
+            "pixel": float(item["pixel"]),
+            "pixel_x": evidence.get("pixel_x", evidence.get("center_x_pdf")),
+            "confidence": float(evidence.get("confidence", 1.0) or 0.0),
+            "reason": reason,
+        })
+
+    diagnostics = {
+        "status": "VERTICAL_COLUMN_SELECTED" if aligned else "NO_DOMINANT_VERTICAL_COLUMN",
+        "input_count": len(items),
+        "eligible_count": len(eligible),
+        "selected_count": len(selected),
+        "support_fraction": support_fraction if selected else 0.0,
+        "minimum_support_fraction": 0.50,
+        "minimum_count": minimum_count,
+        "horizontal_tolerance": tolerance,
+        "horizontal_spread": best["spread"] if best and aligned else None,
+        "vertical_span": best["vertical_span"] if best and aligned else None,
+        "minimum_vertical_span": minimum_vertical_span,
+        "outliers": outlier_diagnostics,
+    }
+    if outlier_diagnostics:
+        _LOGGER.warning(
+            "Dropped numeric axis candidates outside dominant tick column: %s",
+            [
+                {"text": item["text"], "reason": item["reason"]}
+                for item in outlier_diagnostics
+            ],
+        )
+    return selected, diagnostics
 
 
 def _horizontal_row_aligned(
@@ -383,16 +463,16 @@ def extract_numeric_axis_anchors(
     if not x_row_aligned:
         x_values = []
 
-    y_left_column = _vertical_column_aligned(
+    y_left, left_column_diagnostics = _select_vertical_column(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
     )
-    y_right_column = _vertical_column_aligned(
+    y_right, right_column_diagnostics = _select_vertical_column(
         y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
     )
-    y_left = y_left_values if y_left_column else []
-    y_right = y_right_values if y_right_column else []
+    y_left_column = bool(y_left)
+    y_right_column = bool(y_right)
 
     selected_x, x_diagnostics = _robust_monotonic_subset(
         x_values, min_confidence=min_confidence
@@ -426,8 +506,16 @@ def extract_numeric_axis_anchors(
         "min_confidence": min_confidence,
         "diagnostics": {
             "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned},
-            "y_left": {**left_diagnostics, "vertical_column_aligned": y_left_column},
-            "y_right": {**right_diagnostics, "vertical_column_aligned": y_right_column},
+            "y_left": {
+                **left_diagnostics,
+                "vertical_column_aligned": y_left_column,
+                "column_selection": left_column_diagnostics,
+            },
+            "y_right": {
+                **right_diagnostics,
+                "vertical_column_aligned": y_right_column,
+                "column_selection": right_column_diagnostics,
+            },
         },
         "provisional": True,
     }
@@ -517,16 +605,16 @@ def extract_native_numeric_axis_anchors(
     )
     if not x_row_aligned:
         x_values = []
-    y_left_column = _vertical_column_aligned(
+    y_left, left_column_diagnostics = _select_vertical_column(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
     )
-    y_right_column = _vertical_column_aligned(
+    y_right, right_column_diagnostics = _select_vertical_column(
         y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
     )
-    y_left = y_left_values if y_left_column else []
-    y_right = y_right_values if y_right_column else []
+    y_left_column = bool(y_left)
+    y_right_column = bool(y_right)
     selected_x, x_diagnostics = _robust_monotonic_subset(
         x_values, min_confidence=0.0
     )
@@ -557,8 +645,16 @@ def extract_native_numeric_axis_anchors(
         "source": "PDF_NATIVE_TEXT",
         "diagnostics": {
             "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned},
-            "y_left": {**left_diagnostics, "vertical_column_aligned": y_left_column},
-            "y_right": {**right_diagnostics, "vertical_column_aligned": y_right_column},
+            "y_left": {
+                **left_diagnostics,
+                "vertical_column_aligned": y_left_column,
+                "column_selection": left_column_diagnostics,
+            },
+            "y_right": {
+                **right_diagnostics,
+                "vertical_column_aligned": y_right_column,
+                "column_selection": right_column_diagnostics,
+            },
         },
         "provisional": True,
     }
