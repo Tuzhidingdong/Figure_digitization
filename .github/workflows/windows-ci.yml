@@ -19,9 +19,11 @@ on:
       - feat/v5.3-generic-marker-extractor-20261208
       - feat/v5.3-causal-engine-integration-20261208
       - feat/v5.3.1-rc-causal-and-perf-20261208
+      - docs/v5.3.1-skill-and-consolidation-plan-20261208
   pull_request:
     branches:
       - main
+      - feat/v5.3.1-rc-causal-and-perf-20261208
       - baseline/v2.1-phase1
       - fix/p0-classification-qc-contract
       - fix/qc-evidence-object-contract
