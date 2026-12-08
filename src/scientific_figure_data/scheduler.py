@@ -32,9 +32,8 @@ def _is_windows() -> bool:
 def _windows_extended_path(path: Path | str, *, force: bool = False) -> str:
     """Return a Windows extended-length path when needed (or explicitly requested).
 
-    The `\\?\` prefix bypasses the legacy MAX_PATH limit even when the
-    system-wide LongPathsEnabled policy is disabled. UNC paths use the
-    corresponding `\\?\UNC\` form.
+    The extended-length prefix bypasses the legacy MAX_PATH limit even when
+    the system-wide LongPathsEnabled policy is disabled, including for UNC paths.
     """
     raw_path = os.fspath(path)
     if not _is_windows():

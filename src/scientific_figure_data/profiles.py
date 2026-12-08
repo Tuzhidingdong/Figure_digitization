@@ -320,7 +320,7 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     ))
     evidence.extend(_pattern_evidence(
         selection.get("expected_units"), all_axis_text or caption_text,
-        "expected_units", "axis_hints",
+        "expected_units", "axis_hints" if all_axis_text else "caption",
     ))
     has_positive_rules = any(selection.get(field) for field in (
         "caption_include_patterns", "x_axis_patterns", "y_axis_patterns", "expected_units",
