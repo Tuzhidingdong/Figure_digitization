@@ -6,7 +6,7 @@ description: >
 
 target_selection:
   caption_include_patterns:
-    - '(?i)coulombic\s+efficiency'
+    - '(?i)coulombic\s+efficienc(?:y|ies)'
     - '(?i)\bCE\b'
     - '(?i)cycle\s+performance'
   caption_exclude_patterns:
@@ -16,7 +16,7 @@ target_selection:
     - '(?i)\bcycles?\b'
     - '(?i)cycle\s+(?:number|index)'
   y_axis_patterns:
-    - '(?i)coulombic\s+efficiency'
+    - '(?i)coulombic\s+efficienc(?:y|ies)'
     - '(?i)\bCE\b'
     - '(?i)(?:%|percent)'
   expected_units:
@@ -39,18 +39,35 @@ condition_slots:
     explicit_absent_patterns: ['(?i)cycle count not reported', '(?i)unspecified number of cycles']
   - slot_name: current_density
     value_type: number
-    unit_patterns: ['(?i)mA\s*/\s*g', '(?i)A\s*/\s*g']
-    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(mA\s*/\s*g|A\s*/\s*g)']
+    unit_patterns:
+      - '(?i)mA\s*/\s*g'
+      - '(?i)A\s*/\s*g'
+      - '(?i)mA\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2)'
+    extraction_regexes:
+      - '(?i)(\d+(?:\.\d+)?)\s*(mA\s*/\s*g|A\s*/\s*g|mA\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2))'
     inheritance_scope: panel
     required: false
     explicit_absent_patterns: ['(?i)current density not reported']
+  - slot_name: areal_capacity
+    value_type: number
+    unit_patterns:
+      - '(?i)mAh\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2)'
+    extraction_regexes:
+      - '(?i)(\d+(?:\.\d+)?)\s*(mAh\s*(?:[·⋅]\s*|/\s*|\s+)cm\s*(?:[-−–]\s*2|⁻²|²|2))'
+    inheritance_scope: panel
+    required: false
+    explicit_absent_patterns: []
   - slot_name: electrolyte_concentration
     value_type: number
-    unit_patterns: ['(?i)mol\s*/\s*L', '(?i)M\b']
-    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(mol\s*/\s*L|M\b)']
+    unit_patterns: ['(?i)mol\s*/\s*L', '(?i)M\b', '(?i)m\b']
+    extraction_regexes: ['(?i)(\d+(?:\.\d+)?)\s*(mol\s*/\s*L|M\b|m\b)']
     inheritance_scope: paper
     required: false
     explicit_absent_patterns: ['(?i)concentration not specified']
+    context_anchor_patterns:
+      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: temperature
     value_type: number
     unit_patterns: ['(?i)°\s*C', '(?i)K\b']
@@ -58,6 +75,10 @@ condition_slots:
     inheritance_scope: paper
     required: false
     explicit_absent_patterns: ['(?i)room temperature', '(?i)temperature not controlled']
+    context_anchor_patterns:
+      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: voltage_window
     value_type: range
     unit_patterns: ['(?i)V\b', '(?i)volt(?:s)?']

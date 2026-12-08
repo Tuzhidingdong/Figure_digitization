@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from scientific_figure_data import marker_extractor, pipeline, scheduler
+from scientific_figure_data.condition_binding import bind_conditions
 from scientific_figure_data.cli import main
 from scientific_figure_data.models import SeriesPoint, SeriesRecord
 from scientific_figure_data.profiles import load_task_profile
@@ -50,20 +51,22 @@ def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
     if profile_name == "example_azib_ce":
         figure_caption = (
             "Coulombic efficiency versus cycle number; 100 cycles; "
-            "voltage window 2.5-4.2 V."
+            "voltage window 2.5-4.2 V. (a) Current density: 5 mA/g."
         )
-        panel_caption = "Current density: 1 mA/g."
+        panel_caption = "Test panel."
         x_label, y_label = "Cycle number", "CE (%)"
         paper_text = (
-            "The protocol used electrolyte concentration 0.1 M and temperature 25 °C. "
-            "Methods: the samples were evaluated under the same protocol."
+            "The protocol used electrolyte concentration 0.1 M and temperature 25 °C "
+            "during testing. The precursor was dried at 105 °C and annealed at 500 °C "
+            "during synthesis."
         )
     else:
         figure_caption = (
             "Normalized concentration degradation kinetics over 90 min; "
-            "0.5 g/L catalyst; reaction time 90 min; pH 7."
+            "0.5 g/L catalyst; reaction time 90 min; pH 7. "
+            "(a) Oxidant dose: 3 mM."
         )
-        panel_caption = "Oxidant dose: 2 mM."
+        panel_caption = "Test panel."
         x_label, y_label = "Time (min)", "C/C0"
         paper_text = (
             "Methods: initial concentration of 10 mg/L; reaction temperature 25 °C. "
@@ -82,6 +85,7 @@ def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
                 "panels": [
                     {
                         "panel_id": "P1",
+                        "panel_label": "a",
                         "caption": panel_caption,
                         "x_axis_label": x_label,
                         "y_axis_label": y_label,
@@ -266,11 +270,50 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     assert bundle["panel_count"] == 1
     panel = bundle["panels"][0]
     assert panel["shared_controls"]
-    assert "series_condition" in panel["contrast_variables"]
-    assert len(panel["series"]) == 2
+    regular_series = [
+        item for item in panel["series"]
+        if not item["series_id"].startswith("marker:")
+    ]
+    marker_series = [
+        item for item in panel["series"]
+        if item["series_id"].startswith("marker:")
+    ]
+    assert len(regular_series) == 2
+    assert marker_series
+    # Unlabelled marker candidates must not be misrepresented as known treatments.
+    assert (
+        "series_condition" in panel["contrast_variables"]
+        or "series_condition" in panel["unresolved_variables"]
+    )
+    assert {
+        item["conditions"]["rule_bound_conditions"]["series_condition"]["value"]
+        for item in regular_series
+    } == {"Control", "Treatment"}
+    direct_marker_series = [
+        item for item in marker_series
+        if item["trace_provenance"]["metadata"]["candidate_type"] == "RASTER_MARKER_SERIES"
+    ]
+    assert direct_marker_series
+    direct_points = direct_marker_series[0]["raw_curve"]["points"]
+    assert direct_points
+    assert all(
+        point["point_provenance"] == "DIRECT_MARKER_CENTROID"
+        and point["pixel_xy"][0] is not None
+        and point["pixel_xy"][1] is not None
+        and point["x"] is not None
+        and point["y"] is not None
+        for point in direct_points
+    )
+    marker_axis_calibration = direct_marker_series[0]["trace_provenance"]["metadata"]["axis_calibration"]
+    assert marker_axis_calibration["x"]["status"] == "CALIBRATED_NUMERIC"
+    assert marker_axis_calibration["y"]["status"] == "CALIBRATED_NUMERIC"
+    assert any(
+        item["trace_provenance"]["point_provenance"] == "DENSE_OVERLAP_UNCERTAIN"
+        for item in marker_series
+    )
 
     bound_levels = set()
-    for item in panel["series"]:
+    for item in regular_series:
         assert item["data_object"]["object_name"].startswith("Series condition:")
         raw_points = item["raw_curve"]["points"]
         assert len(raw_points) == 3
@@ -284,7 +327,55 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
         )
         contexts = item["trace_provenance"]["metadata"]["condition_contexts"]
         assert all(contexts[level] for level in ("PAPER", "FIGURE", "PANEL", "SERIES"))
+        assert contexts["FIGURE_ID"] == "F1"
+        panel_slot = "current_density" if profile_name == "example_azib_ce" else "oxidant_dose"
+        assert conditions[panel_slot]["source_level"] == "PANEL"
     assert {"PAPER", "FIGURE", "PANEL", "SERIES"}.issubset(bound_levels)
+
+
+def test_auto_segmented_panels_use_caption_label_order():
+    figure = {
+        "panel_segmentation": {
+            "caption_panel_labels": ["a", "b"],
+        },
+    }
+    assert pipeline._panel_caption_label(
+        {"panel_id": "auto-00", "label": None}, 1, figure
+    ) == "a"
+    assert pipeline._panel_caption_label(
+        {"panel_id": "auto-01", "label": None}, 2, figure
+    ) == "b"
+    assert pipeline._panel_caption_label(
+        {"panel_id": "manual-panel", "label": "c"}, 3, figure
+    ) == "c"
+
+
+
+def test_external_profile_context_exclusions_prevent_synthesis_values():
+    profile = load_task_profile(ROOT / "configs" / "profiles" / "example_azib_ce.yaml")
+    slots = {slot["slot_name"]: slot for slot in profile["condition_slots"]}
+    assert slots["temperature"]["context_anchor_patterns"]
+    assert slots["temperature"]["context_exclude_patterns"]
+    assert slots["electrolyte_concentration"]["context_anchor_patterns"]
+    assert slots["electrolyte_concentration"]["context_exclude_patterns"]
+
+    result = bind_conditions(
+        profile["condition_slots"],
+        {
+            "PAPER": (
+                "During cycling tests, electrolyte concentration was 0.1 M and "
+                "temperature was 25 °C. The precursor was dried at 105 °C and "
+                "annealed at 500 °C during synthesis."
+            ),
+            "FIGURE": "Figure 1 reports cycling performance.",
+            "PANEL": "Cycle number versus CE.",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )
+    assert result["electrolyte_concentration"]["value"] == pytest.approx(0.1)
+    assert result["temperature"]["value"] == pytest.approx(25.0)
+    assert result["temperature"]["source_level"] == "PAPER"
 
 
 def test_v53_kernel_has_no_example_profile_vocabulary():
@@ -292,9 +383,14 @@ def test_v53_kernel_has_no_example_profile_vocabulary():
         "example_azib_ce", "example_catalysis_kinetics", "coulombic efficiency",
         "initial_concentration", "catalyst_loading", "electrolyte_concentration",
         "current_density", "oxidant_dose", "series_condition",
+        "battery", "electrochemical", "coulombic", "catalyst",
+        "precursor", "annealed", "electrolyte", "adsorption",
     )
     source_root = ROOT / "src" / "scientific_figure_data"
-    profile_kernel_files = (
+    # Keep the generic workflow kernel free of example-domain vocabulary.
+    # Older benchmark/classifier/semantic modules have pre-existing domain terms
+    # and are outside the file-isolated scope of this change.
+    kernel_files = (
         "cli.py",
         "scheduler.py",
         "pipeline.py",
@@ -305,7 +401,7 @@ def test_v53_kernel_has_no_example_profile_vocabulary():
     )
     offenders = [
         relative_path
-        for relative_path in profile_kernel_files
+        for relative_path in kernel_files
         if any(
             term.casefold() in (source_root / relative_path).read_text(encoding="utf-8").casefold()
             for term in forbidden

@@ -24,6 +24,7 @@ from .pdf_backend import PdfiumBackend
 from .raster import (map_explicit_polyline, trace_monotonic_color,
                      detect_monotonic_color_branches)
 from .profiles import profile_registry_fingerprint
+from .condition_binding import extract_panel_caption_clause, normalize_condition_text
 from .plot_region import (
     detect_plot_box, detect_single_trace_color, detect_chromatic_color_families,
     detect_achromatic_trace_family, detect_colored_y_axis_spines,
@@ -37,6 +38,93 @@ from .reconstruction import render_series_artifacts, build_panel_comparison_shee
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
+    """Resolve an explicit subfigure label or the segmenter's caption-label order."""
+    for key in ("panel_label", "label", "letter"):
+        value = panel.get(key)
+        if value not in (None, ""):
+            return str(value)
+
+    segmentation = figure.get("panel_segmentation")
+    labels = (
+        segmentation.get("caption_panel_labels", [])
+        if isinstance(segmentation, dict) else []
+    )
+    if isinstance(labels, list) and 0 < panel_index <= len(labels):
+        value = labels[panel_index - 1]
+        if value not in (None, ""):
+            return str(value)
+    return str(panel.get("panel_id") or panel.get("id") or panel_index)
+
+
+def _attach_legend_ocr_context(
+    series_records: list[Any], legend_text_rows: Any,
+) -> None:
+    """Attach the best-matching in-plot legend OCR line to each series context."""
+    if not isinstance(legend_text_rows, list) or not series_records:
+        return
+
+    rows = []
+    for row in legend_text_rows:
+        if isinstance(row, dict):
+            value = normalize_condition_text(row.get("text", "")).strip()
+        else:
+            value = normalize_condition_text(row).strip()
+        if value and value.casefold() not in {item.casefold() for item in rows}:
+            rows.append(value)
+    if not rows:
+        return
+
+    def compact(value: Any) -> str:
+        return re.sub(r"\s+", " ", normalize_condition_text(value)).strip().casefold()
+
+    for index, record in enumerate(series_records):
+        metadata = getattr(record, "metadata", None)
+        if not isinstance(metadata, dict):
+            metadata = {}
+        contexts = metadata.get("condition_contexts")
+        if not isinstance(contexts, dict):
+            contexts = {}
+
+        aliases = [
+            metadata.get("legend_label"),
+            metadata.get("series_context"),
+            getattr(record, "label", None),
+        ]
+        normalized_aliases = [compact(value) for value in aliases if compact(value)]
+        matched = [
+            row for row in rows
+            if any(
+                alias == compact(row)
+                or (len(alias) >= 3 and (alias in compact(row) or compact(row) in alias))
+                for alias in normalized_aliases
+            )
+        ]
+        if not matched and len(rows) == len(series_records):
+            matched = [rows[index]]
+        elif not matched and len(series_records) == 1:
+            matched = rows
+
+        fragments = [
+            contexts.get("SERIES", ""),
+            getattr(record, "label", ""),
+            *matched,
+        ]
+        selected = []
+        seen = set()
+        for fragment in fragments:
+            value = normalize_condition_text(fragment).strip()
+            key = value.casefold()
+            if value and key not in seen:
+                seen.add(key)
+                selected.append(value)
+        if selected:
+            contexts["SERIES"] = "\n".join(selected)
+            metadata["condition_contexts"] = contexts
+            metadata["legend_ocr_text_rows"] = matched
+            record.metadata = metadata
 
 
 ALGORITHM_VERSION = "2.1.0"
@@ -2044,20 +2132,18 @@ def _extract_panel(
                         "axis_text_evidence": axis_text_evidence,
                         "crop_mapping": crop_mapping,
                         "x_calibration": (
-                            calibration_to_dict(x_cal) if x_cal and not geometry_only_trace else None
+                            calibration_to_dict(x_cal) if x_cal else None
                         ),
                         "y_calibration": (
-                            calibration_to_dict(y_cal) if y_cal and not geometry_only_trace else None
+                            calibration_to_dict(y_cal) if y_cal else None
                         ),
                         "axis_calibration_evidence_available": {
                             "x": x_cal is not None, "y": y_cal is not None,
                         },
-                        "y_axis_calibrations": (
-                            {} if geometry_only_trace else {
-                                side: calibration_to_dict(calibration)
-                                for side, calibration in y_axis_calibrations.items()
-                            }
-                        ),
+                        "y_axis_calibrations": {
+                            side: calibration_to_dict(calibration)
+                            for side, calibration in y_axis_calibrations.items()
+                        },
                         "series_axis_assignment": series_axis_assignment,
                         "y_axis_text_color_association": y_axis_text_color_association,
                         "calibration_errors": calibration_errors,
@@ -2223,8 +2309,12 @@ def _extract_panel(
                 "chart_family_classification": classification,
                 "plot_detection": plot_detection,
                 "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
-                "x_calibration": None,
-                "y_calibration": None,
+                "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
+                "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                "y_axis_calibrations": {
+                    side: calibration_to_dict(calibration)
+                    for side, calibration in y_axis_calibrations.items()
+                },
                 "axis_calibration_evidence_available": {
                     "x": x_cal is not None, "y": y_cal is not None,
                 },
@@ -2832,24 +2922,82 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 native_summary, ocr_evidence, pdf_sha256, snapshot.input_fingerprint,
                 native_file_path, crop_mapping,
             )
+            figure_caption = str(
+                source_figure.get("caption") or source_figure.get("title") or ""
+            )
+            panel_label = _panel_caption_label(panel, panel_index, figure)
+            panel_caption_clause = extract_panel_caption_clause(
+                figure_caption, panel_label
+            )
             for item in extracted:
                 item.metadata["ocr_status"] = ocr_status
                 if isinstance(task_profile, dict):
                     panel_axis_text = [
                         panel.get("caption") or panel.get("title"),
+                        panel_caption_clause,
                         panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
                         panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
                     ]
                     item.metadata["condition_contexts"] = {
                         "PAPER": paper_condition_text,
-                        "FIGURE": str(source_figure.get("caption") or source_figure.get("title") or ""),
-                        "PANEL": "\n".join(str(value) for value in panel_axis_text if value),
+                        "FIGURE": figure_caption,
+                        "PANEL": "\n".join(
+                            str(value) for value in panel_axis_text if value
+                        ),
                         "SERIES": str(
                             item.metadata.get("legend_label")
                             or item.metadata.get("series_context")
                             or item.label or ""
                         ),
+                        "FIGURE_ID": str(figure_id),
                     }
+
+            legend_context_result = None
+            if saved_crop is not None and isinstance(task_profile, dict):
+                context_plot_box = None
+                for extracted_item in extracted:
+                    candidate_box = extracted_item.metadata.get("plot_box_pixels")
+                    if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                        context_plot_box = tuple(
+                            int(round(float(value))) for value in candidate_box
+                        )
+                        break
+                if context_plot_box is None:
+                    try:
+                        context_detection = detect_plot_box(saved_crop)
+                        candidate_box = context_detection.get("pixel_bbox")
+                        if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                            context_plot_box = tuple(
+                                int(round(float(value))) for value in candidate_box
+                            )
+                    except (
+                        OSError, ValueError, TypeError, ImportError,
+                        OptionalDependencyError,
+                    ) as exc:
+                        marker_extraction_diagnostics.append({
+                            "figure_id": figure_id, "panel_id": panel_id,
+                            "status": "LEGEND_CONTEXT_PLOT_BOX_UNAVAILABLE",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        })
+                if context_plot_box is not None:
+                    try:
+                        from .legend_mask import detect_inplot_legend_exclusion
+
+                        legend_context_result = detect_inplot_legend_exclusion(
+                            saved_crop, context_plot_box, ocr_rows=ocr_evidence,
+                        )
+                        _attach_legend_ocr_context(
+                            extracted, legend_context_result.get("ocr_text_rows", [])
+                        )
+                    except (
+                        OSError, ValueError, TypeError, ImportError, RuntimeError,
+                        OptionalDependencyError,
+                    ) as exc:
+                        marker_extraction_diagnostics.append({
+                            "figure_id": figure_id, "panel_id": panel_id,
+                            "status": "LEGEND_CONTEXT_UNAVAILABLE",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        })
 
             if saved_crop is not None and isinstance(task_profile, dict):
                 morphology = task_profile.get("chart_morphology")
@@ -2878,9 +3026,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             from .legend_mask import detect_inplot_legend_exclusion
                             from .marker_extractor import extract_marker_series
 
-                            legend_result = detect_inplot_legend_exclusion(
+                            legend_result = legend_context_result or detect_inplot_legend_exclusion(
                                 saved_crop, marker_plot_box, ocr_rows=ocr_evidence,
                             )
+                            if legend_context_result is None:
+                                _attach_legend_ocr_context(
+                                    extracted, legend_result.get("ocr_text_rows", [])
+                                )
                             legend_boxes = legend_result.get("legend_exclusion_boxes", [])
                             marker_audit_path = (
                                 paper_output / "evidence" / f"{figure_id}_{panel_id}_marker_audit.png"
@@ -2891,6 +3043,26 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 audit_path=marker_audit_path,
                             )
                             source_image = saved_crop.relative_to(paper_output).as_posix()
+                            marker_axis_calibration = {"x": None, "y": None}
+                            marker_condition_contexts = {}
+                            for extracted_item in extracted:
+                                item_metadata = (
+                                    extracted_item.metadata
+                                    if isinstance(extracted_item.metadata, dict) else {}
+                                )
+                                if not marker_condition_contexts:
+                                    candidate_contexts = item_metadata.get("condition_contexts")
+                                    if isinstance(candidate_contexts, dict):
+                                        marker_condition_contexts = dict(candidate_contexts)
+                                for axis in ("x", "y"):
+                                    if marker_axis_calibration[axis] is not None:
+                                        continue
+                                    calibration = item_metadata.get(f"{axis}_calibration")
+                                    if (
+                                        isinstance(calibration, dict)
+                                        and calibration.get("status") == "CALIBRATED_NUMERIC"
+                                    ):
+                                        marker_axis_calibration[axis] = dict(calibration)
                             run_fingerprint = sha256_json({
                                 "paper_id": snapshot.paper_id, "figure_id": figure_id,
                                 "panel_id": panel_id, "plot_box": marker_result.get("plot_box"),
@@ -2914,6 +3086,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                     "source_image": source_image,
                                     "source_series_id": marker_series.get("series_id"),
                                     "label": None,
+                                    "axis_calibration": marker_axis_calibration,
+                                    "condition_contexts": {
+                                        **marker_condition_contexts,
+                                        "SERIES": "",
+                                    },
                                     "extraction_method": "DIRECT_MARKER_CENTROID",
                                     "extraction_status": marker_result.get("status"),
                                     "point_count": len(marker_points),
@@ -2945,6 +3122,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                     "figure_id": figure_id,
                                     "panel_id": panel_id,
                                     "source_image": source_image,
+                                    "axis_calibration": marker_axis_calibration,
+                                    "condition_contexts": {
+                                        **marker_condition_contexts,
+                                        "SERIES": "",
+                                    },
                                     "extraction_method": "DIRECT_MARKER_CENTROID",
                                     "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
                                     "point_count": 0,
