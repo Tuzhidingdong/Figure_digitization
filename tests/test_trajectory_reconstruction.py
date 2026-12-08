@@ -597,8 +597,9 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
 
 def test_unimodal_antialiased_achromatic_profile_is_not_ambiguous():
-    # Antialiased diagonal rasterization can produce a jagged dark core.
-    profile = [94.0, 82.0, 65.0, 48.0, 56.0, 49.0, 48.0, 65.0, 82.0, 94.0]
+    # Antialiased diagonal rasterization can produce a jagged dark core;
+    # this exact profile contains a 10.9 L* core-phase offset.
+    profile = [78.4, 28.9, 32.7, 35.3, 24.4, 54.0]
     core, spread, adjacent_step, ambiguous = (
         trajectory._achromatic_luminance_profile_summary(
             profile, ambiguity_spread=16.0
