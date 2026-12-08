@@ -1,0 +1,175 @@
+{
+  "schema_version": "1.0",
+  "task": "L9 end-to-end AZIB CE pilot on 5 real papers using V5.3.1 RC (PR #56)",
+  "generated_at": "2026-12-08",
+  "tested": {
+    "pr": 56,
+    "branch": "feat/v5.3.1-rc-causal-and-perf-20261208",
+    "sha": "c714ebb8c32bc2d06fb0754e3f5dc9cb6413d02b",
+    "profile": "configs/profiles/example_azib_ce.yaml",
+    "profile_id": "example_azib_ce",
+    "profile_version": "1.0",
+    "profile_fingerprint": "e28bbefdf618fbdbe8e53f95b41fc5e2b448d869c1b1c77929f26ad4edeca497",
+    "parameters": {
+      "selection": "--all",
+      "ocr": true,
+      "workers": 1,
+      "render_scale": 1.5,
+      "qc_threshold_source": "BUILTIN_PROVISIONAL"
+    }
+  },
+  "input": {
+    "l7_evidence_branch": "report/l7-azib-ce-pilot-selection-20261208",
+    "l7_sha": "50917da9776c4f7f065de1c45551a24c02abb6db",
+    "papers": 5,
+    "pdf_sha256_match": "5/5",
+    "upstream_packages": "already present in the Chem-Literature preprocessed store; no preprocessing run needed"
+  },
+  "environment": {
+    "platform": "Windows (win32)",
+    "python": "3.13.9 (Anaconda)",
+    "ocr_stack": "external temporary RapidOCR 3.10.0 + onnxruntime 1.32.0 (no global install)",
+    "long_paths_enabled": 0
+  },
+  "path_length_incident": {
+    "attempt": "first run with the standard long temporary output root",
+    "affected_papers": ["10.1021_acsami.4c15737", "10.1021_acs.nanolett.2c02514"],
+    "affected_papers_count": 2,
+    "exception": "FileNotFoundError [WinError 3] in scheduler.link_or_copy (os.link)",
+    "cause": "task-profile overlay destination path reached 283 characters; Windows MAX_PATH with LongPathsEnabled=0; source files exist",
+    "retries": 2,
+    "resolution": "official run repeated with a short output root; 5/5 papers processed",
+    "first_attempt_run": {
+      "elapsed_seconds": 38.637,
+      "completed": 1,
+      "completed_with_review": 2,
+      "failed": 2
+    }
+  },
+  "official_run": {
+    "output_root": "short staging root (path-length workaround)",
+    "elapsed_seconds": 63.222,
+    "throughput_papers_per_minute": 4.745,
+    "papers_seen": 5,
+    "completed": 1,
+    "completed_with_review": 4,
+    "failed": 0,
+    "retried": 0,
+    "workers": 1,
+    "combined_cpu_seconds": 59.328,
+    "peak_parent_and_worker_rss_mb": 740.3,
+    "job_states": {"COMPLETED": 1, "NEEDS_REVIEW": 4}
+  },
+  "prefilter": {
+    "papers": 5,
+    "total_figures_across_papers": 117,
+    "matched_figures": 8,
+    "skipped_figures": 109,
+    "matched_panels": 0,
+    "skipped_panels": 0,
+    "fully_skipped_papers": 1,
+    "skip_reasons": {"NO_POSITIVE_PATTERN_MATCHED": 88, "EXCLUDED_BY_PROFILE_PATTERN": 21},
+    "decision_mode": "DETERMINISTIC_REGEX_NO_LLM"
+  },
+  "extraction": {
+    "papers_with_digitization": 4,
+    "series": 27,
+    "series_nonempty": 9,
+    "points_total": 2589,
+    "extraction_methods": {
+      "PLOT_REGION_GEOMETRY_ONLY": 7,
+      "UNRESOLVED": 7,
+      "RASTER_COLOR": 4,
+      "raster_color_connected_path": 9
+    },
+    "nonempty_points_by_series": [672, 671, 350, 330, 285, 210, 46, 15, 10],
+    "x_calibrated_series_best_paper": 4,
+    "y_calibrated_series_best_paper": 0,
+    "points_with_numeric_x_in_bundle": 25,
+    "points_total_in_bundle": 2589,
+    "points_with_resolved_y_mapping": 0
+  },
+  "condition_binding": {
+    "declared_levels": ["PAPER", "FIGURE", "PANEL", "SERIES"],
+    "series_x_slots": 162,
+    "source_level_counts": {"None": 115, "PAPER": 46, "FIGURE": 1, "PANEL": 0, "SERIES": 0},
+    "slot_status": {
+      "cycle_count": {"NOT_REPORTED": 27},
+      "current_density": {"NOT_REPORTED": 27},
+      "electrolyte_concentration": {"REPORTED": 13, "CONFLICTING_EVIDENCE": 14},
+      "temperature": {"NOT_REPORTED": 7, "CONFLICTING_EVIDENCE": 18, "EXPLICIT_ABSENT": 1, "REPORTED": 1},
+      "voltage_window": {"NOT_REPORTED": 27},
+      "series_condition": {"NOT_REPORTED": 27}
+    },
+    "observed_conflicts": {
+      "electrolyte_concentration": "paper-level context contains '2 M' (x3) and '0.2 M' (x1)",
+      "temperature": "paper-level context contains '60 degC', '65 degC', '80 degC', '1 K' from unrelated text"
+    }
+  },
+  "causal_bundle": {
+    "papers_with_bundle": 5,
+    "panel_count": 16,
+    "series_count": 27,
+    "point_count": 2589,
+    "missing_curve_count": 18,
+    "panel_readiness": {"NOT_READY_UNRESOLVED_CONDITIONS": 16},
+    "curve_status": {"AVAILABLE": 9, "CANONICAL_POINTS_FILE_MISSING": 7, "NO_POINTS_FOR_SERIES": 4},
+    "panels_with_confirmed_contrast_variable": 0
+  },
+  "per_paper": [
+    {
+      "pilot_id": "AZIB-CE-01",
+      "paper_id": "10.1002_aenm.202303971",
+      "publisher": "Wiley",
+      "prefilter": {"total_figures": 34, "matched_figures": 0, "skipped_figures": 34, "status": "SKIPPED_OUT_OF_PROFILE_SCOPE"},
+      "digitization": null,
+      "causal_bundle": {"panels": 0, "series": 0, "points": 0},
+      "finding": "fully skipped: CE Figure 4 caption uses the ligature 'eﬃciency' (U+FB03), so the profile regex cannot match"
+    },
+    {
+      "pilot_id": "AZIB-CE-02",
+      "paper_id": "10.1016_j.cej.2024.154795",
+      "publisher": "Elsevier",
+      "prefilter": {"total_figures": 8, "matched_figures": 1, "skipped_figures": 7, "matched_figure_ids": ["MAIN_FIG_P5_01"]},
+      "digitization": {"series": 7, "series_nonempty": 0, "points": 0, "methods": {"PLOT_REGION_GEOMETRY_ONLY": 7}},
+      "causal_bundle": {"panels": 7, "series": 7, "points": 0, "missing_curves": 7},
+      "finding": "correct CE figure matched, but every panel is geometry-only with no X/Y calibration or trace identity"
+    },
+    {
+      "pilot_id": "AZIB-CE-03",
+      "paper_id": "10.1039_d3cc03147k",
+      "publisher": "RSC",
+      "prefilter": {"total_figures": 15, "matched_figures": 1, "skipped_figures": 14, "matched_figure_ids": ["MAIN_FIG_P1_01"]},
+      "digitization": {"series": 1, "series_nonempty": 0, "points": 0, "methods": {"UNRESOLVED": 1}},
+      "causal_bundle": {"panels": 1, "series": 1, "points": 0, "missing_curves": 1},
+      "finding": "wrong figure selected (Fig. 1); the real CE Fig. 3 caption says 'Coulombic efficiencies' (plural) and was skipped"
+    },
+    {
+      "pilot_id": "AZIB-CE-04",
+      "paper_id": "10.1021_acsami.4c15737",
+      "publisher": "ACS",
+      "prefilter": {"total_figures": 18, "matched_figures": 1, "skipped_figures": 17, "matched_figure_ids": ["MAIN_FIG_P6_05"]},
+      "digitization": {"series": 13, "series_nonempty": 9, "points": 2589, "methods": {"RASTER_COLOR": 4, "raster_color_connected_path": 9}, "x_calibrated": 4, "y_calibrated": 0},
+      "causal_bundle": {"panels": 2, "series": 13, "points": 2589, "missing_curves": 4},
+      "finding": "only paper with curve points; all exported points have UNRESOLVED y mapping and only 25 have numeric x"
+    },
+    {
+      "pilot_id": "AZIB-CE-05",
+      "paper_id": "10.1021_acs.nanolett.2c02514",
+      "publisher": "ACS",
+      "prefilter": {"total_figures": 42, "matched_figures": 5, "skipped_figures": 37, "matched_figure_ids": ["MAIN_FIG_P20_05", "SI_FIG_P11_02", "SI_FIG_P12_04", "SI_FIG_P17_10", "SI_FIG_P17_11"]},
+      "digitization": {"series": 6, "series_nonempty": 0, "points": 0, "methods": {"UNRESOLVED": 6}},
+      "causal_bundle": {"panels": 6, "series": 6, "points": 0, "missing_curves": 6},
+      "finding": "main CE figure matched but PLOT_REGION_UNRESOLVED; 4 matched SI figures have no saved panel image"
+    }
+  ],
+  "findings": [
+    "Caption matching must fold ligatures (ﬃ/ﬁ/ﬂ) and tolerate plurals ('efficiencies').",
+    "Figure selection should prefer captions with cycle-axis evidence over first match.",
+    "Trace identity and Y-axis calibration are the main blockers for usable CE curves.",
+    "Condition binding is paper-level in practice; PANEL and SERIES levels were never populated and paper-level values over-attach.",
+    "The task-profile overlay staging is not MAX_PATH-safe on Windows with long paths disabled.",
+    "18/27 exported series have no canonical points file."
+  ],
+  "verdict": "PILOT_EXECUTED_END_TO_END (5/5 papers, 0 failed on the official run) but CE quality milestone NOT MET: 1/5 papers yielded points (2,589, all y-unresolved), 0/5 papers produced a causal-ready panel, and condition binding is largely unresolved"
+}
