@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "task": "L7 AZIB Coulombic-efficiency (CE vs. cycle) pilot paper selection for the V5.3 end-to-end trial",
+  "generated_at": "2026-12-08",
+  "corpus": "Owner local AZIB PDF corpus (papers_pdf), read-only",
+  "selection_count": 5,
+  "publishers_covered": ["Wiley", "Elsevier", "RSC", "ACS"],
+  "papers": [
+    {
+      "pilot_id": "AZIB-CE-01",
+      "relative_filename": "10_1002_aenm_202303971.pdf",
+      "pdf_sha256": "9bd016d24da16afd30da2c78fc396899fe8ca4db50c8a852bd73332baf292852",
+      "publisher": "Wiley",
+      "target_figure": "Figure 4a",
+      "target_caption_excerpt": "Figure 4. a) Coulombic efficiency of Zn-P||Cu and Sn-AA@Zn||Cu half cells at 5 mA cm-2 for 1 mAh cm-2.",
+      "target_page_vector_raster": "page 7: MIXED at page level (PATH=24, 426 path segments, 1 stroked PATH; IMAGE=2, largest 38.1% of page area at 1973x1562 px) - the CE figure artwork is a raster image",
+      "verified_ce_curve_count": 2,
+      "explicit_test_conditions_summary": "Zn-P||Cu vs Sn-AA@Zn||Cu half cells; 5 mA cm-2, 1 mAh cm-2; 2 m ZnSO4 electrolyte"
+    },
+    {
+      "pilot_id": "AZIB-CE-02",
+      "relative_filename": "10_1016_j_cej_2024_154795.pdf",
+      "pdf_sha256": "c6f65c6f426b83ba74da040f8e30b002eac5f4a7b80d971bdcc8142f67d63a60",
+      "publisher": "Elsevier",
+      "target_figure": "Fig. 1a",
+      "target_caption_excerpt": "Fig. 1. Coulombic Efficiency (a) of the Zn||Cu cell with different electrolyte under 2 mA cm-2 and 1 mAh cm-2.",
+      "target_page_vector_raster": "page 5: MIXED at page level (PATH=3, 15 path segments, 0 stroked PATH; IMAGE=1, 36.4% of page area at 625x502 px) - the CE figure artwork is a raster image",
+      "verified_ce_curve_count": 2,
+      "explicit_test_conditions_summary": "Zn||Cu cells; 2 mA cm-2, 1 mAh cm-2; 1 M ZnSO4 with and without 2 mM BBI additive; cut-off 0.5 V"
+    },
+    {
+      "pilot_id": "AZIB-CE-03",
+      "relative_filename": "10_1039_d3cc03147k.pdf",
+      "pdf_sha256": "0cc64f8719976cd3e7849f1a66fbdf7126dfaa6928518626521509928905741d",
+      "publisher": "RSC",
+      "target_figure": "Fig. 3",
+      "target_caption_excerpt": "Fig. 3 Coulombic efficiencies of Zn|Cu cells at 1 mA cm2 in 1 M ZnSO4 and the designed electrolyte with (a) 12.5 mM ZnF2 and (b) 12.5 mM (NH4)2SO4.",
+      "target_page_vector_raster": "page 3: MIXED at page level (PATH=2, 10 path segments, 2 stroked PATH; IMAGE=3 at 10.2%, 12.1% and 0.2% of page area) - figure artwork is raster; the page carries both Fig. 3 and Fig. 4",
+      "verified_ce_curve_count": 4,
+      "explicit_test_conditions_summary": "Zn|Cu cells; 1 mA cm-2; 1 M ZnSO4 baseline vs electrolyte with 12.5 mM ZnF2 (panel a) / 12.5 mM (NH4)2SO4 (panel b); 2 curves per panel"
+    },
+    {
+      "pilot_id": "AZIB-CE-04",
+      "relative_filename": "10_1021_acsami_4c15737.pdf",
+      "pdf_sha256": "02716aea4c260122b2347bc9c02e8393aa3853875170585cd59267966f1f9c6f",
+      "publisher": "ACS",
+      "target_figure": "Figure 5a",
+      "target_caption_excerpt": "Figure 5. Performance of NDs-GF and GF separators in Zn||Cu asymmetric cells (a) the Coulombic efficiency (CE).",
+      "target_page_vector_raster": "page 6: MIXED at page level (PATH=4, 16 path segments, 0 stroked PATH; IMAGE=1, 22.2% of page area at 1833x1021 px) - the CE figure artwork is a raster image",
+      "verified_ce_curve_count": 2,
+      "explicit_test_conditions_summary": "Zn||Cu asymmetric cells; 2 mA cm-2, 1 mAh cm-2; 2 M ZnSO4 electrolyte; NDs-GF vs GF separator comparison"
+    },
+    {
+      "pilot_id": "AZIB-CE-05",
+      "relative_filename": "10_1021_acs_nanolett_2c02514.pdf",
+      "pdf_sha256": "2ccb4c5a09ab8b8ae8af7dbeeda9f4d411008676153b8fcfedbff8f009ed2238",
+      "publisher": "ACS",
+      "target_figure": "Figure 5a",
+      "target_caption_excerpt": "Figure 5. (a) Coulombic efficiency of Zn plating/stripping on Cu foils using the Zn/Cu configuration in ZnSO4-7H2O-3DMF electrolyte under -10 oC with a cycling capacity of 1 mAh cm-2 at 1 mA cm-2.",
+      "target_page_vector_raster": "page 20: MIXED at page level (PATH=12, 60 path segments, 0 stroked PATH; IMAGE=2 at 21.8% (1952x942 px) and 10.9% (1952x469 px) of page area) - the CE figure artwork is a raster image",
+      "verified_ce_curve_count": 1,
+      "explicit_test_conditions_summary": "Zn/Cu configuration on Cu foil; 1 mA cm-2, 1 mAh cm-2; ZnSO4-7H2O-3DMF hybrid aqueous electrolyte; -10 degC"
+    }
+  ]
+}
