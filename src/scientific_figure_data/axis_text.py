@@ -362,8 +362,6 @@ def extract_numeric_axis_anchors(
             y_right_candidates.append({"pixel": cy, "value": value, "evidence": item})
         else:
             continue
-        evidence.append(item)
-
     def normalize(items):
         by_pixel = {}
         for item in items:
