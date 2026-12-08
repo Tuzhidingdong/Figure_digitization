@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 import importlib
-import itertools
 import json
 import math
 from collections import Counter
