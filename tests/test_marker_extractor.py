@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw
-
 from scientific_figure_data.marker_extractor import extract_marker_series
 
 
@@ -11,8 +9,12 @@ PLOT_BOX = (20, 20, 380, 270)
 
 
 def _canvas():
-    image = Image.new("RGB", (400, 300), "white")
-    return image, ImageDraw.Draw(image)
+    import pytest
+
+    image_module = pytest.importorskip("PIL.Image")
+    draw_module = pytest.importorskip("PIL.ImageDraw")
+    image = image_module.new("RGB", (400, 300), "white")
+    return image, draw_module.Draw(image)
 
 
 def _nearest_point(points, expected):
