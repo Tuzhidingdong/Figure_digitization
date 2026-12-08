@@ -162,7 +162,10 @@ def _achromatic_luminance_profile_summary(
         default=0.0,
     )
     minimum = min(values)
-    core_tolerance = max(3.0, min(6.0, ambiguity_spread * 0.25))
+    # Rasterized diagonal cores can fluctuate by several L* between
+    # adjacent source pixels even when they belong to the same dark mode.
+    # Bridge that bounded core jitter, but keep larger luminance gaps split.
+    core_tolerance = max(8.0, min(12.0, ambiguity_spread * 0.65))
     core_indices = [
         index for index, value in enumerate(values)
         if value <= minimum + core_tolerance
