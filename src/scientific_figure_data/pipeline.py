@@ -40,6 +40,25 @@ from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
 
 
+def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
+    """Resolve an explicit subfigure label or the segmenter's caption-label order."""
+    for key in ("panel_label", "label", "letter"):
+        value = panel.get(key)
+        if value not in (None, ""):
+            return str(value)
+
+    segmentation = figure.get("panel_segmentation")
+    labels = (
+        segmentation.get("caption_panel_labels", [])
+        if isinstance(segmentation, dict) else []
+    )
+    if isinstance(labels, list) and 0 < panel_index <= len(labels):
+        value = labels[panel_index - 1]
+        if value not in (None, ""):
+            return str(value)
+    return str(panel.get("panel_id") or panel.get("id") or panel_index)
+
+
 def _attach_legend_ocr_context(
     series_records: list[Any], legend_text_rows: Any,
 ) -> None:
@@ -2904,10 +2923,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""
             )
-            panel_label = (
-                panel.get("panel_label") or panel.get("label")
-                or panel.get("letter") or panel_id
-            )
+            panel_label = _panel_caption_label(panel, panel_index, figure)
             panel_caption_clause = extract_panel_caption_clause(
                 figure_caption, panel_label
             )
