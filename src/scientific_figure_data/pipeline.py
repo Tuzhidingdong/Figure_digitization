@@ -2934,6 +2934,53 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "FIGURE_ID": str(figure_id),
                     }
 
+            legend_context_result = None
+            if saved_crop is not None and isinstance(task_profile, dict):
+                context_plot_box = None
+                for extracted_item in extracted:
+                    candidate_box = extracted_item.metadata.get("plot_box_pixels")
+                    if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                        context_plot_box = tuple(
+                            int(round(float(value))) for value in candidate_box
+                        )
+                        break
+                if context_plot_box is None:
+                    try:
+                        context_detection = detect_plot_box(saved_crop)
+                        candidate_box = context_detection.get("pixel_bbox")
+                        if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                            context_plot_box = tuple(
+                                int(round(float(value))) for value in candidate_box
+                            )
+                    except (
+                        OSError, ValueError, TypeError, ImportError,
+                        OptionalDependencyError,
+                    ) as exc:
+                        marker_extraction_diagnostics.append({
+                            "figure_id": figure_id, "panel_id": panel_id,
+                            "status": "LEGEND_CONTEXT_PLOT_BOX_UNAVAILABLE",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        })
+                if context_plot_box is not None:
+                    try:
+                        from .legend_mask import detect_inplot_legend_exclusion
+
+                        legend_context_result = detect_inplot_legend_exclusion(
+                            saved_crop, context_plot_box, ocr_rows=ocr_evidence or None,
+                        )
+                        _attach_legend_ocr_context(
+                            extracted, legend_context_result.get("ocr_text_rows", [])
+                        )
+                    except (
+                        OSError, ValueError, TypeError, ImportError, RuntimeError,
+                        OptionalDependencyError,
+                    ) as exc:
+                        marker_extraction_diagnostics.append({
+                            "figure_id": figure_id, "panel_id": panel_id,
+                            "status": "LEGEND_CONTEXT_UNAVAILABLE",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        })
+
             if saved_crop is not None and isinstance(task_profile, dict):
                 morphology = task_profile.get("chart_morphology")
                 morphology = morphology if isinstance(morphology, dict) else {}
@@ -2961,12 +3008,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             from .legend_mask import detect_inplot_legend_exclusion
                             from .marker_extractor import extract_marker_series
 
-                            legend_result = detect_inplot_legend_exclusion(
-                                saved_crop, marker_plot_box, ocr_rows=ocr_evidence,
+                            legend_result = legend_context_result or detect_inplot_legend_exclusion(
+                                saved_crop, marker_plot_box, ocr_rows=ocr_evidence or None,
                             )
-                            _attach_legend_ocr_context(
-                                extracted, legend_result.get("ocr_text_rows", [])
-                            )
+                            if legend_context_result is None:
+                                _attach_legend_ocr_context(
+                                    extracted, legend_result.get("ocr_text_rows", [])
+                                )
                             legend_boxes = legend_result.get("legend_exclusion_boxes", [])
                             marker_audit_path = (
                                 paper_output / "evidence" / f"{figure_id}_{panel_id}_marker_audit.png"
