@@ -526,16 +526,13 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     # A deliberately steep but continuous 170-column solid stroke. At this
     # slope each run has antialiased shoulders around one uniform dark core.
-    def dark_curve_y(x):
-        return 65.0 + 180.0 * math.exp(-(x - 70.0) / 150.0)
+    # A high-slope, single-color solid line with Lanczos antialiasing.
+    draw_scaled_line([(120, 300), (420, 90)], (76, 76, 76), 4)
 
-    dark_curve = [(x, dark_curve_y(x)) for x in range(70, 391)]
-    draw_scaled_line(dark_curve, (76, 76, 76), 3)
-
-    # A neighboring pale dashed series begins just beyond the steep solid
-    # curve's right edge. The x-ranges do not overlap, so luminance separation
-    # is exercised without introducing same-column path competition.
-    for left in (410, 466, 522):
+    # A neighboring pale dashed series begins immediately beyond the steep
+    # solid endpoint. Its x-runs do not overlap the solid, so the assertion
+    # measures independent recovery rather than cross-line path competition.
+    for left in (430, 476, 522):
         right = left + 40
         draw_scaled_line([(left, 45), (right, 45)], (180, 180, 180), 2)
 
