@@ -1141,6 +1141,7 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
         report["task_profile"] = {
             "profile_id": options["task_profile"].get("profile_id"),
             "version": options["task_profile"].get("version"),
+            "fingerprint": sha256_json(options["task_profile"]),
         }
         report["profile_prefilter"] = {
             **profile_prefilter_totals,

@@ -365,6 +365,11 @@ def _run(args) -> int:
                 continue
             options["eligible_papers"] += 1
             if args.resume and selected_states is not None and storage_id not in selected_states:
+                if task_profile is not None:
+                    # A new profile changes the eligible Figure/Panel set; do not reuse
+                    # profile-free cached results when resuming with a Task Profile.
+                    yield (paper, current_snapshot)
+                    continue
                 previous_fingerprint = prior_fingerprints.get(storage_id)
                 previous_job_state = prior_job_states.get(storage_id)
                 if previous_fingerprint is None or previous_job_state is None:

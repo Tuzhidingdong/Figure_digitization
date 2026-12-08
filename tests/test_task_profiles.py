@@ -10,6 +10,7 @@ from scientific_figure_data.models import InputArtifact, PaperSnapshot
 from scientific_figure_data.profiles import load_task_profile, match_target_figure
 from scientific_figure_data import pipeline
 from scientific_figure_data.scheduler import _process_paper_task
+from scientific_figure_data.cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -211,3 +212,24 @@ def test_scheduler_short_circuits_papers_with_no_profile_targets(tmp_path, monke
     assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
     assert result["job_state"] == "COMPLETED"
     assert result["profile_prefilter_audit"]["summary"]["matched_figures"] == 0
+
+
+def test_run_cli_accepts_profile_path_or_name(tmp_path):
+    args = build_parser().parse_args([
+        "run",
+        "--input-root", str(tmp_path / "input"),
+        "--output-root", str(tmp_path / "output"),
+        "--all",
+        "--profile", "example_azib_ce",
+    ])
+    assert args.command == "run"
+    assert args.profile == "example_azib_ce"
+
+
+def test_profile_validator_rejects_unknown_top_level_fields(tmp_path):
+    profile = load_task_profile("example_azib_ce")
+    profile["discipline_specific_switch"] = True
+    path = tmp_path / "extra-field.json"
+    path.write_text(json.dumps(profile), encoding="utf-8")
+    with pytest.raises(ValueError, match="unsupported top-level field"):
+        load_task_profile(path)
