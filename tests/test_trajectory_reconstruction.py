@@ -599,7 +599,7 @@ def test_unimodal_antialiased_achromatic_profile_is_not_ambiguous():
     # Antialiased diagonal rasterization can produce a jagged dark core;
     # this exact profile contains a 10.9 L* core-phase offset.
     profile = [78.4, 28.9, 32.7, 35.3, 24.4, 54.0]
-    core, spread, adjacent_step, ambiguous = (
+    core, spread, adjacent_step, ambiguous, unimodal_aa = (
         trajectory._achromatic_luminance_profile_summary(
             profile, ambiguity_spread=16.0
         )
@@ -610,6 +610,34 @@ def test_unimodal_antialiased_achromatic_profile_is_not_ambiguous():
     assert len(core) >= 2
     assert max(core) - min(core) <= 12.0
     assert ambiguous is False
+    assert unimodal_aa is True
+
+
+def test_low_spread_two_sided_antialias_profile_gets_transition_signature():
+    profile = [62.0, 48.0, 50.0, 49.0, 48.0, 50.0, 63.0]
+    core, spread, _, ambiguous, unimodal_aa = (
+        trajectory._achromatic_luminance_profile_summary(
+            profile, ambiguity_spread=16.0
+        )
+    )
+
+    assert spread < 16.0
+    assert len(core) >= 3
+    assert ambiguous is False
+    assert unimodal_aa is True
+
+
+def test_split_core_profile_never_gets_antialias_transition_signature():
+    profile = [78.0, 48.0, 50.0, 75.0, 52.0, 49.0, 80.0]
+    _, spread, _, ambiguous, unimodal_aa = (
+        trajectory._achromatic_luminance_profile_summary(
+            profile, ambiguity_spread=16.0
+        )
+    )
+
+    assert spread >= 16.0
+    assert ambiguous is True
+    assert unimodal_aa is False
 
 
 def test_unimodal_antialiased_achromatic_runs_tolerate_bounded_transition_jitter():

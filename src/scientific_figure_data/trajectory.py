@@ -154,19 +154,18 @@ def _achromatic_transition_penalty(
 
 def _achromatic_luminance_profile_summary(
     profile: list[float], *, ambiguity_spread: float
-) -> tuple[list[float], float, float, bool]:
-    """Separate a dark stroke core with edge antialiasing from gray-layer contact.
+) -> tuple[list[float], float, float, bool, bool]:
+    """Separate a single dark core with AA shoulders from gray-layer contact.
 
-    A single stroke has one low-L* core with monotonic shoulders toward both
-    run edges. Large steps on those shoulders are normal antialiasing, not a
-    second layer. A split core, non-monotonic shoulder, or one-sided raised
-    luminance plateau is retained as ambiguous and cannot bridge paths.
+    The ambiguity decision and the AA signature are independent: low-spread
+    profiles can still have genuine two-sided antialiasing shoulders, while
+    split cores and non-monotonic interiors remain conservative refusals.
     """
     import numpy as np
 
     values = [float(value) for value in profile]
     if not values:
-        return [], 0.0, 0.0, False
+        return [], 0.0, 0.0, False, False
 
     spread = (
         float(np.percentile(values, 90) - np.percentile(values, 10))
@@ -179,19 +178,22 @@ def _achromatic_luminance_profile_summary(
     minimum = min(values)
     # Rasterized diagonal cores can fluctuate by several L* between
     # adjacent source pixels even when they belong to the same dark mode.
-    # Bridge that bounded core jitter, but keep larger luminance gaps split.
     core_tolerance = max(8.0, min(12.0, ambiguity_spread * 0.8))
     core_indices = [
         index for index, value in enumerate(values)
         if value <= minimum + core_tolerance
     ]
     core = [values[index] for index in core_indices]
-    if len(values) < 3 or spread < ambiguity_spread:
-        return core or values, spread, adjacent_step, False
+    if len(values) < 3:
+        return core or values, spread, adjacent_step, False, False
 
     core_start, core_end = core_indices[0], core_indices[-1]
-    if len(core_indices) != core_end - core_start + 1:
-        return core or values, spread, adjacent_step, True
+    core_is_contiguous = len(core_indices) == core_end - core_start + 1
+    if not core_is_contiguous:
+        return (
+            core or values, spread, adjacent_step,
+            spread >= ambiguity_spread, False,
+        )
 
     left = values[:core_start]
     right = values[core_end + 1:]
@@ -205,7 +207,10 @@ def _achromatic_luminance_profile_summary(
         for index in range(len(right) - 1)
     )
     if not left_is_edge_ramp or not right_is_edge_ramp:
-        return core, spread, adjacent_step, True
+        return (
+            core, spread, adjacent_step,
+            spread >= ambiguity_spread, False,
+        )
 
     def raised_edge_plateau(tail: list[float]) -> tuple[int, float] | None:
         """Return a multi-pixel, near-level second mode in an edge shoulder."""
@@ -235,18 +240,28 @@ def _achromatic_luminance_profile_summary(
 
     left_plateau = raised_edge_plateau(left)
     right_plateau = raised_edge_plateau(right)
-    if (left_plateau is None) != (right_plateau is None):
-        return core, spread, adjacent_step, True
+    asymmetric_plateau = (left_plateau is None) != (right_plateau is None)
+    symmetric_plateaus = True
     if left_plateau and right_plateau:
-        symmetric_edges = (
+        symmetric_plateaus = (
             abs(left_plateau[0] - right_plateau[0]) <= 1
             and abs(left_plateau[1] - right_plateau[1])
             <= max(8.0, ambiguity_spread * 0.5)
         )
-        if not symmetric_edges:
-            return core, spread, adjacent_step, True
+    plateau_ambiguous = asymmetric_plateau or not symmetric_plateaus
+    if plateau_ambiguous:
+        return core, spread, adjacent_step, spread >= ambiguity_spread, False
 
-    return core, spread, adjacent_step, False
+    # AA signature requires a contiguous dark core and non-empty, monotonic
+    # shoulders on both sides. This remains useful below the ambiguity spread
+    # threshold, where an edge profile can be low-contrast but still unimodal.
+    shoulder_floor = max(3.0, ambiguity_spread * 0.2)
+    two_sided_aa_shoulders = bool(
+        left and right
+        and max(left) - min(core) >= shoulder_floor
+        and max(right) - min(core) >= shoulder_floor
+    )
+    return core, spread, adjacent_step, False, two_sided_aa_shoulders
 
 
 def _column_nodes(
@@ -285,11 +300,12 @@ def _column_nodes(
                 _srgb_to_lab_lstar_chroma(pixels[int(row), local_x])[0]
                 for row in run
             ]
-            core_lstar, lstar_spread, lstar_adjacent_step, profile_ambiguous = (
-                _achromatic_luminance_profile_summary(
-                    profile_lstar,
-                    ambiguity_spread=achromatic_ambiguity_spread,
-                )
+            (
+                core_lstar, lstar_spread, lstar_adjacent_step,
+                profile_ambiguous, profile_unimodal_aa,
+            ) = _achromatic_luminance_profile_summary(
+                profile_lstar,
+                ambiguity_spread=achromatic_ambiguity_spread,
             )
             # Use the robust dark-core median for inter-column layer continuity.
             # Keep the detected source pixel coordinate and RGB unchanged.
@@ -306,9 +322,7 @@ def _column_nodes(
                 "_achromatic": achromatic, "_lstar_spread": lstar_spread,
                 "_lstar_adjacent_step": lstar_adjacent_step,
                 "_lstar_unimodal_aa": bool(
-                    achromatic
-                    and lstar_spread >= achromatic_ambiguity_spread
-                    and not profile_ambiguous
+                    achromatic and profile_unimodal_aa and not profile_ambiguous
                 ),
                 "_luminance_ambiguous": luminance_ambiguous,
             })
