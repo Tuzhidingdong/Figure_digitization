@@ -23,7 +23,7 @@ class _InlineExecutor:
         future = Future()
         try:
             future.set_result(function(*args, **kwargs))
-        except BaseException as exc:
+        except Exception as exc:
             future.set_exception(exc)
         return future
 
