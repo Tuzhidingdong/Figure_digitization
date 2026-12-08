@@ -135,6 +135,69 @@ def detect_plot_box(
     if width < 40 or height < 40:
         return {"status": "NEEDS_REVIEW", "reason": "IMAGE_TOO_SMALL"}
 
+    def relaxed_fallback(
+        reason: str,
+        horizontal_count: int = 0,
+        vertical_count: int = 0,
+    ) -> dict:
+        """Use the shared 178-threshold/open-axis candidate detector conservatively."""
+        candidate_result = detect_plot_box_candidates(
+            image_path,
+            max_candidates=4,
+            minimum_width_fraction=minimum_width_fraction,
+            minimum_height_fraction=minimum_height_fraction,
+            minimum_line_fraction=0.12,
+            minimum_adjacent_coverage=0.50,
+            max_axis_lines=24,
+        )
+        candidates = candidate_result.get("candidates", [])
+        if len(candidates) == 1:
+            candidate = candidates[0]
+            open_axis = candidate.get("candidate_type") == "OPEN_AXIS_CORNER"
+            source = (
+                "OPEN_L_AXIS_FALLBACK"
+                if open_axis else "RELAXED_178_THRESHOLD_FALLBACK"
+            )
+            return {
+                "status": "PROVISIONAL_PLOT_BOX",
+                "pixel_bbox": candidate["pixel_bbox"],
+                "normalized_bbox": candidate["normalized_bbox"],
+                "image_size": candidate["image_size"],
+                "side_coverage": candidate.get("side_coverage", {}),
+                "score": candidate.get("score"),
+                "diagnostics": {
+                    "source": source,
+                    "fallback_reason": reason,
+                    "relaxed_dark_threshold": 178,
+                    "candidate_type": candidate.get("candidate_type", "RECTANGULAR_FRAME"),
+                },
+                "provisional": True,
+            }
+        if len(candidates) > 1:
+            return {
+                "status": "NEEDS_REVIEW",
+                "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+                "candidate_boxes": [item.get("pixel_bbox") for item in candidates],
+                "horizontal_candidates": horizontal_count,
+                "vertical_candidates": vertical_count,
+                "diagnostics": {
+                    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+                    "fallback_reason": reason,
+                },
+            }
+        return {
+            "status": "NEEDS_REVIEW",
+            "reason": reason,
+            "horizontal_candidates": horizontal_count,
+            "vertical_candidates": vertical_count,
+            "diagnostics": {
+                "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+                "fallback_reason": reason,
+                "relaxed_dark_threshold": 178,
+                "candidate_detection_reason": candidate_result.get("reason"),
+            },
+        }
+
     # Use low luminance rather than a fixed RGB value to tolerate grayscale and dark axes.
     luminance = (
         0.2126 * rgb[:, :, 0].astype(np.float32)
@@ -154,12 +217,11 @@ def detect_plot_box(
     column_candidates = _collapse_nearby(column_candidates, max(1, round(width * 0.008)))
 
     if len(row_candidates) < 2 or len(column_candidates) < 2:
-        return {
-            "status": "NEEDS_REVIEW",
-            "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
-            "horizontal_candidates": len(row_candidates),
-            "vertical_candidates": len(column_candidates),
-        }
+        return relaxed_fallback(
+            "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+            len(row_candidates),
+            len(column_candidates),
+        )
 
     ranked = []
     for top_index, top in enumerate(row_candidates[:-1]):
@@ -192,12 +254,11 @@ def detect_plot_box(
                     ranked.append((score, left, top, right, bottom, sides))
 
     if not ranked:
-        return {
-            "status": "NEEDS_REVIEW",
-            "reason": "NO_RECTANGULAR_FRAME_PASSED_SIDE_COVERAGE",
-            "horizontal_candidates": len(row_candidates),
-            "vertical_candidates": len(column_candidates),
-        }
+        return relaxed_fallback(
+            "NO_RECTANGULAR_FRAME_PASSED_SIDE_COVERAGE",
+            len(row_candidates),
+            len(column_candidates),
+        )
 
     ranked.sort(reverse=True)
     best = ranked[0]
@@ -224,6 +285,7 @@ def detect_plot_box(
             "top": sides[0], "bottom": sides[1], "left": sides[2], "right": sides[3],
         },
         "score": best[0],
+        "diagnostics": {"source": "STRICT_165_RECTANGULAR_FRAME"},
         "provisional": True,
     }
 
