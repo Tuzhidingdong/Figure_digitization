@@ -23,6 +23,7 @@ on:
       - fix/v5.3.2-maxpath-nfkc-and-profile-regex-20261208
       - feat/v5.3.2-true-4level-condition-binding-20261208
       - feat/v5.3.2-ce-ready-integration-20261208
+      - fix/v5.3.3-dominant-frame-and-origin-zero-20261208
   pull_request:
     branches:
       - main
@@ -42,6 +43,7 @@ on:
       - fix/v5.2-achromatic-core-luminance-20261208
       - feat/v5.3-causal-engine-integration-20261208
       - feat/v5.3.1-rc-causal-and-perf-20261208
+      - feat/v5.3.2-ce-ready-integration-20261208
   workflow_dispatch:
 
 jobs:
