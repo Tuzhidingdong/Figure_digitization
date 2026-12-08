@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "task": "L11 5-paper AZIB CE retest on V5.3.2 (PR #61) vs the L9 baseline",
+  "generated_at": "2026-12-08",
+  "tested": {
+    "pr": 61,
+    "branch": "feat/v5.3.2-ce-ready-integration-20261208",
+    "sha": "7039c91c0f615c923860496c6efaaf3d9fac10ea",
+    "l9_baseline_sha": "c714ebb8c32bc2d06fb0754e3f5dc9cb6413d02b",
+    "profile": "configs/profiles/example_azib_ce.yaml",
+    "profile_fingerprint": "3adefec8134a94ed9407977c39a3e4244542192672e3d9137cee3156be4cb1f6",
+    "l9_profile_fingerprint": "e28bbefdf618fbdbe8e53f95b41fc5e2b448d869c1b1c77929f26ad4edeca497",
+    "parameters": {"selection": "--all", "ocr": true, "workers": 1, "render_scale": 1.5}
+  },
+  "input": {
+    "l7_branch": "report/l7-azib-ce-pilot-selection-20261208",
+    "l7_sha": "50917da9776c4f7f065de1c45551a24c02abb6db",
+    "papers": 5,
+    "pdf_sha256_match": "5/5",
+    "upstream_packages": "same L9 staging packages"
+  },
+  "max_path_verification": {
+    "output_root_depth": "standard long temp root (67 chars); same class as the L9 283-char overlay failure",
+    "long_paths_enabled": 0,
+    "l9_first_attempt_failed_papers": 2,
+    "l9_first_attempt_failed_ids": ["10.1021_acsami.4c15737", "10.1021_acs.nanolett.2c02514"],
+    "l11_failed_papers": 0,
+    "l11_processed": "5/5",
+    "fix": "extended-length path prefix in scheduler.py:25-52,444,453-468",
+    "verdict": "FIXED"
+  },
+  "run": {
+    "l9": {"elapsed_seconds": 63.222, "peak_parent_worker_rss_mb": 740.3, "completed": 1, "completed_with_review": 4, "failed": 0, "retried": 0, "combined_cpu_seconds": 59.328},
+    "l11": {"elapsed_seconds": 91.123, "peak_parent_worker_rss_mb": 579.2, "completed": 1, "completed_with_review": 4, "failed": 0, "retried": 0, "combined_cpu_seconds": 81.047, "workers": 1}
+  },
+  "prefilter": {
+    "l9": {"matched_figures": 8, "skipped_figures": 109, "fully_skipped_papers": 1},
+    "l11": {"matched_figures": 12, "skipped_figures": 105, "fully_skipped_papers": 1},
+    "l11_matched_by_paper": {
+      "10.1002_aenm.202303971": [],
+      "10.1016_j.cej.2024.154795": ["MAIN_FIG_P5_01"],
+      "10.1021_acs.nanolett.2c02514": ["MAIN_FIG_P20_05", "SI_FIG_P11_02", "SI_FIG_P12_04", "SI_FIG_P17_10", "SI_FIG_P17_11"],
+      "10.1021_acsami.4c15737": ["MAIN_FIG_P6_05"],
+      "10.1039_d3cc03147k": ["MAIN_FIG_P1_01", "MAIN_FIG_P3_04", "MAIN_FIG_P3_05", "SI_FIG_P10_04", "SI_FIG_P11_05"]
+    }
+  },
+  "extraction": {
+    "digitization_series": {"l9": 27, "l11": 32},
+    "nonempty_series": {"l9": 9, "l11": 9},
+    "points": {"l9": 2589, "l11": 2590},
+    "x_calibrated_non_marker_series": {"l9": 4, "l11": 3},
+    "y_calibrated_non_marker_series": {"l9": 0, "l11": 5},
+    "l11_calibration_by_paper": {
+      "10.1016_j.cej.2024.154795": {"x": {"CALIBRATED_NUMERIC": 3, "null": 4}, "y": {"CALIBRATED_NUMERIC": 5, "null": 2}},
+      "10.1021_acsami.4c15737": {"x": {"null": 13}, "y": {"null": 13}},
+      "10.1021_acs.nanolett.2c02514": {"x": {"null": 6}, "y": {"null": 6}},
+      "10.1039_d3cc03147k": {"x": {"null": 6}, "y": {"null": 6}}
+    }
+  },
+  "marker_extraction": {
+    "l9_bundle_marker_series": 0,
+    "l11_bundle_marker_series": 14,
+    "l11_marker_points": 6,
+    "l11_by_paper": {"10.1016_j.cej.2024.154795": {"series": 11, "points": 5},
+                      "10.1021_acsami.4c15737": {"series": 3, "points": 1}},
+    "status_all_candidates": "DENSE_OVERLAP_UNCERTAIN",
+    "note": "marker candidates are now exported to the causal bundle; all remain overlap-uncertain"
+  },
+  "causal_bundles": {
+    "l9": {"panels": 16, "series": 27, "points": 2589, "missing_curves": 18, "ready_panels": 0},
+    "l11": {"panels": 21, "series": 46, "points": 2595, "missing_curves": 26, "ready_panels": 0},
+    "l11_curve_status": {"AVAILABLE": 14, "NO_EXTRACTED_TRACE": 13, "CANONICAL_POINTS_FILE_MISSING": 7},
+    "l11_readiness": {"NOT_READY_UNRESOLVED_CONDITIONS": 21}
+  },
+  "condition_binding": {
+    "l9_slot_status": {
+      "cycle_count": {"NOT_REPORTED": 27}, "current_density": {"NOT_REPORTED": 27},
+      "electrolyte_concentration": {"REPORTED": 13, "CONFLICTING_EVIDENCE": 14},
+      "temperature": {"NOT_REPORTED": 7, "CONFLICTING_EVIDENCE": 18, "EXPLICIT_ABSENT": 1, "REPORTED": 1},
+      "voltage_window": {"NOT_REPORTED": 27}, "series_condition": {"NOT_REPORTED": 27}
+    },
+    "l11_slot_status": {
+      "areal_capacity": {"NOT_REPORTED": 46}, "current_density": {"NOT_REPORTED": 46},
+      "cycle_count": {"NOT_REPORTED": 46},
+      "electrolyte_concentration": {"REPORTED": 20, "NOT_REPORTED": 26},
+      "series_condition": {"NOT_REPORTED": 46},
+      "temperature": {"NOT_REPORTED": 29, "EXPLICIT_ABSENT": 1, "REPORTED": 16},
+      "voltage_window": {"NOT_REPORTED": 46}
+    },
+    "l9_source_levels": {"None": 115, "PAPER": 46, "FIGURE": 1, "PANEL": 0, "SERIES": 0},
+    "l11_source_levels": {"None": 285, "PAPER": 33, "FIGURE": 3, "PANEL": 0, "SERIES": 1},
+    "conflicting_evidence": {"l9": 32, "l11": 0},
+    "quality_caveat": "ACSAMI CE series bind temperature=65 degC at PAPER level, likely unrelated synthesis context"
+  },
+  "remaining_blockers": [
+    "AZIB-CE-01 still fully skipped: CE Figure 4 caption contains 'SEM image' (panel e) and the whole-caption exclusion drops it",
+    "AZIB-CE-05: plot region unresolved (MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES, 0 horizontal candidates) -> 0 calibration, 6 missing curves",
+    "AZIB-CE-03: correct CE figure now matched but all 6 panels PLOT_REGION_UNRESOLVED (NO_UNAMBIGUOUS_RECTANGULAR_FRAME)",
+    "AZIB-CE-02: still geometry-only (no trace identity); the 5 bundle points are marker points, not CE curves",
+    "AZIB-CE-04: X calibration regressed 4 -> 0 (robust consensus rejects duplicate-0 anchors); Y still 0/13 (Y ticks inside the plot box)",
+    "condition binding: PANEL level still 0; paper-level values can be unrelated; current_density/cycle_count/areal_capacity/voltage_window all NOT_REPORTED"
+  ],
+  "minor_issue": "FutureWarning 'Possible set difference' from a regex character class at condition_binding.py:299 during the run",
+  "verdict": "MAX_PATH FIXED (5/5 on the long path); CE quality PARTIALLY IMPROVED but NOT complete: 0/21 causal-ready panels, 3/5 papers with no calibrated CE points, 1/5 papers fully filtered out"
+}
