@@ -656,6 +656,24 @@ def export_causal_ready_bundle(
         selected_filters["review_state"] = "REVIEWED_ACCEPTED"
     destination.mkdir(parents=True, exist_ok=True)
 
+    # Slot specifications are caller-supplied configuration. Only the
+    # explicit `required` flag can make an unreported slot block readiness;
+    # unspecified slots stay conservative (required).
+    slot_specs: dict[str, dict] = {}
+    if isinstance(condition_slots, dict):
+        for name, spec in condition_slots.items():
+            slot_specs[str(name)] = dict(spec) if isinstance(spec, dict) else {"regex": spec}
+    elif isinstance(condition_slots, (list, tuple)):
+        for spec in condition_slots:
+            if not isinstance(spec, dict):
+                continue
+            name = (
+                spec.get("slot_name") or spec.get("name")
+                or spec.get("slot") or spec.get("id")
+            )
+            if name:
+                slot_specs[str(name)] = spec
+
     panels = []
     series_count = 0
     point_count = 0
@@ -848,15 +866,48 @@ def export_causal_ready_bundle(
         for item in panel_series:
             item["panel_contrast_group_id"] = panel_contrast_group_id
             item.pop("_bound_conditions", None)
-        condition_statuses = [
-            condition.get("status")
-            for item in panel_series
-            for condition in item["conditions"]["rule_bound_conditions"].values()
-        ]
-        has_unresolved = any(
-            status in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
-            for status in condition_statuses
+
+        def has_calibrated_points(item):
+            curve = item.get("raw_curve") or {}
+            points = curve.get("points") or []
+            if curve.get("status") != "AVAILABLE" or not points:
+                return False
+            for point in points:
+                x_value, y_value = point.get("x"), point.get("y")
+                if (
+                    not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+                    or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+                ):
+                    return False
+            return True
+
+        all_curves_calibrated = bool(panel_series) and all(
+            has_calibrated_points(item) for item in panel_series
         )
+        required_slots = {
+            name for name, spec in slot_specs.items()
+            if bool(spec.get("required", True))
+        }
+        condition_pairs = [
+            (slot_name, condition.get("status"))
+            for item in panel_series
+            for slot_name, condition
+            in item["conditions"]["rule_bound_conditions"].items()
+        ]
+        has_conflict = any(
+            status == "CONFLICTING_EVIDENCE" for _, status in condition_pairs
+        )
+        has_unreported_required = any(
+            status == "NOT_REPORTED" and slot_name in required_slots
+            for slot_name, status in condition_pairs
+        )
+        readiness_reasons = []
+        if has_conflict:
+            readiness_reasons.append("CONFLICTING_CONDITION_EVIDENCE")
+        if has_unreported_required:
+            readiness_reasons.append("REQUIRED_CONDITION_NOT_REPORTED")
+        if not all_curves_calibrated:
+            readiness_reasons.append("CURVES_MISSING_OR_UNCALIBRATED")
         panels.append({
             "panel_contrast_group_id": panel_contrast_group_id,
             "paper_id": paper_id,
@@ -867,9 +918,12 @@ def export_causal_ready_bundle(
             "contrast_variables": contrast_variables,
             "unresolved_variables": unresolved_variables,
             "causal_readiness": (
+                "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
                 "NOT_READY_UNRESOLVED_CONDITIONS"
-                if has_unresolved else "READY_FOR_CAUSAL_REVIEW"
+                if has_conflict or has_unreported_required else
+                "NOT_READY_UNCALIBRATED_CURVES"
             ),
+            "causal_readiness_reasons": readiness_reasons,
             "series": panel_series,
         })
 
@@ -880,6 +934,18 @@ def export_causal_ready_bundle(
             series_id = str(record["series_id"])
             metadata = _decode_json(record.get("metadata_json"), {})
             metadata = metadata if isinstance(metadata, dict) else {}
+            metadata_trace_provenance = metadata.get("trace_provenance")
+            metadata_extraction_method = (
+                metadata_trace_provenance.get("extraction_method")
+                if isinstance(metadata_trace_provenance, dict) else None
+            )
+            if not metadata_extraction_method:
+                metadata_raster_qc = metadata.get("raster_qc")
+                if isinstance(metadata_raster_qc, dict):
+                    metadata_extraction_method = metadata_raster_qc.get("method")
+            extraction_method = (
+                record.get("extraction_method") or metadata_extraction_method
+            )
             associations = _normalized_associations(catalog.series_associations(series_id))
             contexts = _causal_contexts_for_series(record, metadata, contexts_by_series)
             bound_conditions = bind_conditions(condition_slots or [], contexts)
@@ -917,7 +983,7 @@ def export_causal_ready_bundle(
                     ),
                 },
                 "trace_provenance": {
-                    "extraction_method": record.get("extraction_method"),
+                    "extraction_method": extraction_method,
                     "extraction_status": record.get("extraction_status"),
                     "qc_status": record.get("qc_status"),
                     "review_state": record.get("review_state"),

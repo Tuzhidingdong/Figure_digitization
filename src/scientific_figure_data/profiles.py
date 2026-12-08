@@ -290,6 +290,86 @@ def _pattern_evidence(patterns: Any, text: str, field: str, source: str) -> list
     return evidence
 
 
+_PANEL_CLAUSE_MARKER = re.compile(
+    r"(?<![A-Za-z0-9])(?:\(\s*(?P<parenthesized>[A-Za-z])\s*\)|(?P<closed>[A-Za-z])\s*\))"
+)
+
+
+def _caption_clauses(caption: str) -> list[dict[str, Any]]:
+    """Split a multi-panel caption into labelled sub-captions.
+
+    Only the conventional ``a) ...`` / ``(a) ...`` panel markers are used; no
+    discipline vocabulary is involved. Returns an empty list when the caption
+    does not contain at least two panel markers.
+    """
+    markers = list(_PANEL_CLAUSE_MARKER.finditer(caption))
+    if len(markers) < 2:
+        return []
+    clauses: list[dict[str, Any]] = []
+    lead_in = caption[:markers[0].start()].strip(" \t\r\n:;,.")
+    if lead_in:
+        clauses.append({"label": None, "text": lead_in,
+                        "start": 0, "end": markers[0].start()})
+    for index, marker in enumerate(markers):
+        label = (marker.group("parenthesized") or marker.group("closed") or "").upper()
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(caption)
+        text = caption[marker.end():end].strip(" \t\r\n:;,.")
+        if text:
+            clauses.append({"label": label, "text": text,
+                            "start": marker.end(), "end": end})
+    return clauses
+
+
+def _clause_match(
+    clauses: list[dict[str, Any]],
+    include_patterns: Any,
+    exclude_patterns: Any,
+) -> dict[str, Any]:
+    """Evaluate include/exclude rules per sub-caption.
+
+    A figure is retained when at least one positively matched sub-caption is
+    not excluded. Exclusions apply to the individual sub-caption, never to the
+    whole multi-panel caption.
+    """
+    matched_labels: list[str] = []
+    excluded_labels: list[str] = []
+    positive_labels: list[str] = []
+    lead_positive = False
+    evidence: list[dict[str, Any]] = []
+    for clause in clauses:
+        label = clause["label"]
+        include_hits = _pattern_evidence(
+            include_patterns, clause["text"], "caption_include_patterns", "caption")
+        exclude_hits = _pattern_evidence(
+            exclude_patterns, clause["text"], "caption_exclude_patterns", "caption")
+        for item in include_hits:
+            if label is not None:
+                item["panel_label"] = label
+        for item in exclude_hits:
+            if label is not None:
+                item["panel_label"] = label
+        if include_hits:
+            if label is None:
+                lead_positive = True
+            else:
+                positive_labels.append(label)
+        if exclude_hits and label is not None and label not in excluded_labels:
+            excluded_labels.append(label)
+        evidence.extend(include_hits)
+        evidence.extend(exclude_hits)
+    matched_labels = [
+        label for label in positive_labels if label not in excluded_labels
+    ]
+    return {
+        "matched_panel_labels": matched_labels,
+        "excluded_panel_labels": excluded_labels,
+        "has_positive_clause": bool(positive_labels) or lead_positive,
+        "kept": bool(matched_labels) or lead_positive,
+        "evidence": evidence,
+    }
+
+
+
 def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) -> dict[str, Any]:
     """Apply deterministic profile rules and return exact regex match evidence."""
     if not isinstance(profile, dict) or not isinstance(profile.get("target_selection"), dict):
@@ -301,23 +381,41 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     y_text = _normalize_match_text(raw_y_text)
     all_axis_text = _normalize_match_text(raw_all_axis_text)
 
-    excluded = _pattern_evidence(
-        selection.get("caption_exclude_patterns"), caption_text,
-        "caption_exclude_patterns", "caption",
+    include_patterns = selection.get("caption_include_patterns")
+    exclude_patterns = selection.get("caption_exclude_patterns")
+    clauses = _caption_clauses(caption_text)
+    clause_result = (
+        _clause_match(clauses, include_patterns, exclude_patterns) if clauses else None
     )
-    if excluded:
+    if clause_result is None:
+        excluded = _pattern_evidence(
+            exclude_patterns, caption_text, "caption_exclude_patterns", "caption",
+        )
+        if excluded:
+            return {
+                "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+                "profile_id": profile.get("profile_id"),
+                "reason": "EXCLUDED_BY_PROFILE_PATTERN",
+                "evidence": excluded,
+            }
+    elif clause_result["has_positive_clause"] and not clause_result["kept"]:
         return {
             "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
             "profile_id": profile.get("profile_id"),
             "reason": "EXCLUDED_BY_PROFILE_PATTERN",
-            "evidence": excluded,
+            "evidence": clause_result["evidence"],
+            "matched_panel_labels": clause_result["matched_panel_labels"],
+            "excluded_panel_labels": clause_result["excluded_panel_labels"],
         }
 
     evidence: list[dict[str, str]] = []
-    evidence.extend(_pattern_evidence(
-        selection.get("caption_include_patterns"), caption_text,
-        "caption_include_patterns", "caption",
-    ))
+    if clause_result is None:
+        evidence.extend(_pattern_evidence(
+            include_patterns, caption_text,
+            "caption_include_patterns", "caption",
+        ))
+    else:
+        evidence.extend(clause_result["evidence"])
     evidence.extend(_pattern_evidence(
         selection.get("x_axis_patterns"), x_text,
         "x_axis_patterns", "x_axis",
@@ -334,7 +432,9 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
         "caption_include_patterns", "x_axis_patterns", "y_axis_patterns", "expected_units",
     ))
     matched = bool(evidence) or not has_positive_rules
-    return {
+    if clause_result is not None and clause_result["kept"]:
+        matched = True
+    result = {
         "status": "MATCHED" if matched else "SKIPPED_OUT_OF_PROFILE_SCOPE",
         "profile_id": profile.get("profile_id"),
         "reason": "POSITIVE_PATTERN_MATCH" if matched and evidence else (
@@ -343,6 +443,10 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
         "evidence": evidence,
         **_match_priority_metadata(evidence),
     }
+    if clause_result is not None:
+        result["matched_panel_labels"] = clause_result["matched_panel_labels"]
+        result["excluded_panel_labels"] = clause_result["excluded_panel_labels"]
+    return result
 
 
 def profile_registry_fingerprint(profile_root: Path | None = None) -> str:

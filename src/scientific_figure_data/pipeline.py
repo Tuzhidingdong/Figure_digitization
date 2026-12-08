@@ -1127,6 +1127,498 @@ def _expand_plot_box_from_ocr_x_ticks(
         },
     )
 
+
+_V5_MULTITRACK_METHOD = "V5_GLOBAL_MULTITRACK_RASTER"
+_NON_MONOTONIC_TRACE_FAMILIES = {
+    "CV", "EIS", "NON_MONOTONIC", "NON_MONOTONIC_CURVE",
+}
+
+
+def _profile_allows_continuous_trace(task_profile: dict | None) -> bool:
+    """V5 multi-track fallback is opt-in through an explicit Task Profile."""
+    if not isinstance(task_profile, dict):
+        return False
+    morphology = task_profile.get("chart_morphology")
+    if not isinstance(morphology, dict):
+        return False
+    return bool(morphology.get("continuous_line") or morphology.get("marker_line"))
+
+
+def _valid_calibration_dict(value: Any) -> dict | None:
+    if not isinstance(value, dict) or value.get("status") != "CALIBRATED_NUMERIC":
+        return None
+    for key in ("slope", "intercept"):
+        if (
+            not isinstance(value.get(key), (int, float))
+            or isinstance(value.get(key), bool)
+        ):
+            return None
+    return value
+
+
+def _panel_axis_calibration(
+    records: list[SeriesRecord], axis: str,
+) -> tuple[dict | None, str | None, list[str]]:
+    """Return a panel calibration only when every record agrees on one mapping."""
+    candidates: dict[str, dict] = {}
+    candidate_sides: dict[str, set[str]] = {}
+    available_sides: list[str] = []
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        values: list[tuple[dict, str | None]] = []
+        calibration = _valid_calibration_dict(metadata.get(f"{axis}_calibration"))
+        if calibration is not None:
+            values.append((calibration, record.y_axis_side if axis == "y" else None))
+        if axis == "y":
+            side_calibrations = metadata.get("y_axis_calibrations")
+            if isinstance(side_calibrations, dict):
+                for side, side_value in side_calibrations.items():
+                    side_name = str(side).upper()
+                    if side_name not in available_sides:
+                        available_sides.append(side_name)
+                    side_calibration = _valid_calibration_dict(side_value)
+                    if side_calibration is not None:
+                        values.append((side_calibration, side_name))
+        for calibration, side in values:
+            key = json.dumps(calibration, sort_keys=True, ensure_ascii=False)
+            candidates.setdefault(key, calibration)
+            if side:
+                candidate_sides.setdefault(key, set()).add(str(side).upper())
+    if len(candidates) != 1:
+        return None, None, sorted(available_sides)
+    key, calibration = next(iter(candidates.items()))
+    selected_side = None
+    if axis == "y":
+        known_sides = {
+            side for side in candidate_sides.get(key, set()) if side in {"LEFT", "RIGHT"}
+        }
+        if len(known_sides) == 1:
+            selected_side = next(iter(known_sides))
+    return calibration, selected_side, sorted(available_sides)
+
+
+def _map_calibrated_pixel(calibration: dict | None, pixel: int) -> float | None:
+    if calibration is None:
+        return None
+    return (
+        float(calibration["slope"]) * float(pixel)
+        + float(calibration["intercept"])
+    )
+
+
+def _legend_entries_with_swatch_color(
+    image_path: Path, legend_exclusion: dict,
+) -> list[dict]:
+    """Pair accepted in-plot legend text with the colour of its adjacent swatch."""
+    candidates = (
+        legend_exclusion.get("candidates")
+        if isinstance(legend_exclusion, dict) else None
+    )
+    accepted = [
+        item for item in (candidates or [])
+        if isinstance(item, dict) and item.get("accepted")
+        and isinstance(item.get("text"), str) and item["text"].strip()
+    ]
+    if not accepted:
+        return []
+    try:
+        import numpy as np
+        from PIL import Image
+
+        with Image.open(image_path) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except (ImportError, OSError, ValueError):
+        return [
+            {"text": item["text"], "box": item.get("box"), "color_rgb": None}
+            for item in accepted
+        ]
+    entries = []
+    for item in accepted:
+        swatch = item.get("swatch") if isinstance(item.get("swatch"), dict) else {}
+        box = swatch.get("box")
+        color_rgb = None
+        if isinstance(box, (list, tuple)) and len(box) == 4:
+            try:
+                bx0, by0, bx1, by1 = (int(round(float(value))) for value in box)
+            except (TypeError, ValueError, OverflowError):
+                bx0 = by0 = bx1 = by1 = 0
+            bx0, by0 = max(0, bx0), max(0, by0)
+            bx1, by1 = min(rgb.shape[1], bx1), min(rgb.shape[0], by1)
+            if bx1 > bx0 and by1 > by0:
+                region = rgb[by0:by1, bx0:bx1].reshape(-1, 3).astype(np.float32)
+                distance = np.sqrt(((region - 255.0) ** 2).mean(axis=1))
+                ink = region[distance >= 18.0]
+                if len(ink):
+                    color_rgb = [
+                        int(round(value)) for value in np.median(ink, axis=0)
+                    ]
+        entries.append({
+            "text": item["text"], "box": item.get("box"),
+            "color_rgb": color_rgb,
+        })
+    return entries
+
+
+def _match_legend_entry(track: dict, entries: list[dict]) -> dict | None:
+    """Match a track to legend text by swatch colour, never by guessing a name."""
+    if not entries:
+        return None
+    track_rgb = track.get("median_source_rgb")
+    if isinstance(track_rgb, (list, tuple)) and len(track_rgb) == 3:
+        scored = []
+        for index, entry in enumerate(entries):
+            entry_rgb = entry.get("color_rgb")
+            if not isinstance(entry_rgb, (list, tuple)) or len(entry_rgb) != 3:
+                continue
+            distance = math.sqrt(sum(
+                (float(track_rgb[channel]) - float(entry_rgb[channel])) ** 2
+                for channel in range(3)
+            ))
+            scored.append((distance, index))
+        if scored:
+            distance, index = min(scored)
+            if distance <= 96.0:
+                return entries[index]
+    if len(entries) == 1:
+        return entries[0]
+    return None
+
+
+def _panel_needs_v5_multitrack(records: list[SeriesRecord]) -> bool:
+    """Detect panels whose monochrome trace stage produced no usable curve."""
+    if not records or any(record.points for record in records):
+        return False
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        classification = metadata.get("chart_family_classification")
+        family = (
+            str(classification.get("chart_family", "")).upper()
+            if isinstance(classification, dict) else ""
+        )
+        if family in _NON_MONOTONIC_TRACE_FAMILIES:
+            return False
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        if record.extraction_method == "PLOT_REGION_GEOMETRY_ONLY":
+            return True
+        detections = [metadata.get("color_detection")]
+        trace_specification = metadata.get("trace_specification")
+        if isinstance(trace_specification, dict):
+            detections.append(
+                trace_specification.get("automatic_color_family_detection")
+            )
+            specification = trace_specification.get("specification")
+            if (
+                isinstance(specification, dict)
+                and specification.get("color_family_status")
+                == "MULTIPLE_CHROMATIC_FAMILIES"
+            ):
+                return True
+        for detection in detections:
+            if not isinstance(detection, dict):
+                continue
+            if (
+                detection.get("status") == "MULTIPLE_CHROMATIC_FAMILIES"
+                or detection.get("reason") == "MULTIPLE_CHROMATIC_FAMILIES"
+            ):
+                return True
+            inventory = detection.get("candidate_inventory")
+            if isinstance(inventory, dict):
+                chromatic = inventory.get("chromatic_detection")
+                if (
+                    isinstance(chromatic, dict)
+                    and chromatic.get("status") == "MULTIPLE_CHROMATIC_FAMILIES"
+                ):
+                    return True
+    return False
+
+
+def _v5_multitrack_series_records(
+    *,
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    paper_id: str,
+    figure_id: str,
+    panel_id: str,
+    panel: dict,
+    figure: dict,
+    records: list[SeriesRecord],
+    ocr_evidence: list[dict] | None,
+    evidence: dict,
+    classification: dict | None = None,
+) -> list[SeriesRecord]:
+    """Convert V5 global multi-track hypotheses into review-only series records.
+
+    Every point is an original integer raster column node. Tracks are never
+    interpolated, extended, or promoted to accepted status here.
+    """
+    from .trajectory import detect_monotonic_raster_trajectories
+
+    try:
+        multitrack = detect_monotonic_raster_trajectories(
+            image_path,
+            tuple(int(value) for value in plot_box_pixels),
+            legend_ocr_rows=ocr_evidence or None,
+        )
+    except OptionalDependencyError:
+        return []
+    except (OSError, TypeError, ValueError):
+        return []
+    tracks = [
+        track for track in (multitrack.get("tracks") or [])
+        if isinstance(track, dict)
+        and (
+            track.get("status") == "CANDIDATE_REVIEW"
+            or (
+                track.get("status") == "UNRESOLVED_FRAGMENT_PATH"
+                and track.get("point_records")
+            )
+        )
+    ]
+    if not tracks:
+        return []
+
+    x_calibration, _, _ = _panel_axis_calibration(records, "x")
+    y_calibration, y_axis_side, y_axis_sides = _panel_axis_calibration(
+        records, "y"
+    )
+    legend_exclusion = (
+        multitrack.get("legend_exclusion")
+        if isinstance(multitrack.get("legend_exclusion"), dict) else {}
+    )
+    legend_entries = _legend_entries_with_swatch_color(
+        image_path, legend_exclusion
+    )
+    positional_legend: dict[str, dict] = {}
+    if len(legend_entries) == len(tracks):
+        def track_center_y(track: dict) -> float:
+            ys = [
+                float(point["pixel_y"])
+                for point in track.get("point_records", [])
+                if isinstance(point, dict) and point.get("pixel_y") is not None
+            ]
+            return sum(ys) / len(ys) if ys else 0.0
+
+        def entry_center_y(entry: dict) -> float:
+            box = entry.get("box")
+            if isinstance(box, (list, tuple)) and len(box) == 4:
+                return (float(box[1]) + float(box[3])) / 2.0
+            return 0.0
+
+        positional_legend = {
+            str(track.get("track_id")): entry
+            for track, entry in zip(
+                sorted(tracks, key=track_center_y),
+                sorted(legend_entries, key=entry_center_y),
+            )
+        }
+    legend_summary = {
+        "status": legend_exclusion.get("status"),
+        "reason": legend_exclusion.get("reason"),
+        "exclusion_boxes": legend_exclusion.get("legend_exclusion_boxes", []),
+        "ocr_text_rows": legend_exclusion.get("ocr_text_rows", []),
+        "pixels_removed_total": legend_exclusion.get("pixels_removed_total", 0),
+    }
+    y_axis_calibrations: dict[str, dict] = {}
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        side_calibrations = metadata.get("y_axis_calibrations")
+        if not isinstance(side_calibrations, dict):
+            continue
+        for side, side_value in side_calibrations.items():
+            valid = _valid_calibration_dict(side_value)
+            if valid is not None and side not in y_axis_calibrations:
+                y_axis_calibrations[side] = valid
+    series_axis_assignment = {
+        "status": (
+            "ASSIGNED"
+            if y_calibration is not None and y_axis_side in {"LEFT", "RIGHT"}
+            else "UNRESOLVED"
+        ),
+        "selected_side": y_axis_side,
+        "available_sides": y_axis_sides,
+        "reason": (
+            None if y_calibration is not None
+            else "PANEL_Y_AXIS_MAPPING_AMBIGUOUS_OR_UNAVAILABLE"
+        ),
+    }
+
+    base = records[0] if records else None
+    trigger_evidence = []
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        color_detection = metadata.get("color_detection")
+        trigger_evidence.append({
+            "extraction_method": record.extraction_method,
+            "color_detection_status": (
+                color_detection.get("status")
+                if isinstance(color_detection, dict) else None
+            ),
+            "color_detection_reason": (
+                color_detection.get("reason")
+                if isinstance(color_detection, dict) else None
+            ),
+        })
+    produced: list[SeriesRecord] = []
+    for track in tracks:
+        track_id = str(track.get("track_id") or f"TR{len(produced) + 1:02d}")
+        track_status = str(track.get("status"))
+        point_records = [
+            point for point in track.get("point_records", [])
+            if isinstance(point, dict)
+        ]
+        points: list[SeriesPoint] = []
+        for point in point_records:
+            try:
+                pixel_x = int(point["pixel_x"])
+                pixel_y = int(point["pixel_y"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            points.append(SeriesPoint(
+                point_index=len(points),
+                x=_map_calibrated_pixel(x_calibration, pixel_x),
+                y=_map_calibrated_pixel(y_calibration, pixel_y),
+                pixel_x=float(pixel_x),
+                pixel_y=float(pixel_y),
+            ))
+        if not points:
+            continue
+
+        legend_entry = (
+            _match_legend_entry(track, legend_entries)
+            or positional_legend.get(track_id)
+        )
+        legend_text = legend_entry["text"] if legend_entry else None
+        series_id = namespaced_id(
+            paper_id, f"{figure_id}_{panel_id}_v5_{track_id}"
+        )
+        is_candidate = track_status == "CANDIDATE_REVIEW"
+        path_segments = []
+        cursor = 0
+        track_segments = (
+            track.get("segments") if isinstance(track.get("segments"), list) else []
+        )
+        for segment_index, segment in enumerate(track_segments):
+            if not isinstance(segment, list) or not segment:
+                continue
+            path_segments.append({
+                "segment_index": segment_index,
+                "start_point_index": cursor,
+                "end_point_index": cursor + len(segment) - 1,
+                "point_count": len(segment),
+                "path_kind": "V5_GLOBAL_MULTITRACK_SEGMENT",
+            })
+            cursor += len(segment)
+
+        track_context = {
+            "track_id": track_id,
+            "track_status": track_status,
+            "review_reason": track.get("review_reason"),
+            "median_source_rgb": track.get("median_source_rgb"),
+            "x_range": track.get("x_range"),
+            "y_range": track.get("y_range"),
+            "point_count": len(points),
+            "line_style_candidate": track.get("line_style_candidate"),
+            "fragment_association": track.get("fragment_association"),
+            "generated_pixels": 0,
+            "interpolated_pixels": 0,
+            "source_pixel_policy": track.get("source_pixel_policy"),
+            "multitrack_status": multitrack.get("status"),
+            "multitrack_method": multitrack.get("method"),
+            "legend_text": legend_text,
+            "trigger_evidence": trigger_evidence,
+        }
+        metadata: dict[str, Any] = {
+            "v5_multitrack": track_context,
+            "plot_box_pixels": [int(value) for value in plot_box_pixels],
+            "x_calibration": x_calibration,
+            "y_calibration": y_calibration,
+            "y_axis_calibrations": y_axis_calibrations,
+            "series_axis_assignment": series_axis_assignment,
+            "legend_exclusion": legend_summary,
+            "legend_label": legend_text,
+            "series_context": legend_text,
+            # Only legend text enters the condition-matching context. Colour and
+            # position stay structured in v5_multitrack so regex slot binding
+            # cannot mistake them for measured condition values.
+            "condition_contexts": {
+                "SERIES": "\n".join(
+                    part for part in (
+                        legend_text,
+                        f"[{_V5_MULTITRACK_METHOD} {track_id}]",
+                    ) if part
+                ),
+            },
+            "color_detection": {
+                "status": "V5_MULTITRACK_TRACK_COLOR",
+                "color_rgb": track.get("median_source_rgb"),
+                "source": "GLOBAL_MULTITRACK_PATH_MEDIAN_RGB",
+            },
+            "chart_family_classification": classification or {},
+            "raster_qc": {
+                "status": (
+                    "EXTRACTED_PROVISIONAL_NEEDS_REVIEW" if is_candidate
+                    else "UNRESOLVED_FRAGMENT_PATH"
+                ),
+                "method": _V5_MULTITRACK_METHOD,
+                "path_segments": path_segments,
+                "review_required": True,
+                "qc_status": (
+                    "PROVISIONAL_UNCALIBRATED" if is_candidate
+                    else "NEEDS_REVIEW_PARTIAL_PATH"
+                ),
+                "source_pixel_integrity": {
+                    "generated_pixels": 0,
+                    "interpolated_pixels": 0,
+                },
+            },
+            "trace_provenance": {
+                "extraction_method": _V5_MULTITRACK_METHOD,
+                "point_provenance": "ORIGINAL_RASTER_COLUMN_NODE",
+                "generated_pixels": 0,
+                "interpolated_pixels": 0,
+            },
+        }
+        if (
+            base is not None and isinstance(base.metadata, dict)
+            and isinstance(base.metadata.get("standardization"), dict)
+        ):
+            metadata["standardization"] = base.metadata["standardization"]
+        produced.append(SeriesRecord(
+            series_id=series_id,
+            paper_id=paper_id,
+            figure_id=figure_id,
+            panel_id=panel_id,
+            technique=(base.technique if base else None)
+            or panel.get("technique") or figure.get("technique"),
+            domain=(base.domain if base else None)
+            or panel.get("domain") or figure.get("domain"),
+            label=legend_text,
+            x_label=base.x_label if base else None,
+            y_label=base.y_label if base else None,
+            x_unit=base.x_unit if base else None,
+            y_unit=base.y_unit if base else None,
+            measurement_id=namespaced_id(
+                paper_id, f"measurement:{series_id}"
+            ),
+            y_axis_side=y_axis_side or "UNASSIGNED",
+            extraction_method=_V5_MULTITRACK_METHOD,
+            extraction_status=(
+                "EXTRACTED_PROVISIONAL_NEEDS_REVIEW" if is_candidate
+                else "UNRESOLVED_FRAGMENT_PATH"
+            ),
+            qc_status=(
+                "PROVISIONAL_UNCALIBRATED" if is_candidate
+                else "NEEDS_REVIEW_PARTIAL_PATH"
+            ),
+            review_state="NEEDS_REVIEW",
+            points=points,
+            evidence=[evidence],
+            metadata=metadata,
+        ))
+    return produced
+
+
 def _extract_panel(
     image_path: Path | None, paper_id: str, figure_id: str, panel_id: str,
     panel: dict, figure: dict, overrides: dict, context: PaperContextIndex,
@@ -1134,6 +1626,7 @@ def _extract_panel(
     ocr_evidence: list[dict] | None = None,
     source_pdf_sha256: str | None = None, input_fingerprint: str | None = None,
     native_page_path: Path | None = None, crop_mapping: dict | None = None,
+    task_profile: dict | None = None,
 ) -> list[SeriesRecord]:
     definitions = _series_overrides(overrides, figure_id, panel_id)
     generated_default_definition = not definitions
@@ -1328,6 +1821,7 @@ def _extract_panel(
         "ocr_evidence": ocr_evidence or [],
     }
     results: list[SeriesRecord] = []
+    resolved_plot_box_pixels: tuple[int, int, int, int] | None = None
     for index, definition in enumerate(definitions, 1):
         local_series_id = str(definition.get("series_id") or f"{figure_id}_{panel_id}_series{index}")
         series_id = namespaced_id(paper_id, local_series_id)
@@ -1429,6 +1923,8 @@ def _extract_panel(
             except OptionalDependencyError:
                 plot_detection = {"status": "UNAVAILABLE", "reason": "OPTIONAL_IMAGE_DEPENDENCY_MISSING"}
         plot_box_pixels = _plot_box_pixels(image_path, plot_box)
+        if resolved_plot_box_pixels is None and plot_box_pixels is not None:
+            resolved_plot_box_pixels = tuple(int(value) for value in plot_box_pixels)
         if (plot_box_pixels is None and image_path is None
                 and isinstance(plot_box, (list, tuple)) and len(plot_box) == 4):
             try:
@@ -2367,6 +2863,34 @@ def _extract_panel(
                 record.review_state = "NEEDS_REVIEW"
         _attach_standardization_request(record, definition)
         results.append(record)
+
+    if (
+        image_path is not None
+        and resolved_plot_box_pixels is not None
+        and _profile_allows_continuous_trace(task_profile)
+        and _panel_needs_v5_multitrack(results)
+    ):
+        multitrack_records = _v5_multitrack_series_records(
+            image_path=image_path,
+            plot_box_pixels=resolved_plot_box_pixels,
+            paper_id=paper_id,
+            figure_id=figure_id,
+            panel_id=panel_id,
+            panel=panel,
+            figure=figure,
+            records=results,
+            ocr_evidence=ocr_evidence,
+            evidence=evidence,
+            classification=(
+                results[0].metadata.get("chart_family_classification")
+                if results and isinstance(results[0].metadata, dict) else None
+            ),
+        )
+        if multitrack_records:
+            # Geometry-only placeholders carry no curve identity or points; the
+            # V5 hypotheses supersede them. Original track statuses are kept on
+            # every produced record and remain review-only.
+            results = multitrack_records
     return results
 
 
@@ -2920,7 +3444,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 saved_crop, snapshot.paper_id, figure_id, panel_id, panel, figure,
                 overrides, context, figure["page"],
                 native_summary, ocr_evidence, pdf_sha256, snapshot.input_fingerprint,
-                native_file_path, crop_mapping,
+                native_file_path, crop_mapping, task_profile=task_profile,
             )
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""

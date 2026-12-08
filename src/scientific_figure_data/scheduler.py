@@ -270,6 +270,91 @@ def _profile_inventory_relative_path(snapshot: PaperSnapshot) -> Path:
         return Path(artifact_path.name)
 
 
+def _profile_panel_label(panel: dict, panel_index: int, figure: dict) -> str | None:
+    """Resolve a panel's caption-letter identity without guessing from geometry."""
+    def normalize(value):
+        if value in (None, ""):
+            return None
+        text = str(value).strip().replace("(", "").replace(")", "").strip()
+        return text.upper() if len(text) == 1 and text.isalpha() else None
+
+    for key in ("panel_label", "label", "letter"):
+        label = normalize(panel.get(key))
+        if label:
+            return label
+
+    segmentation = figure.get("panel_segmentation")
+    labels = (
+        segmentation.get("caption_panel_labels", [])
+        if isinstance(segmentation, dict) else []
+    )
+    if isinstance(labels, list) and 0 < panel_index <= len(labels):
+        label = normalize(labels[panel_index - 1])
+        if label:
+            return label
+
+    # A single-letter panel ID is an explicit label; IDs such as "auto-01"
+    # deliberately remain unresolved.
+    for key in ("panel_id", "id"):
+        label = normalize(panel.get(key))
+        if label:
+            return label
+    return None
+
+
+def _filter_inherited_panel_caption(
+    panel_match: dict, panel_label: str | None, *, caption_inherited: bool,
+) -> tuple[dict, str | None]:
+    """Apply labelled sub-caption evidence to panels that inherit the figure caption.
+
+    A figure-level lead-in match applies to the figure as a whole and therefore
+    disables letter filtering. Otherwise, only labels with positive caption
+    evidence are retained; excluded and unmentioned labelled panels stay out.
+    Unknown panel labels preserve the original decision and are auditable.
+    """
+    if not caption_inherited:
+        return panel_match, None
+
+    matched = {
+        str(value).upper()
+        for value in panel_match.get("matched_panel_labels", [])
+        if value not in (None, "")
+    }
+    excluded = {
+        str(value).upper()
+        for value in panel_match.get("excluded_panel_labels", [])
+        if value not in (None, "")
+    }
+    if not matched and not excluded:
+        return panel_match, None
+
+    evidence = panel_match.get("evidence", [])
+    has_figure_lead_in_match = any(
+        isinstance(item, dict)
+        and item.get("field") == "caption_include_patterns"
+        and item.get("source") == "caption"
+        and not item.get("panel_label")
+        for item in evidence
+    )
+    if has_figure_lead_in_match:
+        return panel_match, "UNLABELLED_FIGURE_LEAD_IN_MATCH"
+    if panel_label is None:
+        return panel_match, "SUBCAPTION_LABEL_UNRESOLVED"
+
+    label = panel_label.upper()
+    updated = dict(panel_match)
+    if label in matched:
+        updated["status"] = "MATCHED"
+        updated["reason"] = "POSITIVE_SUBCAPTION_MATCH"
+        return updated, "MATCHED_SUBCAPTION"
+    updated["status"] = "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    if label in excluded:
+        updated["reason"] = "EXCLUDED_BY_PROFILE_PATTERN"
+        return updated, "EXCLUDED_SUBCAPTION"
+    updated["reason"] = "NO_POSITIVE_SUBCAPTION_MATCH"
+    return updated, "NO_POSITIVE_SUBCAPTION_MATCH"
+
+
 def _task_profile_pre_filter(
     input_root: Path,
     paper_relative: str,
@@ -331,12 +416,22 @@ def _task_profile_pre_filter(
                 total_panels += 1
                 panel = dict(raw_panel) if isinstance(raw_panel, dict) else {"label": str(raw_panel)}
                 panel_id = str(panel.get("panel_id") or panel.get("id") or panel_index)
-                panel_caption = panel.get("caption") or panel.get("title") or figure_caption
+                explicit_panel_caption = panel.get("caption") or panel.get("title")
+                caption_inherited = not bool(explicit_panel_caption)
+                panel_caption = explicit_panel_caption or figure_caption
                 panel_axes = _profile_axis_hints(panel, figure_axes)
                 panel_match = match_target_figure(panel_caption, panel_axes, profile)
+                panel_label = _profile_panel_label(panel, panel_index, figure)
+                panel_match, panel_filter_status = _filter_inherited_panel_caption(
+                    panel_match, panel_label, caption_inherited=caption_inherited,
+                )
                 record = {
                     "figure_id": figure_id,
                     "panel_id": panel_id,
+                    "panel_label": panel_label,
+                    "panel_filter_status": panel_filter_status,
+                    "matched_panel_labels": panel_match.get("matched_panel_labels", []),
+                    "excluded_panel_labels": panel_match.get("excluded_panel_labels", []),
                     "reason": panel_match.get("reason"),
                     "evidence": panel_match.get("evidence", []),
                 }
