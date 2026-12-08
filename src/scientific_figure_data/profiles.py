@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,11 @@ _SELECTION_FIELDS = (
 )
 _MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
 _SLOT_FIELDS = (
+    "slot_name", "value_type", "unit_patterns", "extraction_regexes",
+    "inheritance_scope", "required", "explicit_absent_patterns",
+    "context_anchor_patterns", "context_exclude_patterns",
+)
+_SLOT_REQUIRED_FIELDS = (
     "slot_name", "value_type", "unit_patterns", "extraction_regexes",
     "inheritance_scope", "required", "explicit_absent_patterns",
 )
@@ -159,7 +165,7 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
                 continue
             unknown = set(slot) - set(_SLOT_FIELDS)
             errors.extend(f"{prefix} contains unsupported field: {key}" for key in sorted(unknown))
-            for field in _SLOT_FIELDS:
+            for field in _SLOT_REQUIRED_FIELDS:
                 if field not in slot:
                     errors.append(f"{prefix}.{field} is required")
             slot_name = slot.get("slot_name")
@@ -175,7 +181,10 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
                 errors.append(f"{prefix}.inheritance_scope must be one of {sorted(_INHERITANCE_SCOPES)}")
             if "required" in slot and not isinstance(slot["required"], bool):
                 errors.append(f"{prefix}.required must be a boolean")
-            for field in ("unit_patterns", "extraction_regexes", "explicit_absent_patterns"):
+            for field in (
+                "unit_patterns", "extraction_regexes", "explicit_absent_patterns",
+                "context_anchor_patterns", "context_exclude_patterns",
+            ):
                 if field in slot:
                     _validate_pattern_list(slot[field], f"{prefix}.{field}", errors)
     if errors:
@@ -215,6 +224,44 @@ def _plain_text(value: Any) -> str:
     return ""
 
 
+def _normalize_match_text(value: Any) -> str:
+    """Normalize Unicode compatibility characters and whitespace before regex matching."""
+    text = unicodedata.normalize("NFKC", _plain_text(value))
+    text = text.translate(str.maketrans({
+        "−": "-",
+        "–": "-",
+        "—": "-",
+    }))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _match_priority_metadata(evidence: list[dict[str, str]]) -> dict[str, Any]:
+    """Score simultaneous caption and axis matches above either source alone."""
+    sources = {item.get("source") for item in evidence}
+    components = []
+    caption_hit = "caption" in sources
+    axis_hit = bool(sources.intersection({"x_axis", "y_axis", "axis_hints"}))
+    if caption_hit:
+        components.append("caption")
+    if axis_hit:
+        components.append("axis_hints")
+    score = (100 if caption_hit else 0) + (50 if axis_hit else 0)
+    score += min(len(evidence), 49)
+    if caption_hit and axis_hit:
+        priority = "CAPTION_AND_AXIS"
+    elif caption_hit:
+        priority = "CAPTION_ONLY"
+    elif axis_hit:
+        priority = "AXIS_ONLY"
+    else:
+        priority = "NO_POSITIVE_EVIDENCE"
+    return {
+        "match_priority": priority,
+        "match_priority_score": score,
+        "match_components": components,
+    }
+
+
 def _axis_text(axis_hints: Any) -> tuple[str, str, str]:
     if not isinstance(axis_hints, Mapping):
         text = _plain_text(axis_hints)
@@ -248,8 +295,11 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     if not isinstance(profile, dict) or not isinstance(profile.get("target_selection"), dict):
         raise ValueError("A validated Task Profile is required for target matching")
     selection = profile["target_selection"]
-    caption_text = _plain_text(caption)
-    x_text, y_text, all_axis_text = _axis_text(axis_hints)
+    caption_text = _normalize_match_text(caption)
+    raw_x_text, raw_y_text, raw_all_axis_text = _axis_text(axis_hints)
+    x_text = _normalize_match_text(raw_x_text)
+    y_text = _normalize_match_text(raw_y_text)
+    all_axis_text = _normalize_match_text(raw_all_axis_text)
 
     excluded = _pattern_evidence(
         selection.get("caption_exclude_patterns"), caption_text,
@@ -278,7 +328,7 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     ))
     evidence.extend(_pattern_evidence(
         selection.get("expected_units"), all_axis_text or caption_text,
-        "expected_units", "axis_hints",
+        "expected_units", "axis_hints" if all_axis_text else "caption",
     ))
     has_positive_rules = any(selection.get(field) for field in (
         "caption_include_patterns", "x_axis_patterns", "y_axis_patterns", "expected_units",
@@ -291,6 +341,7 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "NO_POSITIVE_SELECTION_RULES" if matched else "NO_POSITIVE_PATTERN_MATCHED"
         ),
         "evidence": evidence,
+        **_match_priority_metadata(evidence),
     }
 
 
