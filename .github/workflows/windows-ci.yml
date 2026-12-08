@@ -1,4 +1,5 @@
 name: Windows CI
+# T17: keep the complete five-job Windows acceptance set enabled for this branch.
 
 on:
   push:
