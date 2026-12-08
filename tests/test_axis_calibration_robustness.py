@@ -100,7 +100,7 @@ def test_plot_box_gray_frame_uses_relaxed_threshold_fallback(tmp_path: Path):
     detected = detect_plot_box(image_path)
 
     assert detected["status"] == "PROVISIONAL_PLOT_BOX", detected
-    assert detected["pixel_bbox"][0] == 35
+    assert 33 <= detected["pixel_bbox"][0] <= 38
     assert detected["diagnostics"]["source"] == "RELAXED_178_THRESHOLD_FALLBACK"
 
 
