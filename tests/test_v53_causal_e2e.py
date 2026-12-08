@@ -47,6 +47,59 @@ def _write_panel_image(path: Path) -> None:
     image.save(path)
 
 
+MULTITRACK_PLOT_BOX = (40, 30, 320, 240)
+
+
+def _write_multitrack_panel_image(path: Path) -> None:
+    """Two crossing solid traces, an in-plot legend, and numeric tick labels."""
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (360, 300), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle(MULTITRACK_PLOT_BOX, outline=(45, 45, 45), width=2)
+    red_points = [(60 + t * 4, 215 - t * 3 - t * t * 0.01) for t in range(61)]
+    blue_points = [(60 + t * 4, 90 + t * 2 + t * t * 0.02) for t in range(61)]
+    draw.line(
+        [(round(x), round(y)) for x, y in red_points],
+        fill=(215, 40, 50), width=3,
+    )
+    draw.line(
+        [(round(x), round(y)) for x, y in blue_points],
+        fill=(40, 80, 205), width=3,
+    )
+    draw.line([(52, 52), (72, 52)], fill=(215, 40, 50), width=3)
+    draw.text((78, 46), "Control", fill=(20, 20, 20))
+    draw.line([(52, 74), (72, 74)], fill=(40, 80, 205), width=3)
+    draw.text((78, 68), "Treatment", fill=(20, 20, 20))
+    for x, text in ((40, "0"), (133, "50"), (226, "100"), (320, "150")):
+        draw.text((x - 6, 246), text, fill=(20, 20, 20))
+    for y, text in ((240, "0"), (135, "5"), (30, "10")):
+        draw.text((20, y - 5), text, fill=(20, 20, 20))
+    draw.text((160, 262), "Segment", fill=(20, 20, 20))
+    draw.text((4, 120), "Signal", fill=(20, 20, 20))
+    image.save(path)
+
+
+def _multitrack_ocr_rows() -> list[dict]:
+    def polygon(x0, y0, x1, y1):
+        return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+    return [
+        {"text": "0", "confidence": 0.96, "polygon": polygon(34, 246, 46, 258)},
+        {"text": "50", "confidence": 0.96, "polygon": polygon(127, 246, 139, 258)},
+        {"text": "100", "confidence": 0.96, "polygon": polygon(220, 246, 232, 258)},
+        {"text": "150", "confidence": 0.96, "polygon": polygon(314, 246, 326, 258)},
+        {"text": "0", "confidence": 0.96, "polygon": polygon(20, 235, 32, 245)},
+        {"text": "5", "confidence": 0.96, "polygon": polygon(20, 130, 32, 140)},
+        {"text": "10", "confidence": 0.96, "polygon": polygon(20, 25, 32, 35)},
+        {"text": "Segment", "confidence": 0.94, "polygon": polygon(150, 262, 210, 274)},
+        {"text": "Signal", "confidence": 0.94, "polygon": polygon(4, 115, 16, 145)},
+        {"text": "Control", "confidence": 0.95, "polygon": polygon(78, 46, 126, 58)},
+        {"text": "Treatment", "confidence": 0.95, "polygon": polygon(78, 68, 140, 80)},
+    ]
+
+
+
 def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
     if profile_name == "example_azib_ce":
         figure_caption = (
@@ -331,6 +384,143 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
         panel_slot = "current_density" if profile_name == "example_azib_ce" else "oxidant_dose"
         assert conditions[panel_slot]["source_level"] == "PANEL"
     assert {"PAPER", "FIGURE", "PANEL", "SERIES"}.issubset(bound_levels)
+
+
+def test_profile_multitrack_fallback_wires_v5_global_tracks(
+    tmp_path: Path, monkeypatch,
+):
+    """A multi-colour panel with an in-plot legend must reach V5 global tracking."""
+    from scientific_figure_data import ocr as ocr_module
+
+    paper_dir = tmp_path / "input" / "multitrack_paper"
+    paper_dir.mkdir(parents=True)
+    _write_multitrack_panel_image(paper_dir / "panel.png")
+    (paper_dir / "main_analysis.txt").write_text(
+        "The measurement protocol used a constant signal gain of 2 during testing.",
+        encoding="utf-8",
+    )
+    (paper_dir / "figure_inventory.json").write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "F1",
+                "caption": "Multi-track response of two samples.",
+                "panels": [{
+                    "panel_id": "P1",
+                    "panel_label": "a",
+                    "caption": "Multi-track response panel.",
+                    "x_axis_label": "Segment",
+                    "y_axis_label": "Signal",
+                    "image_path": "panel.png",
+                }],
+            }],
+        }, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    profile_path = tmp_path / "multitrack_profile.yaml"
+    profile_path.write_text(
+        "profile_id: test_v5_multitrack\n"
+        'version: "1.0"\n'
+        "target_selection:\n"
+        "  caption_include_patterns:\n"
+        "    - '(?i)multi-track\\s+response'\n"
+        "chart_morphology:\n"
+        "  continuous_line: true\n"
+        "  marker_line: false\n"
+        "  scatter: false\n"
+        "  dual_y_allowed: false\n"
+        "condition_slots:\n"
+        "  - slot_name: sample_group\n"
+        "    value_type: categorical\n"
+        "    unit_patterns: []\n"
+        "    extraction_regexes:\n"
+        "      - '(?i)(?P<value>Control|Treatment)'\n"
+        "    inheritance_scope: series\n"
+        "    required: false\n"
+        "    explicit_absent_patterns: []\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        ocr_module, "run_ocr",
+        lambda image_path: [dict(row) for row in _multitrack_ocr_rows()],
+    )
+    monkeypatch.setattr(scheduler, "ProcessPoolExecutor", _InlineExecutor)
+    output_root = tmp_path / "output"
+
+    exit_code = main([
+        "run", "--input-root", str(paper_dir.parent),
+        "--output-root", str(output_root), "--all", "--workers", "1",
+        "--profile", str(profile_path), "--ocr",
+    ])
+    assert exit_code == 0
+
+    paper_root = output_root / "papers" / "multitrack_paper"
+    digitization = json.loads(
+        (paper_root / "digitization.json").read_text(encoding="utf-8")
+    )
+    v5_series = [
+        item for item in digitization["series"]
+        if item["extraction_method"] == "V5_GLOBAL_MULTITRACK_RASTER"
+    ]
+    candidate_series = [
+        item for item in v5_series
+        if item["metadata"]["v5_multitrack"]["track_status"] == "CANDIDATE_REVIEW"
+    ]
+    assert len(candidate_series) == 2
+    for item in v5_series:
+        track_context = item["metadata"]["v5_multitrack"]
+        assert item["points_count"] > 0
+        assert track_context["generated_pixels"] == 0
+        assert track_context["interpolated_pixels"] == 0
+        assert item["review_state"] == "NEEDS_REVIEW"
+        assert any(
+            evidence["color_detection_reason"] == "MULTIPLE_CHROMATIC_FAMILIES"
+            or evidence["color_detection_status"] == "MULTIPLE_CHROMATIC_FAMILIES"
+            for evidence in track_context["trigger_evidence"]
+        )
+    assert {item["metadata"]["legend_label"] for item in candidate_series} == {
+        "Control", "Treatment",
+    }
+
+    import csv
+
+    csv_path = paper_root / "series" / "F1__P1" / "panel_series.csv"
+    with csv_path.open("r", newline="", encoding="utf-8") as handle:
+        csv_rows = list(csv.DictReader(handle))
+    for item in v5_series:
+        rows = [row for row in csv_rows if row["series_id"] == item["series_id"]]
+        assert len(rows) == item["points_count"]
+        pixel_x = [float(row["pixel_x"]) for row in rows]
+        pixel_y = [float(row["pixel_y"]) for row in rows]
+        assert all(value.is_integer() for value in pixel_x + pixel_y)
+        assert pixel_x == sorted(pixel_x)
+        assert len(set(zip(pixel_x, pixel_y))) == len(rows)
+
+    bundle = json.loads(
+        (paper_root / "causal_ready_bundle.json").read_text(encoding="utf-8")
+    )
+    assert bundle["panel_count"] == 1
+    panel = bundle["panels"][0]
+    bundle_v5_series = [
+        item for item in panel["series"]
+        if item["trace_provenance"]["extraction_method"]
+        == "V5_GLOBAL_MULTITRACK_RASTER"
+    ]
+    assert len(bundle_v5_series) == 2
+    assert {
+        item["panel_contrast_group_id"] for item in panel["series"]
+    } == {panel["panel_contrast_group_id"]}
+    for item in bundle_v5_series:
+        points = item["raw_curve"]["points"]
+        assert points
+        assert all(
+            isinstance(point["x"], (int, float))
+            and isinstance(point["y"], (int, float))
+            and point["pixel_xy"][0] is not None
+            and point["pixel_xy"][1] is not None
+            for point in points
+        )
+    assert "sample_group" in panel["contrast_variables"]
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
 
 
 def test_auto_segmented_panels_use_caption_label_order():
