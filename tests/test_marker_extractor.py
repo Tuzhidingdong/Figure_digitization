@@ -64,6 +64,34 @@ def test_solid_circle_and_hollow_square_are_separate_color_series(tmp_path):
     )
 
 
+def test_axis_spines_on_plot_box_edges_do_not_bias_background_estimate(tmp_path):
+    import pytest
+
+    image_module = pytest.importorskip("PIL.Image")
+    draw_module = pytest.importorskip("PIL.ImageDraw")
+    image = image_module.new("RGB", (320, 260), "white")
+    draw = draw_module.Draw(image)
+    draw.rectangle((30, 25, 295, 230), outline=(35, 35, 35), width=2)
+    red_centers = [(55, 75), (100, 95), (145, 120), (190, 145), (235, 170)]
+    blue_centers = [(55, 190), (100, 180), (145, 170), (190, 160), (235, 150)]
+    for x, y in red_centers:
+        draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(220, 35, 45))
+    for x, y in blue_centers:
+        draw.rectangle((x - 5, y - 5, x + 5, y + 5), fill=(35, 80, 210))
+    source = tmp_path / "axis_spines_at_plot_edges.png"
+    image.save(source)
+
+    result = _extract_marker_series(source, (30, 25, 295, 230))
+
+    assert len(result["series"]) == 2, result
+    assert sorted(series["point_count"] for series in result["series"]) == [5, 5]
+    assert result["diagnostics"]["candidate_count"] == 10
+    for expected in red_centers + blue_centers:
+        point = _nearest_point(result["points"], expected)
+        assert abs(point["pixel_x"] - expected[0]) <= 1.5
+        assert abs(point["pixel_y"] - expected[1]) <= 1.5
+
+
 def test_markers_on_thin_connecting_lines_are_detected_without_line_points(tmp_path):
     image, draw = _canvas()
     centers = [(45, 80), (100, 105), (155, 130), (210, 155), (265, 180)]
