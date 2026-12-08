@@ -229,23 +229,25 @@ def _vertical_column_aligned(
     *,
     plot_width: float,
     plot_height: float,
+    min_confidence: float = 0.0,
 ) -> bool:
-    """Require a narrow horizontal column spanning a meaningful vertical range."""
-    if len(items) < 2:
-        return False
-    centers = []
+    """Require a narrow, confidence-supported column spanning a vertical range."""
+    aligned = []
     for item in items:
         evidence = item.get("evidence") or {}
-        center = evidence.get("pixel_x", evidence.get("center_x_pdf"))
-        if center is None:
+        confidence = float(evidence.get("confidence", 1.0) or 0.0)
+        if confidence < min_confidence:
             continue
-        centers.append(float(center))
-    if len(centers) < 2:
+        center = evidence.get("pixel_x", evidence.get("center_x_pdf"))
+        if center is not None:
+            aligned.append((float(center), float(item["pixel"])))
+    if len(aligned) < 2:
         return False
+    centers = [item[0] for item in aligned]
     horizontal_spread = max(centers) - min(centers)
     if horizontal_spread > max(8.0, plot_width * 0.04):
         return False
-    pixels = [float(item["pixel"]) for item in items]
+    pixels = [item[1] for item in aligned]
     vertical_span = max(pixels) - min(pixels)
     return vertical_span >= max(18.0, plot_height * 0.25)
 
@@ -338,10 +340,12 @@ def extract_numeric_axis_anchors(
     y_right_values = normalize(y_right_candidates)
 
     y_left_column = _vertical_column_aligned(
-        y_left_values, plot_width=x1 - x0, plot_height=y1 - y0
+        y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=min_confidence,
     )
     y_right_column = _vertical_column_aligned(
-        y_right_values, plot_width=x1 - x0, plot_height=y1 - y0
+        y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=min_confidence,
     )
     y_left = y_left_values if y_left_column else []
     y_right = y_right_values if y_right_column else []
@@ -462,10 +466,12 @@ def extract_native_numeric_axis_anchors(
     y_left_values = normalize(y_left_candidates)
     y_right_values = normalize(y_right_candidates)
     y_left_column = _vertical_column_aligned(
-        y_left_values, plot_width=x1 - x0, plot_height=y1 - y0
+        y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=0.0,
     )
     y_right_column = _vertical_column_aligned(
-        y_right_values, plot_width=x1 - x0, plot_height=y1 - y0
+        y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=0.0,
     )
     y_left = y_left_values if y_left_column else []
     y_right = y_right_values if y_right_column else []
