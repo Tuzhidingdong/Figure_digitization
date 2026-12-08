@@ -143,9 +143,9 @@ def _marker_features(mask, rgb, center_x: float, center_y: float, radius: int):
 
     height, width = mask.shape
     left = max(0, math.floor(center_x) - radius)
-    right = min(width, int(math.floor(center_x)) + radius + 1)
+    right = min(width, math.floor(center_x) + radius + 1)
     top = max(0, math.floor(center_y) - radius)
-    bottom = min(height, int(math.floor(center_y)) + radius + 1)
+    bottom = min(height, math.floor(center_y) + radius + 1)
     local_mask = mask[top:bottom, left:right].copy()
     yy, xx = np.ogrid[top:bottom, left:right]
     disk = (xx - center_x) ** 2 + (yy - center_y) ** 2 <= radius**2
