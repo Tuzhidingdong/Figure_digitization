@@ -537,10 +537,18 @@ class JobLedger:
         self.con.close()
 
     def event(self, paper_id: str, event_type: str, payload: dict):
-        self.con.execute(
-            "INSERT INTO job_events(paper_id,event_type,created_at,payload_json) VALUES(?,?,?,?)",
-            (paper_id, event_type, utc_now(), json.dumps(payload, ensure_ascii=False)),
+        statement = (
+            "INSERT INTO job_events(paper_id,event_type,created_at,payload_json) "
+            "VALUES(?,?,?,?)"
         )
+        parameters = (
+            paper_id, event_type, utc_now(), json.dumps(payload, ensure_ascii=False),
+        )
+        if self.con.in_transaction:
+            self.con.execute(statement, parameters)
+        else:
+            with self.con:
+                self.con.execute(statement, parameters)
 
     def prepare(self, paper_id: str) -> bool:
         with self.con:
