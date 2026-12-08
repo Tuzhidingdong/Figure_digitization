@@ -525,7 +525,7 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     # A steep single-color solid stroke with Lanczos antialiasing. Its
     # slope is aligned with the detector's 0.5-step slope lattice.
-    draw_scaled_line([(120, 270), (420, 120)], (76, 76, 76), 4)
+    draw_scaled_line([(120, 270), (420, 120)], (76, 76, 76), 2)
 
     # A neighboring light-gray dashed series begins beyond the 40-column
     # fragment-association window, while remaining vertically close to the
@@ -575,9 +575,9 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     assert len(light) == 1, failure_context
     assert dark[0]["status"] == "CANDIDATE_REVIEW", dark[0]
     assert dark[0]["line_style_candidate"].startswith("SOLID"), dark[0]
-    assert dark[0]["point_count"] >= 150, dark[0]
-    assert dark[0]["x_range"][0] <= 73, dark[0]
-    assert dark[0]["x_range"][1] >= 388, dark[0]
+    assert dark[0]["point_count"] >= 280, dark[0]
+    assert dark[0]["x_range"][0] <= 123, dark[0]
+    assert dark[0]["x_range"][1] >= 417, dark[0]
     assert light[0]["status"] == "CANDIDATE_REVIEW", light[0]
     assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", light[0]
     assert light[0]["point_count"] >= 45, light[0]
