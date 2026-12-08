@@ -122,15 +122,52 @@ def _context_text(contexts: Mapping[str, Any], level: str) -> str:
     raise TypeError(f"{level} context must be text or a sequence of text fragments")
 
 
+def _escape_ambiguous_class_hyphens(expression: str) -> str:
+    """Escape a hyphen that sits next to another hyphen inside a character class.
+
+    A class such as ``[---]`` (which is what dash normalization can produce) is
+    read as a range and makes :mod:`re` emit ``FutureWarning: Possible set
+    difference``. Ordinary ranges such as ``[0-9]`` contain no adjacent hyphen
+    and are left untouched.
+    """
+    output: list[str] = []
+    in_class = False
+    escaped = False
+    for index, char in enumerate(expression):
+        if escaped:
+            output.append(char)
+            escaped = False
+            continue
+        if char == "\\":
+            output.append(char)
+            escaped = True
+            continue
+        if char == "[" and not in_class:
+            in_class = True
+        elif char == "]" and in_class:
+            in_class = False
+        elif in_class and char == "-":
+            previous = expression[index - 1] if index else ""
+            following = expression[index + 1] if index + 1 < len(expression) else ""
+            if previous == "-" or following == "-":
+                output.append("\\-")
+                continue
+        output.append(char)
+    return "".join(output)
+
+
 def _pattern_value(pattern: Any) -> tuple[str, dict[str, Any]]:
     if isinstance(pattern, Mapping):
         expression = pattern.get("regex") or pattern.get("pattern")
         if not isinstance(expression, str) or not expression:
             raise ValueError("A condition pattern mapping must define regex or pattern")
-        return normalize_condition_text(expression), dict(pattern)
+        return (
+            _escape_ambiguous_class_hyphens(normalize_condition_text(expression)),
+            dict(pattern),
+        )
     if not isinstance(pattern, str) or not pattern:
         raise ValueError("Condition patterns must be non-empty regular expressions")
-    return normalize_condition_text(pattern), {}
+    return _escape_ambiguous_class_hyphens(normalize_condition_text(pattern)), {}
 
 
 def _captured_value(match: re.Match[str]) -> Any:
@@ -244,7 +281,7 @@ def _paper_scoped_text(
             anchor_hits.append((start, end))
 
     if anchor_patterns:
-        selected = set(figure_hits) | set(anchor_hits)
+        selected = set(anchor_hits)
     elif figure_hits:
         selected = set(figure_hits)
     else:
@@ -375,10 +412,11 @@ def bind_conditions(
             raise ValueError(
                 f"Unsupported inheritance scope for {slot_name}: {inheritance_scope}"
             )
-        active_levels = (
-            CONTEXT_LEVELS[CONTEXT_LEVELS.index(inheritance_scope):]
-            if inheritance_scope in CONTEXT_LEVELS else ()
-        )
+        # inheritance_scope is a declaration of the widest intended fallback (a
+        # recommended starting level), never a restriction: the lookup always
+        # walks the complete SERIES -> PANEL -> FIGURE -> PAPER chain so that a
+        # narrow declaration cannot hide broader caption evidence.
+        active_levels = () if inheritance_scope == "NONE" else CONTEXT_LEVELS
 
         binding = None
         # Inspect the narrowest context first. Once any evidence is present at a

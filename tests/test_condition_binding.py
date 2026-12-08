@@ -1,5 +1,6 @@
 import csv
 import json
+import warnings
 from pathlib import Path
 
 from scientific_figure_data.condition_binding import (
@@ -11,6 +12,7 @@ from scientific_figure_data.exporter import (
     export_causal_ready_bundle,
 )
 from scientific_figure_data.pipeline import _attach_legend_ocr_context
+from scientific_figure_data.profiles import load_task_profile
 
 
 def test_four_level_inheritance_and_lower_level_override():
@@ -580,3 +582,111 @@ def test_nfkc_ligatures_and_unparenthesized_panel_caption_form():
     )["current_density"]
     assert bound["value"] == 5
     assert bound["source_level"] == "PANEL"
+
+
+def test_inheritance_scope_is_a_hint_and_never_hides_figure_or_paper_context():
+    slots = [
+        {
+            "name": "current_density",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mA\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "areal_capacity",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mAh\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "voltage_window",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>V)\b",
+            "inheritance_scope": "panel",
+        },
+    ]
+    bound = bind_conditions(
+        slots,
+        {
+            "PAPER": "",
+            "FIGURE": "at 2 mA cm-2, 1 mAh cm-2, 0.5 V",
+            "PANEL": "",
+            "SERIES": "",
+        },
+    )
+    assert bound["current_density"]["value"] == 2
+    assert bound["current_density"]["source_level"] == "FIGURE"
+    assert bound["areal_capacity"]["value"] == 1
+    assert bound["areal_capacity"]["source_level"] == "FIGURE"
+    assert bound["voltage_window"]["value"] == 0.5
+    assert bound["voltage_window"]["source_level"] == "FIGURE"
+
+
+def test_paper_context_anchor_is_required_when_configured():
+    slot = {
+        "name": "temperature",
+        "regex": r"(?P<value>\d+)\s*°C",
+        "inheritance_scope": "paper",
+        "context_anchor_patterns": [r"\bcycl(?:ing|e)\b"],
+        "context_exclude_patterns": [r"\bdried\b"],
+    }
+    unanchored = bind_conditions(
+        [slot],
+        {"PAPER": "As shown in Fig. 3, the powder was kept at 65 °C.",
+         "FIGURE_ID": "F3"},
+    )["temperature"]
+    assert unanchored["status"] == "NOT_REPORTED"
+
+    anchored = bind_conditions(
+        [slot],
+        {"PAPER": "The powder was dried at 65 °C. Cycling was performed at 25 °C.",
+         "FIGURE_ID": "F3"},
+    )["temperature"]
+    assert anchored["status"] == "REPORTED"
+    assert anchored["value"] == 25
+
+
+def test_example_profile_binding_emits_no_regex_future_warning():
+    profile = load_task_profile("example_azib_ce")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        bind_conditions(
+            profile["condition_slots"],
+            {
+                "PAPER": (
+                    "The powder was dried at 65 °C. Tests were run at 2 mA cm−2, "
+                    "1 mAh cm−2, 0.5 V in 2 M ZnSO4 at 25 °C over 200 cycles."
+                ),
+                "FIGURE": (
+                    "Figure 1. a) Coulombic efficiency at 2 mA cm−2, "
+                    "1 mAh cm−2; 0.5 V; 200 cycles."
+                ),
+                "PANEL": "",
+                "SERIES": "",
+            },
+        )
+    future_warnings = [
+        str(item.message) for item in caught
+        if issubclass(item.category, FutureWarning)
+    ]
+    assert future_warnings == []
+
+
+def test_example_profile_extracts_conditions_from_figure_level():
+    profile = load_task_profile("example_azib_ce")
+    bound = bind_conditions(
+        profile["condition_slots"],
+        {
+            "PAPER": "",
+            "FIGURE": (
+                "Figure 2. a) CE at 5 mA cm−2 and 1 mAh cm−2; "
+                "voltage window 0.5 V; after 200 cycles."
+            ),
+            "PANEL": "",
+            "SERIES": "",
+        },
+    )
+    assert bound["current_density"]["value"] == 5
+    assert bound["current_density"]["source_level"] == "FIGURE"
+    assert bound["areal_capacity"]["value"] == 1
+    assert bound["areal_capacity"]["source_level"] == "FIGURE"
+    assert bound["voltage_window"]["value"] == 0.5
+    assert bound["voltage_window"]["source_level"] == "FIGURE"
+    assert bound["cycle_count"]["value"] == 200
