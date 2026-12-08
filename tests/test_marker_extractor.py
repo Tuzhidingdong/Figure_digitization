@@ -83,7 +83,11 @@ def test_axis_spines_on_plot_box_edges_do_not_bias_background_estimate(tmp_path)
 
     result = _extract_marker_series(source, (30, 25, 295, 230))
 
-    assert len(result["series"]) == 2, result
+    assert len(result["series"]) == 2, (
+        f"diagnostics={result['diagnostics']}; "
+        f"overlaps={result['overlap_regions']}; "
+        f"rejected={result['rejected_regions']}"
+    )
     assert sorted(series["point_count"] for series in result["series"]) == [5, 5]
     assert result["diagnostics"]["candidate_count"] == 10
     for expected in red_centers + blue_centers:
