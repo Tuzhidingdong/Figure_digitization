@@ -2,10 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from scientific_figure_data.marker_extractor import extract_marker_series
 
 
 PLOT_BOX = (20, 20, 380, 270)
+
+
+def _extract_marker_series(*args, **kwargs):
+    from scientific_figure_data.marker_extractor import extract_marker_series
+
+    return extract_marker_series(*args, **kwargs)
 
 
 def _canvas():
@@ -39,7 +44,7 @@ def test_solid_circle_and_hollow_square_are_separate_color_series(tmp_path: Path
     source = tmp_path / "solid_and_hollow.png"
     image.save(source)
 
-    result = extract_marker_series(source, PLOT_BOX, audit_path=tmp_path / "audit.png")
+    result = _extract_marker_series(source, PLOT_BOX, audit_path=tmp_path / "audit.png")
 
     assert len(result["series"]) == 2, result
     assert sorted(series["point_count"] for series in result["series"]) == [4, 4]
@@ -72,7 +77,7 @@ def test_markers_on_thin_connecting_lines_are_detected_without_line_points(tmp_p
     source = tmp_path / "markers_and_line.png"
     image.save(source)
 
-    result = extract_marker_series(source, PLOT_BOX)
+    result = _extract_marker_series(source, PLOT_BOX)
 
     assert len(result["series"]) == 1, result
     assert result["series"][0]["point_count"] == len(centers), result
@@ -93,7 +98,7 @@ def test_dense_overlapping_platform_is_reported_without_synthetic_points(tmp_pat
     source = tmp_path / "dense_platform.png"
     image.save(source)
 
-    result = extract_marker_series(source, PLOT_BOX)
+    result = _extract_marker_series(source, PLOT_BOX)
 
     assert result["status"] == "DENSE_OVERLAP_UNCERTAIN", result
     assert result["overlap_regions"], result
@@ -117,7 +122,7 @@ def test_legend_exclusion_box_removes_markers_before_detection(tmp_path: Path):
     source = tmp_path / "legend_excluded.png"
     image.save(source)
 
-    result = extract_marker_series(
+    result = _extract_marker_series(
         source,
         PLOT_BOX,
         legend_exclusion_boxes=[[265, 55, 325, 85]],
@@ -146,7 +151,7 @@ def test_filled_triangles_and_hollow_diamonds_work_with_grayscale_series(tmp_pat
     source = tmp_path / "gray_triangle_diamond.png"
     image.save(source)
 
-    result = extract_marker_series(source, PLOT_BOX)
+    result = _extract_marker_series(source, PLOT_BOX)
 
     assert len(result["series"]) == 2, result
     assert sorted(item["point_count"] for item in result["series"]) == [3, 3]
@@ -167,7 +172,7 @@ def test_same_gray_color_uses_marker_morphology_to_split_series(tmp_path: Path):
     source = tmp_path / "same_color_different_morphology.png"
     image.save(source)
 
-    result = extract_marker_series(source, PLOT_BOX)
+    result = _extract_marker_series(source, PLOT_BOX)
 
     assert len(result["series"]) == 2, result
     assert sorted(item["point_count"] for item in result["series"]) == [3, 3]
