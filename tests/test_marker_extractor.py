@@ -88,7 +88,20 @@ def test_axis_spines_on_plot_box_edges_do_not_bias_background_estimate(tmp_path)
         f"overlaps={result['overlap_regions']}; "
         f"rejected={result['rejected_regions']}"
     )
-    assert sorted(series["point_count"] for series in result["series"]) == [5, 5], result
+    observed_counts = sorted(series["point_count"] for series in result["series"])
+    assert observed_counts == [5, 5], {
+        "counts": observed_counts,
+        "points_by_series": {
+            series["series_id"]: [
+                (point["pixel_x"], point["pixel_y"])
+                for point in series["points"]
+            ]
+            for series in result["series"]
+        },
+        "overlaps": result["overlap_regions"],
+        "rejected": result["rejected_regions"],
+        "diagnostics": result["diagnostics"],
+    }
     assert result["diagnostics"]["candidate_count"] == 10
     for expected in red_centers + blue_centers:
         point = _nearest_point(result["points"], expected)
