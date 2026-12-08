@@ -510,6 +510,74 @@ def test_red_solid_red_dashed_and_gray_pair_survive_legend_exclusion(
     assert integrity["interpolated_pixels"] == 0
 
 
+def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
+    tmp_path: Path,
+):
+    width, height, scale = 600, 400, 4
+    high = Image.new("RGB", (width * scale, height * scale), "white")
+    draw = ImageDraw.Draw(high)
+    dark_curve = [(70, 330), (135, 195), (185, 90), (240, 70), (530, 65)]
+
+    def draw_scaled_line(points, color, line_width):
+        draw.line(
+            [(int(x * scale), int(y * scale)) for x, y in points],
+            fill=color, width=line_width * scale, joint="curve",
+        )
+
+    draw_scaled_line(dark_curve, (76, 76, 76), 5)
+
+    def curve_y(x):
+        for (x0, y0), (x1, y1) in zip(dark_curve, dark_curve[1:]):
+            if x0 <= x <= x1:
+                fraction = (x - x0) / (x1 - x0)
+                return y0 + fraction * (y1 - y0)
+        return float(dark_curve[-1][1])
+
+    for left in range(70, 520, 30):
+        right = min(left + 16, 530)
+        dash = [(x, curve_y(x) + 18.0) for x in range(left, right + 1)]
+        draw_scaled_line(dash, (180, 180, 180), 3)
+
+    image = high.resize((width, height), Image.Resampling.LANCZOS)
+    source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
+    image.save(source)
+
+    result = detect_monotonic_raster_trajectories(
+        source, PLOT_BOX, max_tracks=10, min_active_columns=50
+    )
+    candidates = [
+        track for track in result["tracks"] if track["eligible_for_review"]
+    ]
+    dark = [
+        track for track in candidates
+        if sum(track["median_source_rgb"]) / 3 < 120
+    ]
+    light = [
+        track for track in candidates
+        if sum(track["median_source_rgb"]) / 3 > 150
+    ]
+
+    assert len(dark) == 1, result
+    assert len(light) == 1, result
+    assert dark[0]["line_style_candidate"].startswith("SOLID"), result
+    assert dark[0]["point_count"] >= 300, dark[0]
+    assert dark[0]["x_coverage_fraction"] >= 0.70, dark[0]
+    assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", result
+    assert light[0]["point_count"] >= 100, light[0]
+    assert dark[0]["median_source_rgb"] != light[0]["median_source_rgb"]
+
+    coordinates = [
+        (point["pixel_x"], point["pixel_y"])
+        for track in result["tracks"] for point in track["point_records"]
+    ]
+    assert len(coordinates) == len(set(coordinates))
+    integrity = result["source_pixel_integrity"]
+    assert integrity["status"] == "PASS"
+    assert integrity["node_disjoint"] is True
+    assert integrity["generated_pixels"] == 0
+    assert integrity["interpolated_pixels"] == 0
+
+
 def test_ambiguous_achromatic_convergence_run_is_not_connected_across_layers():
     import numpy as np
 
