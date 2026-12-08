@@ -107,6 +107,132 @@ def _deduplicate_plot_candidates(candidates, width: int, height: int):
 
 
 
+def _box_area(box) -> int:
+    x0, y0, x1, y1 = [int(value) for value in box]
+    return max(0, x1 - x0) * max(0, y1 - y0)
+
+
+def _box_contains(outer, inner, tolerance: int = 2) -> bool:
+    ox0, oy0, ox1, oy1 = [int(value) for value in outer]
+    ix0, iy0, ix1, iy1 = [int(value) for value in inner]
+    return (
+        ox0 - tolerance <= ix0
+        and oy0 - tolerance <= iy0
+        and ox1 + tolerance >= ix1
+        and oy1 + tolerance >= iy1
+    )
+
+
+def _frame_side_support(mask, box) -> dict:
+    """Measure how continuously dark ink supports each side of a candidate frame."""
+    x0, y0, x1, y1 = [int(value) for value in box]
+    height, width = mask.shape
+    x0c, x1c = max(0, x0), min(width, x1)
+    y0c, y1c = max(0, y0), min(height, y1)
+    bands = {
+        "top": mask[max(0, y0 - 1):min(height, y0 + 2), x0c:x1c].any(axis=0),
+        "bottom": mask[max(0, y1 - 2):min(height, y1 + 1), x0c:x1c].any(axis=0),
+        "left": mask[y0c:y1c, max(0, x0 - 1):min(width, x0 + 2)].any(axis=1),
+        "right": mask[y0c:y1c, max(0, x1 - 2):min(width, x1 + 1)].any(axis=1),
+    }
+    result = {}
+    for name, values in bands.items():
+        if values.size == 0:
+            result[name] = {"support": 0.0, "longest_gap": 0}
+            continue
+        longest = current = 0
+        for value in values:
+            current = 0 if value else current + 1
+            longest = max(longest, current)
+        result[name] = {
+            "support": round(float(values.mean()), 4),
+            "longest_gap": int(longest),
+        }
+    return result
+
+
+def _select_dominant_relaxed_candidate(candidates, image_size, dark_mask=None):
+    """Return the overwhelming main frame from relaxed candidates, or None.
+
+    A relaxed pass can return the main frame together with contained insets or
+    legend boxes. Only an unambiguous dominant frame is accepted: it must contain
+    every other candidate, or be at least 1.8x the largest non-overlapping
+    competitor while covering at least 35% of the panel. Similar-sized,
+    mutually non-containing frames deliberately return None so the caller keeps
+    the fail-closed MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES result.
+    """
+    if len(candidates) < 2:
+        return None
+    width, height = image_size
+    panel_area = max(1, int(width) * int(height))
+    ranked = sorted(
+        candidates,
+        key=lambda item: (
+            -_box_area(item["pixel_bbox"]),
+            item["pixel_bbox"][1],
+            item["pixel_bbox"][0],
+        ),
+    )
+    largest = ranked[0]
+    largest_box = largest["pixel_bbox"]
+    largest_area = _box_area(largest_box)
+    suppressed = []
+    competing_areas = []
+    all_contained = True
+    for candidate in ranked[1:]:
+        box = candidate["pixel_bbox"]
+        contained = _box_contains(largest_box, box)
+        iou = _intersection_over_union(largest_box, box)
+        if not contained:
+            all_contained = False
+        if not contained and iou < 0.5:
+            competing_areas.append(_box_area(box))
+        suppressed.append({
+            "pixel_bbox": [int(value) for value in box],
+            "area": _box_area(box),
+            "area_ratio_to_dominant": round(
+                _box_area(box) / max(1, largest_area), 4
+            ),
+            "contained": contained,
+            "iou_with_dominant": round(iou, 4),
+            "candidate_type": candidate.get("candidate_type", "RECTANGULAR_FRAME"),
+            "score": candidate.get("score"),
+        })
+    second_area = max(competing_areas, default=0)
+    area_fraction = largest_area / float(panel_area)
+    area_ratio = largest_area / second_area if second_area else None
+    ratio_rule = (
+        second_area > 0
+        and largest_area >= 1.8 * second_area
+        and area_fraction >= 0.35
+    )
+    if not all_contained and not ratio_rule:
+        return None
+    continuity = (
+        _frame_side_support(dark_mask, largest_box)
+        if dark_mask is not None else None
+    )
+    if continuity is not None:
+        if min(side["support"] for side in continuity.values()) < 0.90:
+            return None
+        if max(side["longest_gap"] for side in continuity.values()) > 3:
+            return None
+    return {
+        "candidate": largest,
+        "selection_rule": (
+            "CONTAINS_ALL_CANDIDATES"
+            if all_contained
+            else "AREA_RATIO_GE_1.8_AND_PANEL_COVERAGE_GE_35PCT"
+        ),
+        "area_fraction": round(area_fraction, 4),
+        "area_ratio_to_second_nonoverlap": (
+            round(area_ratio, 3) if area_ratio is not None else None
+        ),
+        "side_continuity": continuity,
+        "suppressed_candidates": suppressed,
+    }
+
+
 def detect_plot_box(
     image_path: Path,
     *,
@@ -149,6 +275,7 @@ def detect_plot_box(
             minimum_line_fraction=0.12,
             minimum_adjacent_coverage=0.50,
             max_axis_lines=24,
+            _suppress_enclosing_frames=False,
         )
         candidates = candidate_result.get("candidates", [])
         if len(candidates) == 1:
@@ -174,6 +301,37 @@ def detect_plot_box(
                 "provisional": True,
             }
         if len(candidates) > 1:
+            dominant = _select_dominant_relaxed_candidate(
+                candidates,
+                candidate_result.get("image_size") or [width, height],
+                dark_mask=luminance <= 178.0,
+            )
+            if dominant is not None:
+                candidate = dominant["candidate"]
+                return {
+                    "status": "PROVISIONAL_PLOT_BOX",
+                    "pixel_bbox": candidate["pixel_bbox"],
+                    "normalized_bbox": candidate["normalized_bbox"],
+                    "image_size": candidate["image_size"],
+                    "side_coverage": candidate.get("side_coverage", {}),
+                    "score": candidate.get("score"),
+                    "diagnostics": {
+                        "source": "DOMINANT_RELAXED_PLOT_FRAME",
+                        "fallback_reason": reason,
+                        "relaxed_dark_threshold": 178,
+                        "candidate_type": candidate.get(
+                            "candidate_type", "RECTANGULAR_FRAME"
+                        ),
+                        "selection_rule": dominant["selection_rule"],
+                        "dominant_area_fraction": dominant["area_fraction"],
+                        "area_ratio_to_second_nonoverlap": dominant[
+                            "area_ratio_to_second_nonoverlap"
+                        ],
+                        "side_continuity": dominant["side_continuity"],
+                        "suppressed_candidates": dominant["suppressed_candidates"],
+                    },
+                    "provisional": True,
+                }
             return {
                 "status": "NEEDS_REVIEW",
                 "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
@@ -183,6 +341,8 @@ def detect_plot_box(
                 "diagnostics": {
                     "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
                     "fallback_reason": reason,
+                    "dominance_evaluated": True,
+                    "dominance_rejected": "NO_UNAMBIGUOUS_DOMINANT_FRAME",
                 },
             }
         return {
@@ -302,6 +462,7 @@ def detect_plot_box_candidates(
     max_axis_lines: int = 20,
     _source_image: Any | None = None,
     _analysis_cache: dict | None = None,
+    _suppress_enclosing_frames: bool = True,
 ) -> dict:
     """Detect multiple independent chart frames in one source figure.
 
@@ -679,29 +840,32 @@ def detect_plot_box_candidates(
     deduplicated = _deduplicate_plot_candidates(candidates, width, height)
 
     # Remove an enclosing rectangle when one or more similarly supported
-    # internal frames explain the chart area more precisely.
+    # internal frames explain the chart area more precisely. Callers that need
+    # the raw enclosing evidence (e.g. dominant-frame arbitration) can disable
+    # this suppression explicitly.
     rejected = set()
-    for outer_index, outer in enumerate(deduplicated):
-        ox0, oy0, ox1, oy1 = outer["pixel_bbox"]
-        outer_area = max(1, (ox1 - ox0) * (oy1 - oy0))
-        children = []
-        for inner_index, inner in enumerate(deduplicated):
-            if inner_index == outer_index:
-                continue
-            ix0, iy0, ix1, iy1 = inner["pixel_bbox"]
-            contained = ox0 <= ix0 and oy0 <= iy0 and ox1 >= ix1 and oy1 >= iy1
-            if not contained:
-                continue
-            inner_area = max(1, (ix1 - ix0) * (iy1 - iy0))
-            ratio = inner_area / outer_area
-            if 0.12 <= ratio <= 0.82 and inner["score"] >= outer["score"] - 0.12:
-                children.append(inner_index)
-        if len(children) >= 2:
-            rejected.add(outer_index)
-        elif len(children) == 1:
-            child = deduplicated[children[0]]
-            if child["score"] >= outer["score"] - 0.06:
+    if _suppress_enclosing_frames:
+        for outer_index, outer in enumerate(deduplicated):
+            ox0, oy0, ox1, oy1 = outer["pixel_bbox"]
+            outer_area = max(1, (ox1 - ox0) * (oy1 - oy0))
+            children = []
+            for inner_index, inner in enumerate(deduplicated):
+                if inner_index == outer_index:
+                    continue
+                ix0, iy0, ix1, iy1 = inner["pixel_bbox"]
+                contained = ox0 <= ix0 and oy0 <= iy0 and ox1 >= ix1 and oy1 >= iy1
+                if not contained:
+                    continue
+                inner_area = max(1, (ix1 - ix0) * (iy1 - iy0))
+                ratio = inner_area / outer_area
+                if 0.12 <= ratio <= 0.82 and inner["score"] >= outer["score"] - 0.12:
+                    children.append(inner_index)
+            if len(children) >= 2:
                 rejected.add(outer_index)
+            elif len(children) == 1:
+                child = deduplicated[children[0]]
+                if child["score"] >= outer["score"] - 0.06:
+                    rejected.add(outer_index)
 
     selected = [
         item for index, item in enumerate(deduplicated)

@@ -387,3 +387,39 @@ def test_scheduler_overlay_handles_long_temp_root_and_hardlink_fallback(tmp_path
             scheduler._filesystem_path(overlay_root, force=True),
             ignore_errors=True,
         )
+
+
+def test_composite_caption_keeps_panels_with_positive_match():
+    profile = load_task_profile("example_azib_ce")
+    caption = (
+        "Figure 4. a) Coulombic e\uFB03ciency at 5 mA cm−2, 1 mAh cm−2; "
+        "b) voltage profiles of selected cycles; e) SEM image of the cycled anode."
+    )
+    result = match_target_figure(caption, {}, profile)
+    assert result["status"] == "MATCHED"
+    assert result["reason"] == "POSITIVE_PATTERN_MATCH"
+    assert result["matched_panel_labels"] == ["A"]
+    assert result["excluded_panel_labels"] == ["E"]
+
+
+def test_composite_caption_is_excluded_only_when_all_positive_clauses_are_excluded():
+    profile = load_task_profile("example_azib_ce")
+    caption = (
+        "Figure 9. a) SEM image annotated with CE values; b) XRD pattern of the sample."
+    )
+    result = match_target_figure(caption, {}, profile)
+    assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    assert result["reason"] == "EXCLUDED_BY_PROFILE_PATTERN"
+    assert result["matched_panel_labels"] == []
+    assert "A" in result["excluded_panel_labels"]
+
+
+def test_composite_caption_without_positive_clause_falls_back_to_axis_hints():
+    profile = load_task_profile("example_azib_ce")
+    caption = "Figure 2. a) voltage profiles; b) XRD pattern of the sample."
+    result = match_target_figure(
+        caption, {"x_label": "Cycle number", "y_label": "CE (%)"}, profile
+    )
+    assert result["status"] == "MATCHED"
+    assert result["matched_panel_labels"] == []
+    assert result["excluded_panel_labels"] == ["B"]
