@@ -1,7 +1,3 @@
-from __future__ import annotations
-
-from pathlib import Path
-
 
 
 PLOT_BOX = (20, 20, 380, 270)
@@ -31,7 +27,7 @@ def _nearest_point(points, expected):
     )
 
 
-def test_solid_circle_and_hollow_square_are_separate_color_series(tmp_path: Path):
+def test_solid_circle_and_hollow_square_are_separate_color_series(tmp_path):
     image, draw = _canvas()
     circle_centers = [(55, 70), (105, 100), (155, 130), (205, 160)]
     square_centers = [(55, 210), (105, 205), (155, 200), (205, 195)]
@@ -68,7 +64,7 @@ def test_solid_circle_and_hollow_square_are_separate_color_series(tmp_path: Path
     )
 
 
-def test_markers_on_thin_connecting_lines_are_detected_without_line_points(tmp_path: Path):
+def test_markers_on_thin_connecting_lines_are_detected_without_line_points(tmp_path):
     image, draw = _canvas()
     centers = [(45, 80), (100, 105), (155, 130), (210, 155), (265, 180)]
     draw.line(centers, fill=(45, 150, 85), width=2)
@@ -88,7 +84,7 @@ def test_markers_on_thin_connecting_lines_are_detected_without_line_points(tmp_p
     assert result["diagnostics"]["candidate_count"] == len(centers)
 
 
-def test_dense_overlapping_platform_is_reported_without_synthetic_points(tmp_path: Path):
+def test_dense_overlapping_platform_is_reported_without_synthetic_points(tmp_path):
     image, draw = _canvas()
     # Three colored marker series crowd into a single visually inseparable band.
     for x in range(80, 240, 9):
@@ -112,7 +108,7 @@ def test_dense_overlapping_platform_is_reported_without_synthetic_points(tmp_pat
     )
 
 
-def test_legend_exclusion_box_removes_markers_before_detection(tmp_path: Path):
+def test_legend_exclusion_box_removes_markers_before_detection(tmp_path):
     image, draw = _canvas()
     visible_centers = [(55, 100), (105, 120), (155, 140)]
     legend_centers = [(280, 70), (310, 70)]
@@ -136,7 +132,7 @@ def test_legend_exclusion_box_removes_markers_before_detection(tmp_path: Path):
     assert result["diagnostics"]["legend_pixels_removed"] > 0
 
 
-def test_filled_triangles_and_hollow_diamonds_work_with_grayscale_series(tmp_path: Path):
+def test_filled_triangles_and_hollow_diamonds_work_with_grayscale_series(tmp_path):
     image, draw = _canvas()
     triangle_centers = [(65, 75), (115, 90), (165, 105)]
     diamond_centers = [(65, 175), (115, 185), (165, 195)]
@@ -161,7 +157,7 @@ def test_filled_triangles_and_hollow_diamonds_work_with_grayscale_series(tmp_pat
         assert abs(point["pixel_y"] - expected[1]) <= 1.5
 
 
-def test_same_gray_color_uses_marker_morphology_to_split_series(tmp_path: Path):
+def test_same_gray_color_uses_marker_morphology_to_split_series(tmp_path):
     image, draw = _canvas()
     solid_centers = [(70, 80), (125, 105), (180, 130)]
     hollow_centers = [(70, 190), (125, 190), (180, 190)]
