@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0",
+  "task": "L8 real-paper speedup and equivalence verification of PR #55 (T13)",
+  "generated_at": "2026-12-08",
+  "tested": {
+    "pr": 55,
+    "pr_title": "[V5.3] Remove plot-region CPU hotspots without relaxing detection gates",
+    "branch": "perf/v5.3-plot-region-hotspot-fix-20261208",
+    "sha": "12784b045eea30db8c5ea6bdd521499fad62f128",
+    "v5_2_base_sha": "699b8aaae5f62ec9348e2ec638a3dc92caadcc26",
+    "v5_2_is_ancestor": true
+  },
+  "input": {
+    "paper_id": "10.1002_adfm.201804975",
+    "relative_pdf": "papers_pdf/10_1002_adfm_201804975.pdf",
+    "pdf_sha256": "dae2302235812899572bc048e35e2a9b4c6454162ff5a7fb84499330b9adf082",
+    "pdf_sha256_matches_task": true,
+    "parameters": {
+      "ocr": false,
+      "workers": 1,
+      "render_scale": 1.5,
+      "max_render_pixels": 10240000,
+      "max_render_long_edge": 3200,
+      "memory_soft_limit_mb": 1434,
+      "memory_hard_limit_mb": 1843,
+      "temp_disk_limit_mb": 2048,
+      "context_memory_budget": 500000
+    }
+  },
+  "environment": {
+    "platform": "Windows (win32)",
+    "python": "3.13.9 (Anaconda)",
+    "import_isolation": "PYTHONPATH=<PR55 worktree>/src"
+  },
+  "timing_seconds": {
+    "l2_wall": 5.0,
+    "l5_wall": 497.0,
+    "pr55_runs": [16.286, 13.605, 14.107],
+    "pr55_median": 14.107,
+    "pr55_min": 13.605,
+    "pr55_max": 16.286,
+    "speedup_vs_l5_first_run": 30.52,
+    "speedup_vs_l5_median": 35.23,
+    "speedup_vs_l5_range": [30.52, 36.53],
+    "slowdown_vs_l2_median": 2.82,
+    "under_30_second_threshold": true
+  },
+  "memory_mb": {
+    "l2_peak_rss": 147.8,
+    "l5_peak_rss": 162.5,
+    "pr55_sampled_peak_rss": [121.8, 121.9, 122.9],
+    "pr55_sampled_peak_rss_median": 121.9,
+    "pr55_windows_peak_working_set": [131.5, 131.2, 133.4],
+    "rss_change_vs_l5_percent": -25.0,
+    "definitions": {
+      "l2_l5": "process-tree RSS sampled every 0.5 s (L5 benchmark harness)",
+      "pr55_sampled": "single-process RSS sampled every 0.2 s",
+      "pr55_peak_wset": "Windows process lifetime peak working set"
+    }
+  },
+  "output_counts": {
+    "l5": {"figures": 22, "panels": 57, "series": 62},
+    "pr55": {"figures": 22, "panels": 57, "series": 62},
+    "equal": true
+  },
+  "equivalence": {
+    "figure_ids_equal": true,
+    "figure_id_differences": [],
+    "panel_bboxes_equal": true,
+    "panel_bbox_comparisons": 57,
+    "panel_bbox_difference_count": 0,
+    "series_identity_fields_equal": true,
+    "series_compared": 62,
+    "series_identity_fields": ["series_id", "figure_id", "panel_id", "extraction_method",
+                               "extraction_status", "points_count", "qc_status", "review_state"],
+    "series_difference_count": 0,
+    "algorithm_version_equal": true,
+    "algorithm_version": "2.1.0",
+    "input_fingerprint_equal": true,
+    "input_fingerprint": "e103fad67ce2858f5ec7c6025ad6871b77fa3f4e57df8373101ff6d37bc0f4aa",
+    "stage_fingerprint_equal": false,
+    "stage_fingerprint": {
+      "l5": "69086fe990b6c4e192a01a393a66b65cc7c85c30592d5037b461a0f6ae12abb0",
+      "pr55": "b26b1cbacb4450327db9e5303a37572b5ae7bca9d8e4ed408a6a7cd36f378243",
+      "reproduced_from_worktrees": true,
+      "cause": "ALGORITHM_IMPLEMENTATION_FINGERPRINT differs because PR #55 changed source files",
+      "algorithm_implementation_fingerprint": {
+        "v5_2": "17474de6a39afa214586e9319c7924eed595d01421e3c2ee3dff33630fcba968",
+        "pr55": "63869e6e085cba8cbae66c8198498f2fe6e2bfb2310b4e2a0c63c59714575c60"
+      },
+      "profile_config_fingerprint_equal": true,
+      "overrides_equal": true,
+      "options_equal": true
+    }
+  },
+  "hotspot_recheck": {
+    "required": false,
+    "reason": "median 14.107 s is <= the 30 s threshold, so the regression is declared resolved without a second profile"
+  },
+  "verdict": "PASS - the 8x CPU regression on this paper is resolved (30.5-36.5x faster than L5) with equivalent content outputs"
+}
