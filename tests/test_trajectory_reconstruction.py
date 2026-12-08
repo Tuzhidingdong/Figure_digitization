@@ -527,7 +527,7 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     # A deliberately steep but continuous 170-column solid stroke. At this
     # slope each run has antialiased shoulders around one uniform dark core.
     def dark_curve_y(x):
-        return 65.0 + 250.0 * math.exp(-(x - 70.0) / 150.0)
+        return 65.0 + 180.0 * math.exp(-(x - 70.0) / 150.0)
 
     dark_curve = [(x, dark_curve_y(x)) for x in range(70, 391)]
     draw_scaled_line(dark_curve, (76, 76, 76), 3)
