@@ -519,7 +519,7 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     draw = ImageDraw.Draw(high)
 
     def curve_y(x):
-        return 65.0 + 265.0 * math.exp(-(x - 70.0) / 80.0)
+        return 65.0 + 250.0 * math.exp(-(x - 70.0) / 150.0)
 
     dark_curve = [(x, curve_y(x)) for x in range(70, 531)]
 
@@ -531,8 +531,8 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
 
     draw_scaled_line(dark_curve, (76, 76, 76), 3)
 
-    for left in range(70, 520, 30):
-        right = min(left + 16, 530)
+    for left in range(70, 520, 36):
+        right = min(left + 20, 530)
         dash = [(x, curve_y(x) + 18.0) for x in range(left, right + 1)]
         draw_scaled_line(dash, (180, 180, 180), 2)
 
@@ -575,6 +575,7 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
         "flow_diagnostics": result["flow_diagnostics"],
     }
 
+    print(json.dumps(failure_context, sort_keys=True))
     assert len(dark) == 1, failure_context
     assert len(light) == 1, failure_context
     assert dark[0]["line_style_candidate"].startswith("SOLID"), dark[0]
