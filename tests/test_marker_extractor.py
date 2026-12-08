@@ -72,8 +72,8 @@ def test_axis_spines_on_plot_box_edges_do_not_bias_background_estimate(tmp_path)
     image = image_module.new("RGB", (320, 260), "white")
     draw = draw_module.Draw(image)
     draw.rectangle((30, 25, 295, 230), outline=(35, 35, 35), width=2)
-    red_centers = [(55, 75), (100, 95), (145, 120), (190, 145), (235, 170)]
-    blue_centers = [(55, 190), (100, 180), (145, 170), (190, 160), (235, 150)]
+    red_centers = [(55, 65), (100, 80), (145, 95), (190, 110), (235, 125)]
+    blue_centers = [(55, 195), (100, 185), (145, 175), (190, 165), (235, 155)]
     for x, y in red_centers:
         draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill=(220, 35, 45))
     for x, y in blue_centers:
