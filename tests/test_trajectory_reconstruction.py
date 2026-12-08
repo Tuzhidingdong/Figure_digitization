@@ -4,6 +4,7 @@ import csv
 import importlib
 import itertools
 import json
+import math
 from collections import Counter
 from pathlib import Path
 
@@ -517,7 +518,11 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     width, height, scale = 600, 400, 4
     high = Image.new("RGB", (width * scale, height * scale), "white")
     draw = ImageDraw.Draw(high)
-    dark_curve = [(70, 330), (135, 195), (185, 90), (240, 70), (530, 65)]
+
+    def curve_y(x):
+        return 65.0 + 265.0 * math.exp(-(x - 70.0) / 80.0)
+
+    dark_curve = [(x, curve_y(x)) for x in range(70, 531)]
 
     def draw_scaled_line(points, color, line_width):
         draw.line(
@@ -526,13 +531,6 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
         )
 
     draw_scaled_line(dark_curve, (76, 76, 76), 5)
-
-    def curve_y(x):
-        for (x0, y0), (x1, y1) in itertools.pairwise(dark_curve):
-            if x0 <= x <= x1:
-                fraction = (x - x0) / (x1 - x0)
-                return y0 + fraction * (y1 - y0)
-        return float(dark_curve[-1][1])
 
     for left in range(70, 520, 30):
         right = min(left + 16, 530)
@@ -557,13 +555,31 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
         track for track in candidates
         if sum(track["median_source_rgb"]) / 3 > 150
     ]
+    track_diagnostics = [
+        {
+            "track_id": track["track_id"],
+            "status": track["status"],
+            "eligible_for_review": track["eligible_for_review"],
+            "reason": track["review_reason"],
+            "style": track["line_style_candidate"],
+            "point_count": track["point_count"],
+            "x_coverage_fraction": track["x_coverage_fraction"],
+            "median_source_rgb": track["median_source_rgb"],
+            "x_range": track["x_range"],
+        }
+        for track in result["tracks"]
+    ]
+    failure_context = {
+        "tracks": track_diagnostics,
+        "flow_diagnostics": result["flow_diagnostics"],
+    }
 
-    assert len(dark) == 1, result
-    assert len(light) == 1, result
-    assert dark[0]["line_style_candidate"].startswith("SOLID"), result
+    assert len(dark) == 1, failure_context
+    assert len(light) == 1, failure_context
+    assert dark[0]["line_style_candidate"].startswith("SOLID"), dark[0]
     assert dark[0]["point_count"] >= 300, dark[0]
     assert dark[0]["x_coverage_fraction"] >= 0.70, dark[0]
-    assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", result
+    assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", light[0]
     assert light[0]["point_count"] >= 100, light[0]
     assert dark[0]["median_source_rgb"] != light[0]["median_source_rgb"]
 
@@ -577,7 +593,6 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     assert integrity["node_disjoint"] is True
     assert integrity["generated_pixels"] == 0
     assert integrity["interpolated_pixels"] == 0
-
 
 def test_ambiguous_achromatic_convergence_run_is_not_connected_across_layers():
     import numpy as np
