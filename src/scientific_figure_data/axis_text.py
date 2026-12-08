@@ -176,6 +176,17 @@ def _robust_monotonic_subset(
                     "max_abs_residual": maximum_residual,
                 }
 
+    # A small arbitrary subset is not enough evidence for an axis: reject a
+    # random/scattered column when fewer than 70% of confidence-eligible labels
+    # support the same monotonic line. A single outlier in a four-label column
+    # remains recoverable (75% support), while 3/5 does not.
+    minimum_consensus_fraction = 0.70
+    consensus_fraction = len(best_items) / max(1, len(eligible))
+    if best_items and consensus_fraction < minimum_consensus_fraction:
+        best_items = []
+        best_fit = None
+        best_key = None
+
     selected_ids = {id(item) for item in best_items}
     if best_items:
         for item in eligible:
@@ -205,6 +216,8 @@ def _robust_monotonic_subset(
         "input_count": len(ordered),
         "eligible_count": len(eligible),
         "selected_count": len(best_items),
+        "consensus_fraction": consensus_fraction,
+        "minimum_consensus_fraction": minimum_consensus_fraction,
         "residual_tolerance": tolerance,
         "fit": best_fit,
         "outliers": rejected,
