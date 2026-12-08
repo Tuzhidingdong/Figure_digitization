@@ -252,6 +252,32 @@ def _vertical_column_aligned(
     return vertical_span >= max(18.0, plot_height * 0.25)
 
 
+def _horizontal_row_aligned(
+    items: list[dict],
+    *,
+    plot_width: float,
+    plot_height: float,
+    min_confidence: float = 0.0,
+) -> bool:
+    """Require X tick labels to form one narrow row across a meaningful width."""
+    aligned = []
+    for item in items:
+        evidence = item.get("evidence") or {}
+        confidence = float(evidence.get("confidence", 1.0) or 0.0)
+        if confidence < min_confidence:
+            continue
+        center = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+        if center is not None:
+            aligned.append((float(center), float(item["pixel"])))
+    if len(aligned) < 2:
+        return False
+    row_spread = max(item[0] for item in aligned) - min(item[0] for item in aligned)
+    if row_spread > max(8.0, plot_height * 0.04):
+        return False
+    pixel_span = max(item[1] for item in aligned) - min(item[1] for item in aligned)
+    return pixel_span >= max(18.0, plot_width * 0.25)
+
+
 def _monotonic_anchors(anchors: list[dict]) -> bool:
     """Compatibility predicate backed by the robust monotonic line selector."""
     selected, _ = _robust_monotonic_subset(
@@ -272,8 +298,9 @@ def extract_numeric_axis_anchors(
     """Extract only numeric tick candidates outside an explicit plot box.
 
     The method never pairs arbitrary numbers from inside the chart. OCR text
-    must lie in a bottom (X) or left/right (Y) margin and the resulting values
-    must be monotonic in pixel order. Returned anchors remain provisional.
+    must form a bottom X-tick row or a narrow vertical Y-tick column. A Y column
+    may sit just inside a conservative outer frame when its alignment and linear
+    numeric sequence provide independent axis evidence. Returned anchors remain provisional.
     """
     x0, y0, x1, y1 = [float(value) for value in plot_box]
     if x1 <= x0 or y1 <= y0:
@@ -283,7 +310,6 @@ def extract_numeric_axis_anchors(
     x_candidates = []
     y_left_candidates = []
     y_right_candidates = []
-    evidence = []
 
     for row in ocr_rows:
         confidence = float(row.get("confidence", 0.0) or 0.0)
@@ -339,6 +365,13 @@ def extract_numeric_axis_anchors(
     y_left_values = normalize(y_left_candidates)
     y_right_values = normalize(y_right_candidates)
 
+    x_row_aligned = _horizontal_row_aligned(
+        x_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=min_confidence,
+    )
+    if not x_row_aligned:
+        x_values = []
+
     y_left_column = _vertical_column_aligned(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
@@ -381,7 +414,7 @@ def extract_numeric_axis_anchors(
                   else "NO_CONFIDENT_NUMERIC_TICKS",
         "min_confidence": min_confidence,
         "diagnostics": {
-            "x": x_diagnostics,
+            "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned},
             "y_left": {**left_diagnostics, "vertical_column_aligned": y_left_column},
             "y_right": {**right_diagnostics, "vertical_column_aligned": y_right_column},
         },
@@ -427,6 +460,8 @@ def extract_native_numeric_axis_anchors(
             "text": str(obj.get("text", "")),
             "value": value,
             "bounds_pdf": list(bounds),
+            "center_x_pdf": cx,
+            "center_y_pdf": cy,
             "font_size_pdf": obj.get("font_size"),
             "font_name": obj.get("font_name"),
         }
@@ -465,6 +500,12 @@ def extract_native_numeric_axis_anchors(
     x_values = normalize(x_candidates)
     y_left_values = normalize(y_left_candidates)
     y_right_values = normalize(y_right_candidates)
+    x_row_aligned = _horizontal_row_aligned(
+        x_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=0.0,
+    )
+    if not x_row_aligned:
+        x_values = []
     y_left_column = _vertical_column_aligned(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
@@ -504,7 +545,7 @@ def extract_native_numeric_axis_anchors(
                   else "NO_NATIVE_NUMERIC_TICKS",
         "source": "PDF_NATIVE_TEXT",
         "diagnostics": {
-            "x": x_diagnostics,
+            "x": {**x_diagnostics, "horizontal_row_aligned": x_row_aligned},
             "y_left": {**left_diagnostics, "vertical_column_aligned": y_left_column},
             "y_right": {**right_diagnostics, "vertical_column_aligned": y_right_column},
         },
