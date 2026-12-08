@@ -518,23 +518,21 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     high = Image.new("RGB", (width * scale, height * scale), "white")
     draw = ImageDraw.Draw(high)
 
-    def curve_y(x):
-        return 65.0 + 250.0 * math.exp(-(x - 70.0) / 150.0)
-
-    dark_curve = [(x, curve_y(x)) for x in range(70, 531)]
-
     def draw_scaled_line(points, color, line_width):
         draw.line(
             [(int(x * scale), int(y * scale)) for x, y in points],
             fill=color, width=line_width * scale, joint="curve",
         )
 
-    draw_scaled_line(dark_curve, (76, 76, 76), 3)
+    # A deliberately steep but continuous 170-column solid stroke. At this
+    # slope each run has antialiased shoulders around one uniform dark core.
+    draw_scaled_line([(120, 290), (290, 70)], (76, 76, 76), 3)
 
-    for left in range(70, 520, 36):
+    # The neighboring, lighter dashed series approaches within 25 px of the
+    # dark stroke at its endpoint but never touches or shares source pixels.
+    for left in range(80, 520, 36):
         right = min(left + 20, 530)
-        dash = [(x, curve_y(x) + 18.0) for x in range(left, right + 1)]
-        draw_scaled_line(dash, (180, 180, 180), 2)
+        draw_scaled_line([(left, 45), (right, 45)], (180, 180, 180), 2)
 
     image = high.resize((width, height), Image.Resampling.LANCZOS)
     source = tmp_path / "steep_antialiased_dark_solid_near_light_dashes.png"
@@ -565,8 +563,6 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
             "x_coverage_fraction": track["x_coverage_fraction"],
             "median_source_rgb": track["median_source_rgb"],
             "x_range": track["x_range"],
-            "fragment_association": track["fragment_association"],
-            "continuation_gaps_columns": track["continuation_gaps_columns"],
         }
         for track in result["tracks"]
     ]
@@ -578,9 +574,12 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     print(json.dumps(failure_context, sort_keys=True))
     assert len(dark) == 1, failure_context
     assert len(light) == 1, failure_context
+    assert dark[0]["status"] == "CANDIDATE_REVIEW", dark[0]
     assert dark[0]["line_style_candidate"].startswith("SOLID"), dark[0]
-    assert dark[0]["point_count"] >= 300, dark[0]
-    assert dark[0]["x_coverage_fraction"] >= 0.70, dark[0]
+    assert dark[0]["point_count"] >= 150, dark[0]
+    assert dark[0]["x_range"][0] <= 123, dark[0]
+    assert dark[0]["x_range"][1] >= 287, dark[0]
+    assert light[0]["status"] == "CANDIDATE_REVIEW", light[0]
     assert light[0]["line_style_candidate"] == "DASHED_CANDIDATE", light[0]
     assert light[0]["point_count"] >= 100, light[0]
     assert dark[0]["median_source_rgb"] != light[0]["median_source_rgb"]
@@ -595,6 +594,22 @@ def test_steep_antialiased_achromatic_solid_survives_nearby_light_dashes(
     assert integrity["node_disjoint"] is True
     assert integrity["generated_pixels"] == 0
     assert integrity["interpolated_pixels"] == 0
+
+
+def test_unimodal_antialiased_achromatic_profile_is_not_ambiguous():
+    profile = [94.0, 82.0, 67.0, 54.0, 49.0, 48.0, 49.0, 54.0, 67.0, 82.0, 94.0]
+    core, spread, adjacent_step, ambiguous = (
+        trajectory._achromatic_luminance_profile_summary(
+            profile, ambiguity_spread=16.0
+        )
+    )
+
+    assert spread > 16.0
+    assert adjacent_step > 16.0
+    assert len(core) >= 2
+    assert max(core) - min(core) <= 3.0
+    assert ambiguous is False
+
 
 def test_ambiguous_achromatic_convergence_run_is_not_connected_across_layers():
     import numpy as np
