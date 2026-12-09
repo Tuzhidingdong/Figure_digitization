@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.0",
+  "task": "L14 final pre-main acceptance on PR #67 (release/v5.3.4-main-candidate) vs L13",
+  "generated_at": "2026-12-09",
+  "tested": {
+    "pr": 67,
+    "branch": "release/v5.3.4-main-candidate-20261209",
+    "sha": "4d180cfda0ef244ffa6e0f63d80320310f5e825d",
+    "l13_baseline_sha": "97cbe9a4a09f0f21dfb3e2db6958a71db12825e4",
+    "profile": "configs/profiles/example_azib_ce.yaml",
+    "profile_fingerprint": "c9f6c750c42c30c8e7450338b16a705672be53fb2aaf239dbf4cf79f98b69b54",
+    "l13_profile_fingerprint": "746118d4a9a474f3ce994aff432853b6127a9e096539ce3a6b2a92069640ec6c",
+    "parameters": {"selection": "--all", "ocr": true, "workers": 1, "render_scale": 1.5}
+  },
+  "input": {
+    "l7_branch": "report/l7-azib-ce-pilot-selection-20261208",
+    "papers": 5,
+    "pdf_sha256_match": "5/5"
+  },
+  "max_path": {"output_root": "standard deep temp path", "papers_processed": "5/5", "failed": 0, "verdict": "ZERO REGRESSION"},
+  "run": {
+    "l13": {"elapsed_seconds": 359.611, "peak_parent_worker_rss_mb": 516.0, "failed": 0},
+    "l14": {"elapsed_seconds": 102.446, "peak_parent_worker_rss_mb": 447.6, "failed": 0, "retried": 0, "combined_cpu_seconds": 95.828, "workers": 1, "job_states": {"NEEDS_REVIEW": 5}}
+  },
+  "prefilter": {
+    "l13": {"matched_figures": 33, "skipped_figures": 84, "fully_skipped_papers": 0},
+    "l14": {"matched_figures": 10, "skipped_figures": 107, "fully_skipped_papers": 0},
+    "l14_matched_by_paper": {
+      "10.1002_aenm.202303971": ["MAIN_FIG_P7_04"],
+      "10.1016_j.cej.2024.154795": ["MAIN_FIG_P5_01"],
+      "10.1021_acs.nanolett.2c02514": ["MAIN_FIG_P20_05", "SI_FIG_P12_04", "SI_FIG_P17_10"],
+      "10.1021_acsami.4c15737": ["MAIN_FIG_P6_05"],
+      "10.1039_d3cc03147k": ["MAIN_FIG_P3_04", "MAIN_FIG_P3_05", "SI_FIG_P10_04", "SI_FIG_P11_05"]
+    },
+    "l14_skip_reasons": {"CAPTION_INCLUDE_PATTERN_REQUIRED": 91, "EXCLUDED_BY_PROFILE_PATTERN": 16}
+  },
+  "totals": {
+    "l13": {"digitization_series": 394, "nonempty": 327, "points": 31335, "x_calibrated": 63, "y_calibrated": 137, "both_axes": 33, "both_axes_nonempty": 29, "causal_panels": 104, "causal_series": 494, "causal_points": 31358, "causal_ready_panels": 1},
+    "l14": {"digitization_series": 107, "nonempty": 86, "points": 12112, "x_calibrated": 25, "y_calibrated": 27, "both_axes": 15, "both_axes_nonempty": 12, "causal_panels": 30, "causal_series": 133, "causal_points": 12118, "causal_ready_panels": 0}
+  },
+  "causal_readiness_l14": {"NOT_READY_UNRESOLVED_CONDITIONS": 28, "NOT_READY_UNCALIBRATED_CURVES": 2, "READY_FOR_CAUSAL_REVIEW": 0},
+  "gate_criteria": {
+    "ready_for_causal_review": {"l13": "1/104", "l14": "0/30", "verdict": "FAIL_AS_STATED", "note": "the L13 ready panel had no bound conditions, no contrast and all slots NOT_REPORTED"},
+    "unit_preservation": {"l13": "427/427", "l14": "131/131", "verdict": "PASS"},
+    "precision": {"l13_target_share": 0.152, "l14_target_share": 0.5, "ce_target_recall": "5/5 in both", "verdict": "PASS"},
+    "contrast_activation": {"l13_contrast": 21, "l14_contrast": 5, "l13_shared_controls": 95, "l14_shared_controls": 28, "verdict": "PARTIAL"}
+  },
+  "target_ce_figures": {
+    "10.1002_aenm.202303971:MAIN_FIG_P7_04": {"series": 60, "nonempty": 53, "points": 6694, "x_calibrated": 10, "y_calibrated": 11, "identical_to_l12_l13": true},
+    "10.1016_j.cej.2024.154795:MAIN_FIG_P5_01": {"series": 25, "nonempty": 24, "points": 2829, "x_calibrated": 11, "y_calibrated": 16, "identical_to_l12_l13": true},
+    "10.1021_acsami.4c15737:MAIN_FIG_P6_05": {"series": 13, "nonempty": 9, "points": 2589, "x_calibrated": 4, "y_calibrated": 0, "identical_to_l12_l13": true},
+    "10.1021_acs.nanolett.2c02514:MAIN_FIG_P20_05": {"series": 2, "nonempty": 0, "points": 0, "identical_to_l12_l13": true},
+    "10.1039_d3cc03147k:MAIN_FIG_P3_04+P3_05": {"series": 3, "nonempty": 0, "points": 0, "identical_to_l12_l13": true}
+  },
+  "per_paper_l14": [
+    {"paper_id": "10.1002_aenm.202303971", "series": 60, "points": 6694, "causal": {"panels": 12, "series": 72, "points": 6694}, "contrast": 0, "reported_conditions": 72, "with_unit": 72},
+    {"paper_id": "10.1016_j.cej.2024.154795", "series": 25, "points": 2829, "causal": {"panels": 7, "series": 36, "points": 2834}, "contrast": 4, "reported_conditions": 36, "with_unit": 36},
+    {"paper_id": "10.1039_d3cc03147k", "series": 5, "points": 0, "causal": {"panels": 5, "series": 5, "points": 0}, "contrast": 0, "reported_conditions": 3, "with_unit": 3},
+    {"paper_id": "10.1021_acsami.4c15737", "series": 13, "points": 2589, "causal": {"panels": 2, "series": 16, "points": 2590}, "contrast": 1, "reported_conditions": 16, "with_unit": 16},
+    {"paper_id": "10.1021_acs.nanolett.2c02514", "series": 4, "points": 0, "causal": {"panels": 4, "series": 4, "points": 0}, "contrast": 0, "reported_conditions": 4, "with_unit": 4}
+  ],
+  "findings": [
+    "Strict caption admission recovers precision: 10 matched figures, all 5 locked CE targets still matched (50% target share vs 15% in L13).",
+    "CE target extraction is unchanged from L12/L13 on every target figure.",
+    "READY_FOR_CAUSAL_REVIEW panels regressed by count 1 -> 0 (L13's single ready panel was substantively empty).",
+    "Contrast variables fell 21 -> 5 and shared controls 95 -> 28 because non-CE figures are no longer admitted.",
+    "Units stay fully preserved (131/131).",
+    "Nano Letters and RSC CE figures still yield 0 points; ACSAMI CE figure still has Y 0/13."
+  ],
+  "verdict": "CONDITIONAL PASS - precision and units pass; READY_FOR_CAUSAL_REVIEW is 0/30 (fails the stated gate) though L13's only ready panel was empty; contrast activation shrank; CE target extraction is unchanged"
+}
