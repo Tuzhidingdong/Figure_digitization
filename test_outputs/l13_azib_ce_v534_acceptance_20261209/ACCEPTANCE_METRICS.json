@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0",
+  "task": "L13 final 5-paper AZIB CE acceptance on V5.3.4 (PR #66) vs L12",
+  "generated_at": "2026-12-09",
+  "tested": {
+    "pr": 66,
+    "branch": "fix/v5.3.4-causal-readiness-and-units-20261209",
+    "sha": "97cbe9a4a09f0f21dfb3e2db6958a71db12825e4",
+    "l12_baseline_sha": "0e404f10d3fd1d7423a0763751c17d4af8f69d7a",
+    "profile": "configs/profiles/example_azib_ce.yaml",
+    "profile_fingerprint": "746118d4a9a474f3ce994aff432853b6127a9e096539ce3a6b2a92069640ec6c",
+    "l12_profile_fingerprint": "e9a6f3eb8ec50a9e181fcc19cb5a9d6d7693d2782519c06195ff560fbaee831a",
+    "parameters": {"selection": "--all", "ocr": true, "workers": 1, "render_scale": 1.5}
+  },
+  "input": {
+    "l7_branch": "report/l7-azib-ce-pilot-selection-20261208",
+    "papers": 5,
+    "pdf_sha256_match": "5/5"
+  },
+  "max_path": {"output_root": "standard deep temp path", "papers_processed": "5/5", "failed": 0, "verdict": "ZERO REGRESSION"},
+  "run": {
+    "l12": {"elapsed_seconds": 275.351, "peak_parent_worker_rss_mb": 581.8, "failed": 0},
+    "l13": {"elapsed_seconds": 359.611, "peak_parent_worker_rss_mb": 516.0, "failed": 0, "retried": 0, "combined_cpu_seconds": 344.016, "workers": 1, "job_states": {"NEEDS_REVIEW": 5}}
+  },
+  "prefilter": {
+    "l12": {"matched_figures": 23, "skipped_figures": 94, "fully_skipped_papers": 0},
+    "l13": {"matched_figures": 33, "skipped_figures": 84, "fully_skipped_papers": 0},
+    "l13_matched_by_paper": {
+      "10.1002_aenm.202303971": ["MAIN_FIG_P4_02", "MAIN_FIG_P7_04", "MAIN_FIG_P2_01", "SI_FIG_P12_12", "SI_FIG_P13_15", "MAIN_FIG_P8_05", "SI_FIG_P20_27"],
+      "10.1016_j.cej.2024.154795": ["MAIN_FIG_P9_03", "MAIN_FIG_P13_06", "MAIN_FIG_P5_01", "MAIN_FIG_P8_02"],
+      "10.1021_acs.nanolett.2c02514": ["SI_FIG_P25_24", "SI_FIG_P27_26", "SI_FIG_P28_27", "MAIN_FIG_P20_05", "SI_FIG_P11_02", "SI_FIG_P12_04", "SI_FIG_P17_10", "SI_FIG_P31_33", "SI_FIG_P32_34", "SI_FIG_P33_35"],
+      "10.1021_acsami.4c15737": ["MAIN_FIG_P2_01", "MAIN_FIG_P3_02", "SI_FIG_P2_01", "MAIN_FIG_P6_05", "MAIN_FIG_P7_06"],
+      "10.1039_d3cc03147k": ["MAIN_FIG_P2_03", "MAIN_FIG_P2_02", "MAIN_FIG_P3_04", "MAIN_FIG_P3_05", "SI_FIG_P10_04", "SI_FIG_P11_05", "SI_FIG_P9_03"]
+    }
+  },
+  "totals": {
+    "l12": {"digitization_series": 225, "nonempty": 186, "points": 20317, "x_calibrated": 41, "y_calibrated": 34, "both_axes": 15, "both_axes_nonempty": 12, "causal_panels": 65, "causal_series": 284, "causal_points": 20329, "causal_ready_panels": 0},
+    "l13": {"digitization_series": 394, "nonempty": 327, "points": 31335, "x_calibrated": 63, "y_calibrated": 137, "both_axes": 33, "both_axes_nonempty": 29, "causal_panels": 104, "causal_series": 494, "causal_points": 31358, "causal_ready_panels": 1}
+  },
+  "causal_readiness_l13": {"READY_FOR_CAUSAL_REVIEW": 1, "NOT_READY_UNRESOLVED_CONDITIONS": 67, "NOT_READY_UNCALIBRATED_CURVES": 36},
+  "t24_acceptance": {
+    "ready_for_causal_review_panels": {
+      "claimed": true, "measured": "1/104", "verdict": "TECHNICALLY_ON_BUT_WEAK",
+      "detail": "the only ready panel is MAIN_FIG_P2_02/auto-frame-08 (not a CE target): 6 series, 203 curve points, no shared controls, no contrast variables, all 7 condition slots NOT_REPORTED"
+    },
+    "unit_preservation": {
+      "claimed": true, "l12": "0/298", "l13": "427/427", "verdict": "PASS",
+      "detail": "all REPORTED condition bindings carry a unit (e.g. current_density=1, unit 'mA cm-2')"
+    },
+    "precision_recovery": {
+      "claimed": true, "l12_matched_figures": 23, "l13_matched_figures": 33,
+      "ce_target_recall": "5/5 in both runs",
+      "ce_target_share_of_matches": {"l12": 0.217, "l13": 0.152},
+      "verdict": "NOT_DEMONSTRATED",
+      "detail": "the CE target figure extractions are identical to L12; all additional volume comes from non-CE figures"
+    },
+    "contrast_activation": {
+      "claimed": true, "l12_contrast_variables": 0, "l13_contrast_variables": 21,
+      "l13_by_paper": {"10.1002_aenm.202303971": 5, "10.1016_j.cej.2024.154795": 8, "10.1021_acsami.4c15737": 5, "10.1039_d3cc03147k": 3, "10.1021_acs.nanolett.2c02514": 0},
+      "shared_controls": {"l12": 68, "l13": 95},
+      "verdict": "PASS"
+    }
+  },
+  "target_ce_figures": {
+    "10.1002_aenm.202303971:MAIN_FIG_P7_04": {"series": 60, "nonempty": 53, "points": 6694, "x_calibrated": 10, "y_calibrated": 11, "l12_identical": true},
+    "10.1016_j.cej.2024.154795:MAIN_FIG_P5_01": {"series": 25, "nonempty": 24, "points": 2829, "x_calibrated": 11, "y_calibrated": 16, "l12_identical": true},
+    "10.1021_acsami.4c15737:MAIN_FIG_P6_05": {"series": 13, "nonempty": 9, "points": 2589, "x_calibrated": 4, "y_calibrated": 0, "l12_identical": true},
+    "10.1021_acs.nanolett.2c02514:MAIN_FIG_P20_05": {"series": 2, "nonempty": 0, "points": 0, "l12_identical": true},
+    "10.1039_d3cc03147k:MAIN_FIG_P3_04+P3_05": {"series": 3, "nonempty": 0, "points": 0, "l12_identical": true}
+  },
+  "condition_quality": {
+    "temperature_65c_still_bound": {"paper": "10.1021_acsami.4c15737", "value": 65, "unit": "°C", "source_level": "PAPER"},
+    "cycle_count_bound_l13": {"10.1021_acs.nanolett.2c02514": 3, "10.1039_d3cc03147k": 1},
+    "caveat": "unit presence is fixed; value-to-measurement association is not"
+  },
+  "findings": [
+    "Unit preservation is fully fixed (427/427).",
+    "Contrast variables are activated (21, was 0), across 4/5 papers.",
+    "The READY_FOR_CAUSAL_REVIEW flag is on for exactly 1/104 panels, and that panel has no bound conditions and no contrast group.",
+    "Precision did not recover: matched figures grew 23 -> 33 with more non-CE figures, while CE-target extractions are unchanged.",
+    "Nano Letters and the RSC CE figures still yield 0 points.",
+    "ACSAMI still binds temperature=65 degC from PAPER context."
+  ],
+  "verdict": "CONDITIONAL PASS - unit preservation and contrast activation pass; READY_FOR_CAUSAL_REVIEW is technically on but substantively weak (1/104, empty conditions); precision recovery is not demonstrated"
+}
