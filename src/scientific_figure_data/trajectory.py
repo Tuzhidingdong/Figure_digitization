@@ -4,6 +4,7 @@ import csv
 import itertools
 import json
 import shutil
+import statistics
 from pathlib import Path
 from typing import Any
 
@@ -1435,6 +1436,26 @@ def _stats(
         "confidence": round(raw_confidence * structure_factor, 4),
     }
 
+def _is_frame_hugging_horizontal_line(
+    path_nodes: list[dict[str, Any]],
+    plot_box: tuple[float, float, float, float],
+) -> bool:
+    """Identify long, effectively zero-variance paths sitting on the plot frame."""
+    if not path_nodes:
+        return False
+    x0, y0, x1, y1 = (float(value) for value in plot_box)
+    xs = [float(node["x"]) for node in path_nodes]
+    ys = [float(node["y"]) for node in path_nodes]
+    median_y = statistics.median(ys)
+    distance_to_frame = min(abs(median_y - y0), abs(median_y - y1))
+    horizontal_span = max(xs) - min(xs) + 1.0
+    return (
+        distance_to_frame <= 6.0
+        and max(ys) - min(ys) <= 2.0
+        and horizontal_span >= (x1 - x0) * 0.25
+    )
+
+
 def detect_monotonic_raster_trajectories(
     image_path: str | Path, plot_box: tuple[float, float, float, float], *,
     max_tracks: int = 12, max_gap_columns: int = 12, max_abs_slope: float = 6.0,
@@ -1574,6 +1595,9 @@ def detect_monotonic_raster_trajectories(
         stats = _stats(
             path_nodes, region_width, continuation_breaks=continuation_breaks
         )
+        frame_hugging_horizontal_line = _is_frame_hugging_horizontal_line(
+            path_nodes, (x0, y0, x1, y1)
+        )
         fragment_association = solution.get(
             "fragment_association", {"status": "NOT_ASSOCIATED"}
         )
@@ -1604,8 +1628,12 @@ def detect_monotonic_raster_trajectories(
             (solid_eligible or dashed_eligible)
             and not ambiguous_association and not incomplete_boundary
             and not association_unresolved and not ambiguous_luminance
+            and not frame_hugging_horizontal_line
         )
-        if ambiguous_association:
+        if frame_hugging_horizontal_line:
+            status = "REJECTED_WEAK_PATH"
+            reason = "FRAME_HUGGING_HORIZONTAL_LINE"
+        elif ambiguous_association:
             status = "UNRESOLVED_FRAGMENT_PATH"
             reason = "AMBIGUOUS_GEOMETRIC_CONTINUATION"
         elif incomplete_boundary:
@@ -1640,6 +1668,10 @@ def detect_monotonic_raster_trajectories(
             "track_id": f"TR{track_index + 1:02d}",
             "status": status, "eligible_for_review": bool(eligible),
             "review_reason": reason,
+            "diagnostic_reasons": (
+                ["FRAME_HUGGING_HORIZONTAL_LINE"]
+                if frame_hugging_horizontal_line else []
+            ),
             "fragment_association": fragment_association,
             "continuation_gaps_columns": stats["continuation_gaps_columns"],
             "path_objective": round(float(solution["objective"]), 6),
