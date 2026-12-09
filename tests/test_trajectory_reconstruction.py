@@ -810,3 +810,53 @@ def test_generic_association_splits_internal_gaps_before_fragment_matching():
     )
     assert len(coordinates) == len(set(coordinates))
     assert not any(30 <= x < 35 or 55 <= x < 60 for x, _ in coordinates)
+
+
+@pytest.mark.parametrize("bottom_offset", [3, 4])
+def test_frame_hugging_240_point_horizontal_line_is_rejected(
+    tmp_path: Path, bottom_offset: int,
+):
+    image, draw = _canvas()
+    y = PLOT_BOX[3] - bottom_offset
+    draw.line((160, y, 399, y), fill=(190, 45, 55), width=1)
+    source = tmp_path / f"frame_hugging_{bottom_offset}px.png"
+    image.save(source)
+
+    result = detect_monotonic_raster_trajectories(
+        source, PLOT_BOX, max_tracks=4, min_active_columns=50,
+        # Exercise the status guard on the 3 px case as well; retain the
+        # production edge-mask behavior in the normal F04 acceptance path.
+        boundary_exclusion_fraction=0.0,
+    )
+
+    assert result["tracks"], result
+    track = max(result["tracks"], key=lambda item: item["point_count"])
+    assert track["point_count"] >= 220, track
+    assert track["status"] == "REJECTED_WEAK_PATH", track
+    assert track["eligible_for_review"] is False
+    assert track["review_reason"] == "FRAME_HUGGING_HORIZONTAL_LINE"
+    assert "FRAME_HUGGING_HORIZONTAL_LINE" in track["diagnostic_reasons"]
+    assert result["review_candidate_count"] == 0
+    assert result["source_pixel_integrity"]["status"] == "PASS"
+    assert result["source_pixel_integrity"]["generated_pixels"] == 0
+    assert result["source_pixel_integrity"]["interpolated_pixels"] == 0
+
+
+def test_true_flat_plateau_away_from_frame_remains_reviewable(tmp_path: Path):
+    image, draw = _canvas()
+    y = PLOT_BOX[3] - 18
+    draw.line((160, y, 399, y), fill=(190, 45, 55), width=1)
+    source = tmp_path / "true_flat_plateau.png"
+    image.save(source)
+
+    result = detect_monotonic_raster_trajectories(
+        source, PLOT_BOX, max_tracks=4, min_active_columns=50,
+        boundary_exclusion_fraction=0.0,
+    )
+
+    candidates = [item for item in result["tracks"] if item["eligible_for_review"]]
+    assert len(candidates) == 1, result
+    assert candidates[0]["status"] == "CANDIDATE_REVIEW"
+    assert candidates[0]["review_reason"] == "COHERENT_SOLID_PATH"
+    assert "FRAME_HUGGING_HORIZONTAL_LINE" not in candidates[0]["diagnostic_reasons"]
+    assert result["source_pixel_integrity"]["status"] == "PASS"
