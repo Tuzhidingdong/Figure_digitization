@@ -8,6 +8,7 @@ from scientific_figure_data.condition_binding import (
     extract_panel_caption_clause,
 )
 from scientific_figure_data.exporter import (
+    _curve_sanity_flags,
     _read_causal_curve,
     export_causal_ready_bundle,
 )
@@ -896,17 +897,17 @@ def test_inheritance_scope_ceiling_prevents_unrelated_paper_fallback():
     slots = [
         {
             "name": "figure_scoped_count",
-            "regex": r"Cycle count:\s*(?P<value>\\d+)",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
             "inheritance_scope": "figure",
         },
         {
             "name": "panel_scoped_count",
-            "regex": r"Cycle count:\s*(?P<value>\\d+)",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
             "inheritance_scope": "panel",
         },
         {
             "name": "series_scoped_count",
-            "regex": r"Cycle count:\s*(?P<value>\\d+)",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
             "inheritance_scope": "series",
         },
     ]
@@ -929,7 +930,7 @@ def test_inheritance_scope_ceiling_prevents_unrelated_paper_fallback():
     series_only = bind_conditions(
         [{
             "name": "series_only",
-            "regex": r"Cycle count:\s*(?P<value>\\d+)",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
             "inheritance_scope": "series",
         }],
         {
@@ -1040,3 +1041,12 @@ def test_flat_line_curve_is_flagged_and_cannot_make_panel_ready(tmp_path: Path):
     assert panel["reported_condition_slot_count"] == 1
     assert panel["causal_readiness"] == "NOT_READY_UNCALIBRATED_CURVES"
     assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]
+
+
+
+def test_curve_sanity_flags_cover_vertical_and_single_point_tracks():
+    assert _curve_sanity_flags([
+        {"x": 3.0, "y": 0.0},
+        {"x": 3.0, "y": 1.0},
+    ]) == ["X_CONSTANT"]
+    assert _curve_sanity_flags([{"x": 1.0, "y": 2.0}]) == ["SINGLE_POINT_ONLY"]
