@@ -14,6 +14,32 @@ This is an independent downstream Skill. It consumes existing chem-literature ou
 
 The Skill converts Figure/Panel records and scientific plots into numerical Series with source evidence. It is not an autonomous research agent and must not invent measurements or scientific interpretations.
 
+## V5.3.4 generic profile-driven and causal workflow
+
+The Skill's core is domain-independent. Use an external Task Profile to supply target-selection expressions, chart morphology, and condition-slot vocabulary. The default extraction/condition-binding route is deterministic and **zero LLM/VLM by default**. OCR is a separate optional local stage enabled only by the user with `--ocr`. The optional generic `target_selection.require_caption_match` boolean defaults to `false`; when enabled, at least one caption include regex must match, and axis/expected-unit hints cannot independently admit a target.
+
+Standard run:
+
+```bash
+sfd run --input-root INPUT_ROOT --output-root OUTPUT_ROOT --all --ocr --profile PATH_OR_NAME
+```
+
+`--profile` accepts a YAML/JSON path or a file name under `configs/profiles/`. The two cross-domain examples are `configs/profiles/example_azib_ce.yaml` and `configs/profiles/example_catalysis_kinetics.yaml`. Author profiles against `schemas/task_profile.schema.json` (JSON Schema 2020-12); the loader validates supported fields and regex expressions fail-closed.
+
+A valid profile contains `profile_id`, `version`, `target_selection` (caption include/exclude, X/Y-axis, expected-unit regex arrays, and optional require_caption_match), `chart_morphology` (the four required booleans `continuous_line`, `marker_line`, `scatter`, `dual_y_allowed`), and `condition_slots` (unique slot name, value type, unit/extraction regexes, inheritance scope, required flag, and explicit-absence regexes). Numeric extraction regexes should prefer named value and unit groups; positional legacy captures remain supported. The profile funnel filters out-of-scope Figure/Panel targets before expensive extraction. Do not add profile-specific vocabulary to the kernel.
+
+### Causal-ready handoff
+
+The per-paper `causal_ready_bundle.json` is a machine-readable downstream handoff, not a replacement for canonical source artifacts. Its root identifies `CAUSAL_READY_FIGURE_DATA`, `DETERMINISTIC_RULES_ONLY`, `llm_vlm_dependency=false`, the four binding levels `PAPER → FIGURE → PANEL → SERIES`, the condition status contract, filters, counts, and panel records.
+
+Each panel contains a stable `panel_contrast_group_id`, paper/figure/panel identity, `shared_controls`, `contrast_variables`, `unresolved_variables`, `causal_readiness`, and per-series entries. Each series includes a `data_object` identity with subject/measurement links; `conditions` with rule-bound and linked experiment/synthesis evidence; `raw_curve` with original X/Y values, raw values/labels, pixel coordinates, point order, path segment/Y-axis mapping evidence, counts, and source file/CSV-row references; and `trace_provenance` with extraction, QC, review, metadata, and source-digitization references.
+
+Condition binding uses `REPORTED`, `EXPLICIT_ABSENT`, `NOT_REPORTED`, and `CONFLICTING_EVIDENCE`. Explicit absence requires positive source-text evidence; no match is `NOT_REPORTED`; contradictory evidence at a scope is `CONFLICTING_EVIDENCE`. A lower-level assertion overrides inherited higher-level evidence only according to its declared scope.
+
+A panel is `READY_FOR_CAUSAL_REVIEW` only if it has at least one valid calibrated curve, at least one `REPORTED` condition slot, every `required: true` slot is resolved, and there is no `CONFLICTING_EVIDENCE`. Zero `REPORTED` slots force `NOT_READY_UNRESOLVED_CONDITIONS` with reason `NO_REPORTED_CONDITIONS`; calibrated curves or object-identity contrasts cannot bypass this gate. Shared controls and contrasts are assigned only when the compared conditions are fully known; otherwise the variable stays unresolved.
+
+The standalone marker extractor records `DIRECT_MARKER_CENTROID` for direct marker observations and `DENSE_OVERLAP_UNCERTAIN` for ambiguous overlaps. Do not coerce ambiguous regions into points. Original curve/marker coordinates are retained; no interpolation, generated pixels, smoothing, normalization, or derived metrics are introduced by the causal export.
+
 ## Non-negotiable operating rules
 
 1. Zero LLM tokens by default. Do not call an LLM or remote service. OCR is a local optional computer-vision/text-recognition feature, not an LLM. Only run OCR when the user explicitly enables --ocr.
@@ -101,28 +127,27 @@ The SQLite catalog can be rebuilt from canonical per-paper artifacts; do not tre
 
 ## PDF and extraction limits
 
-Use sfd backend-probe on 3–5 user-approved representative PDFs before selecting a production vector backend. Record per-page time, Peak RSS, native text, object types, vector path segments, embedded images, clipping, rotation, nested Form XObjects, path fragmentation, and text-as-path behavior.
+The native PDF object inventory is evidence, not a universal vector digitizer. Select and validate vector/raster extraction behavior on representative PDFs before production use. Keep CV/EIS path order, preserve source coordinates and segment boundaries, and do not infer a scientific trace from an arbitrary vector path.
 
-The current native-object inventory is evidence, not a validated universal vector digitizer. The accepted P0 raster tracer is limited to explicit chromatic color/axis evidence for monotonic single-valued curves. An isolated P1 development branch now experiments with achromatic neutral-pixel candidate pools, geometric grouping of dashed fragments, and conservative association of full-span pieces separated by a short crossing-occlusion gap; it is not yet an accepted production capability. A uniquely matched occlusion association must retain the original pieces as separate segments and remain NEEDS_REVIEW. Dense same-color crossings, complex markers, ambiguous axes, interior grid-line conflicts, and non-monotonic raster traces must remain NEEDS_REVIEW until a dedicated extractor is validated. Never infer that a neutral pixel pool is one curve, and never fill or interpolate missing dashed or occluded pixels.
+For Task Profiles enabling `marker_line` or `scatter`, the standalone marker extractor may return source-pixel centroid candidates. `DIRECT_MARKER_CENTROID` is explicit provenance; dense/multiple peaks or mixed-color overlaps are retained as `DENSE_OVERLAP_UNCERTAIN`. Never split an ambiguous component merely to increase point count. The extractor must not generate, interpolate, smooth, or move source pixels.
 
-## Domain profiles
+Continuous-curve candidates, marker points, and their uncertainty/status remain separate evidence. Unsupported vector paths, non-monotonic traces without a validated ordered extractor, uncertain axes, dense crossings, and ambiguous sample identities remain `NEEDS_REVIEW`. A direct pixel extraction does not imply calibrated numeric axes or scientific acceptance.
 
-Profiles are inherited YAML configurations. Initial profile families:
+## External Task Profiles
 
-- battery: XRD, Raman, FTIR, XPS, CV, GCD, EIS, GITT.
-- AOP: pollutant degradation kinetics, C/C0, TOC, COD, radical/quenching semantics.
-- PFAS: parent compound, fluoride release, fluorine balance; advanced LC-MS/MS remains experimental/P2.
+### V5.3.4 T25 release-candidate safeguards
 
-The profile schema is extensible. Do not embed one paper's sample names, values, or reference conditions as production rules.
+The pre-T25 L13 acceptance on PR #66 demonstrated 427/427 reported conditions with units and 21 contrast variables, but also exposed one false READY panel whose condition slots were all NOT_REPORTED, and target precision fell from 23 to 33 matched figures. T25 adds a generic zero-reported-condition readiness guard, an opt-in caption-only admission gate, and a narrower external CE profile. These changes do not alter the kernel's domain neutrality. The five-paper run must be repeated on the candidate; prior L13 counts are historical evidence, not validation of the T25 candidate.
 
 
-### Explicit measurement semantics in series overrides
+The kernel is domain-neutral. Do not hardcode battery, catalysis, PFAS, or any one paper's terminology as production selection logic. Put the relevant vocabulary in external YAML/JSON Task Profiles validated by `schemas/task_profile.schema.json`.
 
-A series override may include a measurement_semantics object alongside its label, technique, and domain. This object is evidence supplied by the user, not an invitation to infer missing fields.
+Cross-domain examples:
 
-For battery capacity series, provide metric, capacity_basis, cell_scope, current_density_basis, and cycling_protocol when known. Missing required fields produce BATTERY_BASIS_UNRESOLVED warnings; XRD/Raman/FTIR/XPS series are not treated as capacity measurements just because their domain is battery.
+- `configs/profiles/example_azib_ce.yaml`
+- `configs/profiles/example_catalysis_kinetics.yaml`
 
-For AOP/PFAS series, provide metric. An optional comparison_target_metric enables an explicit non-interchangeability check. Missing metrics remain unresolved; different metric roles produce comparability warnings. These warnings never authorize conversion, pooling, or harmonization. ML exports remain NOT_HARMONIZED.
+Profile authors must define the required identity/version, deterministic target-selection regexes, four chart-morphology booleans, and typed condition slots. Slot scopes are `paper`, `figure`, `panel`, `series`, or `none`. An explicit-absence regex must match actual absence language; never interpret an empty search result as explicit absence. Invalid profiles or regexes fail closed.
 
 ## Execution tracking and governance
 
@@ -132,6 +157,12 @@ For AOP/PFAS series, provide metric. An optional comparison_target_metric enable
 - Do not publish a release without explicit user approval.
 
 ## Extraction acceptance boundary
+
+The V5.3.4 RC includes profile-driven target selection, deterministic four-level condition binding, causal-ready panel export, and marker extraction. These are implemented capabilities, not blanket scientific acceptance. Keep `PROVISIONAL_UNCALIBRATED`, `NEEDS_REVIEW`, source provenance, unresolved variables, and compatibility warnings intact until real-paper annotations support a stronger status.
+
+The five-paper AZIB CE pilot, target-Windows validation, source-integrity evidence, licensing/SBOM checks, and manual scientific review remain release gates. Synthetic tests and Windows CI do not prove point-level accuracy. Do not publish a release or claim production readiness until the user-owned acceptance gates are explicitly passed.
+
+
 
 P0 code paths are implemented conservatively, but their scientific accuracy is not yet validated against annotated real papers. Treat automatic results as `PROVISIONAL_UNCALIBRATED`; unsupported or ambiguous traces must remain `NEEDS_REVIEW`. Synthetic CI verifies software behavior, not point-level scientific accuracy.
 

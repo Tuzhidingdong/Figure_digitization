@@ -2,13 +2,13 @@
 
 An independent downstream tool for turning existing chem-literature outputs into traceable, queryable scientific figure data.
 
-## Current implementation boundary
+## Current implementation boundary — V5.3.4 RC
 
-The v1.4.1 Task Plan remains a frozen historical baseline. The isolated `feature/task-plan-v2.1` development branch implements the approved V2.1 plan incrementally; its Draft PR is not merged or released. The default workflow remains local, offline, single-worker, sequential, and zero-LLM-token.
+The V5.3.4 candidate is based on PR #66 at `97cbe9a4a09f0f21dfb3e2db6958a71db12825e4`, with T25 follow-up work isolated on `release/v5.3.4-main-candidate-20261209`. It includes the generic Task Profile funnel, deterministic four-level condition binding, marker extraction, unit-preserving named captures, series identity contrasts, and L6 plot-region performance work. This is a Draft candidate, not a production-readiness or release claim.
 
-The V2.1 branch adds the audited Chem-Literature CSV handoff, deterministic text/visual semantic enrichment, typed scoped conditions, canonical sample/process/measurement links, stacked-spectrum comparability safeguards, a rebuildable semantic SQLite catalog, and a paper-level Gold Benchmark evaluator. It retains the existing immutable input snapshots, resumable jobs, canonical JSON/CSV artifacts, scientific queries, filtered exports and hash-checked review patches.
+The extraction kernel is **domain-independent**. Domain/task-specific figure selection, chart morphology, and condition vocabulary are supplied by an external Task Profile. The default route is deterministic and uses **zero LLM/VLM calls**. The downstream handoff is a structured causal-ready bundle containing original curve points, their data-object identity, four-level experimental-condition bindings, and within-panel contrast groups.
 
-Automated digitization is conservative. A chart is not assigned guessed axes, units, sample identity, or reference scale. If a plot does not contain sufficient machine-readable evidence or a supported extraction override, the result is routed to review. Real-paper accuracy and calibrated QC require user-approved PDFs and annotations and are not claimed by this repository's synthetic tests.
+The pre-T25 L13 acceptance on PR #66 was a conditional pass: 427/427 reported condition values retained units and 21 contrast variables were activated, but one calibrated panel with zero reported conditions was incorrectly marked READY, and the profile matched 33 rather than 23 figures because non-target plots entered the CE workflow. T25 adds the zero-reported-condition readiness guard and an opt-in caption-only admission gate. The five-paper acceptance must be rerun on the T25 candidate; the historical L13 results do not validate this candidate. The earlier V2.1 corpus, indexing, review, and export capabilities remain part of the wider pipeline rather than a separate competing runtime.
 
 ## Install
 
@@ -36,6 +36,51 @@ No GPU or LLM is required. OCR is optional and is not installed by the default p
 
 For the current Chem-Literature output layout, the authoritative handoff is research_corpus_paired.csv. Pass --corpus-root as the working directory used by upstream run_workflow.py; preprocessing_path and MAIN PDF paths are resolved against that root, while package directories must remain under --input-root. The adapter uses evidence_index.json.paper_id as the canonical identity, accepts only the audited package version 1.1.0, and verifies package media and MAIN PDF SHA256 values. The same CSV/root arguments are accepted by `sfd run`. The older directory-only scan mode remains available for non-CSV fixtures. See docs/UPSTREAM_CONTRACT.md and docs/RUNTIME_CONTRACT.md. Use --dry-run before a first corpus run. Existing upstream files are read-only. Input and output roots must be disjoint: neither directory may contain the other. The CLI and direct scheduler API reject same-root, nested-output, and ancestor-output layouts before writing.
 
+## V5.3.4 Task Profiles and causal-ready handoff
+
+### Standard profile-driven run
+
+```bash
+sfd run --input-root INPUT_ROOT --output-root OUTPUT_ROOT --all --ocr --profile PATH_OR_NAME
+```
+
+`--profile` accepts an external YAML/JSON file path or a file name resolved under `configs/profiles/`. For example:
+
+- `configs/profiles/example_azib_ce.yaml` — cycle-resolved coulombic-efficiency plots.
+- `configs/profiles/example_catalysis_kinetics.yaml` — normalized concentration versus reaction time.
+
+Omit `--ocr` when local OCR is not required. OCR is an optional local text-recognition stage; it is not an LLM/VLM service. The standard profile-driven path does not call remote models and does not infer discipline-specific rules from the core implementation.
+
+### External Task Profile contract
+
+Every profile must validate against [`schemas/task_profile.schema.json`](schemas/task_profile.schema.json) (JSON Schema 2020-12). The schema is the source of truth; do not add undocumented fields. A profile defines:
+
+- `profile_id`, `version`, and optional `description`.
+- `target_selection`: regular-expression arrays for caption include/exclude, X/Y-axis hints, and expected units, plus optional boolean `require_caption_match` (default `false`). When enabled, at least one caption include pattern must match the caption body; axis hints and expected units alone cannot admit a Figure/Panel.
+- `chart_morphology`: the required booleans `continuous_line`, `marker_line`, `scatter`, and `dual_y_allowed`.
+- `condition_slots`: unique `slot_name`, `value_type`, `unit_patterns`, `extraction_regexes`, `inheritance_scope` (`paper`, `figure`, `panel`, `series`, or `none`), `required`, and `explicit_absent_patterns`.
+
+Patterns are executable regular expressions and are validated fail-closed. Numeric extraction patterns should use named `value` and `unit` capture groups; legacy positional captures remain supported. An explicit-absence pattern must match an actual statement of absence; a slot with no matching reported or explicit-absence evidence remains `NOT_REPORTED`. Keep sample-specific names, paper-specific values, and domain vocabulary in the external profile, not in the kernel.
+
+### `causal_ready_bundle.json` contract
+
+Each processed or profile-audited paper may contain `causal_ready_bundle.json`. Its top-level contract includes `schema_version`, `bundle_type=CAUSAL_READY_FIGURE_DATA`, `extraction_method=DETERMINISTIC_RULES_ONLY`, `llm_vlm_dependency=false`, `condition_binding_levels=[PAPER, FIGURE, PANEL, SERIES]`, `condition_status_contract`, run filters, panel/series/point counts, missing-curve count, and `panels`.
+
+Each panel records `paper_id`, `figure_id`, `panel_id`, a stable `panel_contrast_group_id`, `shared_controls`, `contrast_variables`, `unresolved_variables`, `causal_readiness`, and its series. Each series carries:
+
+- `data_object`: series/measurement identity, label, technique/domain, subject links, and measurement links.
+- `conditions`: `rule_bound_conditions`, linked experiment conditions, unresolved paper conditions, and linked synthesis processes.
+- `raw_curve`: original canonical X/Y values, raw labels/values, pixel coordinates, point order, path-segment and Y-axis mapping evidence, point count, and source CSV row/file references.
+- `trace_provenance`: extraction method/status, QC and review states, metadata, Y-axis side, and source digitization path.
+
+The deterministic condition statuses are `REPORTED`, `EXPLICIT_ABSENT`, `NOT_REPORTED`, and `CONFLICTING_EVIDENCE`. The latter three are not interchangeable: explicit absence requires matching source text; not reported means no supported statement was found; conflicting evidence means the same scope contains incompatible assertions. Lower-level Figure/Panel/Series evidence overrides inherited higher-level values according to the slot's declared inheritance scope. Same-Panel comparisons are split into shared controls, confirmed contrast variables, or unresolved variables; incomplete/conflicting evidence is never promoted to a confirmed contrast.
+
+For marker-enabled profiles, direct point provenance is `DIRECT_MARKER_CENTROID`. Overlapping/ambiguous marker regions are retained as `DENSE_OVERLAP_UNCERTAIN`, not forced into a point or curve. Source marker coordinates remain auditable; the extractor reports zero generated and zero interpolated pixels. The causal bundle preserves original reconstructed curve values and does not add derived metrics, smoothing, interpolation, normalization, or automatic scientific harmonization.
+
+The bundle is a structured handoff for downstream causal review, not a claim that every curve or condition is scientifically accepted.
+
+A panel is `READY_FOR_CAUSAL_REVIEW` only when it has at least one valid numerically calibrated curve, at least one `REPORTED` condition slot, every `required: true` slot is resolved, and no condition has `CONFLICTING_EVIDENCE`. A panel with zero reported slots must be `NOT_READY_UNRESOLVED_CONDITIONS` with reason `NO_REPORTED_CONDITIONS`, even when it contains calibrated curves or object-identity contrasts. Keep QC, review, unresolved identity, and compatibility flags intact.
+
 ## Commands
 
 - scan: discover papers and write immutable input snapshots.
@@ -57,19 +102,25 @@ A compact cross-page context index is built from existing main/SI text and extra
 
 ## Important limitations
 
-- The PDF backend probe measures the capabilities available in the installed builds; raw PDFium path access is not presumed complete.
-- No real benchmark PDFs are included. The probe reports NO_INPUT_PDFS when no files are supplied.
-- For simple charts, the raster path can provisionally detect a rectangular plot frame and a unique chromatic trace family, then use text/explicit axis anchors. Multiple color families, same-color separated bands, ambiguous frames and branching components route to review. This is a narrow heuristic, not general chart understanding.
-- CV/EIS order is preserved when a trace is explicitly supplied; automatic extraction does not sort paths by X.
-- Series identifiers are namespaced by paper ID, so repeated Figure1/a panel names in different papers do not collide in the global SQLite index.
-- QC defaults are provisional and every such result is labeled PROVISIONAL_UNCALIBRATED.
-- The V2.1 feature branch remains Draft and has not been merged or released. The Gold Benchmark harness is implemented, but real accuracy gates remain NOT_EVALUATED until the required human-labeled paired-paper coverage and independent curve references are supplied. Windows production acceptance remains a separate user/local-Agent step.
+- The five-paper AZIB CE end-to-end pilot is the current V5.3.4 real-paper acceptance activity. The RC is not considered release-ready until that review and its evidence are complete.
+- Marker-line and scatter extraction are available when enabled by an external Task Profile. Dense or ambiguous overlaps remain `DENSE_OVERLAP_UNCERTAIN`; they are not silently split, interpolated, or promoted to accepted scientific observations.
+- The native PDF object inventory is evidence, not a universal vector digitizer. Unsupported vector/raster shapes, uncertain axes, ambiguous trace identity, and incomplete conditions must remain review-required.
+- Automated QC remains provisional until calibrated against user-approved, human-annotated real figures. A green synthetic or Windows CI run proves software behavior and compatibility, not point-level scientific accuracy.
+- Compatibility remains explicit and conservative. Do not automatically merge incompatible units, reference scales, capacity bases, cell scopes, analyte metrics, or experimental conditions.
 
 The corpus report records parent/worker CPU time, mean core use, sampled parent-plus-worker peak RSS, free disk and available memory, per-paper evidence/context-index storage, algorithm/profile/QC fingerprints and zero default LLM tokens. Its disk footprint fields are scoped estimates, not full OS temporary-directory accounting or a substitute for target-PC profiling.
 
 See docs/ for the input contract, storage model, backend spike protocol, and Windows usage. See STATUS.md for implementation and acceptance evidence.
 
-## P0/P1/P2 acceptance boundary
+## V5.3.4 acceptance and release boundary
+
+The RC implements the generic profile-driven workflow, deterministic causal-ready export, marker extraction, and plot-region performance improvements. Implementation is distinct from scientific validation: automatic series remain review/QC-labeled, and unresolved axes, identities, marker overlaps, or conditions must not be guessed. The five-paper CE pilot and target-Windows evidence are release gates; no production accuracy claim is made from synthetic tests alone.
+
+The profile-enabled marker extractor supports direct marker-centroid observations and explicit dense-overlap uncertainty. Other chart families or difficult cases without validated extractors remain review-required. Heatmaps and other specialized image-reconstruction paths remain outside this RC's accepted scope.
+
+`run_report.json` publishes completed/review-required/failed/blocked/retried counts, discovered/eligible/skipped totals, failure reasons, throughput, resource observations, and algorithm/profile/QC fingerprints.
+
+
 
 The repository implements the conservative P0 workflow and its evidence, persistence, review, query, and export paths. **Implementation is not the same as scientific validation:** automatic outputs remain `PROVISIONAL_UNCALIBRATED` until axis/point accuracy, QC thresholds, and domain semantics are benchmarked against user-approved real PDFs with human annotations. No real-paper accuracy claim is made by the current synthetic CI suite.
 

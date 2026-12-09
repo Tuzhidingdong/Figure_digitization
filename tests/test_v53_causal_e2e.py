@@ -106,7 +106,7 @@ def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
             "Coulombic efficiency versus cycle number; "
             "voltage window 2.5-4.2 V. (a) Current density: 5 mA/g."
         )
-        panel_caption = "Test panel."
+        panel_caption = "Coulombic efficiency versus cycle number."
         x_label, y_label = "Cycle number", "CE (%)"
         paper_text = (
             "The protocol used electrolyte concentration 0.1 M and temperature 25 °C "

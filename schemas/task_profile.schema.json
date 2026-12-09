@@ -29,6 +29,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "require_caption_match": {
+          "type": "boolean",
+          "default": false
+        },
         "caption_include_patterns": {
           "$ref": "#/$defs/regexArray"
         },

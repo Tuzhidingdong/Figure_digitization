@@ -21,8 +21,15 @@ def test_schema_and_both_external_profiles_validate_independently():
     assert required == {
         "profile_id", "version", "target_selection", "chart_morphology", "condition_slots"
     }
+    selection_schema = schema["properties"]["target_selection"]["properties"]
+    assert selection_schema["require_caption_match"]["type"] == "boolean"
+    assert selection_schema["require_caption_match"]["default"] is False
     ce = load_task_profile("example_azib_ce")
     kinetics = load_task_profile("example_catalysis_kinetics")
+    assert ce["target_selection"]["require_caption_match"] is True
+    assert {
+        slot["slot_name"] for slot in ce["condition_slots"] if slot["required"]
+    } == {"electrolyte_concentration"}
     assert required.issubset(ce)
     assert required.issubset(kinetics)
     assert ce["profile_id"] != kinetics["profile_id"]
@@ -91,7 +98,7 @@ def test_unrelated_figure_is_deterministically_skipped():
         profile,
     )
     assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
-    assert result["reason"] == "NO_POSITIVE_PATTERN_MATCHED"
+    assert result["reason"] == "CAPTION_INCLUDE_PATTERN_REQUIRED"
     assert result["evidence"] == []
 
 
@@ -440,6 +447,7 @@ def test_composite_caption_is_excluded_only_when_all_positive_clauses_are_exclud
 
 def test_composite_caption_without_positive_clause_falls_back_to_axis_hints():
     profile = load_task_profile("example_azib_ce")
+    profile["target_selection"]["require_caption_match"] = False
     caption = "Figure 2. a) voltage profiles; b) XRD pattern of the sample."
     result = match_target_figure(
         caption, {"x_label": "Cycle number", "y_label": "CE (%)"}, profile
@@ -447,6 +455,59 @@ def test_composite_caption_without_positive_clause_falls_back_to_axis_hints():
     assert result["status"] == "MATCHED"
     assert result["matched_panel_labels"] == []
     assert result["excluded_panel_labels"] == ["B"]
+
+
+def test_require_caption_match_blocks_axis_only_and_unrelated_mentions():
+    profile = load_task_profile("example_azib_ce")
+    assert profile["target_selection"]["require_caption_match"] is True
+    axis_hints = {"x_label": "Cycle number", "y_label": "CE (%)"}
+
+    axis_only = match_target_figure(
+        "Voltage profiles of selected cycles", axis_hints, profile
+    )
+    assert axis_only["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    assert axis_only["reason"] == "CAPTION_INCLUDE_PATTERN_REQUIRED"
+    assert any(item["source"] in {"x_axis", "y_axis", "axis_hints"}
+               for item in axis_only["evidence"])
+
+    unrelated = match_target_figure(
+        "CE is mentioned in the discussion; voltage profiles cover several cycles.",
+        axis_hints,
+        profile,
+    )
+    assert unrelated["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    assert unrelated["reason"] == "CAPTION_INCLUDE_PATTERN_REQUIRED"
+
+    legacy_profile = {
+        **profile,
+        "target_selection": {
+            key: value for key, value in profile["target_selection"].items()
+            if key != "require_caption_match"
+        },
+    }
+    legacy = match_target_figure(
+        "Voltage profiles of selected cycles", axis_hints, legacy_profile
+    )
+    assert legacy["status"] == "MATCHED"
+
+
+def test_require_caption_match_rejects_non_boolean_values(tmp_path):
+    profile = load_task_profile("example_azib_ce")
+    profile["target_selection"]["require_caption_match"] = "true"
+    invalid_path = tmp_path / "invalid_caption_gate.json"
+    invalid_path.write_text(json.dumps(profile), encoding="utf-8")
+    with pytest.raises(ValueError, match="require_caption_match must be a boolean"):
+        load_task_profile(invalid_path)
+
+
+def test_caption_gate_preserves_nfkc_ligature_and_efficiency_plural_recall():
+    profile = load_task_profile("example_azib_ce")
+    result = match_target_figure(
+        "Coulombic eﬃciencies versus cycle number", {}, profile
+    )
+    assert result["status"] == "MATCHED"
+    assert any(item["field"] == "caption_include_patterns"
+               for item in result["evidence"])
 
 
 @pytest.mark.parametrize(

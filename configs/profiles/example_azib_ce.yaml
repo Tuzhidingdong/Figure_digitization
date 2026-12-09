@@ -5,9 +5,11 @@ description: >
   The profile is external configuration; the extraction kernel remains domain-neutral.
 
 target_selection:
+  require_caption_match: true
   caption_include_patterns:
     - '(?i)coulombic\s+efficienc(?:y|ies)'
-    - '(?is)(?=.*\bCE\b)(?=.*\bcycles?\b)'
+    - '(?i)\bCE\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\b(?:cycles?|cycle\s+(?:number|index))\b'
+    - '(?i)\b(?:cycles?|cycle\s+(?:number|index))\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\bCE\b'
   caption_exclude_patterns:
     - '(?i)\b(?:rate\s+capability|rate\s+performance|rate\s+testing|SEM|TEM|HRTEM|XRD|XPS|Raman|morphology|crystal\s+structure|structural\s+characterization)\b'
   x_axis_patterns:
@@ -75,7 +77,7 @@ condition_slots:
     unit_patterns: ['(?i)mol\s*/\s*L', '(?i)M\b', '(?i)m\b']
     extraction_regexes: ['(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mol\s*/\s*L|M\b|m\b)']
     inheritance_scope: paper
-    required: false
+    required: true
     explicit_absent_patterns: ['(?i)concentration not specified']
     context_anchor_patterns:
       - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'

@@ -320,6 +320,9 @@ def test_four_series_export_shared_controls_contrasts_and_original_curve_referen
     assert bundle["llm_vlm_dependency"] is False
 
     panel = bundle["panels"][0]
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert panel["causal_readiness_reasons"] == []
+    assert panel["reported_condition_slot_count"] > 0
     assert panel["series_count"] == 4
     assert len({
         item["panel_contrast_group_id"] for item in panel["series"]
@@ -791,6 +794,10 @@ def test_object_identity_is_a_series_contrast_and_one_valid_curve_is_sufficient(
     assert {
         value["value"] for value in identity["by_series"].values()
     } == {"Modified", "Control", "Unmapped object"}
-    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    # Calibrated curves and identity contrasts are insufficient when the panel
+    # has no reported experimental condition slots.
+    assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
+    assert "NO_REPORTED_CONDITIONS" in panel["causal_readiness_reasons"]
+    assert panel["reported_condition_slot_count"] == 0
     assert panel["series_count"] == 3
     assert panel["series"][-1]["raw_curve"]["status"] == "NO_EXTRACTED_TRACE"
