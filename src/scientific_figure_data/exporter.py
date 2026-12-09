@@ -151,7 +151,46 @@ def _optional_int(value: Any) -> int | None:
     return int(number)
 
 
-def _curve_sanity_flags(points: Any) -> list[str]:
+def _validated_expected_y_range(value: Any) -> dict[str, float] | None:
+    if not isinstance(value, dict):
+        return None
+    minimum, maximum = value.get("min"), value.get("max")
+    if (
+        not isinstance(minimum, (int, float)) or isinstance(minimum, bool)
+        or not isinstance(maximum, (int, float)) or isinstance(maximum, bool)
+    ):
+        return None
+    minimum, maximum = float(minimum), float(maximum)
+    if not math.isfinite(minimum) or not math.isfinite(maximum) or minimum >= maximum:
+        return None
+    return {"min": minimum, "max": maximum}
+
+
+def _load_profile_expected_y_range(destination: Path) -> dict[str, float] | None:
+    """Resolve the profile from the persisted prefilter audit without domain defaults."""
+    try:
+        audit = json.loads(
+            (destination / "profile_prefilter_audit.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    profile_id = audit.get("profile_id") if isinstance(audit, dict) else None
+    if not isinstance(profile_id, str) or not profile_id.strip():
+        return None
+    try:
+        from .profiles import load_task_profile
+        profile = load_task_profile(profile_id)
+    except (FileNotFoundError, KeyError, ValueError, RuntimeError):
+        return None
+    selection = profile.get("target_selection")
+    return _validated_expected_y_range(
+        selection.get("expected_y_range") if isinstance(selection, dict) else None
+    )
+
+
+def _curve_sanity_flags(
+    points: Any, expected_y_range: Any = None,
+) -> list[str]:
     """Flag degenerate geometry using only finite physical x/y coordinates."""
     raw_points = list(points or [])
     physical_points = []
@@ -179,6 +218,16 @@ def _curve_sanity_flags(points: Any) -> list[str]:
         y_values = [point[1] for point in physical_points]
         if max(y_values) - min(y_values) <= 1e-9:
             flags.append("Y_CONSTANT")
+    valid_range = _validated_expected_y_range(expected_y_range)
+    if valid_range and physical_points:
+        ordered_y = sorted(point[1] for point in physical_points)
+        midpoint = len(ordered_y) // 2
+        median_y = (
+            ordered_y[midpoint] if len(ordered_y) % 2
+            else (ordered_y[midpoint - 1] + ordered_y[midpoint]) / 2.0
+        )
+        if median_y < valid_range["min"] or median_y > valid_range["max"]:
+            flags.append("OUT_OF_PROFILE_Y_BOUNDS")
     return flags
 
 
@@ -719,6 +768,7 @@ def export_causal_ready_bundle(
     marker_candidates_by_panel = _load_marker_candidates_by_panel(
         destination, selected_filters
     )
+    profile_expected_y_range = _load_profile_expected_y_range(destination)
 
     def append_marker_candidates(key, panel_series):
         nonlocal series_count, point_count, missing_curve_count
@@ -840,7 +890,7 @@ def export_causal_ready_bundle(
                     "source_file": source_file,
                     "points": marker_points,
                     "point_count": len(marker_points),
-                    "curve_sanity_flags": _curve_sanity_flags(marker_points),
+                    "curve_sanity_flags": _curve_sanity_flags(marker_points, profile_expected_y_range),
                     "point_semantics": (
                         "Direct marker-centroid coordinates; physical values are populated "
                         "only when the corresponding numeric axis calibration is valid."
@@ -944,9 +994,10 @@ def export_causal_ready_bundle(
             points = curve.get("points") or []
             if curve.get("status") != "AVAILABLE" or not points:
                 return False
-            if {"Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY"}.intersection(
-                curve.get("curve_sanity_flags") or []
-            ):
+            if {
+                "Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY",
+                "OUT_OF_PROFILE_Y_BOUNDS",
+            }.intersection(curve.get("curve_sanity_flags") or []):
                 return False
             for point in points:
                 x_value, y_value = point.get("x"), point.get("y")
@@ -989,6 +1040,13 @@ def export_causal_ready_bundle(
             readiness_reasons.append("NO_REPORTED_CONDITIONS")
         if has_unresolved_required:
             readiness_reasons.append("REQUIRED_CONDITION_NOT_REPORTED")
+        if any(
+            "OUT_OF_PROFILE_Y_BOUNDS" in (
+                item.get("raw_curve", {}).get("curve_sanity_flags") or []
+            )
+            for item in panel_series
+        ):
+            readiness_reasons.append("CURVES_OUT_OF_PROFILE_Y_BOUNDS")
         if not has_calibrated_curve_points:
             readiness_reasons.append("CURVES_MISSING_OR_UNCALIBRATED")
         panels.append({
@@ -1061,7 +1119,7 @@ def export_causal_ready_bundle(
                     "source_file": source_file,
                     "points": points,
                     "point_count": len(points),
-                    "curve_sanity_flags": _curve_sanity_flags(points),
+                    "curve_sanity_flags": _curve_sanity_flags(points, profile_expected_y_range),
                     "point_semantics": (
                         "Original reconstructed x/y values; no interpolation, "
                         "smoothing, normalization, or derived metrics."
