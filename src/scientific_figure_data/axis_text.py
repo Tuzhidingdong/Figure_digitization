@@ -225,6 +225,7 @@ def _robust_monotonic_subset(
     best_items: list[dict] = []
     best_fit = None
     best_key = None
+    candidate_hypotheses = []
 
     for first_index in range(len(eligible) - 1):
         first = eligible[first_index]
@@ -294,15 +295,82 @@ def _robust_monotonic_subset(
                 float(consensus[-1]["pixel"]) - float(consensus[0]["pixel"])
             )
             score = (len(consensus), confidence_sum, -rmse, pixel_coverage)
-            if best_key is None or score > best_key:
-                best_key = score
-                best_items = consensus
-                best_fit = {
+            candidate_hypotheses.append({
+                "items": consensus,
+                "score": score,
+                "fit": {
                     "slope": slope,
                     "intercept": intercept,
                     "rmse": rmse,
                     "max_abs_residual": maximum_residual,
-                }
+                },
+            })
+
+    # Group pairwise hypotheses by scale rather than letting an arbitrary
+    # first-seen slope win a tie between two plausible numeric scales.
+    slope_clusters = []
+    for hypothesis in sorted(
+        candidate_hypotheses,
+        key=lambda item: float(item["fit"]["slope"]),
+    ):
+        slope = float(hypothesis["fit"]["slope"])
+        matching_cluster = next(
+            (
+                cluster for cluster in slope_clusters
+                if abs(slope - cluster["reference_slope"])
+                <= max(
+                    1e-9,
+                    0.05 * max(abs(slope), abs(cluster["reference_slope"])),
+                )
+            ),
+            None,
+        )
+        if matching_cluster is None:
+            slope_clusters.append({
+                "reference_slope": slope,
+                "hypotheses": [hypothesis],
+            })
+        else:
+            matching_cluster["hypotheses"].append(hypothesis)
+
+    ranked_slope_clusters = []
+    for cluster in slope_clusters:
+        winner = max(cluster["hypotheses"], key=lambda item: item["score"])
+        ranked_slope_clusters.append({
+            "items": winner["items"],
+            "score": winner["score"],
+            "fit": winner["fit"],
+        })
+    ranked_slope_clusters.sort(key=lambda item: item["score"], reverse=True)
+
+    multi_scale_ambiguity = False
+    if ranked_slope_clusters:
+        winner = ranked_slope_clusters[0]
+        best_items = winner["items"]
+        best_fit = winner["fit"]
+        best_key = winner["score"]
+        if len(ranked_slope_clusters) > 1:
+            next_support = len(ranked_slope_clusters[1]["items"])
+            required_support_margin = max(2, math.ceil(next_support * 0.5))
+            # Competing scales need at least four ticks and a clear support
+            # count advantage over the next-best slope cluster.
+            if (
+                len(best_items) < 4
+                or len(best_items) < next_support + required_support_margin
+            ):
+                multi_scale_ambiguity = True
+                best_items = []
+                best_fit = None
+                best_key = None
+
+    slope_cluster_diagnostics = [
+        {
+            "slope": float(cluster["fit"]["slope"]),
+            "support_count": len(cluster["items"]),
+            "rmse": float(cluster["fit"]["rmse"]),
+        }
+        for cluster in ranked_slope_clusters
+    ]
 
     # A 65% inlier floor still tolerates two isolated artifacts around a
     # four-tick axis (4/6), while avoiding accidental three-of-five fits in a
@@ -360,7 +428,13 @@ def _robust_monotonic_subset(
             })
 
     diagnostics = {
-        "status": "ROBUST_LINEAR_CONSENSUS_SELECTED" if best_items else "NO_ROBUST_LINEAR_CONSENSUS",
+        "status": (
+            "AMBIGUOUS_SLOPE_SCALE_COMPETITION" if multi_scale_ambiguity
+            else "ROBUST_LINEAR_CONSENSUS_SELECTED" if best_items
+            else "NO_ROBUST_LINEAR_CONSENSUS"
+        ),
+        "multi_scale_ambiguity": multi_scale_ambiguity,
+        "slope_clusters": slope_cluster_diagnostics,
         "input_count": len(ordered),
         "eligible_count": len(eligible),
         "selected_count": len(best_items),
@@ -393,6 +467,7 @@ def _select_vertical_column(
     plot_width: float,
     plot_height: float,
     min_confidence: float = 0.0,
+    diagnostic_input_count: int | None = None,
 ) -> tuple[list[dict], dict]:
     """Select the strongest narrow X-aligned tick column from a margin band.
 
@@ -500,7 +575,11 @@ def _select_vertical_column(
 
     diagnostics = {
         "status": "VERTICAL_COLUMN_SELECTED" if aligned else "NO_DOMINANT_VERTICAL_COLUMN",
-        "input_count": len(items),
+        "input_count": (
+            len(items) if diagnostic_input_count is None
+            else max(0, int(diagnostic_input_count))
+        ),
+        "expanded_band_candidate_count": len(items),
         "eligible_count": len(eligible),
         "confidence_eligible_count": confidence_eligible_count,
         "selected_count": len(selected),
@@ -659,7 +738,7 @@ def extract_numeric_axis_anchors(
     plot_box: tuple[float, float, float, float],
     *,
     min_confidence: float = 0.90,
-    margin_fraction: float = 0.25,
+    margin_fraction: float = 0.36,
     min_margin_pixels: float = 8.0,
 ) -> dict:
     """Extract only numeric tick candidates outside an explicit plot box.
@@ -781,13 +860,28 @@ def extract_numeric_axis_anchors(
     if not x_row_aligned:
         x_values = []
 
+    legacy_margin_x = max(min_margin_pixels, (x1 - x0) * 0.25)
+    left_legacy_candidate_count = sum(
+        x0 - legacy_margin_x
+        <= float((item.get("evidence") or {}).get("pixel_x", float("inf")))
+        <= x0 + legacy_margin_x
+        for item in y_left_values
+    )
+    right_legacy_candidate_count = sum(
+        x1 - legacy_margin_x
+        <= float((item.get("evidence") or {}).get("pixel_x", float("-inf")))
+        <= x1 + legacy_margin_x
+        for item in y_right_values
+    )
     y_left, left_column_diagnostics = _select_vertical_column(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
+        diagnostic_input_count=left_legacy_candidate_count,
     )
     y_right, right_column_diagnostics = _select_vertical_column(
         y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
+        diagnostic_input_count=right_legacy_candidate_count,
     )
     y_left_column = bool(y_left)
     y_right_column = bool(y_right)
@@ -839,12 +933,131 @@ def extract_numeric_axis_anchors(
     }
 
 
+
+def _merge_native_numeric_glyph_objects(objects: list[dict]) -> list[dict]:
+    """Join adjacent one-character numeric PDF glyphs into complete labels."""
+    numeric_glyphs = []
+    for object_position, obj in enumerate(objects):
+        if not isinstance(obj, dict) or obj.get("object_type") != "TEXT":
+            continue
+        text = str(obj.get("text", "")).strip()
+        bounds = obj.get("bounds_pdf")
+        if (
+            len(text) != 1
+            or not re.fullmatch(r"[0-9.+−–-]", text)
+            or not isinstance(bounds, (list, tuple))
+            or len(bounds) != 4
+        ):
+            continue
+        try:
+            left, bottom, right, top = [float(value) for value in bounds]
+            font_size = float(obj.get("font_size") or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not all(math.isfinite(value) for value in (left, bottom, right, top)):
+            continue
+        if right <= left or top <= bottom:
+            continue
+        numeric_glyphs.append({
+            "object_position": object_position,
+            "object": obj,
+            "text": text,
+            "left": left,
+            "right": right,
+            "bottom": bottom,
+            "top": top,
+            "font_size": font_size if font_size > 0 else top - bottom,
+        })
+
+    if len(numeric_glyphs) < 2:
+        return list(objects)
+
+    rows = []
+    for glyph in sorted(
+        numeric_glyphs, key=lambda item: (item["bottom"], item["left"])
+    ):
+        row = next(
+            (
+                candidate for candidate in rows
+                if abs(glyph["bottom"] - candidate["baseline"])
+                <= candidate["baseline_tolerance"]
+            ),
+            None,
+        )
+        if row is None:
+            row = {
+                "baseline": glyph["bottom"],
+                "baseline_tolerance": max(
+                    0.75, min(2.0, glyph["font_size"] * 0.25)
+                ),
+                "glyphs": [],
+            }
+            rows.append(row)
+        row["glyphs"].append(glyph)
+
+    replacements = {}
+    consumed = set()
+
+    def save_chain(chain):
+        if len(chain) < 2:
+            return
+        first = chain[0]
+        bounds = [
+            min(item["left"] for item in chain),
+            min(item["bottom"] for item in chain),
+            max(item["right"] for item in chain),
+            max(item["top"] for item in chain),
+        ]
+        merged = dict(first["object"])
+        merged.update({
+            "text": "".join(item["text"] for item in chain),
+            "bounds_pdf": bounds,
+            "merged_numeric_glyphs": True,
+            "merged_from_object_indices": [
+                item["object"].get("object_index", item["object_position"])
+                for item in chain
+            ],
+        })
+        replacements[first["object_position"]] = merged
+        consumed.update(item["object_position"] for item in chain[1:])
+
+    for row in rows:
+        ordered = sorted(row["glyphs"], key=lambda item: item["left"])
+        chain = []
+        for glyph in ordered:
+            if not chain:
+                chain = [glyph]
+                continue
+            previous = chain[-1]
+            font_size = max(previous["font_size"], glyph["font_size"])
+            gap = glyph["left"] - previous["right"]
+            maximum_gap = max(1.0, min(3.0, font_size * 0.35))
+            overlap_tolerance = max(0.5, font_size * 0.10)
+            if -overlap_tolerance <= gap <= maximum_gap:
+                chain.append(glyph)
+            else:
+                save_chain(chain)
+                chain = [glyph]
+        save_chain(chain)
+
+    if not replacements:
+        return list(objects)
+
+    merged_objects = []
+    for position, obj in enumerate(objects):
+        if position in replacements:
+            merged_objects.append(replacements[position])
+        elif position not in consumed:
+            merged_objects.append(obj)
+    return merged_objects
+
+
 def extract_native_numeric_axis_anchors(
     native_page: dict,
     plot_bbox_pdf: tuple[float, float, float, float],
     crop_mapping: dict,
     *,
-    margin_fraction: float = 0.25,
+    margin_fraction: float = 0.36,
     min_margin_pdf_points: float = 4.0,
 ) -> dict:
     """Read numeric tick labels directly from PDF text objects without OCR."""
@@ -862,7 +1075,10 @@ def extract_native_numeric_axis_anchors(
     x_candidates = []
     y_left_candidates = []
     y_right_candidates = []
-    for obj in native_page.get("objects", []):
+    native_objects = _merge_native_numeric_glyph_objects(
+        native_page.get("objects", [])
+    )
+    for obj in native_objects:
         if obj.get("object_type") != "TEXT":
             continue
         value = _parse_numeric(str(obj.get("text", "")))
@@ -881,6 +1097,10 @@ def extract_native_numeric_axis_anchors(
             "center_y_pdf": cy,
             "font_size_pdf": obj.get("font_size"),
             "font_name": obj.get("font_name"),
+            "merged_numeric_glyphs": bool(obj.get("merged_numeric_glyphs")),
+            "merged_from_object_indices": obj.get(
+                "merged_from_object_indices", []
+            ),
         }
         if x0 <= cx <= x1 and y0 - margin_y <= cy < y0:
             x_candidates.append({
@@ -926,13 +1146,30 @@ def extract_native_numeric_axis_anchors(
     )
     if not x_row_aligned:
         x_values = []
+    legacy_margin_pdf = max(
+        min_margin_pdf_points, (x1 - x0) * 0.25
+    )
+    left_legacy_candidate_count = sum(
+        x0 - legacy_margin_pdf
+        <= float((item.get("evidence") or {}).get("center_x_pdf", float("inf")))
+        <= x0 + legacy_margin_pdf
+        for item in y_left_values
+    )
+    right_legacy_candidate_count = sum(
+        x1 - legacy_margin_pdf
+        <= float((item.get("evidence") or {}).get("center_x_pdf", float("-inf")))
+        <= x1 + legacy_margin_pdf
+        for item in y_right_values
+    )
     y_left, left_column_diagnostics = _select_vertical_column(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
+        diagnostic_input_count=left_legacy_candidate_count,
     )
     y_right, right_column_diagnostics = _select_vertical_column(
         y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
+        diagnostic_input_count=right_legacy_candidate_count,
     )
     y_left_column = bool(y_left)
     y_right_column = bool(y_right)
