@@ -523,6 +523,29 @@ def detect_plot_box(
         )
 
     ranked.sort(reverse=True)
+    # A continuity-qualified extension and the truncated rectangle it came
+    # from are two representations of the same frame, not two independent
+    # plot candidates. Suppress only that exact shared-left/top/bottom parent
+    # candidate; unrelated or side-by-side frames remain subject to the
+    # original strict similar-candidate rejection below.
+    continued_base_boxes = set()
+    for extended_box in axis_extension_boxes:
+        ex0, ey0, ex1, ey1 = extended_box
+        for candidate in ranked:
+            _, cx0, cy0, cx1, cy1, _ = candidate
+            if (
+                cx0 == ex0 and cy0 == ey0 and cy1 == ey1
+                and ex1 > cx1
+                and ex1 - cx1 > (cx1 - cx0) * 0.30
+            ):
+                continued_base_boxes.add((cx0, cy0, cx1, cy1))
+    if continued_base_boxes:
+        ranked = [
+            candidate for candidate in ranked
+            if tuple(int(value) for value in candidate[1:5])
+            not in continued_base_boxes
+        ]
+
     best = ranked[0]
     if len(ranked) > 1:
         second = ranked[1]
