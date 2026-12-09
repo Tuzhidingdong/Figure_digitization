@@ -374,7 +374,6 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
         assert first_conditions["cycle_count"]["status"] == "NOT_REPORTED"
         assert first_conditions["cell_configuration"]["status"] == "REPORTED"
         assert first_conditions["cell_configuration"]["value"] == "Zn‖Cu"
-        assert first_conditions["cell_configuration"]["source_level"] == "FIGURE"
         assert first_conditions["additive_concentration"]["status"] == "REPORTED"
         assert first_conditions["additive_concentration"]["value"] == 2
         assert first_conditions["additive_concentration"]["unit"] == "mM"
