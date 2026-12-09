@@ -1,0 +1,321 @@
+{
+ "schema_version": "1.0",
+ "task": "L17 V5.3.5 RC (PR #73) end-to-end retest and field-level causal audit on 5 real AZIB CE papers",
+ "accepted_at_utc": "2026-12-09T09:48:37Z",
+ "pr": 73,
+ "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/73",
+ "feature_branch": "feat/v5.3.5-rc-clean-ce-20261209",
+ "locked_head_sha": "9a8e6f5a7f386cbea49cbadb3a5c59025bc6e131",
+ "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr73_v535_acceptance_20261209",
+ "pythonpath": "E:\\Zinc_batters_datas\\_worktrees\\pr73_v535_acceptance_20261209\\src;C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\pr45_acceptance_20261207\\ocr_deps",
+ "input_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input",
+ "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l17_20261209\\output\\v535_rc_acceptance_20261209\\standard_deep_temp_run_01",
+ "output_root_path_length": 124,
+ "pdf_sha256_l7_verification": {
+  "checked": 5,
+  "matched": 5,
+  "papers": {
+   "AZIB-CE-01": {
+    "file": "10_1002_aenm_202303971.pdf",
+    "sha256": "9bd016d24da16afd30da2c78fc396899fe8ca4db50c8a852bd73332baf292852"
+   },
+   "AZIB-CE-02": {
+    "file": "10_1016_j_cej_2024_154795.pdf",
+    "sha256": "c6f65c6f426b83ba74da040f8e30b002eac5f4a7b80d971bdcc8142f67d63a60"
+   },
+   "AZIB-CE-03": {
+    "file": "10_1021_acs_nanolett_2c02514.pdf",
+    "sha256": "2ccb4c5a09ab8b8ae8af7dbeeda9f4d411008676153b8fcfedbff8f009ed2238"
+   },
+   "AZIB-CE-04": {
+    "file": "10_1021_acsami_4c15737.pdf",
+    "sha256": "02716aea4c260122b2347bc9c02e8393aa3853875170585cd59267966f1f9c6f"
+   },
+   "AZIB-CE-05": {
+    "file": "10_1039_d3cc03147k.pdf",
+    "sha256": "0cc64f8719976cd3e7849f1a66fbdf7126dfaa6928518626521509928905741d"
+   }
+  }
+ },
+ "run": {
+  "exit_code": 0,
+  "papers_seen": 5,
+  "failed": 0,
+  "completed_with_review": 5,
+  "elapsed_seconds": 685.499,
+  "peak_rss_mib": 1426.3,
+  "workers": 1,
+  "max_open_pdfs": 1,
+  "profile": "example_azib_ce.yaml",
+  "algorithm_version": "2.1.0",
+  "algorithm_implementation_fingerprint": "6a58a92d55ce95264e242bf9589c831af9775db43407f5e84ebbe1a14b2758e1",
+  "profile_config_fingerprint": "49731d33200ca62741b2a84ee13112280b347d94274c0238763465205c09e974",
+  "max_path_regression": "none observed on a 124-character output root"
+ },
+ "comparison_l14_vs_l17": [
+  {
+   "metric": "Panels detected by segmentation (panel_layout)",
+   "l14": 30,
+   "l17": 30,
+   "delta": 0
+  },
+  {
+   "metric": "Panels retained in causal bundle",
+   "l14": 30,
+   "l17": 14,
+   "delta": -16
+  },
+  {
+   "metric": "Series in bundle",
+   "l14": 133,
+   "l17": 39,
+   "delta": -94
+  },
+  {
+   "metric": "Points in bundle",
+   "l14": 12118,
+   "l17": 3464,
+   "delta": -8654
+  },
+  {
+   "metric": "Series with physical (x, y)",
+   "l14": 14,
+   "l17": 1,
+   "delta": -13
+  },
+  {
+   "metric": "Flagged physical series",
+   "l14": 9,
+   "l17": 1,
+   "delta": -8
+  },
+  {
+   "metric": "Non-NOT_REPORTED condition rows",
+   "l14": 396,
+   "l17": 112,
+   "delta": -284
+  },
+  {
+   "metric": "  of which CONFLICTING_EVIDENCE",
+   "l14": 237,
+   "l17": 66,
+   "delta": -171
+  },
+  {
+   "metric": "  of which REPORTED",
+   "l14": 159,
+   "l17": 46,
+   "delta": -113
+  },
+  {
+   "metric": "Panels with calibrated curve points",
+   "l14": 4,
+   "l17": 1,
+   "delta": -3
+  },
+  {
+   "metric": "Panels READY_FOR_CAUSAL_REVIEW",
+   "l14": 0,
+   "l17": 0,
+   "delta": 0
+  },
+  {
+   "metric": "Panels with CONFLICTING_CONDITION_EVIDENCE",
+   "l14": 26,
+   "l17": 5,
+   "delta": -21
+  },
+  {
+   "metric": "Panels with CURVES_MISSING_OR_UNCALIBRATED",
+   "l14": 26,
+   "l17": 13,
+   "delta": -13
+  },
+  {
+   "metric": "Panels with REQUIRED_CONDITION_NOT_REPORTED",
+   "l14": 21,
+   "l17": 0,
+   "delta": -21
+  },
+  {
+   "metric": "Panels with NO_REPORTED_CONDITIONS",
+   "l14": 4,
+   "l17": 5,
+   "delta": 1
+  }
+ ],
+ "t28_effects": {
+  "temperature_65c_bindings": {
+   "l14": 2,
+   "l17": 0
+  },
+  "cycle_count_binding_rows": {
+   "l14": 131,
+   "l17": 0
+  },
+  "conflict_rows": {
+   "l14": 237,
+   "l17": 66
+  },
+  "panels_with_conflict_reason": {
+   "l14": 26,
+   "l17": 5
+  },
+  "new_slots_bound": {
+   "cell_configuration": 40,
+   "additive_concentration": 2
+  },
+  "required_slots": {
+   "l14": [
+    "electrolyte_concentration"
+   ],
+   "l17": []
+  }
+ },
+ "t30_effects": {
+  "panels_detected": 30,
+  "panels_retained": 14,
+  "panels_skipped": 16,
+  "skipped_panels_with_ce_like_ocr_text": 0,
+  "retained_panels_with_ce_like_ocr_text": 8,
+  "per_paper": [
+   {
+    "label": "AZIB-CE-01",
+    "detected": 12,
+    "retained": 3,
+    "skipped": 9,
+    "retained_with_ce_text": 2,
+    "skipped_with_ce_text": 0
+   },
+   {
+    "label": "AZIB-CE-02",
+    "detected": 7,
+    "retained": 1,
+    "skipped": 6,
+    "retained_with_ce_text": 1,
+    "skipped_with_ce_text": 0
+   },
+   {
+    "label": "AZIB-CE-03",
+    "detected": 4,
+    "retained": 4,
+    "skipped": 0,
+    "retained_with_ce_text": 2,
+    "skipped_with_ce_text": 0
+   },
+   {
+    "label": "AZIB-CE-04",
+    "detected": 2,
+    "retained": 2,
+    "skipped": 0,
+    "retained_with_ce_text": 2,
+    "skipped_with_ce_text": 0
+   },
+   {
+    "label": "AZIB-CE-05",
+    "detected": 5,
+    "retained": 4,
+    "skipped": 1,
+    "retained_with_ce_text": 1,
+    "skipped_with_ce_text": 0
+   }
+  ],
+  "false_retention": {
+   "paper": "10.1002_aenm.202303971",
+   "panel": "auto-frame-12",
+   "reason": "positive match from x_axis_patterns only (Cycle / Cycle number); no CE y-axis or % evidence; OCR text is a potential plot"
+  }
+ },
+ "t29_effects": {
+  "frame_hugging_rejections_recorded": 0,
+  "note": "No FRAME_HUGGING_HORIZONTAL_LINE event in the 5-paper output; positive effect not observable in this corpus."
+ },
+ "t27": {
+  "note": "No T27 commit in 4d180cf..9a8e6f5; no isolated delta measurable."
+ },
+ "physical_sanity": {
+  "series_with_physical_xy": 1,
+  "total_series": 39,
+  "flagged_series": 1,
+  "flags": {
+   "NEGATIVE_Y": 1
+  },
+  "series": [
+   {
+    "paper_id": "10.1002_aenm.202303971",
+    "label": "AZIB-CE-01",
+    "panel_id": "auto-frame-12",
+    "series_id": "10.1002_aenm.202303971__MAIN_FIG_P7_04_auto-frame-12_unassigned_auto_chromatic_01",
+    "point_count": 489,
+    "physical_point_count": 489,
+    "x_min": 846.6441709026201,
+    "x_max": 10009.297658450128,
+    "y_min": -0.12371134020618557,
+    "y_max": 0.14948453608247425,
+    "x_monotonic_fraction": 0.9939,
+    "x_strict_increasing_fraction": 0.873,
+    "y_scale_guess": "fraction",
+    "flags": [
+     "NEGATIVE_Y"
+    ]
+   }
+  ],
+  "papers_with_zero_physical_series": [
+   "AZIB-CE-02",
+   "AZIB-CE-03",
+   "AZIB-CE-04",
+   "AZIB-CE-05"
+  ]
+ },
+ "condition_audit": {
+  "rows": 112,
+  "distinct": 23,
+  "status_counts": {
+   "CONFLICTING_EVIDENCE": 66,
+   "REPORTED": 46
+  },
+  "slot_counts": {
+   "current_density": 29,
+   "areal_capacity": 32,
+   "cell_configuration": 40,
+   "electrolyte_concentration": 9,
+   "additive_concentration": 2
+  },
+  "verdict_counts": {
+   "CORRECT_PLAUSIBLE": 11,
+   "UNBOUND_CONFLICT": 12
+  },
+  "reported_rows_all_plausible": true,
+  "remaining_conflict_slots": [
+   "current_density",
+   "areal_capacity",
+   "cell_configuration"
+  ]
+ },
+ "panel_readiness": {
+  "panels": 14,
+  "ready_now": 0,
+  "reasons": {
+   "CONFLICTING_CONDITION_EVIDENCE": 5,
+   "CURVES_MISSING_OR_UNCALIBRATED": 13,
+   "NO_REPORTED_CONDITIONS": 5
+  },
+  "panels_with_calibrated_curves": 1,
+  "electrolyte_is_required_in_profile": false
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "panels": [
+   "AZIB-CE-01/MAIN_FIG_P7_04/auto-frame-12",
+   "AZIB-CE-02/MAIN_FIG_P5_01/auto-frame-02"
+  ],
+  "contains_pdf_or_full_text": false
+ },
+ "overall_result": "IMPROVED_PRECISION_STILL_NOT_CAUSALLY_USABLE",
+ "artifacts": [
+  "V535_RC_ACCEPTANCE_AUDIT.md",
+  "ACCEPTANCE_SUMMARY.json",
+  "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "EVIDENCE_SHA256.txt"
+ ]
+}
