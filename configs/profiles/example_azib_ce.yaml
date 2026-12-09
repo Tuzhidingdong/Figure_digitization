@@ -77,7 +77,7 @@ condition_slots:
     unit_patterns: ['(?i)mol\s*/\s*L', '(?i)M\b', '(?i)m\b']
     extraction_regexes: ['(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mol\s*/\s*L|M\b|m\b)']
     inheritance_scope: paper
-    required: true
+    required: false
     explicit_absent_patterns: ['(?i)concentration not specified']
     context_anchor_patterns:
       - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
@@ -86,12 +86,25 @@ condition_slots:
   - slot_name: temperature
     value_type: number
     unit_patterns: ['(?i)°\s*C', '(?i)K\b']
-    extraction_regexes: ['(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
+    extraction_regexes: ['(?i)(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
     inheritance_scope: paper
     required: false
-    explicit_absent_patterns: ['(?i)room temperature', '(?i)temperature not controlled']
+    explicit_absent_patterns:
+      - '(?i)temperature\s+not\s+controlled'
+      - '(?i)temperature\s+not\s+reported'
     context_anchor_patterns:
-      - '(?i)\b(?:cycling|charge|discharge|electrochemical|galvanostatic|testing|test protocol|cell testing|cycling protocol)\b'
+      - '(?i)\b(?:cycling|charge|discharge|electrochemical|galvanostatic|test(?:ed|ing)?|test protocol|cell testing|cycling protocol)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:non[- ]electrochemical|synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace)\b'
+  - slot_name: ambient_temperature_reported
+    value_type: categorical
+    unit_patterns: []
+    extraction_regexes: ['(?i)(?P<value>room temperature|ambient temperature)']
+    inheritance_scope: paper
+    required: false
+    explicit_absent_patterns: []
+    context_anchor_patterns:
+      - '(?i)\b(?:cycling|charge|discharge|electrochemical|galvanostatic|test(?:ed|ing)?|test protocol|cell testing|cycling protocol)\b'
     context_exclude_patterns:
       - '(?i)\b(?:non[- ]electrochemical|synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace)\b'
   - slot_name: voltage_window
@@ -107,6 +120,35 @@ condition_slots:
       - '(?i)\b(?:electrochemical|cycling|charge|discharge|galvanostatic|cell testing|cycling protocol|voltage window|cut-?off voltage)\b'
     context_exclude_patterns:
       - '(?i)\b(?:non[- ]electrochemical|synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace|XPS|XRD)\b'
+  - slot_name: cell_configuration
+    value_type: categorical
+    unit_patterns: []
+    extraction_regexes:
+      - '(?i)(?<![A-Za-z0-9])(?P<value>(?-i:(?:[A-Z][a-z]?|[A-Z]{2})\d*)\s*(?:\|\||‖|//|\||/)\s*(?-i:(?:[A-Z][a-z]?|[A-Z]{2})\d*))(?![A-Za-z0-9])'
+    inheritance_scope: figure
+    required: false
+    explicit_absent_patterns: []
+  - slot_name: additive_concentration
+    value_type: number
+    unit_patterns:
+      - '(?i)mM\b'
+      - '(?i)M\b'
+      - '(?i)wt\s*%'
+      - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)'
+    extraction_regexes:
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mM\b|M\b|wt\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
+    inheritance_scope: panel
+    required: false
+    explicit_absent_patterns:
+      - '(?i)\badditive[-\s]*free\b'
+      - '(?i)\bwithout\s+(?:any\s+)?additive\b'
+      - '(?i)\bbare\s+electrolyte\b'
+      - '(?i)\bpristine\s+ZnSO4\b'
+      - '(?i)\bblank\s+electrolyte\b'
+    context_anchor_patterns:
+      - '(?i)\b(?:additive|electrolyte|cell|test(?:ed|ing)?|cycling|electrochemical|protocol|pristine|blank)\b'
+    context_exclude_patterns:
+      - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition
     value_type: categorical
     unit_patterns: []

@@ -801,3 +801,91 @@ def test_object_identity_is_a_series_contrast_and_one_valid_curve_is_sufficient(
     assert panel["reported_condition_slot_count"] == 0
     assert panel["series_count"] == 3
     assert panel["series"][-1]["raw_curve"]["status"] == "NO_EXTRACTED_TRACE"
+
+
+
+def test_ce_profile_room_temperature_and_negative_temperature_semantics():
+    profile = load_task_profile("example_azib_ce")
+    slots = profile["condition_slots"]
+
+    room_temperature = bind_conditions(
+        slots,
+        {
+            "PAPER": "The cell was tested at room temperature.",
+            "FIGURE": "",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )
+    assert room_temperature["temperature"]["status"] != "EXPLICIT_ABSENT"
+    assert room_temperature["ambient_temperature_reported"]["status"] == "REPORTED"
+    assert room_temperature["ambient_temperature_reported"]["value"] == "room temperature"
+
+    negative_temperature = bind_conditions(
+        slots,
+        {
+            "PAPER": "The electrochemical cell was measured at −10 °C during testing.",
+            "FIGURE": "",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )
+    assert negative_temperature["temperature"]["status"] == "REPORTED"
+    assert negative_temperature["temperature"]["value"] == -10
+    assert negative_temperature["temperature"]["unit"] == "°C"
+
+
+def test_ce_profile_cell_configuration_and_additive_concentration_slots():
+    profile = load_task_profile("example_azib_ce")
+    slots = profile["condition_slots"]
+
+    for configuration in ("Zn‖Cu", "Zn||Ti"):
+        bound = bind_conditions(
+            slots,
+            {
+                "PAPER": "",
+                "FIGURE": f"Cell configuration: {configuration}.",
+                "PANEL": "",
+                "SERIES": "",
+                "FIGURE_ID": "F1",
+            },
+        )
+        assert bound["cell_configuration"]["status"] == "REPORTED"
+        assert bound["cell_configuration"]["value"] == configuration
+        assert bound["cell_configuration"]["source_level"] == "FIGURE"
+
+    for concentration, expected_value, expected_unit in (
+        ("2 mM", 2, "mM"),
+        ("12.5 mM", 12.5, "mM"),
+        ("0.05 M", 0.05, "M"),
+        ("1 wt%", 1, "wt%"),
+        ("5 mg mL-1", 5, "mg mL-1"),
+    ):
+        bound = bind_conditions(
+            slots,
+            {
+                "PAPER": "",
+                "FIGURE": "",
+                "PANEL": f"Electrolyte additive concentration: {concentration}.",
+                "SERIES": "",
+                "FIGURE_ID": "F1",
+            },
+        )
+        assert bound["additive_concentration"]["status"] == "REPORTED"
+        assert bound["additive_concentration"]["value"] == expected_value
+        assert bound["additive_concentration"]["unit"] == expected_unit
+        assert bound["additive_concentration"]["source_level"] == "PANEL"
+
+    blank_control = bind_conditions(
+        slots,
+        {
+            "PAPER": "",
+            "FIGURE": "",
+            "PANEL": "The experiment used additive-free electrolyte.",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )
+    assert blank_control["additive_concentration"]["status"] == "EXPLICIT_ABSENT"

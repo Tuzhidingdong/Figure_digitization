@@ -27,6 +27,7 @@ on:
       - fix/v5.3.4-causal-readiness-and-units-20261209
       - release/v5.3.4-main-candidate-20261209
       - release/v5.3.4-merge-to-main-20261209
+      - fix/v5.3.5-ce-profile-semantics-and-slots-20261209
       - docs/v5.3.1-skill-and-consolidation-plan-20261208
       - feat/v5.3.3-wire-v5-multitrack-pipeline-20261208
       - fix/v5.3.3-dominant-frame-and-origin-zero-20261208
@@ -53,6 +54,7 @@ on:
       - feat/v5.3.2-ce-ready-integration-20261208
       - feat/v5.3.3-rc-multitrack-ce-20261208
       - fix/v5.3.4-causal-readiness-and-units-20261209
+      - release/v5.3.4-merge-to-main-20261209
   workflow_dispatch:
 
 jobs:

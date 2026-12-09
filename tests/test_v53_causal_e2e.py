@@ -104,9 +104,12 @@ def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
     if profile_name == "example_azib_ce":
         figure_caption = (
             "Coulombic efficiency versus cycle number; "
-            "voltage window 2.5-4.2 V. (a) Current density: 5 mA/g."
+            "voltage window 2.5-4.2 V. (a) Current density: 5 mA/g. "
+            "Cell configuration Zn‖Cu."
         )
-        panel_caption = "Coulombic efficiency versus cycle number."
+        panel_caption = (
+            "Coulombic efficiency versus cycle number; additive concentration 2 mM."
+        )
         x_label, y_label = "Cycle number", "CE (%)"
         paper_text = (
             "The protocol used electrolyte concentration 0.1 M and temperature 25 °C "
@@ -369,6 +372,12 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     if profile_name == "example_azib_ce":
         first_conditions = regular_series[0]["conditions"]["rule_bound_conditions"]
         assert first_conditions["cycle_count"]["status"] == "NOT_REPORTED"
+        assert first_conditions["cell_configuration"]["status"] == "REPORTED"
+        assert first_conditions["cell_configuration"]["value"] == "Zn‖Cu"
+        assert first_conditions["additive_concentration"]["status"] == "REPORTED"
+        assert first_conditions["additive_concentration"]["value"] == 2
+        assert first_conditions["additive_concentration"]["unit"] == "mM"
+        assert first_conditions["additive_concentration"]["source_level"] == "PANEL"
         assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
 
     for item in regular_series:
@@ -600,6 +609,8 @@ def test_v53_kernel_has_no_example_profile_vocabulary():
         "current_density", "oxidant_dose", "series_condition",
         "battery", "electrochemical", "coulombic", "catalyst",
         "precursor", "annealed", "electrolyte", "adsorption",
+        "cell_configuration", "additive_concentration",
+        "ambient_temperature_reported", "ZnSO4", "room temperature",
     )
     source_root = ROOT / "src" / "scientific_figure_data"
     # Keep the generic workflow kernel free of example-domain vocabulary.

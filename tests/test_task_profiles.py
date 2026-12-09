@@ -29,7 +29,7 @@ def test_schema_and_both_external_profiles_validate_independently():
     assert ce["target_selection"]["require_caption_match"] is True
     assert {
         slot["slot_name"] for slot in ce["condition_slots"] if slot["required"]
-    } == {"electrolyte_concentration"}
+    } == set()
     assert required.issubset(ce)
     assert required.issubset(kinetics)
     assert ce["profile_id"] != kinetics["profile_id"]
@@ -542,3 +542,27 @@ def test_example_ce_numeric_slots_use_named_value_and_unit_capture_groups():
             group_names = re.compile(expression).groupindex
             assert "value" in group_names, (slot_name, expression)
             assert "unit" in group_names, (slot_name, expression)
+
+
+
+def test_example_ce_profile_causal_slots_are_optional_and_scoped():
+    profile = load_task_profile("example_azib_ce")
+    slots = {slot["slot_name"]: slot for slot in profile["condition_slots"]}
+
+    assert slots["electrolyte_concentration"]["required"] is False
+    assert slots["cell_configuration"]["value_type"] == "categorical"
+    assert slots["cell_configuration"]["inheritance_scope"] == "figure"
+    assert slots["cell_configuration"]["required"] is False
+    assert slots["additive_concentration"]["value_type"] == "number"
+    assert slots["additive_concentration"]["inheritance_scope"] == "panel"
+    assert slots["additive_concentration"]["required"] is False
+    assert slots["ambient_temperature_reported"]["value_type"] == "categorical"
+    assert slots["ambient_temperature_reported"]["required"] is False
+
+    temperature_absence = " ".join(slots["temperature"]["explicit_absent_patterns"]).casefold()
+    assert "room temperature" not in temperature_absence
+    assert "ambient temperature" not in temperature_absence
+    assert any(
+        "[+-]?" in expression
+        for expression in slots["temperature"]["extraction_regexes"]
+    )
