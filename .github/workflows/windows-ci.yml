@@ -33,12 +33,14 @@ on:
       - feat/v5.3.5-panel-ocr-filter-and-strip-rescue-20261209
       - fix/v5.3.5-axis-consensus-and-frame-line-guard-20261209
       - feat/v5.3.5-rc-clean-ce-20261209
+      - fix/v5.3.6-subclause-panel-binding-and-xstrip-20261209
       - docs/v5.3.1-skill-and-consolidation-plan-20261208
       - feat/v5.3.3-wire-v5-multitrack-pipeline-20261208
       - fix/v5.3.3-dominant-frame-and-origin-zero-20261208
       - fix/v5.3.3-panel-filter-and-condition-recall-20261208
   pull_request:
     branches:
+      - feat/v5.3.5-rc-clean-ce-20261209
       - main
       - baseline/v2.1-phase1
       - fix/p0-classification-qc-contract
