@@ -566,3 +566,40 @@ def test_example_ce_profile_causal_slots_are_optional_and_scoped():
         "[+-]?" in expression
         for expression in slots["temperature"]["extraction_regexes"]
     )
+
+
+
+def test_ce_cycle_count_patterns_capture_thousands_without_ordinal_cycle_points():
+    profile = load_task_profile("example_azib_ce")
+    slots = {slot["slot_name"]: slot for slot in profile["condition_slots"]}
+    expressions = slots["cycle_count"]["extraction_regexes"]
+
+    assert len(expressions) == 2
+    assert all(r"(?P<value>\\d{1,3}(?:,\\d{3})+|\\d+)" in item for item in expressions)
+    assert all("st|nd|rd|th" not in item for item in expressions)
+    assert any(
+        re.search(expression, "1,000 cycles", flags=re.IGNORECASE)
+        and re.search(expression, "1,000 cycles", flags=re.IGNORECASE).group("value") == "1,000"
+        for expression in expressions
+    )
+    assert not any(
+        re.search(expression, "1st cycle", flags=re.IGNORECASE)
+        for expression in expressions
+    )
+
+
+def test_ce_temperature_patterns_reject_range_endpoints_and_parenthetical_ranges():
+    profile = load_task_profile("example_azib_ce")
+    temperature = next(
+        slot for slot in profile["condition_slots"]
+        if slot["slot_name"] == "temperature"
+    )
+    assert any(r"(?<!-)" in expression for expression in temperature["extraction_regexes"])
+    assert any(
+        re.search(pattern, "temperatures (45-65 °C), which can obtain the charge", re.IGNORECASE)
+        for pattern in temperature["context_exclude_patterns"]
+    )
+    assert not any(
+        re.search(expression, "45-65 °C", re.IGNORECASE)
+        for expression in temperature["extraction_regexes"]
+    )
