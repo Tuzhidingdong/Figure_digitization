@@ -278,6 +278,7 @@ def test_acsami_frame_02_keeps_four_tick_consensus_and_records_two_outliers():
     assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
     assert calibration.rmse < 1e-8
 
+
 def test_three_clean_ticks_survive_two_endpoint_ocr_artifacts():
     rows = [
         _ocr_number("120", 66.0, 50.0),
