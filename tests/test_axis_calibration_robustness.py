@@ -144,6 +144,29 @@ def test_plot_box_equal_parallel_frames_remain_fail_closed(tmp_path: Path):
     assert len(detected["candidate_boxes"]) >= 2
 
 
+def test_plot_box_recovers_outer_right_edge_after_internal_vertical_line(tmp_path: Path):
+    image_path = tmp_path / "internal_divider_with_full_width_axis.png"
+    image = Image.new("RGB", (648, 420), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((113, 45, 640, 45), fill=(20, 20, 20), width=3)
+    draw.line((113, 360, 640, 360), fill=(20, 20, 20), width=3)
+    draw.line((113, 45, 113, 360), fill=(20, 20, 20), width=3)
+    draw.line((348, 45, 348, 360), fill=(20, 20, 20), width=3)
+    # The external right edge is real, but its short upper omission keeps it
+    # below the global full-height column threshold.
+    draw.line((640, 115, 640, 360), fill=(20, 20, 20), width=3)
+    image.save(image_path, format="PNG")
+
+    detected = detect_plot_box(image_path)
+
+    assert detected["status"] == "PROVISIONAL_PLOT_BOX", detected
+    left, top, right, bottom = detected["pixel_bbox"]
+    assert abs(left - 113) <= 2, detected
+    assert abs(top - 45) <= 2 and abs(bottom - 360) <= 2, detected
+    assert 636 <= right <= 642, detected
+    assert detected["diagnostics"].get("axis_continuation_extension") is True, detected
+
+
 def test_shared_origin_duplicate_zero_x_ticks_calibrate():
     """The Y-axis copy of a shared origin 0 must not veto the X tick row."""
     rows = [

@@ -930,12 +930,8 @@ def detect_panel_regions(
     for index, candidate in enumerate(frames, 1):
         x0, y0, x1, y1 = [int(value) for value in candidate["pixel_bbox"]]
         frame_width, frame_height = x1 - x0, y1 - y0
-        margin_x = min(
-            max(8, round(frame_width * 0.16)), max(8, round(width * 0.12))
-        )
-        margin_y = min(
-            max(8, round(frame_height * 0.20)), max(8, round(height * 0.14))
-        )
+        margin_x = max(18, round(frame_width * 0.16))
+        margin_y = max(18, round(frame_height * 0.20))
         panel_x0, panel_y0 = max(0, x0 - margin_x), max(0, y0 - margin_y)
         panel_x1, panel_y1 = min(width, x1 + margin_x), min(height, y1 + margin_y)
 
@@ -946,29 +942,18 @@ def detect_panel_regions(
             overlap_y = max(0, min(y1, oy1) - max(y0, oy0))
             overlap_x = max(0, min(x1, ox1) - max(x0, ox0))
             if overlap_y >= 0.30 * min(frame_height, oy1 - oy0):
-                shared_margin = max(
-                    4, round(min(frame_width, ox1 - ox0) * 0.06)
-                )
+                # Use the neighboring plot-frame edge as a hard crop boundary.
+                # The intervening gutter remains available for this panel's
+                # tick labels, but the sibling's true frame_bbox is never cropped.
                 if ox1 <= x0:
-                    panel_x0 = max(
-                        panel_x0, (ox1 + x0) // 2 - shared_margin
-                    )
+                    panel_x0 = max(panel_x0, ox1)
                 elif ox0 >= x1:
-                    panel_x1 = min(
-                        panel_x1, (x1 + ox0) // 2 + shared_margin
-                    )
+                    panel_x1 = min(panel_x1, ox0)
             if overlap_x >= 0.30 * min(frame_width, ox1 - ox0):
-                shared_margin = max(
-                    4, round(min(frame_height, oy1 - oy0) * 0.06)
-                )
                 if oy1 <= y0:
-                    panel_y0 = max(
-                        panel_y0, (oy1 + y0) // 2 - shared_margin
-                    )
+                    panel_y0 = max(panel_y0, oy1)
                 elif oy0 >= y1:
-                    panel_y1 = min(
-                        panel_y1, (y1 + oy0) // 2 + shared_margin
-                    )
+                    panel_y1 = min(panel_y1, oy0)
 
         if panel_x1 <= panel_x0 or panel_y1 <= panel_y0:
             continue
@@ -1014,23 +999,25 @@ def detect_panel_regions(
         for panel, fx0, fy0, fx1, fy1 in frame_geometry:
             panel_height = fy1 - fy0
             vertical_margin = max(8, round(panel_height * 0.20))
-            maximum_right = min(width, fx0 + round(width * 0.45))
-            right_boundary = maximum_right
+            left_boundary = max(0, fx0 - round(width * 0.45))
+            right_boundary = min(width, fx1 + round(width * 0.45))
 
             for other_panel, ox0, oy0, ox1, oy1 in frame_geometry:
-                if other_panel is panel or ox0 <= fx1:
+                if other_panel is panel:
                     continue
                 vertical_overlap = max(0, min(fy1, oy1) - max(fy0, oy0))
                 minimum_height = max(1, min(panel_height, oy1 - oy0))
                 if vertical_overlap / float(minimum_height) < 0.30:
                     continue
-                right_boundary = min(
-                    right_boundary, max(fx1, (fx1 + ox0) // 2)
-                )
+                if ox1 <= fx0:
+                    left_boundary = max(left_boundary, ox1)
+                elif ox0 >= fx1:
+                    right_boundary = min(right_boundary, ox0)
 
             current_bbox = panel.get("bbox")
             if not isinstance(current_bbox, list) or len(current_bbox) != 4:
                 continue
+            expanded_left = int(current_bbox[0])
             expanded_right = int(current_bbox[2])
             assigned_tick_count = 0
 
@@ -1060,7 +1047,7 @@ def detect_panel_regions(
                 center_y = (row_y0 + row_y1) / 2.0
                 if not (
                     fy0 - vertical_margin <= center_y <= fy1 + vertical_margin
-                    and fx0 <= center_x <= right_boundary
+                    and left_boundary <= center_x <= right_boundary
                 ):
                     continue
 
@@ -1088,6 +1075,10 @@ def detect_panel_regions(
                 if closer_neighbor:
                     continue
 
+                if center_x < fx0:
+                    expanded_left = min(
+                        expanded_left, max(left_boundary, row_x0 - 8)
+                    )
                 expanded_right = max(expanded_right, min(row_x1, right_boundary))
                 normalized_text = (
                     str(row.get("text") or "").strip()
@@ -1100,7 +1091,19 @@ def detect_panel_regions(
                     continue
                 assigned_tick_count += 1
 
-            panel["bbox"][2] = min(width, max(int(panel["bbox"][2]), expanded_right + 8))
+            panel["bbox"][0] = max(
+                left_boundary, min(int(panel["bbox"][0]), expanded_left)
+            )
+            panel["bbox"][2] = min(
+                right_boundary,
+                max(int(panel["bbox"][2]), expanded_right + 8),
+            )
+            # plot_box is panel-relative; moving the crop origin left must move
+            # the local plot geometry by the same amount.
+            panel["plot_box"] = [
+                fx0 - panel["bbox"][0], fy0 - panel["bbox"][1],
+                fx1 - panel["bbox"][0], fy1 - panel["bbox"][1],
+            ]
             panel["ocr_tick_labels_included"] = assigned_tick_count
 
     if len(panel_rows) >= 2:

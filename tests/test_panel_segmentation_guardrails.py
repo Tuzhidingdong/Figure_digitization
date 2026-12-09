@@ -132,6 +132,79 @@ def test_caption_three_panel_prior_prevents_nine_way_split(tmp_path: Path):
     assert result["caption_panel_labels"] == ["A", "B", "C"]
 
 
+def test_auto_frame_crop_keeps_left_y_ticks_without_entering_sibling_frame(
+    tmp_path: Path, monkeypatch,
+):
+    from scientific_figure_data import plot_region
+
+    image_path = tmp_path / "auto_frame_left_ticks.png"
+    image = Image.new("RGB", (640, 420), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((20, 50, 150, 360), outline=(20, 20, 20), width=3)
+    draw.rectangle((220, 50, 350, 360), outline=(20, 20, 20), width=3)
+
+    rows = []
+    for center_y in (125, 205, 285):
+        draw.text((196, center_y - 5), "120", fill=(20, 20, 20))
+        rows.append({
+            "text": "120",
+            "confidence": 0.99,
+            "polygon": [
+                [196, center_y - 5], [214, center_y - 5],
+                [214, center_y + 5], [196, center_y + 5],
+            ],
+        })
+    image.save(image_path, format="PNG")
+
+    frame_boxes = ([20, 50, 150, 360], [220, 50, 350, 360])
+
+    def _frame_candidate(box):
+        return {
+            "pixel_bbox": list(box),
+            "score": 0.92,
+            "candidate_type": "RECTANGULAR_FRAME",
+            "side_coverage": {
+                "top": 0.95, "bottom": 0.95, "left": 0.95, "right": 0.95,
+            },
+        }
+
+    def _no_global_frame(_image_path):
+        return {"status": "NEEDS_REVIEW", "reason": "TEST_FIXTURE"}
+
+    def _candidate_frames(_image_path, **kwargs):
+        if kwargs.get("_source_image") is not None:
+            return {"status": "NEEDS_REVIEW", "candidates": [], "image_size": [640, 420]}
+        return {
+            "status": "CANDIDATES_FOUND",
+            "image_size": [640, 420],
+            "candidates": [_frame_candidate(box) for box in frame_boxes],
+        }
+
+    monkeypatch.setattr(plot_region, "detect_plot_box", _no_global_frame)
+    monkeypatch.setattr(
+        plot_region, "detect_plot_box_candidates", _candidate_frames
+    )
+
+    result = detect_panel_regions(
+        image_path,
+        ocr_rows=rows,
+        minimum_child_fraction=0.50,
+    )
+
+    assert result["status"] == "PROVISIONAL_PANELS_DETECTED", result
+    right_panel = next(
+        panel for panel in result["panels"]
+        if panel["plot_frame_bbox_pixels"][0] == 220
+    )
+    crop_x0, _crop_y0, _crop_x1, crop_y1 = right_panel["bbox"]
+    assert 150 <= crop_x0 < 196, right_panel
+    assert all(crop_x0 <= row["polygon"][0][0] for row in rows), right_panel
+    assert crop_y1 - right_panel["plot_frame_bbox_pixels"][3] >= 18, right_panel
+    assert right_panel["plot_box"][0] == (
+        right_panel["plot_frame_bbox_pixels"][0] - crop_x0
+    ), right_panel
+
+
 def test_vector_frame_evidence_prevents_body_text_rejection(tmp_path: Path):
     image_path = tmp_path / "vector_backed_text.png"
     image = Image.new("RGB", (640, 440), "white")
