@@ -304,13 +304,36 @@ def _robust_monotonic_subset(
                     "max_abs_residual": maximum_residual,
                 }
 
-    # The best low-residual, strictly monotonic subset is the evidence-bearing
-    # axis column. Do not impose a global inlier-ratio floor here: one or two
-    # isolated OCR artifacts can otherwise veto four exact, equally spaced
-    # ticks. The minimum support above remains fail-closed (3 points whenever
-    # at least 3 confidence-eligible labels exist; otherwise 2).
-    minimum_consensus_fraction = 0.0
+    # A 65% inlier floor still tolerates two isolated artifacts around a
+    # four-tick axis (4/6), while avoiding accidental three-of-five fits in a
+    # scattered numeric column. The explicit endpoint exception also retains
+    # a genuine three-tick line when at most two OCR artifacts sit entirely
+    # above/below its pixel interval.
+    minimum_consensus_fraction = 0.65
     consensus_fraction = len(best_items) / max(1, len(eligible))
+    endpoint_outlier_exception_applied = False
+    if best_items and consensus_fraction < minimum_consensus_fraction:
+        selected_ids_for_support = {id(item) for item in best_items}
+        outlier_items = [
+            item for item in eligible if id(item) not in selected_ids_for_support
+        ]
+        selected_min_pixel = min(float(item["pixel"]) for item in best_items)
+        selected_max_pixel = max(float(item["pixel"]) for item in best_items)
+        endpoint_only = (
+            len(outlier_items) <= 2
+            and bool(outlier_items)
+            and all(
+                float(item["pixel"]) < selected_min_pixel
+                or float(item["pixel"]) > selected_max_pixel
+                for item in outlier_items
+            )
+        )
+        if endpoint_only:
+            endpoint_outlier_exception_applied = True
+        else:
+            best_items = []
+            best_fit = None
+            best_key = None
 
     selected_ids = {id(item) for item in best_items}
     if best_items:
@@ -343,7 +366,8 @@ def _robust_monotonic_subset(
         "selected_count": len(best_items),
         "consensus_fraction": consensus_fraction,
         "minimum_consensus_fraction": minimum_consensus_fraction,
-        "minimum_consensus_fraction_applied": False,
+        "minimum_consensus_fraction_applied": True,
+        "endpoint_outlier_exception_applied": endpoint_outlier_exception_applied,
         "residual_tolerance": tolerance,
         "fit": best_fit,
         "outliers": rejected,
