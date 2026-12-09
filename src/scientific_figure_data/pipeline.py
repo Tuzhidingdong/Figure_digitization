@@ -4,6 +4,7 @@ import json
 import math
 import re
 import shutil
+import tempfile
 from dataclasses import asdict
 from pathlib import Path
 from datetime import datetime, timezone
@@ -23,7 +24,9 @@ from .models import AxisCalibration, JobState, PaperSnapshot, SeriesPoint, Serie
 from .pdf_backend import PdfiumBackend
 from .raster import (map_explicit_polyline, trace_monotonic_color,
                      detect_monotonic_color_branches)
-from .profiles import profile_registry_fingerprint
+from .profiles import (
+    match_panel_ocr_evidence, match_target_figure, profile_registry_fingerprint,
+)
 from .condition_binding import extract_panel_caption_clause, normalize_condition_text
 from .plot_region import (
     detect_plot_box, detect_single_trace_color, detect_chromatic_color_families,
@@ -38,6 +41,266 @@ from .reconstruction import render_series_artifacts, build_panel_comparison_shee
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+def _run_axis_margin_strip_ocr(
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    axes: list[str],
+    *,
+    ocr_runner=None,
+    upscale: float = 2.5,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """OCR only deficient plot-edge strips and map polygons to panel pixels."""
+    if not 2.0 <= float(upscale) <= 3.0:
+        raise ValueError("Axis margin OCR upscale must be between 2x and 3x")
+    from PIL import Image, ImageEnhance, ImageOps
+
+    with Image.open(image_path) as source:
+        width, height = source.size
+    x0, y0, x1, y1 = [int(round(float(value))) for value in plot_box_pixels]
+    if x1 <= x0 or y1 <= y0:
+        return [], {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_BOX", "strips": []}
+    plot_width, plot_height = x1 - x0, y1 - y0
+    horizontal_pad = max(8, int(round(plot_width * 0.22)))
+    vertical_pad = max(8, int(round(plot_height * 0.22)))
+    inner_x = max(4, int(round(plot_width * 0.035)))
+    inner_y = max(4, int(round(plot_height * 0.035)))
+    requested = {str(axis).lower() for axis in axes if str(axis).lower() in {"x", "y"}}
+    strip_specs = []
+    if "y" in requested:
+        strip_specs.append((
+            "y",
+            (max(0, x0 - horizontal_pad), max(0, y0 - inner_y),
+             min(width, x0 + inner_x), min(height, y1 + inner_y)),
+        ))
+    if "x" in requested:
+        strip_specs.append((
+            "x",
+            (max(0, x0 - inner_x), max(0, y1 - inner_y),
+             min(width, x1 + inner_x), min(height, y1 + vertical_pad)),
+        ))
+
+    if ocr_runner is None:
+        from .ocr import run_ocr
+        ocr_runner = run_ocr
+    mapped_rows: list[dict[str, Any]] = []
+    strip_diagnostics: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="sfd-axis-margin-") as temp_root:
+        for axis, bounds in strip_specs:
+            left, top, right, bottom = bounds
+            if right - left < 2 or bottom - top < 2:
+                strip_diagnostics.append({
+                    "axis": axis, "status": "SKIPPED_INVALID_STRIP",
+                    "bbox_pixels": list(bounds), "record_count": 0,
+                })
+                continue
+            strip_path = Path(temp_root) / f"{axis}.png"
+            with Image.open(image_path) as original:
+                cropped = original.crop(bounds)
+                enhanced = ImageOps.autocontrast(ImageOps.grayscale(cropped))
+                contrasted = ImageEnhance.Contrast(enhanced).enhance(1.8)
+                scaled = contrasted.resize(
+                    (max(1, int(round(contrasted.width * upscale))),
+                     max(1, int(round(contrasted.height * upscale)))),
+                    resample=Image.Resampling.LANCZOS,
+                )
+                scaled.save(strip_path, format="PNG")
+                cropped.close()
+                enhanced.close()
+                contrasted.close()
+                scaled.close()
+            try:
+                rows = ocr_runner(strip_path) or []
+            except Exception as exc:
+                strip_diagnostics.append({
+                    "axis": axis, "status": "OCR_FAILED",
+                    "bbox_pixels": list(bounds),
+                    "error_type": type(exc).__name__,
+                    "message": str(exc)[:300],
+                    "record_count": 0,
+                })
+                continue
+            valid_count = 0
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                polygon = row.get("polygon")
+                if not isinstance(polygon, (list, tuple)) or len(polygon) < 2:
+                    continue
+                mapped_polygon = []
+                for point in polygon:
+                    if not isinstance(point, (list, tuple)) or len(point) < 2:
+                        continue
+                    try:
+                        mapped_polygon.append([
+                            left + float(point[0]) / upscale,
+                            top + float(point[1]) / upscale,
+                        ])
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                if len(mapped_polygon) < 2:
+                    continue
+                localized = dict(row)
+                localized["polygon"] = mapped_polygon
+                localized["axis_margin_strip"] = axis
+                localized["axis_margin_strip_bbox_pixels"] = list(bounds)
+                mapped_rows.append(localized)
+                valid_count += 1
+            strip_diagnostics.append({
+                "axis": axis, "status": "OCR_COMPLETED",
+                "bbox_pixels": list(bounds),
+                "upscale": float(upscale),
+                "record_count": valid_count,
+            })
+    return mapped_rows, {
+        "status": "APPLIED" if strip_specs else "NOT_APPLIED",
+        "upscale": float(upscale),
+        "requested_axes": sorted(requested),
+        "rescued_ocr_record_count": len(mapped_rows),
+        "strips": strip_diagnostics,
+    }
+
+
+def _merge_ocr_evidence_rows(
+    original_rows: list[dict[str, Any]] | None,
+    rescued_rows: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Merge OCR rows without duplicating the same text at the same pixel."""
+    import unicodedata
+
+    merged = [dict(row) for row in (original_rows or []) if isinstance(row, dict)]
+    for row in rescued_rows or []:
+        if not isinstance(row, dict):
+            continue
+        polygon = row.get("polygon") or []
+        try:
+            center = (
+                sum(float(point[0]) for point in polygon) / len(polygon),
+                sum(float(point[1]) for point in polygon) / len(polygon),
+            )
+        except (TypeError, ValueError, IndexError, ZeroDivisionError):
+            center = (None, None)
+        normalized_text = unicodedata.normalize(
+            "NFKC", str(row.get("text") or row.get("txt") or "")
+        ).strip().casefold()
+        duplicate = False
+        for existing in merged:
+            existing_polygon = existing.get("polygon") or []
+            try:
+                existing_center = (
+                    sum(float(point[0]) for point in existing_polygon) / len(existing_polygon),
+                    sum(float(point[1]) for point in existing_polygon) / len(existing_polygon),
+                )
+            except (TypeError, ValueError, IndexError, ZeroDivisionError):
+                existing_center = (None, None)
+            existing_text = unicodedata.normalize(
+                "NFKC", str(existing.get("text") or existing.get("txt") or "")
+            ).strip().casefold()
+            if (
+                normalized_text == existing_text
+                and center[0] is not None and existing_center[0] is not None
+                and abs(center[0] - existing_center[0]) <= 3.0
+                and abs(center[1] - existing_center[1]) <= 3.0
+            ):
+                duplicate = True
+                break
+        if not duplicate:
+            merged.append(dict(row))
+    return merged
+
+
+def _filter_profile_sibling_panels(
+    panels: list[dict[str, Any]],
+    series: list[SeriesRecord],
+    marker_series_candidates: list[dict[str, Any]],
+    panel_comparison_items: list[dict[str, Any]],
+    paper_output: Path,
+) -> list[dict[str, Any]]:
+    """Skip OCR-negative siblings only after one same-figure positive match."""
+    by_figure: dict[str, list[dict[str, Any]]] = {}
+    for panel in panels:
+        if isinstance(panel, dict):
+            by_figure.setdefault(str(panel.get("figure_id") or ""), []).append(panel)
+
+    skipped_keys: set[tuple[str, str]] = set()
+    diagnostics: list[dict[str, Any]] = []
+    for figure_id, figure_panels in by_figure.items():
+        if len(figure_panels) < 2:
+            continue
+        positive_panels = [
+            panel for panel in figure_panels
+            if isinstance(panel.get("profile_ocr_evidence"), dict)
+            and panel["profile_ocr_evidence"].get("positive_match")
+        ]
+        if not positive_panels:
+            diagnostics.append({
+                "figure_id": figure_id,
+                "status": "PRESERVED_NO_POSITIVE_OCR_MATCH",
+                "panel_count": len(figure_panels),
+                "skipped_panel_ids": [],
+            })
+            continue
+
+        matched_labels = {
+            str(label).strip().upper()
+            for panel in figure_panels
+            for label in (panel.get("matched_panel_labels") or [])
+            if label not in (None, "")
+        }
+        positive_ids = {str(panel.get("panel_id") or "") for panel in positive_panels}
+        skipped_ids = []
+        for panel in figure_panels:
+            panel_id = str(panel.get("panel_id") or "")
+            label = str(panel.get("panel_label") or "").strip().upper()
+            if panel_id in positive_ids or (label and label in matched_labels):
+                panel["profile_filter_status"] = "RETAINED_PROFILE_OCR_MATCH"
+                continue
+            panel["status"] = "SKIPPED_NON_TARGET_SIBLING_PANEL"
+            panel["profile_filter_status"] = "SKIPPED_NON_TARGET_SIBLING_PANEL"
+            panel["profile_filter_diagnostic"] = {
+                "reason": "SAME_FIGURE_HAS_POSITIVE_OCR_MATCH_AND_PANEL_HAS_NO_POSITIVE_OR_LABEL_MATCH",
+                "positive_panel_ids": sorted(positive_ids),
+                "matched_panel_labels": sorted(matched_labels),
+            }
+            skipped_keys.add((figure_id, panel_id))
+            skipped_ids.append(panel_id)
+        diagnostics.append({
+            "figure_id": figure_id,
+            "status": "APPLIED" if skipped_ids else "NO_SIBLING_REMOVED",
+            "panel_count": len(figure_panels),
+            "positive_panel_ids": sorted(positive_ids),
+            "matched_panel_labels": sorted(matched_labels),
+            "skipped_panel_ids": sorted(skipped_ids),
+        })
+
+    if skipped_keys:
+        series[:] = [
+            record for record in series
+            if (
+                str(getattr(record, "figure_id", "")),
+                str(getattr(record, "panel_id", "")),
+            ) not in skipped_keys
+        ]
+        marker_series_candidates[:] = [
+            candidate for candidate in marker_series_candidates
+            if (
+                str(candidate.get("figure_id") or ""),
+                str(candidate.get("panel_id") or ""),
+            ) not in skipped_keys
+        ]
+        panel_comparison_items[:] = [
+            item for item in panel_comparison_items
+            if (
+                str(item.get("figure_id") or ""),
+                str(item.get("panel_id") or ""),
+            ) not in skipped_keys
+        ]
+        for figure_id, panel_id in skipped_keys:
+            series_path = paper_output / "series" / f"{figure_id}__{panel_id}"
+            if series_path.exists():
+                shutil.rmtree(series_path)
+    return diagnostics
 
 
 def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
@@ -1626,7 +1889,7 @@ def _extract_panel(
     ocr_evidence: list[dict] | None = None,
     source_pdf_sha256: str | None = None, input_fingerprint: str | None = None,
     native_page_path: Path | None = None, crop_mapping: dict | None = None,
-    task_profile: dict | None = None,
+    task_profile: dict | None = None, ocr_enabled: bool = False,
 ) -> list[SeriesRecord]:
     definitions = _series_overrides(overrides, figure_id, panel_id)
     generated_default_definition = not definitions
@@ -2043,7 +2306,7 @@ def _extract_panel(
                 return
             for side, key in (("LEFT", "y_left_anchors"), ("RIGHT", "y_right_anchors")):
                 values = axis_candidates.get(key, [])
-                if len(values) >= 2 and not y_axis_anchors_by_side[side]:
+                if len(values) >= 2 and len(y_axis_anchors_by_side[side]) < 2:
                     y_axis_anchors_by_side[side] = list(values)
 
             available = [
@@ -2113,6 +2376,13 @@ def _extract_panel(
         x_cal = None
         y_cal = None
         calibration_errors = {}
+        axis_margin_rescue_info = {
+            "axis_margin_strip_ocr_rescue": False,
+            "attempted_axes": [],
+            "new_tick_count": 0,
+            "new_ticks_by_axis": {"x": 0, "y": 0},
+            "status": "NOT_NEEDED",
+        }
         try:
             x_cal = fit_linear_axis("x", x_axis_anchors, definition.get("x_unit"))
         except (ValueError, TypeError) as exc:
@@ -2161,6 +2431,138 @@ def _extract_panel(
                     y_cal = fit_linear_axis("y", y_axis_anchors, definition.get("y_unit"))
                 except (ValueError, TypeError) as exc:
                     calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
+
+
+
+        # Retry only axes that failed numeric calibration. This is a narrow
+        # plot-edge pass, not another full-panel OCR invocation.
+        deficient_axes = []
+        if x_cal is None:
+            deficient_axes.append("x")
+        if y_cal is None and not relative_signal and not explicit_relative_signal:
+            deficient_axes.append("y")
+        if ocr_enabled and image_path is not None and plot_box_pixels and deficient_axes:
+            axis_margin_rescue_info = {
+                "axis_margin_strip_ocr_rescue": True,
+                "attempted_axes": list(deficient_axes),
+                "new_tick_count": 0,
+                "new_ticks_by_axis": {"x": 0, "y": 0},
+                "status": "ATTEMPTED",
+            }
+            try:
+                rescued_rows, strip_diagnostics = _run_axis_margin_strip_ocr(
+                    image_path, tuple(plot_box_pixels), deficient_axes,
+                )
+                merged_ocr_rows = _merge_ocr_evidence_rows(ocr_evidence, rescued_rows)
+                rescue_axis_evidence = extract_numeric_axis_anchors(
+                    merged_ocr_rows, tuple(plot_box_pixels),
+                )
+                base_x_anchors = list(x_axis_anchors or [])
+                base_y_anchors = [
+                    anchor for anchors in y_axis_anchors_by_side.values()
+                    for anchor in anchors
+                ]
+                base_y_anchors.extend(list(y_axis_anchors or []))
+
+                def _new_anchor_count(candidates, previous):
+                    return sum(
+                        1 for candidate in candidates
+                        if not any(
+                            abs(float(candidate.get("pixel", 0.0)) - float(old.get("pixel", 0.0))) <= 2.0
+                            and abs(float(candidate.get("value", 0.0)) - float(old.get("value", 0.0))) <= 1e-6
+                            for old in previous
+                        )
+                    )
+
+                if "x" in deficient_axes:
+                    rescue_x = rescue_axis_evidence.get("x_anchors", [])
+                    axis_margin_rescue_info["new_ticks_by_axis"]["x"] = (
+                        _new_anchor_count(rescue_x, base_x_anchors)
+                    )
+                    if len(rescue_x) >= 2:
+                        x_axis_anchors = rescue_x
+                        try:
+                            x_cal = fit_linear_axis(
+                                "x", x_axis_anchors, definition.get("x_unit")
+                            )
+                            calibration_errors.pop("x", None)
+                            x_anchor_source = "OCR_AXIS_MARGIN_STRIP"
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors["x"] = f"{type(exc).__name__}: {exc}"
+
+                if "y" in deficient_axes:
+                    rescue_y = (
+                        list(rescue_axis_evidence.get("y_left_anchors", []))
+                        + list(rescue_axis_evidence.get("y_right_anchors", []))
+                    )
+                    axis_margin_rescue_info["new_ticks_by_axis"]["y"] = (
+                        _new_anchor_count(rescue_y, base_y_anchors)
+                    )
+                    use_y_axis_candidates(rescue_axis_evidence)
+                    y_axis_calibrations = {}
+                    for side, anchors in y_axis_anchors_by_side.items():
+                        if len(anchors) < 2:
+                            continue
+                        try:
+                            y_axis_calibrations[side] = fit_linear_axis(
+                                "y", anchors, definition.get("y_unit")
+                            )
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors[f"y_{side.lower()}"] = (
+                                f"{type(exc).__name__}: {exc}"
+                            )
+                    y_cal = None
+                    if len(y_axis_anchors) >= 2:
+                        try:
+                            y_cal = fit_linear_axis(
+                                "y", y_axis_anchors, definition.get("y_unit")
+                            )
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
+                    elif requested_y_side in {"LEFT", "RIGHT"}:
+                        y_cal = y_axis_calibrations.get(requested_y_side)
+                        if y_cal is None:
+                            calibration_errors["y"] = (
+                                f"REQUESTED_{requested_y_side}_Y_AXIS_NOT_CALIBRATED"
+                            )
+                    elif len(y_axis_calibrations) == 1:
+                        selected_side, y_cal = next(iter(y_axis_calibrations.items()))
+                        record.y_axis_side = selected_side
+                        y_axis_anchors = y_axis_anchors_by_side[selected_side]
+                    elif len(y_axis_calibrations) > 1:
+                        calibration_errors["y"] = (
+                            "AMBIGUOUS_DUAL_Y_AXIS_SERIES_ASSOCIATION"
+                        )
+                    if y_cal is not None:
+                        y_anchor_source = "OCR_AXIS_MARGIN_STRIP"
+                        calibration_errors.pop("y", None)
+
+                axis_margin_rescue_info["new_tick_count"] = sum(
+                    axis_margin_rescue_info["new_ticks_by_axis"].values()
+                )
+                axis_margin_rescue_info["strip_ocr_record_count"] = len(rescued_rows)
+                axis_margin_rescue_info["strip_diagnostics"] = strip_diagnostics
+                axis_margin_rescue_info["status"] = (
+                    "CALIBRATION_RESCUED"
+                    if any(
+                        (axis == "x" and x_cal is not None)
+                        or (axis == "y" and y_cal is not None)
+                        for axis in deficient_axes
+                    ) else "NO_CALIBRATION_RESCUE"
+                )
+                if isinstance(ocr_evidence, list):
+                    ocr_evidence[:] = merged_ocr_rows
+                ocr_axis_evidence = rescue_axis_evidence
+                axis_text_evidence = {
+                    "native": native_axis_evidence,
+                    "ocr": ocr_axis_evidence,
+                    "source": "OCR_AXIS_MARGIN_STRIP",
+                    "provisional": True,
+                }
+            except Exception as exc:
+                axis_margin_rescue_info["status"] = "FAILED"
+                axis_margin_rescue_info["error_type"] = type(exc).__name__
+                axis_margin_rescue_info["message"] = str(exc)[:500]
 
         series_axis_assignment = {
             "status": (
@@ -2845,6 +3247,15 @@ def _extract_panel(
                         "y_axis_text_color_association": y_axis_text_color_association,
                 "calibration_errors": calibration_errors,
             }
+        if not isinstance(record.metadata, dict):
+            record.metadata = {}
+        record.metadata["axis_margin_strip_ocr_rescue"] = bool(
+            axis_margin_rescue_info.get("axis_margin_strip_ocr_rescue")
+        )
+        record.metadata["axis_margin_strip_ocr_rescue_new_tick_count"] = int(
+            axis_margin_rescue_info.get("new_tick_count", 0)
+        )
+        record.metadata["axis_margin_strip_ocr_rescue_diagnostics"] = axis_margin_rescue_info
         if record.points:
             raster_qc = record.metadata.get("raster_qc", {})
             if (
@@ -3175,6 +3586,16 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "status": "NATIVE_EVIDENCE_UNAVAILABLE",
                         "error": f"{type(exc).__name__}: {exc}",
                     }
+        figure_profile_match = {}
+        if isinstance(task_profile, dict):
+            figure_profile_match = match_target_figure(
+                figure.get("caption") or "", {}, task_profile,
+            )
+        profile_matched_panel_labels = {
+            str(value).strip().upper()
+            for value in figure_profile_match.get("matched_panel_labels", [])
+            if value not in (None, "")
+        }
         panel_sources = _figure_panels(source_figure)
         figure_layout_ocr_evidence: list[dict] = []
         if (
@@ -3440,21 +3861,47 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 paper_output / native_summary["artifact"]
                 if native_summary and native_summary.get("artifact") else None
             )
+            panel_label = _panel_caption_label(panel, panel_index, figure)
+            panel_profile_ocr_match = None
+            if (
+                isinstance(task_profile, dict)
+                and len(panel_sources) > 1
+                and options.get("ocr")
+            ):
+                panel_profile_ocr_match = match_panel_ocr_evidence(
+                    [
+                        row.get("text") or row.get("txt") or row.get("label") or ""
+                        for row in ocr_evidence if isinstance(row, dict)
+                    ],
+                    task_profile,
+                )
+            panel_matched_labels = sorted(
+                profile_matched_panel_labels
+                | {
+                    str(value).strip().upper()
+                    for value in panel.get("matched_panel_labels", [])
+                    if value not in (None, "")
+                }
+            )
             extracted = _extract_panel(
                 saved_crop, snapshot.paper_id, figure_id, panel_id, panel, figure,
                 overrides, context, figure["page"],
                 native_summary, ocr_evidence, pdf_sha256, snapshot.input_fingerprint,
                 native_file_path, crop_mapping, task_profile=task_profile,
+                ocr_enabled=bool(options.get("ocr")),
             )
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""
             )
-            panel_label = _panel_caption_label(panel, panel_index, figure)
             panel_caption_clause = extract_panel_caption_clause(
                 figure_caption, panel_label
             )
             for item in extracted:
                 item.metadata["ocr_status"] = ocr_status
+                if panel_profile_ocr_match is not None:
+                    item.metadata["profile_ocr_evidence"] = panel_profile_ocr_match
+                item.metadata["matched_panel_labels"] = panel_matched_labels
+                item.metadata["panel_label"] = panel_label
                 if isinstance(task_profile, dict):
                     panel_axis_text = [
                         panel.get("caption") or panel.get("title"),
@@ -3760,6 +4207,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 or "NO_AUTOMATIC_DATA_POINTS"
             )
             panel_comparison_items.append({
+                "figure_id": figure_id,
                 "panel_id": panel_id,
                 "original_path": str(saved_crop) if saved_crop else None,
                 "reconstructed_path": (
@@ -3875,6 +4323,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 review_needed = True
             panels.append({
                 "figure_id": figure_id, "panel_id": panel_id,
+                "panel_label": panel_label,
+                "matched_panel_labels": panel_matched_labels,
+                "profile_ocr_evidence": panel_profile_ocr_match,
                 "bbox": bbox,
                 "source_bbox": source_bbox,
                 "normalized_bbox": normalized_bbox,
@@ -3914,6 +4365,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 ),
                 "shared_legend_refs": figure["shared_legends"],
             })
+
+    profile_panel_filter_diagnostics = []
+    if isinstance(task_profile, dict):
+        profile_panel_filter_diagnostics = _filter_profile_sibling_panels(
+            panels, series, marker_series_candidates, panel_comparison_items,
+            paper_output,
+        )
 
     panel_comparison = {"status": "NOT_CREATED", "panel_count": len(panel_comparison_items)}
     if panel_comparison_items:
@@ -3993,6 +4451,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                "context_index_bytes": disk_usage["context_index_bytes"],
                "budgeted_storage_bytes": disk_usage["budgeted_storage_bytes"],
                "qc_threshold_status": thresholds["status"],
+               "profile_panel_filter_diagnostics": profile_panel_filter_diagnostics,
                "qc_thresholds": thresholds,
                "algorithm_implementation_fingerprint": stage_state["algorithm_implementation_fingerprint"],
                "profile_config_fingerprint": stage_state["profile_config_fingerprint"],

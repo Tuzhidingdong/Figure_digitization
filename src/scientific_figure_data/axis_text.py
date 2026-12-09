@@ -304,16 +304,36 @@ def _robust_monotonic_subset(
                     "max_abs_residual": maximum_residual,
                 }
 
-    # A small arbitrary subset is not enough evidence for an axis: reject a
-    # random/scattered column when fewer than 70% of confidence-eligible labels
-    # support the same monotonic line. A single outlier in a four-label column
-    # remains recoverable (75% support), while 3/5 does not.
-    minimum_consensus_fraction = 0.70
+    # A 65% inlier floor still tolerates two isolated artifacts around a
+    # four-tick axis (4/6), while avoiding accidental three-of-five fits in a
+    # scattered numeric column. The explicit endpoint exception also retains
+    # a genuine three-tick line when at most two OCR artifacts sit entirely
+    # above/below its pixel interval.
+    minimum_consensus_fraction = 0.65
     consensus_fraction = len(best_items) / max(1, len(eligible))
+    endpoint_outlier_exception_applied = False
     if best_items and consensus_fraction < minimum_consensus_fraction:
-        best_items = []
-        best_fit = None
-        best_key = None
+        selected_ids_for_support = {id(item) for item in best_items}
+        outlier_items = [
+            item for item in eligible if id(item) not in selected_ids_for_support
+        ]
+        selected_min_pixel = min(float(item["pixel"]) for item in best_items)
+        selected_max_pixel = max(float(item["pixel"]) for item in best_items)
+        endpoint_only = (
+            len(outlier_items) <= 2
+            and bool(outlier_items)
+            and all(
+                float(item["pixel"]) < selected_min_pixel
+                or float(item["pixel"]) > selected_max_pixel
+                for item in outlier_items
+            )
+        )
+        if endpoint_only:
+            endpoint_outlier_exception_applied = True
+        else:
+            best_items = []
+            best_fit = None
+            best_key = None
 
     selected_ids = {id(item) for item in best_items}
     if best_items:
@@ -346,6 +366,8 @@ def _robust_monotonic_subset(
         "selected_count": len(best_items),
         "consensus_fraction": consensus_fraction,
         "minimum_consensus_fraction": minimum_consensus_fraction,
+        "minimum_consensus_fraction_applied": True,
+        "endpoint_outlier_exception_applied": endpoint_outlier_exception_applied,
         "residual_tolerance": tolerance,
         "fit": best_fit,
         "outliers": rejected,
@@ -543,7 +565,7 @@ def extract_numeric_axis_anchors(
     plot_box: tuple[float, float, float, float],
     *,
     min_confidence: float = 0.90,
-    margin_fraction: float = 0.22,
+    margin_fraction: float = 0.25,
     min_margin_pixels: float = 8.0,
 ) -> dict:
     """Extract only numeric tick candidates outside an explicit plot box.
@@ -688,7 +710,7 @@ def extract_native_numeric_axis_anchors(
     plot_bbox_pdf: tuple[float, float, float, float],
     crop_mapping: dict,
     *,
-    margin_fraction: float = 0.22,
+    margin_fraction: float = 0.25,
     min_margin_pdf_points: float = 4.0,
 ) -> dict:
     """Read numeric tick labels directly from PDF text objects without OCR."""

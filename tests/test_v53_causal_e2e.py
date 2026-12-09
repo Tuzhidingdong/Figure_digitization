@@ -664,3 +664,204 @@ def test_external_profile_rejects_parenthetical_and_range_endpoint_temperature_v
         },
     )
     assert range_endpoint["temperature"]["status"] == "NOT_REPORTED"
+
+
+
+@pytest.mark.parametrize("axis", ("x", "y"))
+def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
+    tmp_path: Path, axis: str,
+):
+    from PIL import Image
+    from scientific_figure_data.axis_text import extract_numeric_axis_anchors
+    from scientific_figure_data.calibration import fit_linear_axis
+
+    image_path = tmp_path / f"synthetic-{axis}.png"
+    Image.new("RGB", (360, 280), "white").save(image_path)
+    plot_box = (60, 30, 300, 220)
+    upscale = 2.5
+
+    if axis == "x":
+        bounds = (52, 213, 308, 262)
+        original_centers = [(115.0, 235.0), (245.0, 235.0)]
+        anchor_key = "x_anchors"
+    else:
+        bounds = (7, 23, 68, 227)
+        original_centers = [(50.0, 70.0), (50.0, 170.0)]
+        anchor_key = "y_left_anchors"
+
+    def fake_ocr(strip_path: Path):
+        with Image.open(strip_path) as strip:
+            assert strip.width == round((bounds[2] - bounds[0]) * upscale)
+            assert strip.height == round((bounds[3] - bounds[1]) * upscale)
+        rows = []
+        for (center_x, center_y), value in zip(original_centers, ("0", "10")):
+            polygon = [
+                [center_x - 2, center_y - 2],
+                [center_x + 2, center_y - 2],
+                [center_x + 2, center_y + 2],
+                [center_x - 2, center_y + 2],
+            ]
+            rows.append({
+                "text": value,
+                "confidence": 0.99,
+                "polygon": [
+                    [
+                        (point[0] - bounds[0]) * upscale,
+                        (point[1] - bounds[1]) * upscale,
+                    ]
+                    for point in polygon
+                ],
+            })
+        return rows
+
+    rescued_rows, diagnostics = pipeline._run_axis_margin_strip_ocr(
+        image_path, plot_box, [axis], ocr_runner=fake_ocr, upscale=upscale,
+    )
+    assert diagnostics["status"] == "APPLIED"
+    assert diagnostics["rescued_ocr_record_count"] == 2
+    assert diagnostics["strips"][0]["bbox_pixels"] == list(bounds)
+    assert diagnostics["strips"][0]["upscale"] == upscale
+
+    for row, expected in zip(rescued_rows, original_centers):
+        polygon = row["polygon"]
+        center = (
+            sum(point[0] for point in polygon) / len(polygon),
+            sum(point[1] for point in polygon) / len(polygon),
+        )
+        assert center == pytest.approx(expected, abs=1e-6)
+        assert row["axis_margin_strip"] == axis
+
+    evidence = extract_numeric_axis_anchors(rescued_rows, plot_box)
+    assert len(evidence[anchor_key]) == 2
+    calibration = fit_linear_axis(axis, evidence[anchor_key], None)
+    assert calibration.status == "CALIBRATED_NUMERIC"
+
+
+def test_post_ocr_sibling_filter_limits_causal_bundle_and_preserves_no_hit_figures(
+    tmp_path: Path,
+):
+    from types import SimpleNamespace
+    from scientific_figure_data.exporter import export_causal_ready_bundle
+    from scientific_figure_data.profiles import match_panel_ocr_evidence
+
+    profile = load_task_profile("example_azib_ce")
+    paper_id, figure_id = "panel-filter-paper", "F1"
+    paper_output = tmp_path / "output" / "papers" / paper_id
+    panel_ids = ("auto-frame-01", "auto-frame-02", "auto-frame-03")
+    ocr_texts = (
+        ["Potential (V)", "Time (s)"],
+        ["Coulombic efficiency (%)", "Cycle number"],
+        ["Impedance (ohm)", "Frequency (Hz)"],
+    )
+    panels = [
+        {
+            "figure_id": figure_id,
+            "panel_id": panel_id,
+            "panel_label": panel_id,
+            "status": "EXTRACTED",
+            "matched_panel_labels": [],
+            "profile_ocr_evidence": match_panel_ocr_evidence(texts, profile),
+        }
+        for panel_id, texts in zip(panel_ids, ocr_texts)
+    ]
+    records = [
+        SimpleNamespace(
+            figure_id=figure_id, panel_id=panel_id, series_id=f"series-{index}",
+        )
+        for index, panel_id in enumerate(panel_ids, 1)
+    ]
+    marker_candidates = [
+        {"figure_id": figure_id, "panel_id": panel_ids[0], "candidate_id": "drop"}
+    ]
+    comparisons = [
+        {"figure_id": figure_id, "panel_id": panel_id}
+        for panel_id in panel_ids
+    ]
+    for panel_id in panel_ids:
+        (paper_output / "series" / f"{figure_id}__{panel_id}").mkdir(parents=True)
+        (paper_output / "series" / f"{figure_id}__{panel_id}" / "panel_series.csv").write_text(
+            "series_id,point_index\nplaceholder,0\n", encoding="utf-8"
+        )
+
+    diagnostics = pipeline._filter_profile_sibling_panels(
+        panels, records, marker_candidates, comparisons, paper_output,
+    )
+    assert {item.panel_id for item in records} == {panel_ids[1]}
+    assert marker_candidates == []
+    assert [item["panel_id"] for item in comparisons] == [panel_ids[1]]
+    assert [
+        panel["status"] for panel in panels
+    ] == [
+        "SKIPPED_NON_TARGET_SIBLING_PANEL",
+        "EXTRACTED",
+        "SKIPPED_NON_TARGET_SIBLING_PANEL",
+    ]
+    assert not (paper_output / "series" / f"{figure_id}__{panel_ids[0]}").exists()
+    assert not (paper_output / "series" / f"{figure_id}__{panel_ids[2]}").exists()
+    assert diagnostics[0]["skipped_panel_ids"] == [panel_ids[0], panel_ids[2]]
+
+    # The exporter receives only surviving series and canonical point files.
+    output_root = tmp_path / "output"
+    kept = records[0]
+    target_dir = paper_output / "series" / f"{figure_id}__{panel_ids[1]}"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    (target_dir / "panel_series.csv").write_text(
+        "series_id,point_index,path_segment_index,x_value,x_label,y_value,"
+        "pixel_x,pixel_y,y_axis_side,y_mapping_status\n"
+        f"{kept.series_id},0,0,0,,0.1,10,20,LEFT,CALIBRATED\n"
+        f"{kept.series_id},1,0,1,,0.2,20,30,LEFT,CALIBRATED\n",
+        encoding="utf-8",
+    )
+    (paper_output / "digitization.json").write_text(
+        json.dumps({"extra": {"marker_series_candidates": []}}),
+        encoding="utf-8",
+    )
+
+    class _FilteredCatalog:
+        def iter_query_series(self, filters, batch_size=250):
+            return iter([{
+                "paper_id": paper_id,
+                "figure_id": figure_id,
+                "panel_id": kept.panel_id,
+                "series_id": kept.series_id,
+                "measurement_id": "measurement-1",
+                "label": "target",
+                "technique": None,
+                "domain": None,
+                "extraction_method": "SYNTHETIC",
+                "extraction_status": "EXTRACTED",
+                "qc_status": "PROVISIONAL_UNCALIBRATED",
+                "review_state": "NEEDS_REVIEW",
+                "y_axis_side": "LEFT",
+                "metadata_json": "{}",
+            }])
+
+        def series_associations(self, series_id):
+            return {}
+
+    bundle_result = export_causal_ready_bundle(
+        _FilteredCatalog(), output_root, paper_output, condition_slots=[],
+    )
+    bundle = bundle_result["bundle"]
+    assert bundle["panel_count"] == 1
+    assert [panel["panel_id"] for panel in bundle["panels"]] == [panel_ids[1]]
+    assert (paper_output / "causal_ready_bundle.json").is_file()
+
+    # With no positive OCR panel in the figure, retain all siblings.
+    no_hit_panels = [
+        {
+            "figure_id": "F2", "panel_id": panel_id, "status": "EXTRACTED",
+            "profile_ocr_evidence": {"positive_match": False},
+        }
+        for panel_id in ("auto-frame-a", "auto-frame-b")
+    ]
+    no_hit_records = [
+        SimpleNamespace(figure_id="F2", panel_id=panel["panel_id"])
+        for panel in no_hit_panels
+    ]
+    no_hit_diagnostics = pipeline._filter_profile_sibling_panels(
+        no_hit_panels, no_hit_records, [], [], paper_output,
+    )
+    assert len(no_hit_records) == 2
+    assert all(panel["status"] == "EXTRACTED" for panel in no_hit_panels)
+    assert no_hit_diagnostics[0]["status"] == "PRESERVED_NO_POSITIVE_OCR_MATCH"
