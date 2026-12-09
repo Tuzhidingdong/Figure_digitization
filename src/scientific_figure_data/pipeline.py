@@ -4,6 +4,7 @@ import json
 import math
 import re
 import shutil
+import tempfile
 from dataclasses import asdict
 from pathlib import Path
 from datetime import datetime, timezone
@@ -38,6 +39,266 @@ from .reconstruction import render_series_artifacts, build_panel_comparison_shee
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+def _run_axis_margin_strip_ocr(
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    axes: list[str],
+    *,
+    ocr_runner=None,
+    upscale: float = 2.5,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """OCR only deficient plot-edge strips and map polygons to panel pixels."""
+    if not 2.0 <= float(upscale) <= 3.0:
+        raise ValueError("Axis margin OCR upscale must be between 2x and 3x")
+    from PIL import Image, ImageEnhance, ImageOps
+
+    with Image.open(image_path) as source:
+        width, height = source.size
+    x0, y0, x1, y1 = [int(round(float(value))) for value in plot_box_pixels]
+    if x1 <= x0 or y1 <= y0:
+        return [], {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_BOX", "strips": []}
+    plot_width, plot_height = x1 - x0, y1 - y0
+    horizontal_pad = max(8, int(round(plot_width * 0.22)))
+    vertical_pad = max(8, int(round(plot_height * 0.22)))
+    inner_x = max(4, int(round(plot_width * 0.035)))
+    inner_y = max(4, int(round(plot_height * 0.035)))
+    requested = {str(axis).lower() for axis in axes if str(axis).lower() in {"x", "y"}}
+    strip_specs = []
+    if "y" in requested:
+        strip_specs.append((
+            "y",
+            (max(0, x0 - horizontal_pad), max(0, y0 - inner_y),
+             min(width, x0 + inner_x), min(height, y1 + inner_y)),
+        ))
+    if "x" in requested:
+        strip_specs.append((
+            "x",
+            (max(0, x0 - inner_x), max(0, y1 - inner_y),
+             min(width, x1 + inner_x), min(height, y1 + vertical_pad)),
+        ))
+
+    if ocr_runner is None:
+        from .ocr import run_ocr
+        ocr_runner = run_ocr
+    mapped_rows: list[dict[str, Any]] = []
+    strip_diagnostics: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="sfd-axis-margin-") as temp_root:
+        for axis, bounds in strip_specs:
+            left, top, right, bottom = bounds
+            if right - left < 2 or bottom - top < 2:
+                strip_diagnostics.append({
+                    "axis": axis, "status": "SKIPPED_INVALID_STRIP",
+                    "bbox_pixels": list(bounds), "record_count": 0,
+                })
+                continue
+            strip_path = Path(temp_root) / f"{axis}.png"
+            with Image.open(image_path) as original:
+                cropped = original.crop(bounds)
+                enhanced = ImageOps.autocontrast(ImageOps.grayscale(cropped))
+                contrasted = ImageEnhance.Contrast(enhanced).enhance(1.8)
+                scaled = contrasted.resize(
+                    (max(1, int(round(contrasted.width * upscale))),
+                     max(1, int(round(contrasted.height * upscale)))),
+                    resample=Image.Resampling.LANCZOS,
+                )
+                scaled.save(strip_path, format="PNG")
+                cropped.close()
+                enhanced.close()
+                contrasted.close()
+                scaled.close()
+            try:
+                rows = ocr_runner(strip_path) or []
+            except Exception as exc:
+                strip_diagnostics.append({
+                    "axis": axis, "status": "OCR_FAILED",
+                    "bbox_pixels": list(bounds),
+                    "error_type": type(exc).__name__,
+                    "message": str(exc)[:300],
+                    "record_count": 0,
+                })
+                continue
+            valid_count = 0
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                polygon = row.get("polygon")
+                if not isinstance(polygon, (list, tuple)) or len(polygon) < 2:
+                    continue
+                mapped_polygon = []
+                for point in polygon:
+                    if not isinstance(point, (list, tuple)) or len(point) < 2:
+                        continue
+                    try:
+                        mapped_polygon.append([
+                            left + float(point[0]) / upscale,
+                            top + float(point[1]) / upscale,
+                        ])
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                if len(mapped_polygon) < 2:
+                    continue
+                localized = dict(row)
+                localized["polygon"] = mapped_polygon
+                localized["axis_margin_strip"] = axis
+                localized["axis_margin_strip_bbox_pixels"] = list(bounds)
+                mapped_rows.append(localized)
+                valid_count += 1
+            strip_diagnostics.append({
+                "axis": axis, "status": "OCR_COMPLETED",
+                "bbox_pixels": list(bounds),
+                "upscale": float(upscale),
+                "record_count": valid_count,
+            })
+    return mapped_rows, {
+        "status": "APPLIED" if strip_specs else "NOT_APPLIED",
+        "upscale": float(upscale),
+        "requested_axes": sorted(requested),
+        "rescued_ocr_record_count": len(mapped_rows),
+        "strips": strip_diagnostics,
+    }
+
+
+def _merge_ocr_evidence_rows(
+    original_rows: list[dict[str, Any]] | None,
+    rescued_rows: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Merge OCR rows without duplicating the same text at the same pixel."""
+    import unicodedata
+
+    merged = [dict(row) for row in (original_rows or []) if isinstance(row, dict)]
+    for row in rescued_rows or []:
+        if not isinstance(row, dict):
+            continue
+        polygon = row.get("polygon") or []
+        try:
+            center = (
+                sum(float(point[0]) for point in polygon) / len(polygon),
+                sum(float(point[1]) for point in polygon) / len(polygon),
+            )
+        except (TypeError, ValueError, IndexError, ZeroDivisionError):
+            center = (None, None)
+        normalized_text = unicodedata.normalize(
+            "NFKC", str(row.get("text") or row.get("txt") or "")
+        ).strip().casefold()
+        duplicate = False
+        for existing in merged:
+            existing_polygon = existing.get("polygon") or []
+            try:
+                existing_center = (
+                    sum(float(point[0]) for point in existing_polygon) / len(existing_polygon),
+                    sum(float(point[1]) for point in existing_polygon) / len(existing_polygon),
+                )
+            except (TypeError, ValueError, IndexError, ZeroDivisionError):
+                existing_center = (None, None)
+            existing_text = unicodedata.normalize(
+                "NFKC", str(existing.get("text") or existing.get("txt") or "")
+            ).strip().casefold()
+            if (
+                normalized_text == existing_text
+                and center[0] is not None and existing_center[0] is not None
+                and abs(center[0] - existing_center[0]) <= 3.0
+                and abs(center[1] - existing_center[1]) <= 3.0
+            ):
+                duplicate = True
+                break
+        if not duplicate:
+            merged.append(dict(row))
+    return merged
+
+
+def _filter_profile_sibling_panels(
+    panels: list[dict[str, Any]],
+    series: list[SeriesRecord],
+    marker_series_candidates: list[dict[str, Any]],
+    panel_comparison_items: list[dict[str, Any]],
+    paper_output: Path,
+) -> list[dict[str, Any]]:
+    """Skip OCR-negative siblings only after one same-figure positive match."""
+    by_figure: dict[str, list[dict[str, Any]]] = {}
+    for panel in panels:
+        if isinstance(panel, dict):
+            by_figure.setdefault(str(panel.get("figure_id") or ""), []).append(panel)
+
+    skipped_keys: set[tuple[str, str]] = set()
+    diagnostics: list[dict[str, Any]] = []
+    for figure_id, figure_panels in by_figure.items():
+        if len(figure_panels) < 2:
+            continue
+        positive_panels = [
+            panel for panel in figure_panels
+            if isinstance(panel.get("profile_ocr_evidence"), dict)
+            and panel["profile_ocr_evidence"].get("positive_match")
+        ]
+        if not positive_panels:
+            diagnostics.append({
+                "figure_id": figure_id,
+                "status": "PRESERVED_NO_POSITIVE_OCR_MATCH",
+                "panel_count": len(figure_panels),
+                "skipped_panel_ids": [],
+            })
+            continue
+
+        matched_labels = {
+            str(label).strip().upper()
+            for panel in figure_panels
+            for label in (panel.get("matched_panel_labels") or [])
+            if label not in (None, "")
+        }
+        positive_ids = {str(panel.get("panel_id") or "") for panel in positive_panels}
+        skipped_ids = []
+        for panel in figure_panels:
+            panel_id = str(panel.get("panel_id") or "")
+            label = str(panel.get("panel_label") or "").strip().upper()
+            if panel_id in positive_ids or (label and label in matched_labels):
+                panel["profile_filter_status"] = "RETAINED_PROFILE_OCR_MATCH"
+                continue
+            panel["status"] = "SKIPPED_NON_TARGET_SIBLING_PANEL"
+            panel["profile_filter_status"] = "SKIPPED_NON_TARGET_SIBLING_PANEL"
+            panel["profile_filter_diagnostic"] = {
+                "reason": "SAME_FIGURE_HAS_POSITIVE_OCR_MATCH_AND_PANEL_HAS_NO_POSITIVE_OR_LABEL_MATCH",
+                "positive_panel_ids": sorted(positive_ids),
+                "matched_panel_labels": sorted(matched_labels),
+            }
+            skipped_keys.add((figure_id, panel_id))
+            skipped_ids.append(panel_id)
+        diagnostics.append({
+            "figure_id": figure_id,
+            "status": "APPLIED" if skipped_ids else "NO_SIBLING_REMOVED",
+            "panel_count": len(figure_panels),
+            "positive_panel_ids": sorted(positive_ids),
+            "matched_panel_labels": sorted(matched_labels),
+            "skipped_panel_ids": sorted(skipped_ids),
+        })
+
+    if skipped_keys:
+        series[:] = [
+            record for record in series
+            if (
+                str(getattr(record, "figure_id", "")),
+                str(getattr(record, "panel_id", "")),
+            ) not in skipped_keys
+        ]
+        marker_series_candidates[:] = [
+            candidate for candidate in marker_series_candidates
+            if (
+                str(candidate.get("figure_id") or ""),
+                str(candidate.get("panel_id") or ""),
+            ) not in skipped_keys
+        ]
+        panel_comparison_items[:] = [
+            item for item in panel_comparison_items
+            if (
+                str(item.get("figure_id") or ""),
+                str(item.get("panel_id") or ""),
+            ) not in skipped_keys
+        ]
+        for figure_id, panel_id in skipped_keys:
+            series_path = paper_output / "series" / f"{figure_id}__{panel_id}"
+            if series_path.exists():
+                shutil.rmtree(series_path)
+    return diagnostics
 
 
 def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
