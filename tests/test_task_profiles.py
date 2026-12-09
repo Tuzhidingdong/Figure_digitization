@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from scientific_figure_data.models import InputArtifact, PaperSnapshot
-from scientific_figure_data.profiles import load_task_profile, match_target_figure
+from scientific_figure_data.profiles import (
+    load_task_profile, match_panel_ocr_evidence, match_target_figure,
+)
 from scientific_figure_data import pipeline, scheduler
 from scientific_figure_data.scheduler import _process_paper_task
 from scientific_figure_data.cli import build_parser
@@ -603,3 +605,37 @@ def test_ce_temperature_patterns_reject_range_endpoints_and_parenthetical_ranges
         re.search(expression, "45-65 °C", re.IGNORECASE)
         for expression in temperature["extraction_regexes"]
     )
+
+
+
+def test_panel_ocr_matcher_uses_nfkc_profile_rules_and_exclusion_precedence():
+    profile = load_task_profile("example_azib_ce")
+
+    matched = match_panel_ocr_evidence(
+        ["Ｃｏｕｌｏｍｂｉｃ efficiency (%)", "Cycle number"],
+        profile,
+    )
+    assert matched["status"] == "MATCHED"
+    assert matched["positive_match"] is True
+    assert {
+        item["field"] for item in matched["evidence"]
+    }.intersection({
+        "caption_include_patterns", "x_axis_patterns",
+        "y_axis_patterns", "expected_units",
+    })
+
+    excluded = match_panel_ocr_evidence(
+        ["Coulombic efficiency", "Cycle number", "XRD characterization"],
+        profile,
+    )
+    assert excluded["status"] == "EXCLUDED_BY_PROFILE_PATTERN"
+    assert excluded["has_positive_match"] is True
+    assert excluded["positive_match"] is False
+    assert excluded["excluded_evidence"]
+
+    unrelated = match_panel_ocr_evidence(
+        ["Potential (V)", "Time (s)"],
+        profile,
+    )
+    assert unrelated["status"] == "NO_POSITIVE_OCR_MATCH"
+    assert unrelated["positive_match"] is False
