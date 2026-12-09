@@ -1,4 +1,5 @@
 name: Windows CI
+# T28 validation: Windows Python matrix, RapidOCR 3.10, and F04 real-image acceptance.
 
 on:
   push:
