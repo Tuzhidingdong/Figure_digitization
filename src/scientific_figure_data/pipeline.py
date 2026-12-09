@@ -66,7 +66,6 @@ def _run_axis_margin_strip_ocr(
         return [], {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_BOX", "strips": []}
     plot_width, plot_height = x1 - x0, y1 - y0
     horizontal_pad = max(8, int(round(plot_width * 0.22)))
-    vertical_pad = max(8, int(round(plot_height * 0.22)))
     x_axis_vertical_pad = max(14, int(round(plot_height * 0.30)))
     inner_x = max(4, int(round(plot_width * 0.035)))
     inner_y = max(4, int(round(plot_height * 0.035)))
