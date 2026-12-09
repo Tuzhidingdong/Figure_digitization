@@ -1084,12 +1084,12 @@ def test_widened_x_strip_rescue_feeds_merged_numeric_tick_splitter(tmp_path: Pat
     image_path = tmp_path / "widened-x-strip-merged-ticks.png"
     Image.new("RGB", (360, 280), "white").save(image_path)
     plot_box = (60, 30, 300, 220)
-    strip_bounds = (52, 205, 308, 277)
+    strip_bounds = (7, 205, 360, 277)
     scale = 2.5
 
     def fake_ocr(strip_path: Path):
         with Image.open(strip_path) as strip:
-            assert strip.size == (640, 180)
+            assert strip.size == (982, 280)
         source_polygon = [
             [80, 230], [280, 230], [280, 240], [80, 240],
         ]
@@ -1098,8 +1098,8 @@ def test_widened_x_strip_rescue_feeds_merged_numeric_tick_splitter(tmp_path: Pat
             "confidence": 0.99,
             "polygon": [
                 [
-                    (point[0] - strip_bounds[0]) * scale,
-                    (point[1] - strip_bounds[1]) * scale,
+                    (point[0] - strip_bounds[0] + 20) * scale,
+                    (point[1] - strip_bounds[1] + 20) * scale,
                 ]
                 for point in source_polygon
             ],
@@ -1110,6 +1110,7 @@ def test_widened_x_strip_rescue_feeds_merged_numeric_tick_splitter(tmp_path: Pat
     )
     assert diagnostics["status"] == "APPLIED"
     assert diagnostics["strips"][0]["bbox_pixels"] == list(strip_bounds)
+    assert diagnostics["strips"][0]["white_padding_pixels"] == 20
     assert diagnostics["rescued_ocr_record_count"] == 1
     assert rescued_rows[0]["axis_margin_strip"] == "x"
 
