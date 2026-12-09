@@ -575,7 +575,7 @@ def test_ce_cycle_count_patterns_capture_thousands_without_ordinal_cycle_points(
     expressions = slots["cycle_count"]["extraction_regexes"]
 
     assert len(expressions) == 2
-    assert all(r"(?P<value>\\d{1,3}(?:,\\d{3})+|\\d+)" in item for item in expressions)
+    assert all(r"(?P<value>\d{1,3}(?:,\d{3})+|\d+)" in item for item in expressions)
     assert all("st|nd|rd|th" not in item for item in expressions)
     assert any(
         re.search(expression, "1,000 cycles", flags=re.IGNORECASE)
