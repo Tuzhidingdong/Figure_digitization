@@ -762,10 +762,15 @@ def extract_numeric_axis_anchors(
         center_x = evidence.get("pixel_x", evidence.get("center_x_pdf"))
         if center_x is None:
             continue
+        y_candidate = dict(rejected)
+        y_pixel = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+        if y_pixel is None:
+            continue
+        y_candidate["pixel"] = float(y_pixel)
         if x0 - margin_x <= float(center_x) <= x0 + margin_x:
-            y_left_values.append(rejected)
+            y_left_values.append(y_candidate)
         elif x1 - margin_x <= float(center_x) <= x1 + margin_x:
-            y_right_values.append(rejected)
+            y_right_values.append(y_candidate)
     y_left_values = normalize(y_left_values)
     y_right_values = normalize(y_right_values)
 
