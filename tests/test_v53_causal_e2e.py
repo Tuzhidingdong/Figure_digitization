@@ -103,7 +103,7 @@ def _multitrack_ocr_rows() -> list[dict]:
 def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
     if profile_name == "example_azib_ce":
         figure_caption = (
-            "Coulombic efficiency versus cycle number; 100 cycles; "
+            "Coulombic efficiency versus cycle number; "
             "voltage window 2.5-4.2 V. (a) Current density: 5 mA/g."
         )
         panel_caption = "Test panel."
@@ -366,6 +366,11 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     )
 
     bound_levels = set()
+    if profile_name == "example_azib_ce":
+        first_conditions = regular_series[0]["conditions"]["rule_bound_conditions"]
+        assert first_conditions["cycle_count"]["status"] == "NOT_REPORTED"
+        assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+
     for item in regular_series:
         assert item["data_object"]["object_name"].startswith("Series condition:")
         raw_points = item["raw_curve"]["points"]
@@ -553,9 +558,10 @@ def test_external_profile_context_exclusions_prevent_synthesis_values():
         profile["condition_slots"],
         {
             "PAPER": (
-                "During cycling tests, electrolyte concentration was 0.1 M and "
-                "temperature was 25 °C. The precursor was dried at 105 °C and "
-                "annealed at 500 °C during synthesis."
+                "During material synthesis, the powder was held at 65 °C and "
+                "the preparation voltage window was 1.0-1.5 V. The electrochemical "
+                "cycling protocol used electrolyte concentration 0.1 M, "
+                "temperature 25 °C, and voltage window 2.5-4.2 V."
             ),
             "FIGURE": "Figure 1 reports cycling performance.",
             "PANEL": "Cycle number versus CE.",
@@ -566,6 +572,25 @@ def test_external_profile_context_exclusions_prevent_synthesis_values():
     assert result["electrolyte_concentration"]["value"] == pytest.approx(0.1)
     assert result["temperature"]["value"] == pytest.approx(25.0)
     assert result["temperature"]["source_level"] == "PAPER"
+    assert result["voltage_window"]["value"] == "2.5-4.2"
+    assert result["voltage_window"]["unit"] == "V"
+    assert result["voltage_window"]["source_level"] == "PAPER"
+
+    unanchored = bind_conditions(
+        profile["condition_slots"],
+        {
+            "PAPER": (
+                "The sample was dried at 65 °C. A non-electrochemical "
+                "instrument range was 1.0-1.5 V."
+            ),
+            "FIGURE": "",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F2",
+        },
+    )
+    assert unanchored["temperature"]["status"] == "NOT_REPORTED"
+    assert unanchored["voltage_window"]["status"] == "NOT_REPORTED"
 
 
 def test_v53_kernel_has_no_example_profile_vocabulary():

@@ -863,6 +863,46 @@ def export_causal_ready_bundle(
                     "comparison_status": "INCOMPLETE_OR_CONFLICTING_EVIDENCE",
                     "by_series": by_series,
                 }
+
+        # A distinct object or OCR legend identity is itself a valid SERIES-level
+        # contrast, even when every configured numeric condition is shared.
+        object_identity_by_series = {}
+        normalized_object_identities = set()
+        for item in panel_series:
+            data_object = item.get("data_object")
+            data_object = data_object if isinstance(data_object, dict) else {}
+            trace_provenance = item.get("trace_provenance")
+            trace_provenance = trace_provenance if isinstance(trace_provenance, dict) else {}
+            metadata = trace_provenance.get("metadata")
+            metadata = metadata if isinstance(metadata, dict) else {}
+            identity = None
+            identity_source = None
+            for candidate, source in (
+                (metadata.get("legend_label"), "trace_provenance.metadata.legend_label"),
+                (metadata.get("series_context"), "trace_provenance.metadata.series_context"),
+                (data_object.get("object_name"), "data_object.object_name"),
+                (data_object.get("series_label"), "data_object.series_label"),
+            ):
+                if candidate not in (None, "") and str(candidate).strip():
+                    identity = str(candidate).strip()
+                    identity_source = source
+                    break
+            if identity is None:
+                continue
+            series_id = str(item.get("series_id") or "")
+            object_identity_by_series[series_id] = {
+                "value": identity,
+                "source": identity_source,
+                "source_level": "SERIES",
+            }
+            normalized_object_identities.add(" ".join(identity.split()).casefold())
+        if len(normalized_object_identities) > 1:
+            contrast_variables["data_object_identity"] = {
+                "comparison_status": "CONFIRMED_DIFFERENCE",
+                "source_level": "SERIES",
+                "by_series": object_identity_by_series,
+            }
+
         for item in panel_series:
             item["panel_contrast_group_id"] = panel_contrast_group_id
             item.pop("_bound_conditions", None)
@@ -881,7 +921,7 @@ def export_causal_ready_bundle(
                     return False
             return True
 
-        all_curves_calibrated = bool(panel_series) and all(
+        has_calibrated_curve_points = bool(panel_series) and any(
             has_calibrated_points(item) for item in panel_series
         )
         required_slots = {
@@ -897,16 +937,17 @@ def export_causal_ready_bundle(
         has_conflict = any(
             status == "CONFLICTING_EVIDENCE" for _, status in condition_pairs
         )
-        has_unreported_required = any(
-            status == "NOT_REPORTED" and slot_name in required_slots
+        has_unresolved_required = any(
+            slot_name in required_slots
+            and status not in {"REPORTED", "EXPLICIT_ABSENT"}
             for slot_name, status in condition_pairs
         )
         readiness_reasons = []
         if has_conflict:
             readiness_reasons.append("CONFLICTING_CONDITION_EVIDENCE")
-        if has_unreported_required:
+        if has_unresolved_required:
             readiness_reasons.append("REQUIRED_CONDITION_NOT_REPORTED")
-        if not all_curves_calibrated:
+        if not has_calibrated_curve_points:
             readiness_reasons.append("CURVES_MISSING_OR_UNCALIBRATED")
         panels.append({
             "panel_contrast_group_id": panel_contrast_group_id,
@@ -920,7 +961,7 @@ def export_causal_ready_bundle(
             "causal_readiness": (
                 "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
                 "NOT_READY_UNRESOLVED_CONDITIONS"
-                if has_conflict or has_unreported_required else
+                if has_conflict or has_unresolved_required else
                 "NOT_READY_UNCALIBRATED_CURVES"
             ),
             "causal_readiness_reasons": readiness_reasons,
