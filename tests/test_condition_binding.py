@@ -434,7 +434,7 @@ def test_profile_matched_caption_subclauses_require_one_non_excluded_match():
         "expected_units": [],
     }
     assert extract_profile_matched_caption_clauses(caption, selection) == (
-        "Target metric at 5 mA cm-2."
+        "Target metric at 5 mA cm-2"
     )
 
     excluded_target = (
