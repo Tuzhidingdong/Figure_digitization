@@ -464,6 +464,75 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     return result
 
 
+
+def match_panel_ocr_evidence(
+    panel_ocr_texts: Any,
+    profile: dict[str, Any],
+) -> dict[str, Any]:
+    """Match one panel's OCR text against a validated external Task Profile.
+
+    Raw OCR strings, OCR result rows, or structured caption/x-axis/y-axis text
+    are accepted. All comparisons use NFKC-normalized profile rules. Negative
+    evidence overrides a positive match for the same panel.
+    """
+    if not isinstance(profile, dict) or not isinstance(profile.get("target_selection"), dict):
+        raise ValueError("A validated Task Profile is required for panel OCR matching")
+
+    selection = profile["target_selection"]
+    if isinstance(panel_ocr_texts, Mapping):
+        raw_x_text, raw_y_text, raw_all_text = _axis_text(panel_ocr_texts)
+        caption_text = _normalize_match_text(
+            panel_ocr_texts.get("caption") or panel_ocr_texts.get("text") or ""
+        )
+        x_text = _normalize_match_text(raw_x_text)
+        y_text = _normalize_match_text(raw_y_text)
+        all_text = _normalize_match_text(" ".join(
+            value for value in (caption_text, raw_all_text, raw_x_text, raw_y_text) if value
+        ))
+    else:
+        all_text = _normalize_match_text(panel_ocr_texts)
+        caption_text = all_text
+        x_text = all_text
+        y_text = all_text
+
+    positive_evidence: list[dict[str, str]] = []
+    positive_evidence.extend(_pattern_evidence(
+        selection.get("caption_include_patterns"), caption_text,
+        "caption_include_patterns", "panel_ocr",
+    ))
+    positive_evidence.extend(_pattern_evidence(
+        selection.get("x_axis_patterns"), x_text,
+        "x_axis_patterns", "panel_ocr",
+    ))
+    positive_evidence.extend(_pattern_evidence(
+        selection.get("y_axis_patterns"), y_text,
+        "y_axis_patterns", "panel_ocr",
+    ))
+    positive_evidence.extend(_pattern_evidence(
+        selection.get("expected_units"), all_text,
+        "expected_units", "panel_ocr",
+    ))
+    excluded_evidence = _pattern_evidence(
+        selection.get("caption_exclude_patterns"), all_text,
+        "caption_exclude_patterns", "panel_ocr",
+    )
+    positive_match = bool(positive_evidence) and not bool(excluded_evidence)
+    return {
+        "status": (
+            "MATCHED" if positive_match else
+            "EXCLUDED_BY_PROFILE_PATTERN" if excluded_evidence else
+            "NO_POSITIVE_OCR_MATCH"
+        ),
+        "profile_id": profile.get("profile_id"),
+        "positive_match": positive_match,
+        "has_positive_match": bool(positive_evidence),
+        "excluded": bool(excluded_evidence),
+        "evidence": positive_evidence,
+        "excluded_evidence": excluded_evidence,
+        "normalized_text": all_text,
+    }
+
+
 def profile_registry_fingerprint(profile_root: Path | None = None) -> str:
     from .hashing import sha256_file, sha256_json
     root = profile_root or PROFILE_ROOT
