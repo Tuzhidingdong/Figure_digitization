@@ -572,7 +572,7 @@ def test_external_profile_context_exclusions_prevent_synthesis_values():
                 "cycling protocol used electrolyte concentration 0.1 M, "
                 "temperature 25 °C, and voltage window 2.5-4.2 V."
             ),
-            "FIGURE": "Figure 1 reports cycling performance.",
+            "FIGURE": "Figure 1 reports cycling performance with voltage window 2.5-4.2 V.",
             "PANEL": "Cycle number versus CE.",
             "SERIES": "",
             "FIGURE_ID": "F1",
@@ -583,7 +583,7 @@ def test_external_profile_context_exclusions_prevent_synthesis_values():
     assert result["temperature"]["source_level"] == "PAPER"
     assert result["voltage_window"]["value"] == "2.5-4.2"
     assert result["voltage_window"]["unit"] == "V"
-    assert result["voltage_window"]["source_level"] == "PAPER"
+    assert result["voltage_window"]["source_level"] == "FIGURE"
 
     unanchored = bind_conditions(
         profile["condition_slots"],
