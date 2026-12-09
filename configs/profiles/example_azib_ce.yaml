@@ -91,7 +91,7 @@ condition_slots:
     context_anchor_patterns:
       - '(?i)\b(?:cycling|charge|discharge|electrochemical|galvanostatic|testing|test protocol|cell testing|cycling protocol)\b'
     context_exclude_patterns:
-      - '(?i)\b(?:synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace)\b'
+      - '(?i)\b(?:non[- ]electrochemical|synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace)\b'
   - slot_name: voltage_window
     value_type: range
     unit_patterns: ['(?i)V\b', '(?i)volt(?:s)?']
@@ -104,7 +104,7 @@ condition_slots:
     context_anchor_patterns:
       - '(?i)\b(?:electrochemical|cycling|charge|discharge|galvanostatic|cell testing|cycling protocol|voltage window|cut-?off voltage)\b'
     context_exclude_patterns:
-      - '(?i)\b(?:synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace|XPS|XRD)\b'
+      - '(?i)\b(?:non[- ]electrochemical|synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace|XPS|XRD)\b'
   - slot_name: series_condition
     value_type: categorical
     unit_patterns: []

@@ -684,12 +684,16 @@ def test_example_profile_extracts_conditions_from_figure_level():
         },
     )
     assert bound["current_density"]["value"] == 5
+    assert bound["current_density"]["unit"] == "mA cm-2"
     assert bound["current_density"]["source_level"] == "FIGURE"
     assert bound["areal_capacity"]["value"] == 1
+    assert bound["areal_capacity"]["unit"] == "mAh cm-2"
     assert bound["areal_capacity"]["source_level"] == "FIGURE"
     assert bound["voltage_window"]["value"] == 0.5
+    assert bound["voltage_window"]["unit"] == "V"
     assert bound["voltage_window"]["source_level"] == "FIGURE"
     assert bound["cycle_count"]["value"] == 200
+    assert bound["cycle_count"]["unit"] == "cycles"
 
 
 def test_named_value_and_unit_capture_groups_preserve_units_with_legacy_fallback():

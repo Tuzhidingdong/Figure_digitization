@@ -428,7 +428,8 @@ def test_composite_caption_keeps_panels_with_positive_match():
 def test_composite_caption_is_excluded_only_when_all_positive_clauses_are_excluded():
     profile = load_task_profile("example_azib_ce")
     caption = (
-        "Figure 9. a) SEM image annotated with CE values; b) XRD pattern of the sample."
+        "Figure 9. a) Coulombic efficiency SEM image annotated with CE values; "
+        "b) XRD pattern of the sample."
     )
     result = match_target_figure(caption, {}, profile)
     assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
