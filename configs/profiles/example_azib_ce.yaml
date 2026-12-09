@@ -85,7 +85,7 @@ condition_slots:
   - slot_name: temperature
     value_type: number
     unit_patterns: ['(?i)°\s*C', '(?i)K\b']
-    extraction_regexes: ['(?i)(?<!-)(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
+    extraction_regexes: ['(?i)(?<![\d-])(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
     inheritance_scope: paper
     required: false
     explicit_absent_patterns:
