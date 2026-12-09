@@ -34,9 +34,8 @@ condition_slots:
     value_type: integer
     unit_patterns: ['(?i)cycles?']
     extraction_regexes:
-      - '(?i)(?P<value>\d+)\s*(?P<unit>cycles?)'
-      - '(?i)(?:after|over|within|for)\s+(?P<value>\d+)\s*(?P<unit>cycles?)'
-      - '(?i)(?P<value>\d+)(?:st|nd|rd|th)\s+(?P<unit>cycle)'
+      - '(?i)(?<![\d,])(?P<value>\d{1,3}(?:,\d{3})+|\d+)\s*(?P<unit>cycles?)\b'
+      - '(?i)(?:after|over|within|for)\s+(?<![\d,])(?P<value>\d{1,3}(?:,\d{3})+|\d+)\s*(?P<unit>cycles?)\b'
     inheritance_scope: figure
     required: false
     explicit_absent_patterns: ['(?i)cycle count not reported', '(?i)unspecified number of cycles']
@@ -86,7 +85,7 @@ condition_slots:
   - slot_name: temperature
     value_type: number
     unit_patterns: ['(?i)°\s*C', '(?i)K\b']
-    extraction_regexes: ['(?i)(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
+    extraction_regexes: ['(?i)(?<!-)(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
     inheritance_scope: paper
     required: false
     explicit_absent_patterns:
@@ -95,6 +94,7 @@ condition_slots:
     context_anchor_patterns:
       - '(?i)\b(?:cycling|charge|discharge|electrochemical|galvanostatic|test(?:ed|ing)?|test protocol|cell testing|cycling protocol)\b'
     context_exclude_patterns:
+      - '(?i)temperatures?\s*\('
       - '(?i)\b(?:non[- ]electrochemical|synthesis|synthesi[sz]ed|precursor|dry(?:ing|ied)?|anneal(?:ing|ed)?|calcination|calcined|sinter(?:ing|ed)?|pyrolysis|thermal treatment|powder preparation|furnace)\b'
   - slot_name: ambient_temperature_reported
     value_type: categorical
