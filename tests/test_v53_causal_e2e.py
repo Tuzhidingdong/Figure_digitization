@@ -481,7 +481,12 @@ def test_profile_multitrack_fallback_wires_v5_global_tracks(
     ]
     assert len(candidate_series) == 2
     for item in v5_series:
-        track_context = item["metadata"]["v5_multitrack"]
+        metadata = item["metadata"]
+        assert "axis_text_evidence" in metadata
+        assert isinstance(metadata["axis_margin_strip_ocr_rescue"], bool)
+        assert isinstance(metadata["axis_margin_strip_ocr_rescue_new_tick_count"], int)
+        assert isinstance(metadata["axis_margin_strip_ocr_rescue_diagnostics"], dict)
+        track_context = metadata["v5_multitrack"]
         assert item["points_count"] > 0
         assert track_context["generated_pixels"] == 0
         assert track_context["interpolated_pixels"] == 0
@@ -764,18 +769,18 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     upscale = 2.5
 
     if axis == "x":
-        bounds = (52, 205, 308, 277)
+        bounds = (7, 205, 360, 277)
         original_centers = [(115.0, 235.0), (245.0, 235.0)]
         anchor_key = "x_anchors"
     else:
-        bounds = (7, 23, 68, 227)
+        bounds = (7, 23, 146, 227)
         original_centers = [(50.0, 70.0), (50.0, 170.0)]
         anchor_key = "y_left_anchors"
 
     def fake_ocr(strip_path: Path):
         with Image.open(strip_path) as strip:
-            assert strip.width == round((bounds[2] - bounds[0]) * upscale)
-            assert strip.height == round((bounds[3] - bounds[1]) * upscale)
+            assert strip.width == round((bounds[2] - bounds[0] + 40) * upscale)
+            assert strip.height == round((bounds[3] - bounds[1] + 40) * upscale)
         rows = []
         for (center_x, center_y), value in zip(original_centers, ("0", "10")):
             polygon = [
@@ -789,8 +794,8 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
                 "confidence": 0.99,
                 "polygon": [
                     [
-                        (point[0] - bounds[0]) * upscale,
-                        (point[1] - bounds[1]) * upscale,
+                        (point[0] - bounds[0] + 20) * upscale,
+                        (point[1] - bounds[1] + 20) * upscale,
                     ]
                     for point in polygon
                 ],
@@ -804,6 +809,7 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     assert diagnostics["rescued_ocr_record_count"] == 2
     assert diagnostics["strips"][0]["bbox_pixels"] == list(bounds)
     assert diagnostics["strips"][0]["upscale"] == upscale
+    assert diagnostics["strips"][0]["white_padding_pixels"] == 20
 
     for row, expected in zip(rescued_rows, original_centers):
         polygon = row["polygon"]
@@ -818,6 +824,128 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     assert len(evidence[anchor_key]) == 2
     calibration = fit_linear_axis(axis, evidence[anchor_key], None)
     assert calibration.status == "CALIBRATED_NUMERIC"
+
+
+
+def test_acsami_frame01_inner_left_y_gutter_calibrates_without_central_noise():
+    from scientific_figure_data.axis_text import extract_numeric_axis_anchors
+    from scientific_figure_data.calibration import fit_linear_axis
+
+    plot_box = (21, 29, 152, 250)
+
+    def numeric_row(text: str, center_x: float, center_y: float):
+        half_width, half_height = 5.0, 4.0
+        return {
+            "text": text,
+            "confidence": 0.99,
+            "polygon": [
+                [center_x - half_width, center_y - half_height],
+                [center_x + half_width, center_y - half_height],
+                [center_x + half_width, center_y + half_height],
+                [center_x - half_width, center_y + half_height],
+            ],
+        }
+
+    rows = [
+        numeric_row(value, 64.5, pixel_y)
+        for value, pixel_y in zip(
+            ("120", "90", "60", "30", "0"),
+            (45.0, 75.0, 105.0, 135.0, 165.0),
+        )
+    ]
+    rows.extend([
+        numeric_row("777", 100.0, 60.0),
+        numeric_row("999", 100.0, 105.0),
+        numeric_row("1234", 100.0, 155.0),
+    ])
+
+    extracted = extract_numeric_axis_anchors(rows, plot_box)
+
+    assert [item["value"] for item in extracted["y_left_anchors"]] == [
+        120.0, 90.0, 60.0, 30.0, 0.0,
+    ]
+    assert extracted["y_right_anchors"] == []
+    assert extracted["diagnostics"]["y_left"]["vertical_column_aligned"] is True
+    calibration = fit_linear_axis("y", extracted["y_left_anchors"], None)
+    assert calibration.status == "CALIBRATED_NUMERIC"
+
+
+def test_native_single_character_numeric_glyphs_merge_and_calibrate():
+    from scientific_figure_data.axis_text import extract_native_numeric_axis_anchors
+    from scientific_figure_data.calibration import fit_linear_axis
+
+    objects = []
+
+    def add_text(text: str, bounds: tuple[float, float, float, float]):
+        objects.append({
+            "object_type": "TEXT",
+            "object_index": len(objects),
+            "text": text,
+            "bounds_pdf": list(bounds),
+            "font_size": 8.0,
+            "font_name": "Arial",
+        })
+
+    add_text("0", (38.0, 22.0, 42.0, 28.0))
+
+    def add_glyph_label(text: str, center_x: float):
+        glyph_width, glyph_gap = 4.0, 0.5
+        total_width = len(text) * glyph_width + (len(text) - 1) * glyph_gap
+        left = center_x - total_width / 2.0
+        for character in text:
+            add_text(character, (left, 22.0, left + glyph_width, 28.0))
+            left += glyph_width + glyph_gap
+
+    add_glyph_label("100", 90.0)
+    add_glyph_label("200", 140.0)
+
+    extracted = extract_native_numeric_axis_anchors(
+        {"objects": objects},
+        (21.0, 30.0, 152.0, 250.0),
+        {
+            "crop_left_pdf": 0.0,
+            "crop_top_pdf": 300.0,
+            "render_scale": 1.0,
+        },
+    )
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [
+        0.0, 100.0, 200.0,
+    ]
+    assert any(
+        evidence["text"] == "100"
+        and evidence.get("merged_numeric_glyphs") is True
+        for evidence in extracted["x_evidence"]
+    )
+    calibration = fit_linear_axis("x", extracted["x_anchors"], None)
+    assert calibration.status == "CALIBRATED_NUMERIC"
+
+
+def test_robust_monotonic_subset_rejects_equal_competing_numeric_scales():
+    from scientific_figure_data.axis_text import _robust_monotonic_subset
+
+    items = []
+    for pixel in range(8):
+        if pixel % 2 == 0:
+            value = 5.0 * (pixel // 2)
+        else:
+            value = 100.0 + 10.0 * ((pixel - 1) // 2)
+        items.append({
+            "pixel": float(pixel),
+            "value": value,
+            "evidence": {"text": str(value), "confidence": 0.99},
+        })
+
+    selected, diagnostics = _robust_monotonic_subset(
+        items, min_confidence=0.90,
+    )
+
+    assert selected == []
+    assert diagnostics["multi_scale_ambiguity"] is True
+    assert diagnostics["status"] == "AMBIGUOUS_SLOPE_SCALE_COMPETITION"
+    assert [cluster["support_count"] for cluster in diagnostics["slope_clusters"][:2]] == [
+        4, 4,
+    ]
 
 
 def test_post_ocr_sibling_filter_limits_causal_bundle_and_preserves_no_hit_figures(
