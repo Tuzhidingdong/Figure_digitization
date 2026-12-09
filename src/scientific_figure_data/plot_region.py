@@ -413,6 +413,108 @@ def detect_plot_box(
                     score = 0.62 * coverage + 0.30 * area_fraction + 0.08 * min(1.0, margin_fraction / 0.08)
                     ranked.append((score, left, top, right, bottom, sides))
 
+    # An internal divider can be mistaken for the right edge when the real
+    # outer border is close to the image boundary and therefore excluded from
+    # the global column projection. Recover only when a top/bottom axis runs
+    # continuously beyond that divider and a farther vertical side supports
+    # a wider, fully legal rectangle. A white gutter between independent
+    # subplot frames breaks the continuity check and remains fail-closed.
+    axis_extension_boxes = set()
+    if ranked:
+        existing_boxes = {
+            tuple(int(value) for value in candidate[1:5])
+            for candidate in ranked
+        }
+        for candidate in tuple(ranked):
+            _, left, top, right, bottom, _ = candidate
+            candidate_width = right - left
+            minimum_extension = max(3, int(round(candidate_width * 0.30)))
+            search_start = right + minimum_extension
+            if search_start >= width - 2:
+                continue
+
+            local_vertical_support = dark[top:bottom + 1, :].mean(axis=0)
+            possible_edges = [
+                x for x in range(search_start, width - 1)
+                if local_vertical_support[x] >= minimum_side_coverage
+            ]
+            edge_positions = _collapse_nearby(
+                possible_edges, max(1, round(width * 0.008))
+            )
+            for far_right in reversed(edge_positions):
+                if far_right - right <= candidate_width * 0.30:
+                    continue
+
+                def continuous_horizontal_side(y_position: int) -> bool:
+                    band = dark[
+                        max(0, y_position - 1):min(height, y_position + 2),
+                        right:far_right + 1,
+                    ].any(axis=0)
+                    if band.size < 2 or float(band.mean()) < 0.90:
+                        return False
+                    longest_gap = current_gap = 0
+                    for ink_present in band:
+                        if ink_present:
+                            current_gap = 0
+                        else:
+                            current_gap += 1
+                            longest_gap = max(longest_gap, current_gap)
+                    return longest_gap <= 2
+
+                if not (
+                    continuous_horizontal_side(top)
+                    or continuous_horizontal_side(bottom)
+                ):
+                    continue
+
+                box_width = far_right - left
+                box_height = bottom - top
+                if (
+                    box_width < width * minimum_width_fraction
+                    or not 0.18 <= box_width / max(1, box_height) <= 5.5
+                ):
+                    continue
+                horizontal_top = float(
+                    dark[max(0, top - 1):min(height, top + 2), left:far_right + 1].mean()
+                )
+                horizontal_bottom = float(
+                    dark[max(0, bottom - 1):min(height, bottom + 2), left:far_right + 1].mean()
+                )
+                vertical_left = float(
+                    dark[top:bottom + 1, max(0, left - 1):min(width, left + 2)].mean()
+                )
+                vertical_right = float(
+                    dark[top:bottom + 1, max(0, far_right - 1):min(width, far_right + 2)].mean()
+                )
+                sides = (
+                    horizontal_top, horizontal_bottom, vertical_left, vertical_right
+                )
+                if min(sides) < minimum_side_coverage:
+                    continue
+
+                expanded_box = (left, top, far_right, bottom)
+                if expanded_box in existing_boxes:
+                    continue
+                coverage = sum(sides) / 4.0
+                area_fraction = (box_width * box_height) / (width * height)
+                margin_fraction = min(
+                    left / width, (width - far_right) / width,
+                    top / height, (height - bottom) / height,
+                )
+                score = (
+                    0.62 * coverage
+                    + 0.30 * area_fraction
+                    + 0.08 * min(1.0, margin_fraction / 0.08)
+                )
+                ranked.append((
+                    score, left, top, far_right, bottom, sides
+                ))
+                existing_boxes.add(expanded_box)
+                axis_extension_boxes.add(expanded_box)
+                # The farthest valid side is the intended outer frame. Do not
+                # also add intermediate gridlines as alternative right edges.
+                break
+
     if not ranked:
         return relaxed_fallback(
             "NO_RECTANGULAR_FRAME_PASSED_SIDE_COVERAGE",
@@ -421,6 +523,29 @@ def detect_plot_box(
         )
 
     ranked.sort(reverse=True)
+    # A continuity-qualified extension and the truncated rectangle it came
+    # from are two representations of the same frame, not two independent
+    # plot candidates. Suppress only that exact shared-left/top/bottom parent
+    # candidate; unrelated or side-by-side frames remain subject to the
+    # original strict similar-candidate rejection below.
+    continued_base_boxes = set()
+    for extended_box in axis_extension_boxes:
+        ex0, ey0, ex1, ey1 = extended_box
+        for candidate in ranked:
+            _, cx0, cy0, cx1, cy1, _ = candidate
+            if (
+                cx0 == ex0 and cy0 == ey0 and cy1 == ey1
+                and ex1 > cx1
+                and ex1 - cx1 > (cx1 - cx0) * 0.30
+            ):
+                continued_base_boxes.add((cx0, cy0, cx1, cy1))
+    if continued_base_boxes:
+        ranked = [
+            candidate for candidate in ranked
+            if tuple(int(value) for value in candidate[1:5])
+            not in continued_base_boxes
+        ]
+
     best = ranked[0]
     if len(ranked) > 1:
         second = ranked[1]
@@ -445,7 +570,14 @@ def detect_plot_box(
             "top": sides[0], "bottom": sides[1], "left": sides[2], "right": sides[3],
         },
         "score": best[0],
-        "diagnostics": {"source": "STRICT_165_RECTANGULAR_FRAME"},
+        "diagnostics": {
+            "source": "STRICT_165_RECTANGULAR_FRAME",
+            **(
+                {"axis_continuation_extension": True}
+                if tuple(int(value) for value in best[1:5]) in axis_extension_boxes
+                else {}
+            ),
+        },
         "provisional": True,
     }
 
