@@ -74,6 +74,72 @@ def extract_panel_caption_clause(
     return ""
 
 
+
+def extract_profile_matched_caption_clauses(
+    figure_caption: Any, target_selection: Any,
+) -> str:
+    """Return one uniquely profile-matched labelled sub-caption, or empty text.
+
+    Each conventional panel clause is evaluated independently. Positive
+    selection expressions are supplied by the caller's Task Profile; matching
+    exclusions veto only their own clause. Ambiguous or absent matches fail
+    closed rather than choosing by order.
+    """
+    if not isinstance(target_selection, Mapping):
+        return ""
+    caption = normalize_condition_text(figure_caption).strip()
+    if not caption:
+        return ""
+
+    markers = list(_PANEL_MARKER.finditer(caption))
+    if not markers:
+        return ""
+
+    positive_fields = (
+        "caption_include_patterns",
+        "x_axis_patterns",
+        "y_axis_patterns",
+        "expected_units",
+    )
+    try:
+        positive_patterns = {
+            field: _as_patterns(target_selection.get(field))
+            for field in positive_fields
+        }
+        exclude_patterns = _as_patterns(
+            target_selection.get("caption_exclude_patterns")
+        )
+    except (TypeError, ValueError):
+        return ""
+    if not any(positive_patterns.values()):
+        return ""
+
+    require_caption_match = target_selection.get("require_caption_match") is True
+    matched_clauses: list[str] = []
+    for index, marker in enumerate(markers):
+        end = markers[index + 1].start() if index + 1 < len(markers) else len(caption)
+        clause = caption[marker.end():end].strip(" \t\r\n :;,.")
+        if not clause:
+            continue
+        try:
+            field_matches = {
+                field: _matches_any_pattern(clause, patterns)
+                for field, patterns in positive_patterns.items()
+            }
+            excluded = _matches_any_pattern(clause, exclude_patterns)
+        except (TypeError, ValueError, re.error):
+            return ""
+        positive_match = any(field_matches.values())
+        if require_caption_match and not field_matches["caption_include_patterns"]:
+            positive_match = False
+        if positive_match and not excluded:
+            matched_clauses.append(clause)
+            if len(matched_clauses) > 1:
+                return ""
+
+    return matched_clauses[0] if len(matched_clauses) == 1 else ""
+
+
 def _as_patterns(value: Any) -> list[Any]:
     if value in (None, ""):
         return []
