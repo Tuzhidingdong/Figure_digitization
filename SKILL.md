@@ -135,7 +135,7 @@ Continuous-curve candidates, marker points, and their uncertainty/status remain 
 
 ## External Task Profiles
 
-## V5.3.4 T25 release-candidate safeguards
+### V5.3.4 T25 release-candidate safeguards
 
 The pre-T25 L13 acceptance on PR #66 demonstrated 427/427 reported conditions with units and 21 contrast variables, but also exposed one false READY panel whose condition slots were all NOT_REPORTED, and target precision fell from 23 to 33 matched figures. T25 adds a generic zero-reported-condition readiness guard, an opt-in caption-only admission gate, and a narrower external CE profile. These changes do not alter the kernel's domain neutrality. The five-paper run must be repeated on the candidate; prior L13 counts are historical evidence, not validation of the T25 candidate.
 

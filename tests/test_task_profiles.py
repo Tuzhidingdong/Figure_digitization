@@ -27,6 +27,9 @@ def test_schema_and_both_external_profiles_validate_independently():
     ce = load_task_profile("example_azib_ce")
     kinetics = load_task_profile("example_catalysis_kinetics")
     assert ce["target_selection"]["require_caption_match"] is True
+    assert {
+        slot["slot_name"] for slot in ce["condition_slots"] if slot["required"]
+    } == {"electrolyte_concentration"}
     assert required.issubset(ce)
     assert required.issubset(kinetics)
     assert ce["profile_id"] != kinetics["profile_id"]
@@ -488,10 +491,19 @@ def test_require_caption_match_blocks_axis_only_and_unrelated_mentions():
     assert legacy["status"] == "MATCHED"
 
 
+def test_require_caption_match_rejects_non_boolean_values(tmp_path):
+    profile = load_task_profile("example_azib_ce")
+    profile["target_selection"]["require_caption_match"] = "true"
+    invalid_path = tmp_path / "invalid_caption_gate.json"
+    invalid_path.write_text(json.dumps(profile), encoding="utf-8")
+    with pytest.raises(ValueError, match="require_caption_match must be a boolean"):
+        load_task_profile(invalid_path)
+
+
 def test_caption_gate_preserves_nfkc_ligature_and_efficiency_plural_recall():
     profile = load_task_profile("example_azib_ce")
     result = match_target_figure(
-        "Coulombic e\\uFB03ciencies versus cycle number", {}, profile
+        "Coulombic eﬃciencies versus cycle number", {}, profile
     )
     assert result["status"] == "MATCHED"
     assert any(item["field"] == "caption_include_patterns"
