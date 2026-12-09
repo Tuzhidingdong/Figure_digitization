@@ -1,0 +1,82 @@
+{
+  "schema_version": "1.0",
+  "task": "L12 5-paper AZIB CE pilot on V5.3.3 RC (PR #65) vs L9/L11 baselines",
+  "generated_at": "2026-12-09",
+  "tested": {
+    "pr": 65,
+    "branch": "feat/v5.3.3-rc-multitrack-ce-20261208",
+    "sha": "0e404f10d3fd1d7423a0763751c17d4af8f69d7a",
+    "l9_baseline_sha": "c714ebb8c32bc2d06fb0754e3f5dc9cb6413d02b",
+    "l11_baseline_sha": "7039c91c0f615c923860496c6efaaf3d9fac10ea",
+    "profile": "configs/profiles/example_azib_ce.yaml",
+    "profile_fingerprint": "e9a6f3eb8ec50a9e181fcc19cb5a9d6d7693d2782519c06195ff560fbaee831a",
+    "parameters": {"selection": "--all", "ocr": true, "workers": 1, "render_scale": 1.5}
+  },
+  "input": {
+    "l7_branch": "report/l7-azib-ce-pilot-selection-20261208",
+    "l7_sha": "50917da9776c4f7f065de1c45551a24c02abb6db",
+    "papers": 5,
+    "pdf_sha256_match": "5/5",
+    "upstream_packages": "same L9/L11 staging packages"
+  },
+  "max_path": {
+    "output_root": "standard deep temp path (67 chars)",
+    "papers_processed": "5/5",
+    "failed": 0,
+    "verdict": "ZERO REGRESSION"
+  },
+  "run": {
+    "l9": {"elapsed_seconds": 63.222, "peak_parent_worker_rss_mb": 740.3, "completed": 1, "completed_with_review": 4, "failed": 0},
+    "l11": {"elapsed_seconds": 91.123, "peak_parent_worker_rss_mb": 579.2, "completed": 1, "completed_with_review": 4, "failed": 0},
+    "l12": {"elapsed_seconds": 275.351, "peak_parent_worker_rss_mb": 581.8, "completed": 0, "completed_with_review": 5, "failed": 0, "retried": 0, "combined_cpu_seconds": 261.859, "workers": 1}
+  },
+  "prefilter": {
+    "l9": {"matched_figures": 8, "skipped_figures": 109, "fully_skipped_papers": 1},
+    "l11": {"matched_figures": 12, "skipped_figures": 105, "fully_skipped_papers": 1},
+    "l12": {"matched_figures": 23, "skipped_figures": 94, "fully_skipped_papers": 0}
+  },
+  "totals": {
+    "l9": {"digitization_series": 27, "nonempty": 9, "points": 2589, "x_calibrated": 4, "y_calibrated": 0, "both_axes": 0, "both_axes_nonempty": 0, "causal_panels": 16, "causal_series": 27, "causal_points": 2589, "causal_ready_panels": 0},
+    "l11": {"digitization_series": 32, "nonempty": 9, "points": 2590, "x_calibrated": 3, "y_calibrated": 5, "both_axes": 3, "both_axes_nonempty": 0, "causal_panels": 21, "causal_series": 46, "causal_points": 2595, "causal_ready_panels": 0},
+    "l12": {"digitization_series": 225, "nonempty": 186, "points": 20317, "x_calibrated": 41, "y_calibrated": 34, "both_axes": 15, "both_axes_nonempty": 12, "causal_panels": 65, "causal_series": 284, "causal_points": 20329, "causal_ready_panels": 0}
+  },
+  "per_paper_l12": [
+    {"paper_id": "10.1002_aenm.202303971", "matched_figures": ["MAIN_FIG_P2_01", "MAIN_FIG_P7_04", "SI_FIG_P13_15", "SI_FIG_P20_27"], "series": 119, "nonempty": 109, "points": 10051, "both_axes": 4, "causal": {"panels": 26, "series": 144, "points": 10052, "missing": 34}},
+    {"paper_id": "10.1016_j.cej.2024.154795", "matched_figures": ["MAIN_FIG_P9_03", "MAIN_FIG_P5_01"], "series": 36, "nonempty": 34, "points": 5051, "both_axes": 11, "causal": {"panels": 10, "series": 53, "points": 5059, "missing": 12}},
+    {"paper_id": "10.1039_d3cc03147k", "matched_figures": ["MAIN_FIG_P1_01", "MAIN_FIG_P2_03", "MAIN_FIG_P3_04", "MAIN_FIG_P3_05", "SI_FIG_P10_04", "SI_FIG_P11_05"], "series": 28, "nonempty": 21, "points": 1527, "both_axes": 0, "causal": {"panels": 11, "series": 34, "points": 1528, "missing": 12}},
+    {"paper_id": "10.1021_acsami.4c15737", "matched_figures": ["MAIN_FIG_P2_01", "MAIN_FIG_P3_02", "MAIN_FIG_P6_05"], "series": 33, "nonempty": 22, "points": 3688, "both_axes": 0, "causal": {"panels": 9, "series": 44, "points": 3690, "missing": 20}},
+    {"paper_id": "10.1021_acs.nanolett.2c02514", "matched_figures": ["MAIN_FIG_P20_05", "SI_FIG_P11_02", "SI_FIG_P12_04", "SI_FIG_P17_10", "SI_FIG_P17_11", "SI_FIG_P31_33", "SI_FIG_P32_34", "SI_FIG_P33_35"], "series": 9, "nonempty": 0, "points": 0, "both_axes": 0, "causal": {"panels": 9, "series": 9, "points": 0, "missing": 9}}
+  ],
+  "target_ce_figures": {
+    "10.1002_aenm.202303971:MAIN_FIG_P7_04": {"series": 60, "nonempty": 53, "points": 6694, "x_calibrated": 10, "y_calibrated": 11, "bundle_points_with_assigned_y": 737, "bundle_points_with_numeric_x": 1265},
+    "10.1016_j.cej.2024.154795:MAIN_FIG_P5_01": {"series": 25, "nonempty": 24, "points": 2829, "x_calibrated": 11, "y_calibrated": 16, "bundle_points_with_assigned_y": 2056, "bundle_points_with_numeric_x": 1852},
+    "10.1021_acsami.4c15737:MAIN_FIG_P6_05": {"series": 13, "nonempty": 9, "points": 2589, "x_calibrated": 4, "y_calibrated": 0},
+    "10.1039_d3cc03147k:MAIN_FIG_P3_04+P3_05": {"series": 3, "nonempty": 0, "points": 0, "plot_detection": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME"},
+    "10.1021_acs.nanolett.2c02514:MAIN_FIG_P20_05": {"series": 2, "nonempty": 0, "points": 0, "plot_detection": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES (0 horizontal candidates)"}
+  },
+  "multitrack_engine": {"series": 123, "points": 10983, "method": "V5_GLOBAL_MULTITRACK_RASTER"},
+  "condition_binding": {
+    "l12_slot_status": {
+      "areal_capacity": {"REPORTED": 77, "CONFLICTING_EVIDENCE": 20, "NOT_REPORTED": 187},
+      "current_density": {"REPORTED": 77, "CONFLICTING_EVIDENCE": 108, "NOT_REPORTED": 99},
+      "cycle_count": {"REPORTED": 1, "CONFLICTING_EVIDENCE": 153, "NOT_REPORTED": 130},
+      "electrolyte_concentration": {"REPORTED": 55, "CONFLICTING_EVIDENCE": 2, "NOT_REPORTED": 227},
+      "series_condition": {"NOT_REPORTED": 284},
+      "temperature": {"REPORTED": 44, "EXPLICIT_ABSENT": 1, "NOT_REPORTED": 239},
+      "voltage_window": {"REPORTED": 44, "NOT_REPORTED": 240}
+    },
+    "l12_source_levels": {"None": 1406, "PAPER": 362, "FIGURE": 208, "PANEL": 12, "SERIES": 0},
+    "l9_source_levels": {"None": 115, "PAPER": 46, "FIGURE": 1, "PANEL": 0, "SERIES": 0},
+    "l11_source_levels": {"None": 285, "PAPER": 33, "FIGURE": 3, "PANEL": 0, "SERIES": 1},
+    "unit_loss": "bound numeric values frequently have unit=null because profile regexes use unnamed capture groups"
+  },
+  "findings": [
+    "T20: whole-caption false drop resolved (AZIB-CE-01 processed) and PANEL-level binding reached 12 instances, but cycle_count recall is near zero and non-CE figures are also matched",
+    "T21: AZIB-CE-03 and AZIB-CE-05 still fail plot-region detection with 0 horizontal frame candidates and remain at 0 points",
+    "T22: V5 multitrack engine is active (123 series / 10,983 points), but much of it lands on non-CE figures",
+    "0/65 panels causal-ready; cycle_count unresolved in 283/284 series is the dominant readiness blocker",
+    "Target precision dropped: aenm MAIN_FIG_P2_01 (3,357 points), cej MAIN_FIG_P9_03 (2,222), acsami P2_01/P3_02, d3cc P2_03 (1,527) are not the locked CE figures",
+    "Paper-level over-attachment persists: AZIB-CE-04 binds temperature=65 degC and voltage_window=0.8 V from PAPER context"
+  ],
+  "verdict": "PARTIAL - 5/5 papers processed on the long path with 0 failures; extraction series 27->225, points 2,589->20,317, X/Y calibrated 4/0->41/34; but 0/65 panels causal-ready, AZIB-CE-03/05 CE figures still produce 0 points, and the profile now also selects non-CE figures"
+}
