@@ -6,6 +6,7 @@ from pathlib import Path
 from scientific_figure_data.condition_binding import (
     bind_conditions,
     extract_panel_caption_clause,
+    extract_profile_matched_caption_clauses,
 )
 from scientific_figure_data.exporter import (
     _curve_sanity_flags,
@@ -417,6 +418,41 @@ def test_figure_panel_caption_and_nfkc_normalization_keep_contextual_values():
     assert temperature["value"] == -10
     assert temperature["source_level"] == "PAPER"
     assert "measured at -10 °C" in temperature["source_span"]["text"]
+
+
+
+def test_profile_matched_caption_subclauses_require_one_non_excluded_match():
+    caption = (
+        "Figure 4. a) Target metric at 5 mA cm-2. "
+        "b) Other test at 1 mA cm-2."
+    )
+    selection = {
+        "caption_include_patterns": [r"\bTarget metric\b"],
+        "caption_exclude_patterns": [r"\bExcluded\b"],
+        "x_axis_patterns": [],
+        "y_axis_patterns": [],
+        "expected_units": [],
+    }
+    assert extract_profile_matched_caption_clauses(caption, selection) == (
+        "Target metric at 5 mA cm-2"
+    )
+
+    excluded_target = (
+        "Figure 4. a) Target metric excluded at 5 mA cm-2. "
+        "b) Other test at 1 mA cm-2."
+    )
+    assert extract_profile_matched_caption_clauses(
+        excluded_target, selection,
+    ) == ""
+
+    ambiguous = (
+        "Figure 4. a) Target metric at 5 mA cm-2. "
+        "b) Target metric at 1 mA cm-2."
+    )
+    assert extract_profile_matched_caption_clauses(ambiguous, selection) == ""
+    assert extract_profile_matched_caption_clauses(
+        "Figure 4. a) Unrelated signal at 5 mA cm-2.", selection,
+    ) == ""
 
 
 def test_paper_context_anchor_and_exclude_patterns_are_generic():

@@ -667,6 +667,89 @@ def test_external_profile_rejects_parenthetical_and_range_endpoint_temperature_v
 
 
 
+
+def test_unlabelled_auto_frame_receives_unique_profile_caption_subclause():
+    from scientific_figure_data.profiles import match_panel_ocr_evidence
+
+    caption = (
+        "Figure 4. a) Target metric at 5 mA cm-2, 1 mAh cm-2. "
+        "b) Other test at 1 mA cm-2, 0.5 mAh cm-2."
+    )
+    profile = {
+        "target_selection": {
+            "caption_include_patterns": [r"\bTarget metric\b"],
+            "caption_exclude_patterns": [r"\bExcluded\b"],
+            "x_axis_patterns": [],
+            "y_axis_patterns": [],
+            "expected_units": [],
+        }
+    }
+    panel_ocr_match = match_panel_ocr_evidence(
+        ["Target metric", "Current density", "Areal capacity"], profile,
+    )
+    assert panel_ocr_match["positive_match"] is True
+
+    panel_clause, provenance = pipeline._resolve_profile_matched_panel_caption_clause(
+        caption, "", "auto-frame-01", profile, panel_ocr_match,
+    )
+    assert panel_clause.startswith("Target metric")
+    assert provenance == "PROFILE_MATCHED_SUBCLAUSE"
+
+    slots = [
+        {
+            "name": "current_density",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mA\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "areal_capacity",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mAh\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+    ]
+    bindings = bind_conditions(
+        slots,
+        {
+            "PAPER": "",
+            "FIGURE": caption,
+            "PANEL": f"{provenance}: {panel_clause}",
+            "SERIES": "",
+            "FIGURE_ID": "F4",
+        },
+    )
+    assert bindings["current_density"]["status"] == "REPORTED"
+    assert bindings["current_density"]["value"] == 5
+    assert bindings["current_density"]["source_level"] == "PANEL"
+    assert bindings["areal_capacity"]["status"] == "REPORTED"
+    assert bindings["areal_capacity"]["value"] == 1
+    assert bindings["areal_capacity"]["source_level"] == "PANEL"
+    assert all(item["status"] != "CONFLICTING_EVIDENCE" for item in bindings.values())
+
+
+def test_unlabelled_auto_frame_does_not_guess_when_multiple_caption_clauses_match():
+    from scientific_figure_data.profiles import match_panel_ocr_evidence
+
+    caption = (
+        "Figure 4. a) Target metric at 5 mA cm-2. "
+        "b) Target metric at 1 mA cm-2."
+    )
+    profile = {
+        "target_selection": {
+            "caption_include_patterns": [r"\bTarget metric\b"],
+            "caption_exclude_patterns": [],
+            "x_axis_patterns": [],
+            "y_axis_patterns": [],
+            "expected_units": [],
+        }
+    }
+    panel_ocr_match = match_panel_ocr_evidence(["Target metric"], profile)
+    clause, provenance = pipeline._resolve_profile_matched_panel_caption_clause(
+        caption, "", "auto-frame-02", profile, panel_ocr_match,
+    )
+    assert clause == ""
+    assert provenance is None
+
+
 @pytest.mark.parametrize("axis", ("x", "y"))
 def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     tmp_path: Path, axis: str,
@@ -681,7 +764,7 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     upscale = 2.5
 
     if axis == "x":
-        bounds = (52, 213, 308, 262)
+        bounds = (52, 205, 308, 277)
         original_centers = [(115.0, 235.0), (245.0, 235.0)]
         anchor_key = "x_anchors"
     else:

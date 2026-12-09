@@ -27,7 +27,10 @@ from .raster import (map_explicit_polyline, trace_monotonic_color,
 from .profiles import (
     match_panel_ocr_evidence, match_target_figure, profile_registry_fingerprint,
 )
-from .condition_binding import extract_panel_caption_clause, normalize_condition_text
+from .condition_binding import (
+    _panel_label_token, extract_panel_caption_clause,
+    extract_profile_matched_caption_clauses, normalize_condition_text,
+)
 from .plot_region import (
     detect_plot_box, detect_single_trace_color, detect_chromatic_color_families,
     detect_achromatic_trace_family, detect_colored_y_axis_spines,
@@ -63,9 +66,10 @@ def _run_axis_margin_strip_ocr(
         return [], {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_BOX", "strips": []}
     plot_width, plot_height = x1 - x0, y1 - y0
     horizontal_pad = max(8, int(round(plot_width * 0.22)))
-    vertical_pad = max(8, int(round(plot_height * 0.22)))
+    x_axis_vertical_pad = max(14, int(round(plot_height * 0.30)))
     inner_x = max(4, int(round(plot_width * 0.035)))
     inner_y = max(4, int(round(plot_height * 0.035)))
+    x_axis_inner_y = max(8, int(round(plot_height * 0.08)))
     requested = {str(axis).lower() for axis in axes if str(axis).lower() in {"x", "y"}}
     strip_specs = []
     if "y" in requested:
@@ -77,8 +81,8 @@ def _run_axis_margin_strip_ocr(
     if "x" in requested:
         strip_specs.append((
             "x",
-            (max(0, x0 - inner_x), max(0, y1 - inner_y),
-             min(width, x1 + inner_x), min(height, y1 + vertical_pad)),
+            (max(0, x0 - inner_x), max(0, y1 - x_axis_inner_y),
+             min(width, x1 + inner_x), min(height, y1 + x_axis_vertical_pad)),
         ))
 
     if ocr_runner is None:
@@ -301,6 +305,31 @@ def _filter_profile_sibling_panels(
             if series_path.exists():
                 shutil.rmtree(series_path)
     return diagnostics
+
+
+
+def _resolve_profile_matched_panel_caption_clause(
+    figure_caption: Any,
+    panel_caption_clause: str,
+    panel_label: Any,
+    task_profile: dict | None,
+    panel_profile_ocr_match: dict | None,
+) -> tuple[str, str | None]:
+    """Use a unique profile-matched caption clause for an unlabelled positive panel."""
+    if panel_caption_clause or _panel_label_token(panel_label) is not None:
+        return panel_caption_clause, None
+    if (
+        not isinstance(task_profile, dict)
+        or not isinstance(panel_profile_ocr_match, dict)
+        or panel_profile_ocr_match.get("positive_match") is not True
+    ):
+        return panel_caption_clause, None
+    selected_clause = extract_profile_matched_caption_clauses(
+        figure_caption, task_profile.get("target_selection")
+    )
+    if not selected_clause:
+        return panel_caption_clause, None
+    return selected_clause, "PROFILE_MATCHED_SUBCLAUSE"
 
 
 def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
@@ -3896,16 +3925,30 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             panel_caption_clause = extract_panel_caption_clause(
                 figure_caption, panel_label
             )
+            panel_caption_clause, panel_caption_clause_provenance = (
+                _resolve_profile_matched_panel_caption_clause(
+                    figure_caption, panel_caption_clause, panel_label,
+                    task_profile, panel_profile_ocr_match,
+                )
+            )
             for item in extracted:
                 item.metadata["ocr_status"] = ocr_status
                 if panel_profile_ocr_match is not None:
                     item.metadata["profile_ocr_evidence"] = panel_profile_ocr_match
+                if panel_caption_clause_provenance:
+                    item.metadata["panel_caption_clause_provenance"] = (
+                        panel_caption_clause_provenance
+                    )
                 item.metadata["matched_panel_labels"] = panel_matched_labels
                 item.metadata["panel_label"] = panel_label
                 if isinstance(task_profile, dict):
+                    panel_clause_context = (
+                        f"{panel_caption_clause_provenance}: {panel_caption_clause}"
+                        if panel_caption_clause_provenance else panel_caption_clause
+                    )
                     panel_axis_text = [
                         panel.get("caption") or panel.get("title"),
-                        panel_caption_clause,
+                        panel_clause_context,
                         panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
                         panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
                     ]
