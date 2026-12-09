@@ -1026,7 +1026,7 @@ def test_flat_line_curve_is_flagged_and_cannot_make_panel_ready(tmp_path: Path):
         tmp_path / "causal-flat-line",
         condition_slots=[{
             "name": "reported_condition",
-            "regex": r"Condition:\\s*(?P<value>present)",
+            "regex": r"Condition:\s*(?P<value>present)",
             "inheritance_scope": "paper",
             "required": False,
         }],
