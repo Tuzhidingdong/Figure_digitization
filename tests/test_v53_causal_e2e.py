@@ -1007,9 +1007,9 @@ def test_primary_target_guard_controls_caption_injection_and_sibling_retention(
     profile = {
         "target_selection": {
             "require_primary_target_match": True,
-            "caption_include_patterns": [r"(?i)coulombic\\s+efficienc(?:y|ies)"],
+            "caption_include_patterns": [r"(?i)coulombic\s+efficienc(?:y|ies)"],
             "caption_exclude_patterns": [],
-            "x_axis_patterns": [r"(?i)cycle\\s+number"],
+            "x_axis_patterns": [r"(?i)cycle\s+number"],
             "y_axis_patterns": [],
             "expected_units": [],
         }
