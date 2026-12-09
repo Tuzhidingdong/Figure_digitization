@@ -73,16 +73,20 @@ def _run_axis_margin_strip_ocr(
     requested = {str(axis).lower() for axis in axes if str(axis).lower() in {"x", "y"}}
     strip_specs = []
     if "y" in requested:
+        y_inner_right = min(
+            width, x0 + max(12, int(round(plot_width * 0.36)))
+        )
         strip_specs.append((
             "y",
             (max(0, x0 - horizontal_pad), max(0, y0 - inner_y),
-             min(width, x0 + inner_x), min(height, y1 + inner_y)),
+             y_inner_right, min(height, y1 + inner_y)),
         ))
     if "x" in requested:
         strip_specs.append((
             "x",
-            (max(0, x0 - inner_x), max(0, y1 - x_axis_inner_y),
-             min(width, x1 + inner_x), min(height, y1 + x_axis_vertical_pad)),
+            (max(0, x0 - horizontal_pad), max(0, y1 - x_axis_inner_y),
+             min(width, max(x1 + inner_x, width)),
+             min(height, y1 + x_axis_vertical_pad)),
         ))
 
     if ocr_runner is None:
@@ -104,15 +108,17 @@ def _run_axis_margin_strip_ocr(
                 cropped = original.crop(bounds)
                 enhanced = ImageOps.autocontrast(ImageOps.grayscale(cropped))
                 contrasted = ImageEnhance.Contrast(enhanced).enhance(1.8)
-                scaled = contrasted.resize(
-                    (max(1, int(round(contrasted.width * upscale))),
-                     max(1, int(round(contrasted.height * upscale)))),
+                padded = ImageOps.expand(contrasted, border=20, fill=255)
+                scaled = padded.resize(
+                    (max(1, int(round(padded.width * upscale))),
+                     max(1, int(round(padded.height * upscale)))),
                     resample=Image.Resampling.LANCZOS,
                 )
                 scaled.save(strip_path, format="PNG")
                 cropped.close()
                 enhanced.close()
                 contrasted.close()
+                padded.close()
                 scaled.close()
             try:
                 rows = ocr_runner(strip_path) or []
@@ -138,8 +144,8 @@ def _run_axis_margin_strip_ocr(
                         continue
                     try:
                         mapped_polygon.append([
-                            left + float(point[0]) / upscale,
-                            top + float(point[1]) / upscale,
+                            left + (float(point[0]) - 20.0 * upscale) / upscale,
+                            top + (float(point[1]) - 20.0 * upscale) / upscale,
                         ])
                     except (TypeError, ValueError, OverflowError):
                         continue
@@ -155,6 +161,7 @@ def _run_axis_margin_strip_ocr(
                 "axis": axis, "status": "OCR_COMPLETED",
                 "bbox_pixels": list(bounds),
                 "upscale": float(upscale),
+                "white_padding_pixels": 20,
                 "record_count": valid_count,
             })
     return mapped_rows, {
@@ -1751,6 +1758,48 @@ def _v5_multitrack_series_records(
                 if isinstance(color_detection, dict) else None
             ),
         })
+    axis_metadata_sources = [
+        record.metadata for record in records
+        if isinstance(record.metadata, dict)
+    ]
+    axis_text_evidence = next(
+        (
+            metadata.get("axis_text_evidence")
+            for metadata in axis_metadata_sources
+            if metadata.get("axis_text_evidence") is not None
+        ),
+        None,
+    )
+    rescue_diagnostic_candidates = [
+        (
+            int(metadata.get("axis_margin_strip_ocr_rescue_new_tick_count", 0) or 0),
+            metadata.get("axis_margin_strip_ocr_rescue_diagnostics"),
+        )
+        for metadata in axis_metadata_sources
+        if isinstance(
+            metadata.get("axis_margin_strip_ocr_rescue_diagnostics"), dict
+        )
+    ]
+    axis_margin_rescue_diagnostics = (
+        max(rescue_diagnostic_candidates, key=lambda item: item[0])[1]
+        if rescue_diagnostic_candidates else {
+            "status": "NOT_AVAILABLE",
+            "attempted_axes": [],
+            "new_tick_count": 0,
+        }
+    )
+    axis_margin_rescue_new_tick_count = max(
+        (
+            int(metadata.get("axis_margin_strip_ocr_rescue_new_tick_count", 0) or 0)
+            for metadata in axis_metadata_sources
+        ),
+        default=0,
+    )
+    axis_margin_rescue = any(
+        bool(metadata.get("axis_margin_strip_ocr_rescue"))
+        for metadata in axis_metadata_sources
+    )
+
     produced: list[SeriesRecord] = []
     for track in tracks:
         track_id = str(track.get("track_id") or f"TR{len(produced) + 1:02d}")
@@ -1823,6 +1872,14 @@ def _v5_multitrack_series_records(
         metadata: dict[str, Any] = {
             "v5_multitrack": track_context,
             "plot_box_pixels": [int(value) for value in plot_box_pixels],
+            "axis_text_evidence": axis_text_evidence,
+            "axis_margin_strip_ocr_rescue": axis_margin_rescue,
+            "axis_margin_strip_ocr_rescue_new_tick_count": (
+                axis_margin_rescue_new_tick_count
+            ),
+            "axis_margin_strip_ocr_rescue_diagnostics": (
+                dict(axis_margin_rescue_diagnostics)
+            ),
             "x_calibration": x_calibration,
             "y_calibration": y_calibration,
             "y_axis_calibrations": y_axis_calibrations,
