@@ -180,6 +180,9 @@ def _captured_value(match: re.Match[str]) -> Any:
     if selected is None:
         selected = next((value for value in match.groups() if value is not None), match.group(0))
     raw = normalize_condition_text(selected).strip()
+    # External patterns may capture grouped thousands (for example "1,000").
+    # Remove grouping separators before Decimal parsing so the numeric value
+    # remains an integer rather than a truncated textual fragment.
     try:
         numeric = Decimal(raw.replace(",", ""))
     except InvalidOperation:
@@ -443,11 +446,18 @@ def bind_conditions(
             raise ValueError(
                 f"Unsupported inheritance scope for {slot_name}: {inheritance_scope}"
             )
-        # inheritance_scope is a declaration of the widest intended fallback (a
-        # recommended starting level), never a restriction: the lookup always
-        # walks the complete SERIES -> PANEL -> FIGURE -> PAPER chain so that a
-        # narrow declaration cannot hide broader caption evidence.
-        active_levels = () if inheritance_scope == "NONE" else CONTEXT_LEVELS
+        # inheritance_scope is a hard upper bound on fallback breadth. Search
+        # remains most-specific-first (SERIES -> PANEL -> FIGURE -> PAPER), but
+        # never crosses the declared ceiling. PANEL and FIGURE both permit the
+        # owning Figure caption; neither permits a paper-wide scan.
+        scope_levels = {
+            "NONE": (),
+            "SERIES": ("SERIES",),
+            "PANEL": ("FIGURE", "PANEL", "SERIES"),
+            "FIGURE": ("FIGURE", "PANEL", "SERIES"),
+            "PAPER": CONTEXT_LEVELS,
+        }
+        active_levels = scope_levels[inheritance_scope]
 
         binding = None
         # Inspect the narrowest context first. Once any evidence is present at a

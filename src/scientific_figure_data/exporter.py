@@ -151,6 +151,37 @@ def _optional_int(value: Any) -> int | None:
     return int(number)
 
 
+def _curve_sanity_flags(points: Any) -> list[str]:
+    """Flag degenerate geometry using only finite physical x/y coordinates."""
+    raw_points = list(points or [])
+    physical_points = []
+    for point in raw_points:
+        if not isinstance(point, dict):
+            continue
+        x_value, y_value = point.get("x"), point.get("y")
+        if (
+            not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+            or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+        ):
+            continue
+        x_numeric, y_numeric = float(x_value), float(y_value)
+        if math.isfinite(x_numeric) and math.isfinite(y_numeric):
+            physical_points.append((x_numeric, y_numeric))
+
+    flags = []
+    if len(raw_points) < 2:
+        flags.append("SINGLE_POINT_ONLY")
+    if len(physical_points) >= 2:
+        x_values = [point[0] for point in physical_points]
+        if max(x_values) - min(x_values) <= 1e-9:
+            flags.append("X_CONSTANT")
+    if len(physical_points) >= 10:
+        y_values = [point[1] for point in physical_points]
+        if max(y_values) - min(y_values) <= 1e-9:
+            flags.append("Y_CONSTANT")
+    return flags
+
+
 def _standardize_axis(value: float | None, source_unit: Any, target_unit: Any) -> dict[str, Any]:
     if target_unit is None:
         return {"standardized_value": None, "standardized_unit": None,
@@ -809,6 +840,7 @@ def export_causal_ready_bundle(
                     "source_file": source_file,
                     "points": marker_points,
                     "point_count": len(marker_points),
+                    "curve_sanity_flags": _curve_sanity_flags(marker_points),
                     "point_semantics": (
                         "Direct marker-centroid coordinates; physical values are populated "
                         "only when the corresponding numeric axis calibration is valid."
@@ -911,6 +943,10 @@ def export_causal_ready_bundle(
             curve = item.get("raw_curve") or {}
             points = curve.get("points") or []
             if curve.get("status") != "AVAILABLE" or not points:
+                return False
+            if {"Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY"}.intersection(
+                curve.get("curve_sanity_flags") or []
+            ):
                 return False
             for point in points:
                 x_value, y_value = point.get("x"), point.get("y")
@@ -1025,6 +1061,7 @@ def export_causal_ready_bundle(
                     "source_file": source_file,
                     "points": points,
                     "point_count": len(points),
+                    "curve_sanity_flags": _curve_sanity_flags(points),
                     "point_semantics": (
                         "Original reconstructed x/y values; no interpolation, "
                         "smoothing, normalization, or derived metrics."

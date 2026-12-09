@@ -8,6 +8,7 @@ from scientific_figure_data.condition_binding import (
     extract_panel_caption_clause,
 )
 from scientific_figure_data.exporter import (
+    _curve_sanity_flags,
     _read_causal_curve,
     export_causal_ready_bundle,
 )
@@ -587,7 +588,7 @@ def test_nfkc_ligatures_and_unparenthesized_panel_caption_form():
     assert bound["source_level"] == "PANEL"
 
 
-def test_inheritance_scope_is_a_hint_and_never_hides_figure_or_paper_context():
+def test_inheritance_scope_ceiling_still_allows_owning_figure_caption():
     slots = [
         {
             "name": "current_density",
@@ -889,3 +890,163 @@ def test_ce_profile_cell_configuration_and_additive_concentration_slots():
         },
     )
     assert blank_control["additive_concentration"]["status"] == "EXPLICIT_ABSENT"
+
+
+
+def test_inheritance_scope_ceiling_prevents_unrelated_paper_fallback():
+    slots = [
+        {
+            "name": "figure_scoped_count",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
+            "inheritance_scope": "figure",
+        },
+        {
+            "name": "panel_scoped_count",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "series_scoped_count",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
+            "inheritance_scope": "series",
+        },
+    ]
+    contexts = {
+        "PAPER": "Cycle count: 100. Cycle count: 200.",
+        "FIGURE": "",
+        "PANEL": "",
+        "SERIES": "",
+    }
+
+    bound = bind_conditions(slots, contexts)
+
+    for slot_name in (
+        "figure_scoped_count", "panel_scoped_count", "series_scoped_count",
+    ):
+        assert bound[slot_name]["status"] == "NOT_REPORTED"
+        assert bound[slot_name]["source_level"] is None
+
+    # A SERIES declaration cannot fall back to Figure context either.
+    series_only = bind_conditions(
+        [{
+            "name": "series_only",
+            "regex": r"Cycle count:\s*(?P<value>\d+)",
+            "inheritance_scope": "series",
+        }],
+        {
+            "PAPER": "",
+            "FIGURE": "Cycle count: 300.",
+            "PANEL": "",
+            "SERIES": "",
+        },
+    )["series_only"]
+    assert series_only["status"] == "NOT_REPORTED"
+
+
+def test_ce_cycle_count_captures_grouped_thousands_and_rejects_ordinals():
+    profile = load_task_profile("example_azib_ce")
+    slots = profile["condition_slots"]
+
+    grouped = bind_conditions(
+        slots,
+        {
+            "PAPER": "",
+            "FIGURE": "The cycling protocol completed 1,000 cycles.",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )["cycle_count"]
+    assert grouped["status"] == "REPORTED"
+    assert grouped["value"] == 1000
+    assert grouped["unit"] == "cycles"
+
+    ordinal = bind_conditions(
+        slots,
+        {
+            "PAPER": "",
+            "FIGURE": "The annotation identifies the 1st cycle.",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )["cycle_count"]
+    assert ordinal["status"] == "NOT_REPORTED"
+
+
+def test_flat_line_curve_is_flagged_and_cannot_make_panel_ready(tmp_path: Path):
+    record = {
+        "paper_id": "paper-flat-line",
+        "figure_id": "figure-1",
+        "panel_id": "panel-a",
+        "series_id": "series-flat-line",
+        "measurement_id": "measurement-flat-line",
+        "label": "Flat line",
+        "technique": None,
+        "domain": None,
+        "metadata_json": "{}",
+        "extraction_method": "TEST",
+        "extraction_status": "EXTRACTED",
+        "qc_status": "PASS",
+        "review_state": "REVIEWED_ACCEPTED",
+        "y_axis_side": "LEFT",
+    }
+    points_path = (
+        tmp_path / "papers" / "paper-flat-line" / "series"
+        / "figure-1__panel-a" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True)
+    with points_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "series_id", "point_index", "path_segment_index", "x_value",
+                "x_label", "y_value", "pixel_x", "pixel_y", "y_axis_side",
+                "y_mapping_status",
+            ],
+        )
+        writer.writeheader()
+        for point_index in range(240):
+            writer.writerow({
+                "series_id": "series-flat-line",
+                "point_index": point_index,
+                "path_segment_index": 0,
+                "x_value": point_index,
+                "x_label": "",
+                "y_value": -0.0977,
+                "pixel_x": point_index,
+                "pixel_y": 120,
+                "y_axis_side": "LEFT",
+                "y_mapping_status": "CALIBRATED",
+            })
+
+    result = export_causal_ready_bundle(
+        _FakeCatalog([record]),
+        tmp_path,
+        tmp_path / "causal-flat-line",
+        condition_slots=[{
+            "name": "reported_condition",
+            "regex": r"Condition:\s*(?P<value>present)",
+            "inheritance_scope": "paper",
+            "required": False,
+        }],
+        contexts_by_series={
+            "series-flat-line": {"PAPER": "Condition: present"},
+        },
+    )
+    panel = result["bundle"]["panels"][0]
+    curve = panel["series"][0]["raw_curve"]
+    assert curve["point_count"] == 240
+    assert curve["curve_sanity_flags"] == ["Y_CONSTANT"]
+    assert panel["reported_condition_slot_count"] == 1
+    assert panel["causal_readiness"] == "NOT_READY_UNCALIBRATED_CURVES"
+    assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]
+
+
+
+def test_curve_sanity_flags_cover_vertical_and_single_point_tracks():
+    assert _curve_sanity_flags([
+        {"x": 3.0, "y": 0.0},
+        {"x": 3.0, "y": 1.0},
+    ]) == ["X_CONSTANT"]
+    assert _curve_sanity_flags([{"x": 1.0, "y": 2.0}]) == ["SINGLE_POINT_ONLY"]
