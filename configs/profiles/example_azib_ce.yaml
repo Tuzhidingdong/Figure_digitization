@@ -6,6 +6,10 @@ description: >
 
 target_selection:
   require_caption_match: true
+  require_primary_target_match: true
+  expected_y_range:
+    min: 0.0
+    max: 110.0
   caption_include_patterns:
     - '(?i)coulombic\s+efficienc(?:y|ies)'
     - '(?i)\bCE\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\b(?:cycles?|cycle\s+(?:number|index))\b'
@@ -124,7 +128,7 @@ condition_slots:
     value_type: categorical
     unit_patterns: []
     extraction_regexes:
-      - '(?i)(?<![A-Za-z0-9])(?P<value>(?-i:(?:[A-Z][a-z]?|[A-Z]{2})\d*)\s*(?:\|\||‖|//|\||/)\s*(?-i:(?:[A-Z][a-z]?|[A-Z]{2})\d*))(?![A-Za-z0-9])'
+      - '(?i)(?<![A-Za-z0-9])(?P<value>(?-i:[A-Z][A-Za-z0-9]*(?:[-@.][A-Za-z0-9]+)*)\s*(?:\|\||‖|//|\||/)\s*(?-i:[A-Z][A-Za-z0-9]*(?:[-@.][A-Za-z0-9]+)*))(?![A-Za-z0-9])'
     inheritance_scope: figure
     required: false
     explicit_absent_patterns: []

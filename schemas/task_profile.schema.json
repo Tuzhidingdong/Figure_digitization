@@ -33,6 +33,19 @@
           "type": "boolean",
           "default": false
         },
+        "require_primary_target_match": {
+          "type": "boolean",
+          "default": false
+        },
+        "expected_y_range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": {"type": "number"},
+            "max": {"type": "number"}
+          }
+        },
         "caption_include_patterns": {
           "$ref": "#/$defs/regexArray"
         },

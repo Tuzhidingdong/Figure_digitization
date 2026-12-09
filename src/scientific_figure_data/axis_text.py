@@ -560,6 +560,49 @@ def _monotonic_anchors(anchors: list[dict]) -> bool:
     return len(selected) >= 2
 
 
+def _split_horizontal_numeric_ocr_row(
+    text: str,
+    polygon: Any,
+    confidence: float,
+) -> list[dict]:
+    """Split whitespace-delimited numeric ticks from one horizontal OCR box."""
+    matches = list(re.finditer(r"\S+", text))
+    if len(matches) < 2 or any(_parse_numeric(match.group(0)) is None for match in matches):
+        return []
+    try:
+        points = [(float(point[0]), float(point[1])) for point in polygon]
+    except (TypeError, ValueError, IndexError):
+        return []
+    if len(points) < 2 or not text:
+        return []
+    left = min(point[0] for point in points)
+    right = max(point[0] for point in points)
+    top = min(point[1] for point in points)
+    bottom = max(point[1] for point in points)
+    width = right - left
+    if width <= 1e-9:
+        return []
+    center_y = sum(point[1] for point in points) / len(points)
+    result = []
+    for index, match in enumerate(matches):
+        token_left = left + match.start() / len(text) * width
+        token_right = left + match.end() / len(text) * width
+        result.append({
+            "text": match.group(0),
+            "value": _parse_numeric(match.group(0)),
+            "pixel_x": (token_left + token_right) / 2.0,
+            "pixel_y": center_y,
+            "confidence": confidence,
+            "polygon": [
+                [token_left, top], [token_right, top],
+                [token_right, bottom], [token_left, bottom],
+            ],
+            "split_from_text": text,
+            "split_token_index": index,
+        })
+    return result
+
+
 def extract_numeric_axis_anchors(
     ocr_rows: list[dict],
     plot_box: tuple[float, float, float, float],
@@ -588,40 +631,55 @@ def extract_numeric_axis_anchors(
         confidence = float(row.get("confidence", 0.0) or 0.0)
         text = str(row.get("text", "")).strip()
         value = _parse_numeric(text)
-        center = _box_center(row.get("polygon"))
-        if value is None or center is None:
+        polygon = row.get("polygon")
+        center = _box_center(polygon)
+        if center is None:
             continue
         cx, cy = center
-        item = {
-            "text": text, "value": value, "pixel_x": cx, "pixel_y": cy,
-            "confidence": confidence, "polygon": row.get("polygon"),
-        }
-        # OCR tick-label boxes can straddle a plot boundary by a few pixels.
-        # Permit a small endpoint tolerance for X ticks, but do not use the
-        # much larger label-search margin: otherwise the first/last X tick can
-        # also be mistaken for a Y tick at a plot corner.
+        # Accept tick labels on either side of the bottom frame. Keep the
+        # horizontal search extent narrow and leave row/line consensus strict.
         x_edge_tolerance = max(4.0, float(min_margin_pixels))
         y_edge_tolerance = max(4.0, float(min_margin_pixels))
+        in_x_span = x0 - x_edge_tolerance <= cx <= x1 + x_edge_tolerance
+        in_bottom_band = y1 - margin_y <= cy <= y1 + margin_y
+        if in_x_span and in_bottom_band:
+            if value is not None:
+                item = {
+                    "text": text, "value": value, "pixel_x": cx, "pixel_y": cy,
+                    "confidence": confidence, "polygon": polygon,
+                }
+                x_candidates.append({"pixel": cx, "value": value, "evidence": item})
+            else:
+                for split_item in _split_horizontal_numeric_ocr_row(
+                    text, polygon, confidence,
+                ):
+                    split_x = split_item["pixel_x"]
+                    if x0 - x_edge_tolerance <= split_x <= x1 + x_edge_tolerance:
+                        x_candidates.append({
+                            "pixel": split_x,
+                            "value": split_item["value"],
+                            "evidence": split_item,
+                        })
+            continue
+        if value is None:
+            continue
+        item = {
+            "text": text, "value": value, "pixel_x": cx, "pixel_y": cy,
+            "confidence": confidence, "polygon": polygon,
+        }
         if (
-            x0 - x_edge_tolerance <= cx <= x1 + x_edge_tolerance
-            and y1 < cy <= y1 + margin_y
-        ):
-            x_candidates.append({"pixel": cx, "value": value, "evidence": item})
-        elif (
             x0 - margin_x <= cx <= x0 + margin_x
             and y0 - y_edge_tolerance <= cy <= y1 + y_edge_tolerance
         ):
             # A conservative outer frame may include the true tick-label gutter.
             # The full candidate column is validated below for narrow X alignment,
-            # vertical span, monotonicity and linear residual before it is accepted.
+            # vertical span, monotonicity and linear residual before acceptance.
             y_left_candidates.append({"pixel": cy, "value": value, "evidence": item})
         elif (
             x1 - margin_x <= cx <= x1 + margin_x
             and y0 - y_edge_tolerance <= cy <= y1 + y_edge_tolerance
         ):
             y_right_candidates.append({"pixel": cy, "value": value, "evidence": item})
-        else:
-            continue
     def normalize(items):
         by_pixel = {}
         for item in items:
