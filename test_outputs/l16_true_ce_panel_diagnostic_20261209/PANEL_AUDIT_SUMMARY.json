@@ -1,0 +1,1642 @@
+{
+ "schema_version": "1.0",
+ "task": "L16 true-CE-subpanel diagnostic on L14 output",
+ "source_version": "4d180cfda0ef244ffa6e0f63d80320310f5e825d",
+ "date": "2026-12-09",
+ "leak_mechanism": {
+  "panel_label_assignment": "panel_layout panels carry label=None; auto-frame IDs are not single letters",
+  "scheduler_label_resolution": "scheduler.py:296-302 returns None for IDs like auto-frame-01",
+  "inherited_caption_filter": "scheduler.py:341-342 returns SUBCAPTION_LABEL_UNRESOLVED and keeps the inherited figure-level MATCHED status; scheduler.py:438-442 selects the panel",
+  "matched_panel_ids_in_run": "empty for all 5 papers; run report matched_panels=0",
+  "consequence": "every auto-frame of a matched figure is processed and exported to the causal bundle"
+ },
+ "papers": {
+  "10.1002_aenm.202303971": [
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-01",
+    "panel_bbox": [
+     437,
+     19,
+     890,
+     368
+    ],
+    "plot_box": [
+     54,
+     57,
+     391,
+     340
+    ],
+    "panel_label": null,
+    "series": 6,
+    "exported_to_bundle": 6,
+    "points_total": 257,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "0.1",
+      [
+       91.5,
+       343.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-02",
+    "panel_bbox": [
+     770,
+     154,
+     924,
+     368
+    ],
+    "plot_box": [
+     19,
+     34,
+     139,
+     205
+    ],
+    "panel_label": null,
+    "series": 5,
+    "exported_to_bundle": 5,
+    "points_total": 492,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": "th",
+     "y_right_label": null
+    },
+    "ocr_titles_short": [],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-03",
+    "panel_bbox": [
+     902,
+     143,
+     1360,
+     457
+    ],
+    "plot_box": [
+     7,
+     45,
+     260,
+     269
+    ],
+    "panel_label": null,
+    "series": 6,
+    "exported_to_bundle": 6,
+    "points_total": 390,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": "100th"
+    },
+    "ocr_titles_short": [
+     "Potential (V)",
+     "60 mV"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "0.0",
+      [
+       65.5,
+       281.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-04",
+    "panel_bbox": [
+     373,
+     120,
+     563,
+     608
+    ],
+    "plot_box": [
+     24,
+     70,
+     173,
+     418
+    ],
+    "panel_label": null,
+    "series": 7,
+    "exported_to_bundle": 7,
+    "points_total": 248,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [
+     {
+      "pixel": 127.5,
+      "value": 0.3
+     },
+     {
+      "pixel": 185.0,
+      "value": 0.2
+     },
+     {
+      "pixel": 246.0,
+      "value": 0.1
+     },
+     {
+      "pixel": 305.0,
+      "value": 0.0
+     }
+    ],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": "50 mA cm^{²2",
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "9.7 %",
+     "Potential",
+     ".8 %",
+     "50 mA cm-²"
+    ],
+    "ocr_y_left_tokens": [
+     [
+      "0",
+      [
+       7.5,
+       376.0
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [
+     [
+      "0.0",
+      [
+       174.5,
+       376.0
+      ]
+     ]
+    ],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-05",
+    "panel_bbox": [
+     108,
+     210,
+     379,
+     530
+    ],
+    "plot_box": [
+     32,
+     46,
+     231,
+     274
+    ],
+    "panel_label": null,
+    "series": 2,
+    "exported_to_bundle": 2,
+    "points_total": 178,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": null,
+    "x_anchors": [
+     {
+      "pixel": 58.5,
+      "value": 500.0
+     },
+     {
+      "pixel": 108.0,
+      "value": 1000.0
+     },
+     {
+      "pixel": 158.0,
+      "value": 1500.0
+     },
+     {
+      "pixel": 207.0,
+      "value": 2000.0
+     }
+    ],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": "Cycle number",
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "average CE: 99",
+     "average CE: 97",
+     "5 mA cm² 1 mAh",
+     "Cycle number"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "500",
+      [
+       57.5,
+       286.0
+      ]
+     ],
+     [
+      "1000",
+      [
+       108.0,
+       286.0
+      ]
+     ],
+     [
+      "1500 2000 2500",
+      [
+       205.0,
+       286.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-06",
+    "panel_bbox": [
+     537,
+     226,
+     881,
+     561
+    ],
+    "plot_box": [
+     9,
+     52,
+     291,
+     312
+    ],
+    "panel_label": null,
+    "series": 9,
+    "exported_to_bundle": 9,
+    "points_total": 1645,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": "1 mA cm^{²",
+     "y_left_label": null,
+     "y_right_label": "80 mV"
+    },
+    "ocr_titles_short": [
+     "Capacity (mAh cm⁻²)",
+     "1 mA cm^{²"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [
+     [
+      "0.8",
+      [
+       299.5,
+       270.5
+      ]
+     ]
+    ],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-07",
+    "panel_bbox": [
+     128,
+     334,
+     571,
+     509
+    ],
+    "plot_box": [
+     58,
+     25,
+     418,
+     150
+    ],
+    "panel_label": null,
+    "series": 2,
+    "exported_to_bundle": 2,
+    "points_total": 0,
+    "extraction_method": "RASTER_COLOR",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": [
+     {
+      "pixel": 88.0,
+      "value": 1000.0
+     },
+     {
+      "pixel": 138.0,
+      "value": 1500.0
+     },
+     {
+      "pixel": 187.0,
+      "value": 2000.0
+     },
+     {
+      "pixel": 236.0,
+      "value": 2500.0
+     },
+     {
+      "pixel": 287.5,
+      "value": 3000.0
+     },
+     {
+      "pixel": 336.5,
+      "value": 3500.0
+     }
+    ],
+    "y_left_anchors": [],
+    "y_right_anchors": [
+     {
+      "pixel": 32.0,
+      "value": 0.1
+     },
+     {
+      "pixel": 91.0,
+      "value": 0.0
+     }
+    ],
+    "calibration_errors": {},
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "average CE: 97.8 %",
+     "5 mA cm⁻²1 mAh cm"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "-0.1",
+      [
+       397.0,
+       150.5
+      ]
+     ],
+     [
+      "1000 1500 2000 2500 3000 3500",
+      [
+       209.5,
+       161.5
+      ]
+     ],
+     [
+      "0.0",
+      [
+       418.5,
+       162.5
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-08",
+    "panel_bbox": [
+     770,
+     350,
+     930,
+     547
+    ],
+    "plot_box": [
+     19,
+     9,
+     139,
+     166
+    ],
+    "panel_label": null,
+    "series": 10,
+    "exported_to_bundle": 10,
+    "points_total": 573,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "80 mV"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [
+     [
+      "1.0",
+      [
+       139.5,
+       146.5
+      ]
+     ]
+    ],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-09",
+    "panel_bbox": [
+     434,
+     539,
+     1060,
+     786
+    ],
+    "plot_box": [
+     75,
+     24,
+     543,
+     210
+    ],
+    "panel_label": null,
+    "series": 5,
+    "exported_to_bundle": 5,
+    "points_total": 1302,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "1 mA cm^{²"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-10",
+    "panel_bbox": [
+     434,
+     641,
+     1060,
+     858
+    ],
+    "plot_box": [
+     75,
+     31,
+     543,
+     186
+    ],
+    "panel_label": null,
+    "series": 4,
+    "exported_to_bundle": 4,
+    "points_total": 598,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": null,
+    "x_anchors": [
+     {
+      "pixel": 79.5,
+      "value": 50.0
+     },
+     {
+      "pixel": 158.5,
+      "value": 60.0
+     },
+     {
+      "pixel": 238.0,
+      "value": 70.0
+     },
+     {
+      "pixel": 317.5,
+      "value": 80.0
+     },
+     {
+      "pixel": 476.0,
+      "value": 100.0
+     }
+    ],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "Timo (h)"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "50",
+      [
+       79.5,
+       197.5
+      ]
+     ],
+     [
+      "60",
+      [
+       159.0,
+       197.0
+      ]
+     ],
+     [
+      "70",
+      [
+       237.5,
+       197.0
+      ]
+     ],
+     [
+      "80",
+      [
+       317.0,
+       196.5
+      ]
+     ],
+     [
+      "06",
+      [
+       396.5,
+       196.8
+      ]
+     ],
+     [
+      "100",
+      [
+       476.5,
+       197.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-11",
+    "panel_bbox": [
+     902,
+     659,
+     1365,
+     925
+    ],
+    "plot_box": [
+     36,
+     38,
+     260,
+     228
+    ],
+    "panel_label": null,
+    "series": 2,
+    "exported_to_bundle": 2,
+    "points_total": 522,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": "g",
+     "y_right_label": "5 μm"
+    },
+    "ocr_titles_short": [],
+    "ocr_y_left_tokens": [
+     [
+      "00",
+      [
+       14.0,
+       179.0
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "14000",
+      [
+       63.0,
+       257.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-12",
+    "panel_bbox": [
+     61,
+     893,
+     759,
+     1201
+    ],
+    "plot_box": [
+     69,
+     44,
+     499,
+     264
+    ],
+    "panel_label": null,
+    "series": 2,
+    "exported_to_bundle": 2,
+    "points_total": 489,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": [
+     {
+      "pixel": 52.0,
+      "value": 0.0
+     },
+     {
+      "pixel": 175.0,
+      "value": 2000.0
+     },
+     {
+      "pixel": 297.5,
+      "value": 4000.0
+     },
+     {
+      "pixel": 420.0,
+      "value": 6000.0
+     },
+     {
+      "pixel": 542.0,
+      "value": 8000.0
+     },
+     {
+      "pixel": 666.0,
+      "value": 10000.0
+     }
+    ],
+    "y_left_anchors": [
+     {
+      "pixel": 127.0,
+      "value": 0.0
+     },
+     {
+      "pixel": 224.0,
+      "value": -0.5
+     }
+    ],
+    "y_right_anchors": [],
+    "calibration_errors": {},
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": "Cycle number",
+     "y_left_label": "W",
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "50 mA cm⁻² 1 mAh cm⁻²",
+     "Cycle number"
+    ],
+    "ocr_y_left_tokens": [
+     [
+      "0.0",
+      [
+       31.5,
+       127.5
+      ]
+     ],
+     [
+      "-0.5",
+      [
+       27.0,
+       223.5
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "2000",
+      [
+       175.0,
+       276.0
+      ]
+     ],
+     [
+      "4000",
+      [
+       297.0,
+       276.0
+      ]
+     ],
+     [
+      "6000",
+      [
+       420.0,
+       276.0
+      ]
+     ]
+    ]
+   }
+  ],
+  "10.1016_j.cej.2024.154795": [
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-01",
+    "panel_bbox": [
+     934,
+     22,
+     1288,
+     290
+    ],
+    "plot_box": [
+     42,
+     38,
+     304,
+     230
+    ],
+    "panel_label": null,
+    "series": 8,
+    "exported_to_bundle": 8,
+    "points_total": 760,
+    "extraction_method": "V5_GLOBAL_MULTITRACK_RASTER",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": null,
+    "trace_status": null,
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [],
+    "ocr_y_left_tokens": [
+     [
+      "0.2",
+      [
+       21.0,
+       101.5
+      ]
+     ],
+     [
+      "0.0",
+      [
+       21.0,
+       133.0
+      ]
+     ],
+     [
+      "0.4",
+      [
+       22.5,
+       197.5
+      ]
+     ],
+     [
+      "0.2",
+      [
+       20.5,
+       230.5
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-02",
+    "panel_bbox": [
+     0,
+     16,
+     648,
+     364
+    ],
+    "plot_box": [
+     38,
+     50,
+     348,
+     298
+    ],
+    "panel_label": null,
+    "series": 4,
+    "exported_to_bundle": 4,
+    "points_total": 206,
+    "extraction_method": "V5_GLOBAL_MULTITRACK_RASTER",
+    "x_calibration": null,
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": null,
+    "trace_status": null,
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "Coulombic efficiency (%)",
+     "2 mA cm² and 1 mAh cm^²"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "0",
+      [
+       120.0,
+       319.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-03",
+    "panel_bbox": [
+     978,
+     276,
+     1337,
+     556
+    ],
+    "plot_box": [
+     44,
+     40,
+     318,
+     240
+    ],
+    "panel_label": null,
+    "series": 1,
+    "exported_to_bundle": 1,
+    "points_total": 13,
+    "extraction_method": "V5_GLOBAL_MULTITRACK_RASTER",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": null,
+    "trace_status": null,
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "Capacity (mAh cm3)",
+     "2.0 mA cm2"
+    ],
+    "ocr_y_left_tokens": [
+     [
+      "0",
+      [
+       7.5,
+       58.0
+      ]
+     ],
+     [
+      "0.5",
+      [
+       34.8,
+       205.0
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-04",
+    "panel_bbox": [
+     295,
+     370,
+     957,
+     594
+    ],
+    "plot_box": [
+     79,
+     32,
+     575,
+     192
+    ],
+    "panel_label": null,
+    "series": 1,
+    "exported_to_bundle": 1,
+    "points_total": 0,
+    "extraction_method": "PLOT_REGION_GEOMETRY_ONLY",
+    "x_calibration": null,
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": "GEOMETRY_AVAILABLE_BUT_TRACE_IDENTITY_OR_AXIS_SEMANTICS_UNRESOLVED",
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": "62 mV",
+     "y_left_label": null,
+     "y_right_label": "Overpotential (V vs. Zn/Zn2"
+    },
+    "ocr_titles_short": [
+     "2 mA cm^2 and 1 mAh cm2",
+     "62 mV",
+     "62 mV"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [
+     [
+      "0.1",
+      [
+       646.0,
+       35.0
+      ]
+     ],
+     [
+      "0.0",
+      [
+       645.5,
+       98.5
+      ]
+     ],
+     [
+      "0.0",
+      [
+       646.0,
+       163.0
+      ]
+     ]
+    ],
+    "ocr_x_bottom_tokens": []
+   },
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-05",
+    "panel_bbox": [
+     581,
+     462,
+     1236,
+     694
+    ],
+    "plot_box": [
+     45,
+     33,
+     329,
+     199
+    ],
+    "panel_label": null,
+    "series": 2,
+    "exported_to_bundle": 2,
+    "points_total": 334,
+    "extraction_method": "V5_GLOBAL_MULTITRACK_RASTER",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": null,
+    "trace_status": null,
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "2 mA cm-2 and 1 mAh cm²",
+     "Overpotential (V vs. Zr",
+     "62 mV",
+     "95 mV"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [
+     [
+      "0.00",
+      [
+       369.5,
+       71.0
+      ]
+     ],
+     [
+      "-0.05",
+      [
+       366.0,
+       135.0
+      ]
+     ],
+     [
+      "-0.10",
+      [
+       366.5,
+       199.5
+      ]
+     ]
+    ],
+    "ocr_x_bottom_tokens": [
+     [
+      "1200",
+      [
+       139.0,
+       218.5
+      ]
+     ],
+     [
+      "1500",
+      [
+       288.0,
+       219.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-06",
+    "panel_bbox": [
+     887,
+     753,
+     1337,
+     1040
+    ],
+    "plot_box": [
+     24,
+     41,
+     410,
+     246
+    ],
+    "panel_label": null,
+    "series": 6,
+    "exported_to_bundle": 6,
+    "points_total": 706,
+    "extraction_method": "V5_GLOBAL_MULTITRACK_RASTER",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": null,
+    "trace_status": null,
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "Over potential (V vs. Zn/Zn{"
+    ],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "0",
+      [
+       90.0,
+       263.0
+      ]
+     ],
+     [
+      "2",
+      [
+       153.0,
+       262.5
+      ]
+     ],
+     [
+      "4",
+      [
+       215.5,
+       262.5
+      ]
+     ],
+     [
+      "6",
+      [
+       279.0,
+       262.5
+      ]
+     ],
+     [
+      "8",
+      [
+       340.5,
+       262.5
+      ]
+     ],
+     [
+      "10",
+      [
+       403.5,
+       263.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P5_01",
+    "panel_id": "auto-frame-07",
+    "panel_bbox": [
+     0,
+     849,
+     941,
+     1025
+    ],
+    "plot_box": [
+     122,
+     25,
+     910,
+     151
+    ],
+    "panel_label": null,
+    "series": 3,
+    "exported_to_bundle": 3,
+    "points_total": 810,
+    "extraction_method": "V5_GLOBAL_MULTITRACK_RASTER",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": "CALIBRATED_NUMERIC",
+    "x_anchors": null,
+    "y_left_anchors": null,
+    "y_right_anchors": null,
+    "calibration_errors": null,
+    "trace_status": null,
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "Over potential (V",
+     "mA cm2"
+    ],
+    "ocr_y_left_tokens": [
+     [
+      "-0.1",
+      [
+       94.0,
+       83.0
+      ]
+     ],
+     [
+      "-0.2",
+      [
+       94.5,
+       148.0
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "10",
+      [
+       248.0,
+       167.5
+      ]
+     ],
+     [
+      "20",
+      [
+       371.5,
+       167.0
+      ]
+     ],
+     [
+      "30",
+      [
+       495.5,
+       167.0
+      ]
+     ],
+     [
+      "40",
+      [
+       620.0,
+       167.5
+      ]
+     ],
+     [
+      "50",
+      [
+       744.0,
+       167.0
+      ]
+     ],
+     [
+      "60",
+      [
+       868.5,
+       167.0
+      ]
+     ]
+    ]
+   }
+  ],
+  "10.1021_acsami.4c15737": [
+   {
+    "figure_id": "MAIN_FIG_P6_05",
+    "panel_id": "auto-frame-01",
+    "panel_bbox": [
+     4,
+     0,
+     185,
+     294
+    ],
+    "plot_box": [
+     21,
+     29,
+     152,
+     250
+    ],
+    "panel_label": null,
+    "series": 4,
+    "exported_to_bundle": 4,
+    "points_total": 25,
+    "extraction_method": "RASTER_COLOR",
+    "x_calibration": "CALIBRATED_NUMERIC",
+    "y_calibration": null,
+    "x_anchors": [
+     {
+      "pixel": 85.5,
+      "value": 0.0
+     },
+     {
+      "pixel": 159.5,
+      "value": 100.0
+     }
+    ],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": null,
+     "y_left_label": null,
+     "y_right_label": "Avg.CÈ: 98.0%"
+    },
+    "ocr_titles_short": [],
+    "ocr_y_left_tokens": [],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "0",
+      [
+       73.5,
+       273.5
+      ]
+     ],
+     [
+      "0",
+      [
+       85.5,
+       287.0
+      ]
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P6_05",
+    "panel_id": "auto-frame-02",
+    "panel_bbox": [
+     0,
+     0,
+     1256,
+     715
+    ],
+    "plot_box": [
+     90,
+     29,
+     1222,
+     636
+    ],
+    "panel_label": null,
+    "series": 9,
+    "exported_to_bundle": 9,
+    "points_total": 2564,
+    "extraction_method": "raster_color_connected_path",
+    "x_calibration": null,
+    "y_calibration": null,
+    "x_anchors": [],
+    "y_left_anchors": [],
+    "y_right_anchors": [],
+    "calibration_errors": {
+     "x": "ValueError: At least two numeric anchors are required for linear calibration",
+     "y": "ValueError: At least two numeric anchors are required for linear calibration"
+    },
+    "trace_status": "READY",
+    "trace_reason": null,
+    "plot_detection_reason": null,
+    "axis_labels_stored": {
+     "x_label": "Time (h)",
+     "y_left_label": "Voltage",
+     "y_right_label": null
+    },
+    "ocr_titles_short": [
+     "Coulombic efficiency",
+     "Avg.CE: 99.3%",
+     "Voltage",
+     "Voltage",
+     "42.9 mV",
+     "59.7 mV",
+     "Current",
+     "Avg.CÈ: 98.0%"
+    ],
+    "ocr_y_left_tokens": [
+     [
+      "00",
+      [
+       27.0,
+       35.0
+      ]
+     ],
+     [
+      "120",
+      [
+       68.0,
+       63.5
+      ]
+     ],
+     [
+      "90",
+      [
+       72.5,
+       115.5
+      ]
+     ],
+     [
+      "60",
+      [
+       73.0,
+       168.5
+      ]
+     ],
+     [
+      "30",
+      [
+       73.0,
+       221.0
+      ]
+     ],
+     [
+      "0",
+      [
+       78.0,
+       273.0
+      ]
+     ],
+     [
+      "0",
+      [
+       89.5,
+       289.0
+      ]
+     ],
+     [
+      "0.2",
+      [
+       67.5,
+       389.0
+      ]
+     ],
+     [
+      "0.1",
+      [
+       67.0,
+       450.5
+      ]
+     ],
+     [
+      "0.0",
+      [
+       71.2,
+       512.5
+      ]
+     ]
+    ],
+    "ocr_y_right_tokens": [],
+    "ocr_x_bottom_tokens": [
+     [
+      "-0.2",
+      [
+       842.0,
+       636.5
+      ]
+     ],
+     [
+      "0",
+      [
+       90.0,
+       654.0
+      ]
+     ],
+     [
+      "300",
+      [
+       199.0,
+       653.0
+      ]
+     ],
+     [
+      "600",
+      [
+       308.5,
+       653.0
+      ]
+     ],
+     [
+      "900",
+      [
+       418.0,
+       652.5
+      ]
+     ],
+     [
+      "1200",
+      [
+       527.0,
+       653.0
+      ]
+     ],
+     [
+      "1500",
+      [
+       635.5,
+       653.0
+      ]
+     ],
+     [
+      "1800",
+      [
+       745.0,
+       653.0
+      ]
+     ],
+     [
+      "0",
+      [
+       862.5,
+       652.0
+      ]
+     ],
+     [
+      "60",
+      [
+       949.0,
+       651.5
+      ]
+     ]
+    ]
+   }
+  ]
+ },
+ "constant_y_tracks": [
+  {
+   "paper": "10.1016_j.cej.2024.154795",
+   "panel": "auto-frame-05",
+   "series": "v5_TR01",
+   "points": 240,
+   "pixel_y": 196.0,
+   "plot_box_bottom": 199,
+   "distance_to_bottom_px": 3,
+   "calibrated_y": -0.09765625000000003
+  },
+  {
+   "paper": "10.1016_j.cej.2024.154795",
+   "panel": "auto-frame-07",
+   "series": "v5_TR01",
+   "points": 739,
+   "pixel_y": 147.0,
+   "plot_box_bottom": 151,
+   "distance_to_bottom_px": 4,
+   "calibrated_y": -0.19769230769230772
+  }
+ ]
+}
