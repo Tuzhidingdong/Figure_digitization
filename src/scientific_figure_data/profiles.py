@@ -12,10 +12,11 @@ _PACKAGE_PROFILE_ROOT = Path(__file__).resolve().parent / "configs" / "profiles"
 PROFILE_ROOT = _REPOSITORY_PROFILE_ROOT if _REPOSITORY_PROFILE_ROOT.is_dir() else _PACKAGE_PROFILE_ROOT
 
 _TASK_PROFILE_REQUIRED = ("profile_id", "version", "target_selection", "chart_morphology", "condition_slots")
-_SELECTION_FIELDS = (
+_SELECTION_PATTERN_FIELDS = (
     "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
     "y_axis_patterns", "expected_units",
 )
+_SELECTION_FIELDS = (*_SELECTION_PATTERN_FIELDS, "require_caption_match")
 _MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
 _SLOT_FIELDS = (
     "slot_name", "value_type", "unit_patterns", "extraction_regexes",
@@ -137,9 +138,14 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
     else:
         unknown = set(selection) - set(_SELECTION_FIELDS)
         errors.extend(f"target_selection contains unsupported field: {key}" for key in sorted(unknown))
-        for field in _SELECTION_FIELDS:
+        for field in _SELECTION_PATTERN_FIELDS:
             if field in selection:
                 _validate_pattern_list(selection[field], f"target_selection.{field}", errors)
+        if (
+            "require_caption_match" in selection
+            and not isinstance(selection["require_caption_match"], bool)
+        ):
+            errors.append("target_selection.require_caption_match must be a boolean")
 
     morphology = profile.get("chart_morphology")
     if not isinstance(morphology, dict):
@@ -434,10 +440,19 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     matched = bool(evidence) or not has_positive_rules
     if clause_result is not None and clause_result["kept"]:
         matched = True
+    require_caption_match = selection.get("require_caption_match", False)
+    has_caption_include_match = any(
+        item.get("field") == "caption_include_patterns" for item in evidence
+    )
+    if require_caption_match and not has_caption_include_match:
+        matched = False
     result = {
         "status": "MATCHED" if matched else "SKIPPED_OUT_OF_PROFILE_SCOPE",
         "profile_id": profile.get("profile_id"),
-        "reason": "POSITIVE_PATTERN_MATCH" if matched and evidence else (
+        "reason": (
+            "CAPTION_INCLUDE_PATTERN_REQUIRED"
+            if require_caption_match and not has_caption_include_match else
+            "POSITIVE_PATTERN_MATCH" if matched and evidence else
             "NO_POSITIVE_SELECTION_RULES" if matched else "NO_POSITIVE_PATTERN_MATCHED"
         ),
         "evidence": evidence,
