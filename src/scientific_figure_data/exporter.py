@@ -153,8 +153,9 @@ def _optional_int(value: Any) -> int | None:
 
 def _curve_sanity_flags(points: Any) -> list[str]:
     """Flag degenerate geometry using only finite physical x/y coordinates."""
+    raw_points = list(points or [])
     physical_points = []
-    for point in points or []:
+    for point in raw_points:
         if not isinstance(point, dict):
             continue
         x_value, y_value = point.get("x"), point.get("y")
@@ -168,7 +169,7 @@ def _curve_sanity_flags(points: Any) -> list[str]:
             physical_points.append((x_numeric, y_numeric))
 
     flags = []
-    if len(physical_points) < 2:
+    if len(raw_points) < 2:
         flags.append("SINGLE_POINT_ONLY")
     if len(physical_points) >= 2:
         x_values = [point[0] for point in physical_points]
