@@ -634,3 +634,33 @@ def test_v53_kernel_has_no_example_profile_vocabulary():
         )
     ]
     assert offenders == []
+
+
+
+def test_external_profile_rejects_parenthetical_and_range_endpoint_temperature_values():
+    profile = load_task_profile(ROOT / "configs" / "profiles" / "example_azib_ce.yaml")
+    slots = profile["condition_slots"]
+
+    parenthetical_range = bind_conditions(
+        slots,
+        {
+            "PAPER": "Temperatures (45–65 °C), which can obtain the charge.",
+            "FIGURE": "",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )
+    assert parenthetical_range["temperature"]["status"] == "NOT_REPORTED"
+
+    range_endpoint = bind_conditions(
+        slots,
+        {
+            "PAPER": "Cycling tests were performed over 45–65 °C.",
+            "FIGURE": "",
+            "PANEL": "",
+            "SERIES": "",
+            "FIGURE_ID": "F1",
+        },
+    )
+    assert range_endpoint["temperature"]["status"] == "NOT_REPORTED"
