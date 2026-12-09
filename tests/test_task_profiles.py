@@ -594,7 +594,7 @@ def test_ce_temperature_patterns_reject_range_endpoints_and_parenthetical_ranges
         slot for slot in profile["condition_slots"]
         if slot["slot_name"] == "temperature"
     )
-    assert any(r"(?<!-)" in expression for expression in temperature["extraction_regexes"])
+    assert any(r"(?<![\d-])" in expression for expression in temperature["extraction_regexes"])
     assert any(
         re.search(pattern, "temperatures (45-65 °C), which can obtain the charge", re.IGNORECASE)
         for pattern in temperature["context_exclude_patterns"]
