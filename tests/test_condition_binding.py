@@ -6,6 +6,7 @@ from pathlib import Path
 from scientific_figure_data.condition_binding import (
     bind_conditions,
     extract_panel_caption_clause,
+    extract_profile_matched_caption_clauses,
 )
 from scientific_figure_data.exporter import (
     _curve_sanity_flags,
@@ -417,6 +418,41 @@ def test_figure_panel_caption_and_nfkc_normalization_keep_contextual_values():
     assert temperature["value"] == -10
     assert temperature["source_level"] == "PAPER"
     assert "measured at -10 °C" in temperature["source_span"]["text"]
+
+
+
+def test_profile_matched_caption_subclauses_require_one_non_excluded_match():
+    caption = (
+        "Figure 4. a) Target metric at 5 mA cm-2. "
+        "b) Other test at 1 mA cm-2."
+    )
+    selection = {
+        "caption_include_patterns": [r"\bTarget metric\b"],
+        "caption_exclude_patterns": [r"\bExcluded\b"],
+        "x_axis_patterns": [],
+        "y_axis_patterns": [],
+        "expected_units": [],
+    }
+    assert extract_profile_matched_caption_clauses(caption, selection) == (
+        "Target metric at 5 mA cm-2"
+    )
+
+    excluded_target = (
+        "Figure 4. a) Target metric excluded at 5 mA cm-2. "
+        "b) Other test at 1 mA cm-2."
+    )
+    assert extract_profile_matched_caption_clauses(
+        excluded_target, selection,
+    ) == ""
+
+    ambiguous = (
+        "Figure 4. a) Target metric at 5 mA cm-2. "
+        "b) Target metric at 1 mA cm-2."
+    )
+    assert extract_profile_matched_caption_clauses(ambiguous, selection) == ""
+    assert extract_profile_matched_caption_clauses(
+        "Figure 4. a) Unrelated signal at 5 mA cm-2.", selection,
+    ) == ""
 
 
 def test_paper_context_anchor_and_exclude_patterns_are_generic():
@@ -842,7 +878,7 @@ def test_ce_profile_cell_configuration_and_additive_concentration_slots():
     profile = load_task_profile("example_azib_ce")
     slots = profile["condition_slots"]
 
-    for configuration in ("Zn‖Cu", "Zn||Ti"):
+    for configuration in ("Zn‖Cu", "Zn||Ti", "Zn-P||Cu", "Sn-AA@Zn||Cu"):
         bound = bind_conditions(
             slots,
             {
@@ -1050,3 +1086,76 @@ def test_curve_sanity_flags_cover_vertical_and_single_point_tracks():
         {"x": 3.0, "y": 1.0},
     ]) == ["X_CONSTANT"]
     assert _curve_sanity_flags([{"x": 1.0, "y": 2.0}]) == ["SINGLE_POINT_ONLY"]
+
+def test_profile_y_range_flags_out_of_bounds_curve_and_blocks_readiness(tmp_path: Path):
+    record = {
+        "paper_id": "paper-out-of-profile-y",
+        "figure_id": "figure-1",
+        "panel_id": "panel-a",
+        "series_id": "series-out-of-profile-y",
+        "measurement_id": "measurement-out-of-profile-y",
+        "label": "Out-of-range curve",
+        "technique": None,
+        "domain": None,
+        "metadata_json": "{}",
+        "extraction_method": "TEST",
+        "extraction_status": "EXTRACTED",
+        "qc_status": "PASS",
+        "review_state": "REVIEWED_ACCEPTED",
+        "y_axis_side": "LEFT",
+    }
+    points_path = (
+        tmp_path / "papers" / "paper-out-of-profile-y" / "series"
+        / "figure-1__panel-a" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True)
+    with points_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "series_id", "point_index", "path_segment_index", "x_value",
+                "x_label", "y_value", "pixel_x", "pixel_y", "y_axis_side",
+                "y_mapping_status",
+            ],
+        )
+        writer.writeheader()
+        for point_index in range(240):
+            writer.writerow({
+                "series_id": "series-out-of-profile-y",
+                "point_index": point_index,
+                "path_segment_index": 0,
+                "x_value": float(point_index),
+                "x_label": "",
+                "y_value": -0.1237 + (point_index % 10) * 0.0001,
+                "pixel_x": point_index,
+                "pixel_y": 120 - point_index,
+                "y_axis_side": "LEFT",
+                "y_mapping_status": "CALIBRATED",
+            })
+
+    destination = tmp_path / "causal-out-of-profile-y"
+    destination.mkdir()
+    (destination / "profile_prefilter_audit.json").write_text(
+        json.dumps({"profile_id": "example_azib_ce"}), encoding="utf-8",
+    )
+    result = export_causal_ready_bundle(
+        _FakeCatalog([record]),
+        tmp_path,
+        destination,
+        condition_slots=[{
+            "name": "reported_condition",
+            "regex": r"Condition:\s*(?P<value>present)",
+            "inheritance_scope": "paper",
+            "required": False,
+        }],
+        contexts_by_series={
+            "series-out-of-profile-y": {"PAPER": "Condition: present"},
+        },
+    )
+
+    panel = result["bundle"]["panels"][0]
+    curve = panel["series"][0]["raw_curve"]
+    assert "OUT_OF_PROFILE_Y_BOUNDS" in curve["curve_sanity_flags"]
+    assert panel["causal_readiness"] == "NOT_READY_UNCALIBRATED_CURVES"
+    assert "CURVES_OUT_OF_PROFILE_Y_BOUNDS" in panel["causal_readiness_reasons"]
+    assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]

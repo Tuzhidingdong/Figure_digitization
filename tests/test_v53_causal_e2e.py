@@ -667,6 +667,89 @@ def test_external_profile_rejects_parenthetical_and_range_endpoint_temperature_v
 
 
 
+
+def test_unlabelled_auto_frame_receives_unique_profile_caption_subclause():
+    from scientific_figure_data.profiles import match_panel_ocr_evidence
+
+    caption = (
+        "Figure 4. a) Target metric at 5 mA cm-2, 1 mAh cm-2. "
+        "b) Other test at 1 mA cm-2, 0.5 mAh cm-2."
+    )
+    profile = {
+        "target_selection": {
+            "caption_include_patterns": [r"\bTarget metric\b"],
+            "caption_exclude_patterns": [r"\bExcluded\b"],
+            "x_axis_patterns": [],
+            "y_axis_patterns": [],
+            "expected_units": [],
+        }
+    }
+    panel_ocr_match = match_panel_ocr_evidence(
+        ["Target metric", "Current density", "Areal capacity"], profile,
+    )
+    assert panel_ocr_match["positive_match"] is True
+
+    panel_clause, provenance = pipeline._resolve_profile_matched_panel_caption_clause(
+        caption, "", "auto-frame-01", profile, panel_ocr_match,
+    )
+    assert panel_clause.startswith("Target metric")
+    assert provenance == "PROFILE_MATCHED_SUBCLAUSE"
+
+    slots = [
+        {
+            "name": "current_density",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mA\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+        {
+            "name": "areal_capacity",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mAh\s*cm-2)",
+            "inheritance_scope": "panel",
+        },
+    ]
+    bindings = bind_conditions(
+        slots,
+        {
+            "PAPER": "",
+            "FIGURE": caption,
+            "PANEL": f"{provenance}: {panel_clause}",
+            "SERIES": "",
+            "FIGURE_ID": "F4",
+        },
+    )
+    assert bindings["current_density"]["status"] == "REPORTED"
+    assert bindings["current_density"]["value"] == 5
+    assert bindings["current_density"]["source_level"] == "PANEL"
+    assert bindings["areal_capacity"]["status"] == "REPORTED"
+    assert bindings["areal_capacity"]["value"] == 1
+    assert bindings["areal_capacity"]["source_level"] == "PANEL"
+    assert all(item["status"] != "CONFLICTING_EVIDENCE" for item in bindings.values())
+
+
+def test_unlabelled_auto_frame_does_not_guess_when_multiple_caption_clauses_match():
+    from scientific_figure_data.profiles import match_panel_ocr_evidence
+
+    caption = (
+        "Figure 4. a) Target metric at 5 mA cm-2. "
+        "b) Target metric at 1 mA cm-2."
+    )
+    profile = {
+        "target_selection": {
+            "caption_include_patterns": [r"\bTarget metric\b"],
+            "caption_exclude_patterns": [],
+            "x_axis_patterns": [],
+            "y_axis_patterns": [],
+            "expected_units": [],
+        }
+    }
+    panel_ocr_match = match_panel_ocr_evidence(["Target metric"], profile)
+    clause, provenance = pipeline._resolve_profile_matched_panel_caption_clause(
+        caption, "", "auto-frame-02", profile, panel_ocr_match,
+    )
+    assert clause == ""
+    assert provenance is None
+
+
 @pytest.mark.parametrize("axis", ("x", "y"))
 def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     tmp_path: Path, axis: str,
@@ -681,7 +764,7 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     upscale = 2.5
 
     if axis == "x":
-        bounds = (52, 213, 308, 262)
+        bounds = (52, 205, 308, 277)
         original_centers = [(115.0, 235.0), (245.0, 235.0)]
         anchor_key = "x_anchors"
     else:
@@ -865,3 +948,116 @@ def test_post_ocr_sibling_filter_limits_causal_bundle_and_preserves_no_hit_figur
     assert len(no_hit_records) == 2
     assert all(panel["status"] == "EXTRACTED" for panel in no_hit_panels)
     assert no_hit_diagnostics[0]["status"] == "PRESERVED_NO_POSITIVE_OCR_MATCH"
+
+def test_widened_x_strip_rescue_feeds_merged_numeric_tick_splitter(tmp_path: Path):
+    from PIL import Image
+    from scientific_figure_data.axis_text import extract_numeric_axis_anchors
+
+    image_path = tmp_path / "widened-x-strip-merged-ticks.png"
+    Image.new("RGB", (360, 280), "white").save(image_path)
+    plot_box = (60, 30, 300, 220)
+    strip_bounds = (52, 205, 308, 277)
+    scale = 2.5
+
+    def fake_ocr(strip_path: Path):
+        with Image.open(strip_path) as strip:
+            assert strip.size == (640, 180)
+        source_polygon = [
+            [80, 230], [280, 230], [280, 240], [80, 240],
+        ]
+        return [{
+            "text": "0 10 20",
+            "confidence": 0.99,
+            "polygon": [
+                [
+                    (point[0] - strip_bounds[0]) * scale,
+                    (point[1] - strip_bounds[1]) * scale,
+                ]
+                for point in source_polygon
+            ],
+        }]
+
+    rescued_rows, diagnostics = pipeline._run_axis_margin_strip_ocr(
+        image_path, plot_box, ["x"], ocr_runner=fake_ocr, upscale=scale,
+    )
+    assert diagnostics["status"] == "APPLIED"
+    assert diagnostics["strips"][0]["bbox_pixels"] == list(strip_bounds)
+    assert diagnostics["rescued_ocr_record_count"] == 1
+    assert rescued_rows[0]["axis_margin_strip"] == "x"
+
+    # The rescued OCR polygon is mapped back to source-panel coordinates and
+    # passed straight into T32's merged-label splitter / strict row validator.
+    anchors = extract_numeric_axis_anchors(rescued_rows, plot_box)
+    assert [item["value"] for item in anchors["x_anchors"]] == [0, 10, 20]
+    assert [item["pixel"] for item in anchors["x_anchors"]] == pytest.approx(
+        [113.3333333333, 180.0, 246.6666666667], abs=1e-6,
+    )
+
+
+def test_primary_target_guard_controls_caption_injection_and_sibling_retention(
+    tmp_path: Path,
+):
+    from types import SimpleNamespace
+    from scientific_figure_data.profiles import match_panel_ocr_evidence
+
+    caption = (
+        "Figure 4. a) Coulombic efficiency at 100 cycles. "
+        "b) Voltage profile at 10 cycles."
+    )
+    profile = {
+        "target_selection": {
+            "require_primary_target_match": True,
+            "caption_include_patterns": [r"(?i)coulombic\s+efficienc(?:y|ies)"],
+            "caption_exclude_patterns": [],
+            "x_axis_patterns": [r"(?i)cycle\s+number"],
+            "y_axis_patterns": [],
+            "expected_units": [],
+        }
+    }
+    primary_match = match_panel_ocr_evidence(
+        ["Coulombic efficiency", "Cycle number"], profile,
+    )
+    axis_only_match = match_panel_ocr_evidence(["Cycle number"], profile)
+    assert primary_match["positive_match"] is True
+    assert primary_match["has_primary_target_match"] is True
+    assert axis_only_match["positive_match"] is False
+    assert axis_only_match["status"] == "NO_PRIMARY_TARGET_MATCH"
+
+    panels = [
+        {
+            "figure_id": "F4",
+            "panel_id": "auto-frame-01",
+            "status": "EXTRACTED",
+            "profile_ocr_evidence": primary_match,
+        },
+        {
+            "figure_id": "F4",
+            "panel_id": "auto-frame-02",
+            "status": "EXTRACTED",
+            "profile_ocr_evidence": axis_only_match,
+        },
+    ]
+    series = [
+        SimpleNamespace(figure_id="F4", panel_id="auto-frame-01"),
+        SimpleNamespace(figure_id="F4", panel_id="auto-frame-02"),
+    ]
+    diagnostics = pipeline._filter_profile_sibling_panels(
+        panels, series, [], [], tmp_path,
+    )
+    assert [item.panel_id for item in series] == ["auto-frame-01"]
+    assert panels[0]["status"] == "EXTRACTED"
+    assert panels[1]["status"] == "SKIPPED_NON_TARGET_SIBLING_PANEL"
+    assert diagnostics[0]["skipped_panel_ids"] == ["auto-frame-02"]
+
+    clause, provenance = pipeline._resolve_profile_matched_panel_caption_clause(
+        caption, "", "auto-frame-01", profile, primary_match,
+    )
+    assert clause == "Coulombic efficiency at 100 cycles"
+    assert provenance == "PROFILE_MATCHED_SUBCLAUSE"
+    rejected_clause, rejected_provenance = (
+        pipeline._resolve_profile_matched_panel_caption_clause(
+            caption, "", "auto-frame-02", profile, axis_only_match,
+        )
+    )
+    assert rejected_clause == ""
+    assert rejected_provenance is None

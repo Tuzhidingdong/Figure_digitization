@@ -551,6 +551,54 @@ def _horizontal_row_aligned(
     return pixel_span >= max(18.0, plot_width * 0.25)
 
 
+def _select_horizontal_tick_row(
+    items: list[dict],
+    *,
+    plot_width: float,
+    plot_height: float,
+    min_confidence: float = 0.0,
+) -> tuple[list[dict], list[dict]]:
+    """Choose the strongest candidate row and return non-row labels separately."""
+    if not items:
+        return [], []
+    def center_y(item: dict) -> float | None:
+        evidence = item.get("evidence") or {}
+        value = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+        return None if value is None else float(value)
+
+    tolerance = max(8.0, plot_height * 0.04)
+    ordered = sorted(
+        (item for item in items if center_y(item) is not None),
+        key=lambda item: float(center_y(item)),
+    )
+    best: list[dict] = []
+    best_score = None
+    for start_index, first in enumerate(ordered):
+        first_y = float(center_y(first))
+        cluster = [
+            item for item in ordered
+            if first_y <= float(center_y(item)) <= first_y + tolerance
+        ]
+        if not _horizontal_row_aligned(
+            cluster, plot_width=plot_width, plot_height=plot_height,
+            min_confidence=min_confidence,
+        ):
+            continue
+        confidence_sum = sum(
+            float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
+            for item in cluster
+        )
+        pixel_span = max(float(item["pixel"]) for item in cluster) - min(
+            float(item["pixel"]) for item in cluster
+        )
+        score = (len(cluster), confidence_sum, pixel_span)
+        if best_score is None or score > best_score:
+            best, best_score = cluster, score
+    selected_ids = {id(item) for item in best}
+    rejected = [item for item in items if id(item) not in selected_ids]
+    return best, rejected
+
+
 def _monotonic_anchors(anchors: list[dict]) -> bool:
     """Compatibility predicate backed by the robust monotonic line selector."""
     selected, _ = _robust_monotonic_subset(
@@ -558,6 +606,52 @@ def _monotonic_anchors(anchors: list[dict]) -> bool:
         min_confidence=0.0,
     )
     return len(selected) >= 2
+
+
+def _split_horizontal_numeric_ocr_row(
+    text: str,
+    polygon: Any,
+    confidence: float,
+) -> list[dict]:
+    """Split whitespace-delimited numeric ticks from one horizontal OCR box."""
+    matches = list(re.finditer(r"\S+", text))
+    if len(matches) < 2 or any(_parse_numeric(match.group(0)) is None for match in matches):
+        return []
+    try:
+        points = [(float(point[0]), float(point[1])) for point in polygon]
+    except (TypeError, ValueError, IndexError):
+        return []
+    if len(points) < 2 or not text:
+        return []
+    left = min(point[0] for point in points)
+    right = max(point[0] for point in points)
+    top = min(point[1] for point in points)
+    bottom = max(point[1] for point in points)
+    width = right - left
+    if width <= 1e-9:
+        return []
+    center_y = sum(point[1] for point in points) / len(points)
+    result = []
+    for index, match in enumerate(matches):
+        # Map each numeric token's character-order position into the OCR
+        # box. Treat a whole tick label as one unit so variable digit counts
+        # (e.g. 0 vs 1500) do not distort the inter-tick spacing.
+        token_left = left + index / len(matches) * width
+        token_right = left + (index + 1) / len(matches) * width
+        result.append({
+            "text": match.group(0),
+            "value": _parse_numeric(match.group(0)),
+            "pixel_x": (token_left + token_right) / 2.0,
+            "pixel_y": center_y,
+            "confidence": confidence,
+            "polygon": [
+                [token_left, top], [token_right, top],
+                [token_right, bottom], [token_left, bottom],
+            ],
+            "split_from_text": text,
+            "split_token_index": index,
+        })
+    return result
 
 
 def extract_numeric_axis_anchors(
@@ -588,40 +682,56 @@ def extract_numeric_axis_anchors(
         confidence = float(row.get("confidence", 0.0) or 0.0)
         text = str(row.get("text", "")).strip()
         value = _parse_numeric(text)
-        center = _box_center(row.get("polygon"))
-        if value is None or center is None:
+        polygon = row.get("polygon")
+        center = _box_center(polygon)
+        if center is None:
             continue
         cx, cy = center
-        item = {
-            "text": text, "value": value, "pixel_x": cx, "pixel_y": cy,
-            "confidence": confidence, "polygon": row.get("polygon"),
-        }
-        # OCR tick-label boxes can straddle a plot boundary by a few pixels.
-        # Permit a small endpoint tolerance for X ticks, but do not use the
-        # much larger label-search margin: otherwise the first/last X tick can
-        # also be mistaken for a Y tick at a plot corner.
+        # Accept tick labels on either side of the bottom frame. Keep the
+        # horizontal search extent narrow and leave row/line consensus strict.
         x_edge_tolerance = max(4.0, float(min_margin_pixels))
         y_edge_tolerance = max(4.0, float(min_margin_pixels))
+        in_x_span = x0 - x_edge_tolerance <= cx <= x1 + x_edge_tolerance
+        in_bottom_band = y1 - margin_y <= cy <= y1 + margin_y
+        if in_x_span and in_bottom_band:
+            split_items = _split_horizontal_numeric_ocr_row(
+                text, polygon, confidence,
+            )
+            if split_items:
+                for split_item in split_items:
+                    split_x = split_item["pixel_x"]
+                    if x0 - x_edge_tolerance <= split_x <= x1 + x_edge_tolerance:
+                        x_candidates.append({
+                            "pixel": split_x,
+                            "value": split_item["value"],
+                            "evidence": split_item,
+                        })
+            elif value is not None:
+                item = {
+                    "text": text, "value": value, "pixel_x": cx, "pixel_y": cy,
+                    "confidence": confidence, "polygon": polygon,
+                }
+                x_candidates.append({"pixel": cx, "value": value, "evidence": item})
+            continue
+        if value is None:
+            continue
+        item = {
+            "text": text, "value": value, "pixel_x": cx, "pixel_y": cy,
+            "confidence": confidence, "polygon": polygon,
+        }
         if (
-            x0 - x_edge_tolerance <= cx <= x1 + x_edge_tolerance
-            and y1 < cy <= y1 + margin_y
-        ):
-            x_candidates.append({"pixel": cx, "value": value, "evidence": item})
-        elif (
             x0 - margin_x <= cx <= x0 + margin_x
             and y0 - y_edge_tolerance <= cy <= y1 + y_edge_tolerance
         ):
             # A conservative outer frame may include the true tick-label gutter.
             # The full candidate column is validated below for narrow X alignment,
-            # vertical span, monotonicity and linear residual before it is accepted.
+            # vertical span, monotonicity and linear residual before acceptance.
             y_left_candidates.append({"pixel": cy, "value": value, "evidence": item})
         elif (
             x1 - margin_x <= cx <= x1 + margin_x
             and y0 - y_edge_tolerance <= cy <= y1 + y_edge_tolerance
         ):
             y_right_candidates.append({"pixel": cy, "value": value, "evidence": item})
-        else:
-            continue
     def normalize(items):
         by_pixel = {}
         for item in items:
@@ -639,6 +749,30 @@ def extract_numeric_axis_anchors(
     x_values, x_duplicate_diagnostics = _disambiguate_duplicate_x_values(
         x_values, y_left_values
     )
+
+    # The expanded bottom band can also catch the lowest Y tick. Select one
+    # dominant horizontal row first, then send edge-column leftovers back to
+    # the vertical-column validator instead of allowing one Y tick to veto X.
+    x_values, rejected_x_rows = _select_horizontal_tick_row(
+        x_values, plot_width=x1 - x0, plot_height=y1 - y0,
+        min_confidence=min_confidence,
+    )
+    for rejected in rejected_x_rows:
+        evidence = rejected.get("evidence") or {}
+        center_x = evidence.get("pixel_x", evidence.get("center_x_pdf"))
+        if center_x is None:
+            continue
+        y_candidate = dict(rejected)
+        y_pixel = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+        if y_pixel is None:
+            continue
+        y_candidate["pixel"] = float(y_pixel)
+        if x0 - margin_x <= float(center_x) <= x0 + margin_x:
+            y_left_values.append(y_candidate)
+        elif x1 - margin_x <= float(center_x) <= x1 + margin_x:
+            y_right_values.append(y_candidate)
+    y_left_values = normalize(y_left_values)
+    y_right_values = normalize(y_right_values)
 
     x_row_aligned = _horizontal_row_aligned(
         x_values, plot_width=x1 - x0, plot_height=y1 - y0,
