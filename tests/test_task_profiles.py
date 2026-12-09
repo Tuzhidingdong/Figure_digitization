@@ -428,7 +428,8 @@ def test_composite_caption_keeps_panels_with_positive_match():
 def test_composite_caption_is_excluded_only_when_all_positive_clauses_are_excluded():
     profile = load_task_profile("example_azib_ce")
     caption = (
-        "Figure 9. a) SEM image annotated with CE values; b) XRD pattern of the sample."
+        "Figure 9. a) Coulombic efficiency SEM image annotated with CE values; "
+        "b) XRD pattern of the sample."
     )
     result = match_target_figure(caption, {}, profile)
     assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
@@ -446,3 +447,37 @@ def test_composite_caption_without_positive_clause_falls_back_to_axis_hints():
     assert result["status"] == "MATCHED"
     assert result["matched_panel_labels"] == []
     assert result["excluded_panel_labels"] == ["B"]
+
+
+@pytest.mark.parametrize(
+    ("caption", "expected_status"),
+    (
+        ("Rate capability at different current densities", "SKIPPED_OUT_OF_PROFILE_SCOPE"),
+        ("SEM morphology of the electrode", "SKIPPED_OUT_OF_PROFILE_SCOPE"),
+        ("Crystal structure and XRD characterization", "SKIPPED_OUT_OF_PROFILE_SCOPE"),
+        ("CE performance at different rates", "SKIPPED_OUT_OF_PROFILE_SCOPE"),
+        ("CE versus cycle number", "MATCHED"),
+        ("Coulombic efficiency versus cycle number", "MATCHED"),
+    ),
+)
+def test_example_ce_profile_requires_coulombic_efficiency_or_ce_with_cycles(
+    caption, expected_status,
+):
+    profile = load_task_profile("example_azib_ce")
+    result = match_target_figure(caption, {}, profile)
+    assert result["status"] == expected_status
+    slots = {slot["slot_name"]: slot for slot in profile["condition_slots"]}
+    assert slots["cycle_count"]["required"] is False
+
+
+def test_example_ce_numeric_slots_use_named_value_and_unit_capture_groups():
+    profile = load_task_profile("example_azib_ce")
+    slots = {slot["slot_name"]: slot for slot in profile["condition_slots"]}
+    for slot_name in (
+        "cycle_count", "current_density", "areal_capacity",
+        "electrolyte_concentration", "temperature", "voltage_window",
+    ):
+        for expression in slots[slot_name]["extraction_regexes"]:
+            group_names = re.compile(expression).groupindex
+            assert "value" in group_names, (slot_name, expression)
+            assert "unit" in group_names, (slot_name, expression)

@@ -684,9 +684,113 @@ def test_example_profile_extracts_conditions_from_figure_level():
         },
     )
     assert bound["current_density"]["value"] == 5
+    assert bound["current_density"]["unit"] == "mA cm-2"
     assert bound["current_density"]["source_level"] == "FIGURE"
     assert bound["areal_capacity"]["value"] == 1
+    assert bound["areal_capacity"]["unit"] == "mAh cm-2"
     assert bound["areal_capacity"]["source_level"] == "FIGURE"
     assert bound["voltage_window"]["value"] == 0.5
+    assert bound["voltage_window"]["unit"] == "V"
     assert bound["voltage_window"]["source_level"] == "FIGURE"
     assert bound["cycle_count"]["value"] == 200
+    assert bound["cycle_count"]["unit"] == "cycles"
+
+
+def test_named_value_and_unit_capture_groups_preserve_units_with_legacy_fallback():
+    slots = [
+        {
+            "name": "named_current_density",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mA\s*cm-2)",
+        },
+        {
+            "name": "legacy_current_density",
+            "regex": r"(\d+(?:\.\d+)?)\s*(mA\s*cm-2)",
+        },
+    ]
+    bound = bind_conditions(
+        slots,
+        {"PANEL": "The protocol used a current density of 2 mA cm-2."},
+    )
+    for slot_name in ("named_current_density", "legacy_current_density"):
+        assert bound[slot_name]["status"] == "REPORTED"
+        assert bound[slot_name]["value"] == 2
+        assert bound[slot_name]["unit"] == "mA cm-2"
+        assert bound[slot_name]["source_level"] == "PANEL"
+
+
+def test_object_identity_is_a_series_contrast_and_one_valid_curve_is_sufficient(
+    tmp_path: Path,
+):
+    records = [
+        {
+            "paper_id": "paper-identity",
+            "figure_id": "figure-1",
+            "panel_id": "panel-a",
+            "series_id": series_id,
+            "measurement_id": f"measurement-{series_id}",
+            "label": label,
+            "technique": None,
+            "domain": None,
+            "metadata_json": "{}",
+            "extraction_method": "TEST",
+            "extraction_status": "EXTRACTED",
+            "qc_status": "PASS",
+            "review_state": "REVIEWED_ACCEPTED",
+            "y_axis_side": "LEFT",
+        }
+        for series_id, label in (
+            ("series-modified", "Modified"),
+            ("series-control", "Control"),
+            ("series-unmapped", "Unmapped object"),
+        )
+    ]
+    points_path = (
+        tmp_path / "papers" / "paper-identity" / "series"
+        / "figure-1__panel-a" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True)
+    with points_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "series_id", "point_index", "path_segment_index", "x_value",
+                "x_label", "y_value", "pixel_x", "pixel_y", "y_axis_side",
+                "y_mapping_status",
+            ],
+        )
+        writer.writeheader()
+        for series_id, y_offset in (
+            ("series-modified", 0.0),
+            ("series-control", 1.0),
+        ):
+            for point_index in range(2):
+                writer.writerow({
+                    "series_id": series_id,
+                    "point_index": point_index,
+                    "path_segment_index": 0,
+                    "x_value": float(point_index),
+                    "x_label": "",
+                    "y_value": float(point_index) + y_offset,
+                    "pixel_x": 20 + point_index,
+                    "pixel_y": 80 - point_index,
+                    "y_axis_side": "LEFT",
+                    "y_mapping_status": "CALIBRATED",
+                })
+
+    destination = tmp_path / "causal-identity"
+    result = export_causal_ready_bundle(
+        _FakeCatalog(records),
+        tmp_path,
+        destination,
+        condition_slots=[],
+    )
+    panel = result["bundle"]["panels"][0]
+    identity = panel["contrast_variables"]["data_object_identity"]
+    assert identity["comparison_status"] == "CONFIRMED_DIFFERENCE"
+    assert identity["source_level"] == "SERIES"
+    assert {
+        value["value"] for value in identity["by_series"].values()
+    } == {"Modified", "Control", "Unmapped object"}
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert panel["series_count"] == 3
+    assert panel["series"][-1]["raw_curve"]["status"] == "NO_EXTRACTED_TRACE"

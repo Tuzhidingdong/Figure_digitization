@@ -171,6 +171,7 @@ def _pattern_value(pattern: Any) -> tuple[str, dict[str, Any]]:
 
 
 def _captured_value(match: re.Match[str]) -> Any:
+    """Prefer an explicitly named value group, retaining legacy positional support."""
     groups = match.groupdict()
     selected = next(
         (groups[key] for key in ("value", "number", "amount") if groups.get(key) is not None),
@@ -188,6 +189,33 @@ def _captured_value(match: re.Match[str]) -> Any:
     if numeric == numeric.to_integral_value():
         return int(numeric)
     return float(numeric)
+
+
+def _captured_unit(match: re.Match[str]) -> str | None:
+    """Prefer a named unit group; infer a legacy positional unit when unambiguous."""
+    named_unit = match.groupdict().get("unit")
+    if named_unit not in (None, ""):
+        return normalize_condition_text(named_unit).strip()
+
+    named_value_index = next(
+        (
+            match.re.groupindex[name]
+            for name in ("value", "number", "amount")
+            if name in match.re.groupindex
+        ),
+        1,
+    )
+    for group_index in range(1, match.re.groups + 1):
+        if group_index == named_value_index:
+            continue
+        candidate = match.group(group_index)
+        if candidate in (None, ""):
+            continue
+        normalized = normalize_condition_text(candidate).strip()
+        # Avoid mistaking a second numeric endpoint in a range for a unit.
+        if re.search(r"[^\d\s.,+\-−–]", normalized):
+            return normalized
+    return None
 
 
 def _match_span(match: re.Match[str], level: str) -> dict[str, Any]:
@@ -334,8 +362,11 @@ def _extract_at_level(
         if pattern_options.get("case_sensitive") is True:
             flags &= ~re.IGNORECASE
         for match in re.finditer(expression, text, flags):
-            groups = match.groupdict()
-            unit = groups.get("unit") or pattern_options.get("unit") or spec.get("unit")
+            unit = (
+                _captured_unit(match)
+                or pattern_options.get("unit")
+                or spec.get("unit")
+            )
             value_matches.append({
                 "value": _captured_value(match),
                 "unit": normalize_condition_text(unit).strip()
