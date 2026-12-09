@@ -467,6 +467,7 @@ def _select_vertical_column(
     plot_width: float,
     plot_height: float,
     min_confidence: float = 0.0,
+    diagnostic_input_count: int | None = None,
 ) -> tuple[list[dict], dict]:
     """Select the strongest narrow X-aligned tick column from a margin band.
 
@@ -574,7 +575,11 @@ def _select_vertical_column(
 
     diagnostics = {
         "status": "VERTICAL_COLUMN_SELECTED" if aligned else "NO_DOMINANT_VERTICAL_COLUMN",
-        "input_count": len(items),
+        "input_count": (
+            len(items) if diagnostic_input_count is None
+            else max(0, int(diagnostic_input_count))
+        ),
+        "expanded_band_candidate_count": len(items),
         "eligible_count": len(eligible),
         "confidence_eligible_count": confidence_eligible_count,
         "selected_count": len(selected),
@@ -855,13 +860,28 @@ def extract_numeric_axis_anchors(
     if not x_row_aligned:
         x_values = []
 
+    legacy_margin_x = max(min_margin_pixels, (x1 - x0) * 0.25)
+    left_legacy_candidate_count = sum(
+        x0 - legacy_margin_x
+        <= float((item.get("evidence") or {}).get("pixel_x", float("inf")))
+        <= x0 + legacy_margin_x
+        for item in y_left_values
+    )
+    right_legacy_candidate_count = sum(
+        x1 - legacy_margin_x
+        <= float((item.get("evidence") or {}).get("pixel_x", float("-inf")))
+        <= x1 + legacy_margin_x
+        for item in y_right_values
+    )
     y_left, left_column_diagnostics = _select_vertical_column(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
+        diagnostic_input_count=left_legacy_candidate_count,
     )
     y_right, right_column_diagnostics = _select_vertical_column(
         y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
+        diagnostic_input_count=right_legacy_candidate_count,
     )
     y_left_column = bool(y_left)
     y_right_column = bool(y_right)
@@ -1126,13 +1146,30 @@ def extract_native_numeric_axis_anchors(
     )
     if not x_row_aligned:
         x_values = []
+    legacy_margin_pdf = max(
+        min_margin_pdf_points, (x1 - x0) * 0.25
+    )
+    left_legacy_candidate_count = sum(
+        x0 - legacy_margin_pdf
+        <= float((item.get("evidence") or {}).get("center_x_pdf", float("inf")))
+        <= x0 + legacy_margin_pdf
+        for item in y_left_values
+    )
+    right_legacy_candidate_count = sum(
+        x1 - legacy_margin_pdf
+        <= float((item.get("evidence") or {}).get("center_x_pdf", float("-inf")))
+        <= x1 + legacy_margin_pdf
+        for item in y_right_values
+    )
     y_left, left_column_diagnostics = _select_vertical_column(
         y_left_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
+        diagnostic_input_count=left_legacy_candidate_count,
     )
     y_right, right_column_diagnostics = _select_vertical_column(
         y_right_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=0.0,
+        diagnostic_input_count=right_legacy_candidate_count,
     )
     y_left_column = bool(y_left)
     y_right_column = bool(y_right)
