@@ -40,8 +40,10 @@ on:
       - fix/v5.3.3-panel-filter-and-condition-recall-20261208
       - fix/v5.3.6-x-axis-ticks-and-target-bounds-20261209
       - feat/v5.3.6-rc-ce-calibration-20261209
+      - fix/v5.3.7-strip-white-padding-and-axis-inner-gutter-20261209
   pull_request:
     branches:
+      - feat/v5.3.6-rc-ce-calibration-20261209
       - feat/v5.3.5-rc-clean-ce-20261209
       - main
       - baseline/v2.1-phase1
