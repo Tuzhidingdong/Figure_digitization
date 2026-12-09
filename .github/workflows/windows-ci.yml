@@ -1,5 +1,5 @@
 name: Windows CI
-# V5.3.5 RC validation: T29 axis consensus/frame-line guard, T30 panel OCR rescue/filter, and F04 real-image acceptance.
+# V5.3.5 RC / T33 validation: T29/T30 regressions, profile-matched caption binding, widened X-axis strip OCR, and F04 real-image acceptance.
 
 on:
   push:
