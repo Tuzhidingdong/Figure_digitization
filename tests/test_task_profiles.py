@@ -98,7 +98,7 @@ def test_unrelated_figure_is_deterministically_skipped():
         profile,
     )
     assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
-    assert result["reason"] == "NO_POSITIVE_PATTERN_MATCHED"
+    assert result["reason"] == "CAPTION_INCLUDE_PATTERN_REQUIRED"
     assert result["evidence"] == []
 
 

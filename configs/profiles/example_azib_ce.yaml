@@ -8,8 +8,8 @@ target_selection:
   require_caption_match: true
   caption_include_patterns:
     - '(?i)coulombic\s+efficienc(?:y|ies)'
-    - '(?i)\bCE\b.{0,40}\b(?:vs\.?|versus|against)\b.{0,40}\b(?:cycles?|cycle\s+(?:number|index))\b'
-    - '(?i)\b(?:cycles?|cycle\s+(?:number|index))\b.{0,40}\b(?:vs\.?|versus|against)\b.{0,40}\bCE\b'
+    - '(?i)\bCE\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\b(?:cycles?|cycle\s+(?:number|index))\b'
+    - '(?i)\b(?:cycles?|cycle\s+(?:number|index))\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\bCE\b'
   caption_exclude_patterns:
     - '(?i)\b(?:rate\s+capability|rate\s+performance|rate\s+testing|SEM|TEM|HRTEM|XRD|XPS|Raman|morphology|crystal\s+structure|structural\s+characterization)\b'
   x_axis_patterns:
