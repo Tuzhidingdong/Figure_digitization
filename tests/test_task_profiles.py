@@ -26,9 +26,16 @@ def test_schema_and_both_external_profiles_validate_independently():
     selection_schema = schema["properties"]["target_selection"]["properties"]
     assert selection_schema["require_caption_match"]["type"] == "boolean"
     assert selection_schema["require_caption_match"]["default"] is False
+    assert selection_schema["require_primary_target_match"]["type"] == "boolean"
+    assert selection_schema["require_primary_target_match"]["default"] is False
+    assert selection_schema["expected_y_range"]["required"] == ["min", "max"]
+    assert selection_schema["expected_y_range"]["properties"]["min"]["type"] == "number"
+    assert selection_schema["expected_y_range"]["properties"]["max"]["type"] == "number"
     ce = load_task_profile("example_azib_ce")
     kinetics = load_task_profile("example_catalysis_kinetics")
     assert ce["target_selection"]["require_caption_match"] is True
+    assert ce["target_selection"]["require_primary_target_match"] is True
+    assert ce["target_selection"]["expected_y_range"] == {"min": 0.0, "max": 110.0}
     assert {
         slot["slot_name"] for slot in ce["condition_slots"] if slot["required"]
     } == set()
@@ -639,3 +646,32 @@ def test_panel_ocr_matcher_uses_nfkc_profile_rules_and_exclusion_precedence():
     )
     assert unrelated["status"] == "NO_POSITIVE_OCR_MATCH"
     assert unrelated["positive_match"] is False
+
+def test_panel_ocr_primary_target_gate_rejects_x_axis_only_sibling():
+    profile = load_task_profile("example_azib_ce")
+    matched = match_panel_ocr_evidence(["Cycle number"], profile)
+
+    assert matched["status"] == "NO_PRIMARY_TARGET_MATCH"
+    assert matched["reason"] == "NO_PRIMARY_TARGET_MATCH"
+    assert matched["has_positive_match"] is True
+    assert matched["has_primary_target_match"] is False
+    assert matched["positive_match"] is False
+    assert any(
+        item["field"] == "x_axis_patterns" for item in matched["evidence"]
+    )
+
+
+def test_primary_target_flag_and_expected_y_range_validation(tmp_path):
+    profile = load_task_profile("example_azib_ce")
+    profile["target_selection"]["require_primary_target_match"] = "true"
+    invalid_bool = tmp_path / "invalid_primary_target.json"
+    invalid_bool.write_text(json.dumps(profile), encoding="utf-8")
+    with pytest.raises(ValueError, match="require_primary_target_match must be a boolean"):
+        load_task_profile(invalid_bool)
+
+    profile["target_selection"]["require_primary_target_match"] = True
+    profile["target_selection"]["expected_y_range"] = {"min": 10, "max": 10}
+    invalid_range = tmp_path / "invalid_y_range.json"
+    invalid_range.write_text(json.dumps(profile), encoding="utf-8")
+    with pytest.raises(ValueError, match="min must be less than max"):
+        load_task_profile(invalid_range)

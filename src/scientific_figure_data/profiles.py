@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -16,7 +17,10 @@ _SELECTION_PATTERN_FIELDS = (
     "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
     "y_axis_patterns", "expected_units",
 )
-_SELECTION_FIELDS = (*_SELECTION_PATTERN_FIELDS, "require_caption_match")
+_SELECTION_FIELDS = (
+    *_SELECTION_PATTERN_FIELDS, "require_caption_match",
+    "require_primary_target_match", "expected_y_range",
+)
 _MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
 _SLOT_FIELDS = (
     "slot_name", "value_type", "unit_patterns", "extraction_regexes",
@@ -141,11 +145,35 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
         for field in _SELECTION_PATTERN_FIELDS:
             if field in selection:
                 _validate_pattern_list(selection[field], f"target_selection.{field}", errors)
-        if (
-            "require_caption_match" in selection
-            and not isinstance(selection["require_caption_match"], bool)
-        ):
-            errors.append("target_selection.require_caption_match must be a boolean")
+        for field in ("require_caption_match", "require_primary_target_match"):
+            if field in selection and not isinstance(selection[field], bool):
+                errors.append(f"target_selection.{field} must be a boolean")
+        if "expected_y_range" in selection:
+            y_range = selection["expected_y_range"]
+            if not isinstance(y_range, dict):
+                errors.append("target_selection.expected_y_range must be a mapping")
+            else:
+                unknown_range = set(y_range) - {"min", "max"}
+                errors.extend(
+                    "target_selection.expected_y_range contains unsupported field: "
+                    f"{key}" for key in sorted(unknown_range)
+                )
+                bounds = {}
+                for bound in ("min", "max"):
+                    number = y_range.get(bound)
+                    if (
+                        not isinstance(number, (int, float)) or isinstance(number, bool)
+                        or not math.isfinite(float(number))
+                    ):
+                        errors.append(
+                            f"target_selection.expected_y_range.{bound} must be a finite number"
+                        )
+                    else:
+                        bounds[bound] = float(number)
+                if "min" in bounds and "max" in bounds and bounds["min"] >= bounds["max"]:
+                    errors.append(
+                        "target_selection.expected_y_range.min must be less than max"
+                    )
 
     morphology = profile.get("chart_morphology")
     if not isinstance(morphology, dict):
@@ -516,19 +544,34 @@ def match_panel_ocr_evidence(
         selection.get("caption_exclude_patterns"), all_text,
         "caption_exclude_patterns", "panel_ocr",
     )
-    positive_match = bool(positive_evidence) and not bool(excluded_evidence)
+    has_primary_target_match = any(
+        item.get("field") in {"caption_include_patterns", "y_axis_patterns"}
+        for item in positive_evidence
+    )
+    require_primary = selection.get("require_primary_target_match", False)
+    positive_match = (
+        bool(positive_evidence)
+        and not bool(excluded_evidence)
+        and (not require_primary or has_primary_target_match)
+    )
+    status = (
+        "EXCLUDED_BY_PROFILE_PATTERN" if excluded_evidence else
+        "NO_PRIMARY_TARGET_MATCH"
+        if require_primary and positive_evidence and not has_primary_target_match else
+        "MATCHED" if positive_match else
+        "NO_POSITIVE_OCR_MATCH"
+    )
     return {
-        "status": (
-            "MATCHED" if positive_match else
-            "EXCLUDED_BY_PROFILE_PATTERN" if excluded_evidence else
-            "NO_POSITIVE_OCR_MATCH"
-        ),
+        "status": status,
+        "reason": status,
         "profile_id": profile.get("profile_id"),
         "positive_match": positive_match,
         "has_positive_match": bool(positive_evidence),
+        "has_primary_target_match": has_primary_target_match,
         "excluded": bool(excluded_evidence),
         "evidence": positive_evidence,
         "excluded_evidence": excluded_evidence,
+        "expected_y_range": selection.get("expected_y_range"),
         "normalized_text": all_text,
     }
 
