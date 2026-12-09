@@ -304,16 +304,13 @@ def _robust_monotonic_subset(
                     "max_abs_residual": maximum_residual,
                 }
 
-    # A small arbitrary subset is not enough evidence for an axis: reject a
-    # random/scattered column when fewer than 70% of confidence-eligible labels
-    # support the same monotonic line. A single outlier in a four-label column
-    # remains recoverable (75% support), while 3/5 does not.
-    minimum_consensus_fraction = 0.70
+    # The best low-residual, strictly monotonic subset is the evidence-bearing
+    # axis column. Do not impose a global inlier-ratio floor here: one or two
+    # isolated OCR artifacts can otherwise veto four exact, equally spaced
+    # ticks. The minimum support above remains fail-closed (3 points whenever
+    # at least 3 confidence-eligible labels exist; otherwise 2).
+    minimum_consensus_fraction = 0.0
     consensus_fraction = len(best_items) / max(1, len(eligible))
-    if best_items and consensus_fraction < minimum_consensus_fraction:
-        best_items = []
-        best_fit = None
-        best_key = None
 
     selected_ids = {id(item) for item in best_items}
     if best_items:
@@ -346,6 +343,7 @@ def _robust_monotonic_subset(
         "selected_count": len(best_items),
         "consensus_fraction": consensus_fraction,
         "minimum_consensus_fraction": minimum_consensus_fraction,
+        "minimum_consensus_fraction_applied": False,
         "residual_tolerance": tolerance,
         "fit": best_fit,
         "outliers": rejected,
@@ -543,7 +541,7 @@ def extract_numeric_axis_anchors(
     plot_box: tuple[float, float, float, float],
     *,
     min_confidence: float = 0.90,
-    margin_fraction: float = 0.22,
+    margin_fraction: float = 0.25,
     min_margin_pixels: float = 8.0,
 ) -> dict:
     """Extract only numeric tick candidates outside an explicit plot box.
@@ -688,7 +686,7 @@ def extract_native_numeric_axis_anchors(
     plot_bbox_pdf: tuple[float, float, float, float],
     crop_mapping: dict,
     *,
-    margin_fraction: float = 0.22,
+    margin_fraction: float = 0.25,
     min_margin_pdf_points: float = 4.0,
 ) -> dict:
     """Read numeric tick labels directly from PDF text objects without OCR."""
