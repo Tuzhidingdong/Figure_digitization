@@ -299,3 +299,43 @@ def test_three_clean_ticks_survive_two_endpoint_ocr_artifacts():
     calibration = fit_linear_axis("y", extracted["y_left_anchors"])
     assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
     assert calibration.rmse < 1e-8
+
+def test_bottom_x_ticks_just_inside_plot_box_calibrate():
+    rows = [
+        _ocr_number("0", 45.0, 226.0),
+        _ocr_number("500", 135.0, 226.0),
+        _ocr_number("1000", 225.0, 226.0),
+    ]
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [
+        0.0, 500.0, 1000.0,
+    ], extracted["diagnostics"]
+    calibration = fit_linear_axis("x", extracted["x_anchors"])
+    assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
+
+
+def test_merged_bottom_x_tick_numbers_split_and_calibrate():
+    merged_text = "0 500 1000 1500"
+    rows = [{
+        "text": merged_text,
+        "confidence": 0.97,
+        "polygon": [
+            [25.0, 237.0], [290.0, 237.0],
+            [290.0, 247.0], [25.0, 247.0],
+        ],
+    }]
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 280.0, 230.0))
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [
+        0.0, 500.0, 1000.0, 1500.0,
+    ], extracted["diagnostics"]
+    assert all(
+        item["split_from_text"] == merged_text
+        for item in extracted["x_evidence"]
+    )
+    assert all(item["confidence"] == 0.97 for item in extracted["x_evidence"])
+    calibration = fit_linear_axis("x", extracted["x_anchors"])
+    assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"

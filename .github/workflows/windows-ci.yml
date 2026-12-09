@@ -1,5 +1,5 @@
 name: Windows CI
-# V5.3.5 RC validation: T29 axis consensus/frame-line guard, T30 panel OCR rescue/filter, and F04 real-image acceptance.
+# V5.3.6 validation: T32 inner-margin/merged X ticks, primary-target panel gating, Y-range sanity, and F04 image acceptance.
 
 on:
   push:
@@ -33,6 +33,7 @@ on:
       - feat/v5.3.5-panel-ocr-filter-and-strip-rescue-20261209
       - fix/v5.3.5-axis-consensus-and-frame-line-guard-20261209
       - feat/v5.3.5-rc-clean-ce-20261209
+      - fix/v5.3.6-x-axis-ticks-and-target-bounds-20261209
       - docs/v5.3.1-skill-and-consolidation-plan-20261208
       - feat/v5.3.3-wire-v5-multitrack-pipeline-20261208
       - fix/v5.3.3-dominant-frame-and-origin-zero-20261208
@@ -62,6 +63,7 @@ on:
       - release/v5.3.4-merge-to-main-20261209
       - fix/v5.3.5-ce-profile-semantics-and-slots-20261209
       - fix/v5.3.5-scope-ceiling-and-sanity-guards-20261209
+      - feat/v5.3.5-rc-clean-ce-20261209
   workflow_dispatch:
 
 jobs:
