@@ -118,7 +118,7 @@ def extract_profile_matched_caption_clauses(
     matched_clauses: list[str] = []
     for index, marker in enumerate(markers):
         end = markers[index + 1].start() if index + 1 < len(markers) else len(caption)
-        clause = caption[marker.end():end].strip(" \t\r\n :;,")
+        clause = caption[marker.end():end].strip(" \t\r\n :;,.")
         if not clause:
             continue
         try:
