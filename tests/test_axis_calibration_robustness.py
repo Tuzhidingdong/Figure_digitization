@@ -277,3 +277,24 @@ def test_acsami_frame_02_keeps_four_tick_consensus_and_records_two_outliers():
     calibration = fit_linear_axis("y", extracted["y_left_anchors"])
     assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
     assert calibration.rmse < 1e-8
+
+def test_three_clean_ticks_survive_two_endpoint_ocr_artifacts():
+    rows = [
+        _ocr_number("120", 66.0, 50.0),
+        _ocr_number("90", 68.0, 100.0),
+        _ocr_number("60", 70.0, 150.0),
+        _ocr_number("00", 69.0, 35.0),
+        _ocr_number("777", 69.0, 170.0),
+    ]
+
+    extracted = extract_numeric_axis_anchors(rows, (21.0, 30.0, 245.0, 230.0))
+
+    assert [item["value"] for item in extracted["y_left_anchors"]] == [
+        120.0, 90.0, 60.0,
+    ], extracted["diagnostics"]
+    diagnostics = extracted["diagnostics"]["y_left"]
+    assert diagnostics["endpoint_outlier_exception_applied"] is True
+    assert {item["text"] for item in diagnostics["outliers"]} >= {"00", "777"}
+    calibration = fit_linear_axis("y", extracted["y_left_anchors"])
+    assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
+    assert calibration.rmse < 1e-8
