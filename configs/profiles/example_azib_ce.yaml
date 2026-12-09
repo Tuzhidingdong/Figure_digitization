@@ -124,7 +124,8 @@ condition_slots:
     value_type: categorical
     unit_patterns: []
     extraction_regexes:
-      - '(?i)(?P<value>[A-Za-z][A-Za-z0-9]*\s*(?:\|\||‖|//|\||/)\s*[A-Za-z][A-Za-z0-9]*)'
+      - regex: '(?<![A-Za-z0-9])(?P<value>(?:[A-Z][a-z]?|[A-Z]{2})\d*\s*(?:\|\||‖|//|\||/)\s*(?:[A-Z][a-z]?|[A-Z]{2})\d*)(?![A-Za-z0-9])'
+        case_sensitive: true
     inheritance_scope: figure
     required: false
     explicit_absent_patterns: []
