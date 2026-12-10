@@ -902,6 +902,22 @@ def detect_panel_regions(
             scan_y_bands = [(lower_y0, height)]
         else:
             scan_y_bands = []
+        full_band_width = int(full_box[2]) - int(full_box[0])
+        if (
+            contains_composite_region
+            and len(frame_candidates_preflight) >= 2
+            and full_band_width < width * 0.72
+        ):
+            # A narrow full-image winner can be one panel inside a composite
+            # row, not an authoritative frame for the whole horizontal band.
+            # Re-scan that same y-band with the overlapping column windows so
+            # adjacent panels (for example an upper-right panel C) are visible.
+            upper_band = (
+                max(0, _full_y0 - round(height * 0.04)),
+                min(height, full_y1 + round(height * 0.04)),
+            )
+            if upper_band[1] - upper_band[0] >= height * 0.18:
+                scan_y_bands.insert(0, upper_band)
     else:
         scan_y_bands = [
             (0, round(height * 0.52)),
