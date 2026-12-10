@@ -1,5 +1,7 @@
 name: Windows CI
-# V5.3.9 RC validation: T43 expected-X quarantine, T44 fallback subplot split and short-frame recovery, and T45 multi-scale axis/OCR subclause disambiguation; five-job Windows and F04 acceptance.
+# V5.3.10 validation: T48 tiered failed-panel frame selection and greedy NMS; five-job Windows and F04 acceptance.
+# T48 test follow-up snapshot: 57498512428381189475.
+# CI re-trigger after Tier 2 test isolation correction.
 
 on:
   push:
@@ -52,8 +54,10 @@ on:
       - fix/v5.3.9-surgical-subplot-split-and-l200-20261210
       - fix/v5.3.9-spine-scale-disambiguation-and-ocr-subclause-20261210
       - feat/v5.3.9-rc-full-ce-coverage-20261210
+      - fix/v5.3.10-failed-panel-split-nms-and-open-frames-20261210
   pull_request:
     branches:
+      - feat/v5.3.9-rc-full-ce-coverage-20261210
       - feat/v5.3.8-rc-causal-ce-ready-20261210
       - feat/v5.3.7-rc-axis-geometry-and-rescue-20261209
       - feat/v5.3.6-rc-ce-calibration-20261209
@@ -142,6 +146,12 @@ jobs:
         run: python -m pytest -q tests/test_t45_multiscale_axis_and_subclause.py
       - name: Run T45 focused Ruff checks
         run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/condition_binding.py src/scientific_figure_data/pipeline.py tests/test_t45_multiscale_axis_and_subclause.py
+      - name: Run T48 tiered failed-panel NMS regressions
+        run: python -m pytest -q tests/test_t48_failed_panel_split_nms.py
+      - name: Run T48 focused Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/panel_segmentation.py tests/test_t48_failed_panel_split_nms.py
+      - name: Run P3 real-image regression after T48
+        run: python -m pytest -q tests/test_real_image_regressions.py -k p3
       - name: Run focused V5.3.8 T38-T41 Ruff checks
         run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/exporter.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/plot_region.py src/scientific_figure_data/raster.py src/scientific_figure_data/panel_segmentation.py tests/test_axis_calibration_robustness.py tests/test_condition_binding.py tests/test_v53_causal_e2e.py tests/test_t40_raster_monotonic_order.py tests/test_t41_l200_and_strip_split.py
       - name: Run focused V5.3.8 T38-T40 regression tests
