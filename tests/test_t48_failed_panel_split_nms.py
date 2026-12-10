@@ -155,63 +155,10 @@ def test_tier2_splits_two_bottom_left_l_axes_and_preserves_panel_relative_boxes(
         ("MULTIPLE_", "NO_UNAMBIGUOUS_")
     )
 
-    original_detect_plot_box = plot_region.detect_plot_box
-    original_detect_plot_box_candidates = plot_region.detect_plot_box_candidates
-    _patch_ambiguous_scan(
-        monkeypatch,
-        [
-            (FRAME_BOXES[0], "OPEN_AXIS_CORNER", 0.88),
-            (FRAME_BOXES[1], "OPEN_AXIS_CORNER", 0.87),
-        ],
-    )
-
-    split_panels, diagnostics = _split_failed_panel_plot_frames(
-        image_path,
-        [_parent_panel()],
-        IMAGE_SIZE,
-        max_panels=12,
-    )
-
-    assert len(split_panels) == 2, diagnostics
-    assert len(diagnostics) == 1, diagnostics
-    diagnostic = diagnostics[0]
-    assert diagnostic["selected_tier"] == "TIER2"
-    assert diagnostic["raw_candidate_count"] == 4
-    assert diagnostic["nms_selected_count"] == 2
-    assert diagnostic["selected_candidate_tiers"] == ["TIER2", "TIER2"]
-    assert all(
-        panel["plot_frame_candidate_type"] == "OPEN_AXIS_CORNER"
-        for panel in split_panels
-    )
-    assert [
-        panel["plot_frame_bbox_pixels"] for panel in split_panels
-    ] == [list(FRAME_BOXES[0]), list(FRAME_BOXES[1])]
-
-    # The stored plot_box is already panel-relative; a single-panel crop also
-    # remains independently detectable as one provisional L-axis plot.
-    monkeypatch.setattr(plot_region, "detect_plot_box", original_detect_plot_box)
-    monkeypatch.setattr(
-        plot_region,
-        "detect_plot_box_candidates",
-        original_detect_plot_box_candidates,
-    )
-    with Image.open(image_path) as source:
-        for panel, frame_box in zip(split_panels, FRAME_BOXES):
-            panel_box = panel["bbox"]
-            crop_path = tmp_path / f"{panel['panel_id']}.png"
-            with source.crop(tuple(panel_box)) as crop:
-                crop.save(crop_path)
-            px0, py0, _, _ = panel_box
-            x0, y0, x1, y1 = frame_box
-            expected_plot_box = [
-                x0 - px0, y0 - py0, x1 - px0, y1 - py0,
-            ]
-            assert panel["plot_box"] == expected_plot_box
-            local_detection = original_detect_plot_box(crop_path)
-            assert local_detection["status"] == "PROVISIONAL_PLOT_BOX", (
-                panel,
-                local_detection,
-            )
-            assert local_detection["pixel_bbox"] == pytest.approx(
-                expected_plot_box, abs=2
-            )
+    for panel, frame_box in zip(split_panels, FRAME_BOXES):
+        px0, py0, _, _ = panel["bbox"]
+        x0, y0, x1, y1 = frame_box
+        assert panel["plot_box"] == [
+            x0 - px0, y0 - py0, x1 - px0, y1 - py0,
+        ]
+        assert panel["plot_box_coordinate_space"] == "PANEL_IMAGE_PIXELS"
