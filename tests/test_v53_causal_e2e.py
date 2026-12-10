@@ -755,6 +755,121 @@ def test_unlabelled_auto_frame_does_not_guess_when_multiple_caption_clauses_matc
     assert provenance is None
 
 
+
+def test_truncated_plot_box_right_extension_requires_continuous_bottom_axis(
+    tmp_path: Path,
+):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.plot_region import extend_truncated_plot_box_right
+
+    image_path = tmp_path / "continuous-bottom-axis.png"
+    image = Image.new("RGB", (760, 348), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((38, 50, 348, 50), fill=(25, 25, 25), width=2)
+    draw.line((38, 50, 38, 298), fill=(25, 25, 25), width=2)
+    draw.line((38, 298, 647, 298), fill=(25, 25, 25), width=2)
+    draw.line((647, 50, 647, 298), fill=(25, 25, 25), width=2)
+    image.save(image_path)
+    diagnostics = {}
+
+    extended = extend_truncated_plot_box_right(
+        image_path, (38, 50, 348, 298), diagnostics=diagnostics,
+    )
+    assert extended == (38, 50, 647, 298)
+    assert diagnostics["right_axis_continuation_extended"] is True
+    assert diagnostics["right_axis_continuation_far_right"] == 647
+
+    twin_path = tmp_path / "parallel-frames-with-gutter.png"
+    twin = Image.new("RGB", (760, 348), "white")
+    twin_draw = ImageDraw.Draw(twin)
+    twin_draw.line((38, 50, 330, 50), fill=(25, 25, 25), width=2)
+    twin_draw.line((38, 50, 38, 298), fill=(25, 25, 25), width=2)
+    twin_draw.line((38, 298, 330, 298), fill=(25, 25, 25), width=2)
+    twin_draw.line((351, 50, 647, 50), fill=(25, 25, 25), width=2)
+    twin_draw.line((351, 50, 351, 298), fill=(25, 25, 25), width=2)
+    twin_draw.line((351, 298, 647, 298), fill=(25, 25, 25), width=2)
+    twin_draw.line((647, 50, 647, 298), fill=(25, 25, 25), width=2)
+    twin.save(twin_path)
+
+    twin_diagnostics = {}
+    unchanged = extend_truncated_plot_box_right(
+        twin_path, (38, 50, 330, 298), diagnostics=twin_diagnostics,
+    )
+    assert unchanged == (38, 50, 330, 298)
+    assert "right_axis_continuation_extended" not in twin_diagnostics
+
+
+def test_ultra_wide_axis_strip_is_tiled_and_polygons_map_to_panel_pixels(
+    tmp_path: Path,
+):
+    from PIL import Image
+    from scientific_figure_data.pipeline import _run_axis_margin_strip_ocr
+
+    image_path = tmp_path / "ultra-wide-x-strip.png"
+    Image.new("RGB", (760, 348), "white").save(image_path)
+    plot_box = (38, 50, 348, 234)
+    expected_strip = (0, 219, 760, 289)
+    expected_centers = [120.0, 255.0, 380.0, 650.0]
+    tile_lefts = [0, 239, 478]
+    tile_width = 282
+    ocr_calls = []
+
+    def fake_ocr(strip_path: Path):
+        tile_index = len(ocr_calls)
+        tile_left = tile_lefts[tile_index]
+        with Image.open(strip_path) as tile:
+            assert tile.size == (round((tile_width + 40) * 3.0), round((70 + 40) * 3.0))
+            ocr_calls.append(tile.size)
+        rows = []
+        for center_x in expected_centers:
+            if not tile_left <= center_x <= tile_left + tile_width:
+                continue
+            polygon = [
+                [center_x - 2, 252.0 - 2],
+                [center_x + 2, 252.0 - 2],
+                [center_x + 2, 252.0 + 2],
+                [center_x - 2, 252.0 + 2],
+            ]
+            rows.append({
+                "text": f"tick-{int(center_x)}",
+                "confidence": 0.99,
+                "polygon": [
+                    [
+                        (point[0] - tile_left + 20.0) * 3.0,
+                        (point[1] - expected_strip[1] + 20.0) * 3.0,
+                    ]
+                    for point in polygon
+                ],
+            })
+        return rows
+
+    rescued, diagnostics = _run_axis_margin_strip_ocr(
+        image_path, plot_box, ["x"], ocr_runner=fake_ocr,
+    )
+    assert diagnostics["status"] == "APPLIED"
+    strip = diagnostics["strips"][0]
+    assert strip["bbox_pixels"] == list(expected_strip)
+    assert strip["tile_count"] == 3
+    assert strip["tiling"] == "HORIZONTAL_OVERLAP"
+    assert strip["overlap_fraction"] == 0.15
+    assert len(ocr_calls) == 3
+    assert all(tile["white_padding_pixels"] == 20 for tile in strip["tiles"])
+    assert all(tile["upscale"] == 3.0 for tile in strip["tiles"])
+    assert all(tile["scaled_size"] == ocr_calls[index] for index, tile in enumerate(strip["tiles"]))
+    assert strip["record_count"] == 4
+    assert strip["duplicate_record_count"] == 1
+    assert len(rescued) == 4
+
+    by_text = {row["text"]: row for row in rescued}
+    for center_x in expected_centers:
+        polygon = by_text[f"tick-{int(center_x)}"]["polygon"]
+        center = (
+            sum(point[0] for point in polygon) / len(polygon),
+            sum(point[1] for point in polygon) / len(polygon),
+        )
+        assert center == pytest.approx((center_x, 252.0), abs=1e-6)
+        assert by_text[f"tick-{int(center_x)}"]["axis_margin_strip"] == "x"
+
 @pytest.mark.parametrize("axis", ("x", "y"))
 def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     tmp_path: Path, axis: str,
@@ -777,12 +892,23 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
         original_centers = [(50.0, 70.0), (50.0, 170.0)]
         anchor_key = "y_left_anchors"
 
+    if axis == "x":
+        tile_bounds = [(7, 205, 198, 277), (169, 205, 360, 277)]
+    else:
+        tile_bounds = [bounds]
+    ocr_call_index = 0
+
     def fake_ocr(strip_path: Path):
+        nonlocal ocr_call_index
+        tile = tile_bounds[ocr_call_index]
+        ocr_call_index += 1
         with Image.open(strip_path) as strip:
-            assert strip.width == round((bounds[2] - bounds[0] + 40) * upscale)
-            assert strip.height == round((bounds[3] - bounds[1] + 40) * upscale)
+            assert strip.width == round((tile[2] - tile[0] + 40) * upscale)
+            assert strip.height == round((tile[3] - tile[1] + 40) * upscale)
         rows = []
         for (center_x, center_y), value in zip(original_centers, ("0", "10")):
+            if not tile[0] <= center_x <= tile[2]:
+                continue
             polygon = [
                 [center_x - 2, center_y - 2],
                 [center_x + 2, center_y - 2],
@@ -794,8 +920,8 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
                 "confidence": 0.99,
                 "polygon": [
                     [
-                        (point[0] - bounds[0] + 20) * upscale,
-                        (point[1] - bounds[1] + 20) * upscale,
+                        (point[0] - tile[0] + 20) * upscale,
+                        (point[1] - tile[1] + 20) * upscale,
                     ]
                     for point in polygon
                 ],
@@ -810,6 +936,10 @@ def test_axis_margin_strip_ocr_rescue_upscales_and_maps_numeric_ticks(
     assert diagnostics["strips"][0]["bbox_pixels"] == list(bounds)
     assert diagnostics["strips"][0]["upscale"] == upscale
     assert diagnostics["strips"][0]["white_padding_pixels"] == 20
+    if axis == "x":
+        assert diagnostics["strips"][0]["tile_count"] == 2
+        assert diagnostics["strips"][0]["tiling"] == "HORIZONTAL_OVERLAP"
+        assert all(tile["upscale"] == upscale for tile in diagnostics["strips"][0]["tiles"])
 
     for row, expected in zip(rescued_rows, original_centers):
         polygon = row["polygon"]
@@ -1082,16 +1212,16 @@ def test_widened_x_strip_rescue_feeds_merged_numeric_tick_splitter(tmp_path: Pat
     from scientific_figure_data.axis_text import extract_numeric_axis_anchors
 
     image_path = tmp_path / "widened-x-strip-merged-ticks.png"
-    Image.new("RGB", (360, 280), "white").save(image_path)
-    plot_box = (60, 30, 300, 220)
-    strip_bounds = (7, 205, 360, 277)
+    Image.new("RGB", (360, 400), "white").save(image_path)
+    plot_box = (60, 30, 300, 300)
+    strip_bounds = (7, 278, 360, 381)
     scale = 2.5
 
     def fake_ocr(strip_path: Path):
         with Image.open(strip_path) as strip:
-            assert strip.size == (982, 280)
+            assert strip.size == (982, 358)
         source_polygon = [
-            [80, 230], [280, 230], [280, 240], [80, 240],
+            [80, 303], [280, 303], [280, 313], [80, 313],
         ]
         return [{
             "text": "0 10 20",
