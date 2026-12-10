@@ -1,5 +1,5 @@
 name: Windows CI
-# V5.3.7 RC validation: T35 panel-crop margin/full-frame recovery plus T36 padded axis-rescue strips and V5 diagnostics; five-job Windows and F04 acceptance.
+# V5.3.8 RC validation: T39 continuous right-axis recovery and tiled 3x OCR strips; five-job Windows and F04-P01 acceptance.
 
 on:
   push:
