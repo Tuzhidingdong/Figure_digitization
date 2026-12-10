@@ -19,7 +19,7 @@ _SELECTION_PATTERN_FIELDS = (
 )
 _SELECTION_FIELDS = (
     *_SELECTION_PATTERN_FIELDS, "require_caption_match",
-    "require_primary_target_match", "expected_y_range",
+    "require_primary_target_match", "expected_y_range", "expected_x_range",
 )
 _MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
 _SLOT_FIELDS = (
@@ -148,32 +148,32 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
         for field in ("require_caption_match", "require_primary_target_match"):
             if field in selection and not isinstance(selection[field], bool):
                 errors.append(f"target_selection.{field} must be a boolean")
-        if "expected_y_range" in selection:
-            y_range = selection["expected_y_range"]
-            if not isinstance(y_range, dict):
-                errors.append("target_selection.expected_y_range must be a mapping")
-            else:
-                unknown_range = set(y_range) - {"min", "max"}
-                errors.extend(
-                    "target_selection.expected_y_range contains unsupported field: "
-                    f"{key}" for key in sorted(unknown_range)
-                )
-                bounds = {}
-                for bound in ("min", "max"):
-                    number = y_range.get(bound)
-                    if (
-                        not isinstance(number, (int, float)) or isinstance(number, bool)
-                        or not math.isfinite(float(number))
-                    ):
-                        errors.append(
-                            f"target_selection.expected_y_range.{bound} must be a finite number"
-                        )
-                    else:
-                        bounds[bound] = float(number)
-                if "min" in bounds and "max" in bounds and bounds["min"] >= bounds["max"]:
-                    errors.append(
-                        "target_selection.expected_y_range.min must be less than max"
-                    )
+        for axis in ("x", "y"):
+            range_field = f"expected_{axis}_range"
+            if range_field not in selection:
+                continue
+            numeric_range = selection[range_field]
+            range_path = f"target_selection.{range_field}"
+            if not isinstance(numeric_range, dict):
+                errors.append(f"{range_path} must be a mapping")
+                continue
+            unknown_range = set(numeric_range) - {"min", "max"}
+            errors.extend(
+                f"{range_path} contains unsupported field: {key}"
+                for key in sorted(unknown_range)
+            )
+            bounds = {}
+            for bound in ("min", "max"):
+                number = numeric_range.get(bound)
+                if (
+                    not isinstance(number, (int, float)) or isinstance(number, bool)
+                    or not math.isfinite(float(number))
+                ):
+                    errors.append(f"{range_path}.{bound} must be a finite number")
+                else:
+                    bounds[bound] = float(number)
+            if "min" in bounds and "max" in bounds and bounds["min"] >= bounds["max"]:
+                errors.append(f"{range_path}.min must be less than max")
 
     morphology = profile.get("chart_morphology")
     if not isinstance(morphology, dict):

@@ -40,10 +40,17 @@
         "expected_y_range": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["min", "max"],
+          "required": [
+            "min",
+            "max"
+          ],
           "properties": {
-            "min": {"type": "number"},
-            "max": {"type": "number"}
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
           }
         },
         "caption_include_patterns": {
@@ -60,6 +67,23 @@
         },
         "expected_units": {
           "$ref": "#/$defs/regexArray"
+        },
+        "expected_x_range": {
+          "type": "object",
+          "description": "Optional finite physical X-coordinate bounds; runtime validation requires min < max.",
+          "additionalProperties": false,
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          }
         }
       }
     },

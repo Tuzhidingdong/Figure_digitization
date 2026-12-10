@@ -10,6 +10,9 @@ target_selection:
   expected_y_range:
     min: 0.0
     max: 110.0
+  expected_x_range:
+    min: 0.0
+    max: 100000.0
   caption_include_patterns:
     - '(?i)coulombic\s+efficienc(?:y|ies)'
     - '(?i)\bCE\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\b(?:cycles?|cycle\s+(?:number|index))\b'
