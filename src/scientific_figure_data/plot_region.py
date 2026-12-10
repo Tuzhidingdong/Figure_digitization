@@ -233,6 +233,83 @@ def _select_dominant_relaxed_candidate(candidates, image_size, dark_mask=None):
     }
 
 
+def extend_truncated_plot_box_right(
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    *,
+    diagnostics: dict | None = None,
+) -> tuple[int, int, int, int]:
+    """Extend a truncated plot box only across a continuous bottom-axis line.
+
+    A gap longer than three pixels between the first and last bottom-axis ink
+    pixels blocks extension. Empty space after the final ink pixel is ignored.
+    """
+    try:
+        x0, y0, x1, y1 = (
+            int(round(float(value))) for value in plot_box_pixels
+        )
+    except (TypeError, ValueError, OverflowError):
+        return tuple(plot_box_pixels)
+
+    box_width = x1 - x0
+    box_height = y1 - y0
+    if box_width <= 0 or box_height <= 0:
+        return (x0, y0, x1, y1)
+
+    try:
+        import numpy as np
+        from PIL import Image
+    except ImportError:
+        return (x0, y0, x1, y1)
+
+    try:
+        with Image.open(image_path) as source:
+            width, height = source.size
+            if (
+                x0 < 0 or y0 < 0 or x1 >= width
+                or y1 < 0 or y1 >= height
+                or width - x1 < max(30.0, 0.30 * box_width)
+            ):
+                return (x0, y0, x1, y1)
+            band_top = max(0, y1 - 2)
+            band_bottom = min(height, y1 + 3)
+            with source.crop((0, band_top, width, band_bottom)).convert("RGB") as axis_band:
+                rgb = np.asarray(axis_band, dtype=np.uint8).copy()
+    except (OSError, ValueError):
+        return (x0, y0, x1, y1)
+
+    luminance = (
+        0.2126 * rgb[:, :, 0].astype(np.float32)
+        + 0.7152 * rgb[:, :, 1].astype(np.float32)
+        + 0.0722 * rgb[:, :, 2].astype(np.float32)
+    )
+    bottom_axis_ink = np.any(luminance <= 178.0, axis=0)
+    ink_offsets = np.flatnonzero(bottom_axis_ink[x1:])
+    if ink_offsets.size == 0:
+        return (x0, y0, x1, y1)
+
+    far_right = x1 + int(ink_offsets[-1])
+    continuation = bottom_axis_ink[x1:far_right + 1]
+    gaps = np.diff(ink_offsets) - 1
+    longest_gap = int(gaps.max()) if gaps.size else 0
+    coverage = float(continuation.mean()) if continuation.size else 0.0
+    extension = far_right - x1
+    aspect_ratio = (far_right - x0) / float(max(1, box_height))
+    if (
+        extension < 0.30 * box_width
+        or coverage < 0.90
+        or longest_gap > 3
+        or not 0.18 <= aspect_ratio <= 5.5
+    ):
+        return (x0, y0, x1, y1)
+
+    if diagnostics is not None:
+        diagnostics["right_axis_continuation_extended"] = True
+        diagnostics["right_axis_continuation_far_right"] = int(far_right)
+        diagnostics["right_axis_continuation_coverage"] = round(coverage, 4)
+        diagnostics["right_axis_continuation_longest_gap"] = longest_gap
+    return (x0, y0, int(far_right), y1)
+
 def detect_plot_box(
     image_path: Path,
     *,
@@ -260,6 +337,93 @@ def detect_plot_box(
     height, width = rgb.shape[:2]
     if width < 40 or height < 40:
         return {"status": "NEEDS_REVIEW", "reason": "IMAGE_TOO_SMALL"}
+
+    def relaxed_200_fallback(reason: str) -> dict | None:
+        """Accept only one high-coverage closed frame at luminance <= 200."""
+        candidate_result = detect_plot_box_candidates(
+            image_path,
+            max_candidates=8,
+            minimum_width_fraction=minimum_width_fraction,
+            minimum_height_fraction=minimum_height_fraction,
+            minimum_line_fraction=0.12,
+            minimum_adjacent_coverage=0.50,
+            max_axis_lines=32,
+            _suppress_enclosing_frames=False,
+            _luminance_threshold=200.0,
+        )
+
+        def has_strong_four_sided_support(candidate: dict) -> bool:
+            if candidate.get("candidate_type") == "OPEN_AXIS_CORNER":
+                return False
+            coverage = candidate.get("side_coverage")
+            if not isinstance(coverage, dict):
+                return False
+            try:
+                return all(
+                    float(coverage.get(side, 0.0)) >= 0.90
+                    for side in ("top", "bottom", "left", "right")
+                )
+            except (TypeError, ValueError, OverflowError):
+                return False
+
+        candidates = [
+            candidate
+            for candidate in candidate_result.get("candidates", [])
+            if isinstance(candidate, dict)
+            and has_strong_four_sided_support(candidate)
+        ]
+        selection_rule = "UNIQUE_HIGH_COVERAGE_RECTANGULAR_FRAME"
+        dominant = None
+        if len(candidates) == 1:
+            candidate = candidates[0]
+        elif len(candidates) > 1:
+            dominant = _select_dominant_relaxed_candidate(
+                candidates,
+                candidate_result.get("image_size") or [width, height],
+                dark_mask=luminance <= 200.0,
+            )
+            if dominant is None:
+                # Preserve the original 178-threshold fail-closed result and
+                # reason code when the relaxed pass still has parallel frames.
+                return None
+            candidate = dominant["candidate"]
+            selection_rule = dominant["selection_rule"]
+        else:
+            return None
+
+        if not has_strong_four_sided_support(candidate):
+            return None
+        return {
+            "status": "PROVISIONAL_PLOT_BOX",
+            "pixel_bbox": candidate["pixel_bbox"],
+            "normalized_bbox": candidate["normalized_bbox"],
+            "image_size": candidate["image_size"],
+            "side_coverage": candidate.get("side_coverage", {}),
+            "score": candidate.get("score"),
+            "diagnostics": {
+                "source": "RELAXED_200_THRESHOLD_FALLBACK",
+                "fallback_reason": reason,
+                "relaxed_dark_threshold": 200.0,
+                "candidate_type": candidate.get(
+                    "candidate_type", "RECTANGULAR_FRAME"
+                ),
+                "selection_rule": selection_rule,
+                **(
+                    {
+                        "dominant_area_fraction": dominant["area_fraction"],
+                        "area_ratio_to_second_nonoverlap": dominant[
+                            "area_ratio_to_second_nonoverlap"
+                        ],
+                        "side_continuity": dominant["side_continuity"],
+                        "suppressed_candidates": dominant[
+                            "suppressed_candidates"
+                        ],
+                    }
+                    if dominant is not None else {}
+                ),
+            },
+            "provisional": True,
+        }
 
     def relaxed_fallback(
         reason: str,
@@ -332,6 +496,9 @@ def detect_plot_box(
                     },
                     "provisional": True,
                 }
+            high_luminance_fallback = relaxed_200_fallback(reason)
+            if high_luminance_fallback is not None:
+                return high_luminance_fallback
             return {
                 "status": "NEEDS_REVIEW",
                 "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
@@ -345,6 +512,9 @@ def detect_plot_box(
                     "dominance_rejected": "NO_UNAMBIGUOUS_DOMINANT_FRAME",
                 },
             }
+        high_luminance_fallback = relaxed_200_fallback(reason)
+        if high_luminance_fallback is not None:
+            return high_luminance_fallback
         return {
             "status": "NEEDS_REVIEW",
             "reason": reason,
@@ -595,6 +765,7 @@ def detect_plot_box_candidates(
     _source_image: Any | None = None,
     _analysis_cache: dict | None = None,
     _suppress_enclosing_frames: bool = True,
+    _luminance_threshold: float = 178.0,
 ) -> dict:
     """Detect multiple independent chart frames in one source figure.
 
@@ -622,6 +793,12 @@ def detect_plot_box_candidates(
         _analysis_cache.get("plot_region_prepared")
         if isinstance(_analysis_cache, dict) else None
     )
+    if (
+        prepared is not None
+        and float(prepared.get("luminance_threshold", 178.0))
+        != float(_luminance_threshold)
+    ):
+        prepared = None
     if prepared is None:
         source_context = (
             nullcontext(_source_image)
@@ -689,7 +866,7 @@ def detect_plot_box_candidates(
         chroma = (
             rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
         )
-        dark = luminance <= 178.0
+        dark = luminance <= float(_luminance_threshold)
         # Mostly achromatic ink locates axes; saturated data traces can be
         # long and nearly horizontal/vertical and must not dominate the scan.
         axis_ink = dark & (chroma <= 65)
@@ -706,6 +883,7 @@ def detect_plot_box_candidates(
             "width": width,
             "height": height,
             "analysis_scale": analysis_scale,
+            "luminance_threshold": float(_luminance_threshold),
             "axis_ink": axis_ink,
             "vertical_ink": vertical_ink,
             "row_profile": row_profile,
