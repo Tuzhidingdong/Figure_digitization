@@ -281,6 +281,25 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
                 for family in panel_c_families.get("families", [])
             ],
         }
+    frame_debug = segmentation.get("plot_frame_detection", {})
+    print("P3_UPPER_REGION_FRAME_DIAGNOSTIC " + json.dumps([
+        {
+            "region_bbox": item.get("region_bbox"),
+            "mode": item.get("detection_mode"),
+            "candidate_count": item.get("detection", {}).get("candidate_count"),
+            "candidates": [
+                {
+                    "pixel_bbox": candidate.get("pixel_bbox"),
+                    "candidate_type": candidate.get("candidate_type"),
+                    "score": candidate.get("score"),
+                    "side_coverage": candidate.get("side_coverage"),
+                }
+                for candidate in item.get("detection", {}).get("candidates", [])
+            ],
+        }
+        for item in frame_debug.get("region_detections", [])
+        if item.get("region_bbox", [0, 0, 0, 0])[1] < 420
+    ], sort_keys=True))
     print("P3_PANEL_C_COLOR_DIAGNOSTIC " + json.dumps(panel_c_diagnostic, sort_keys=True))
     assert panel_c_diagnostic.get("family_detection", {}).get("status") == "MULTIPLE_CHROMATIC_FAMILIES", panel_c_diagnostic
     assert panel_c_diagnostic.get("family_detection", {}).get("family_count", 0) >= 2, panel_c_diagnostic
