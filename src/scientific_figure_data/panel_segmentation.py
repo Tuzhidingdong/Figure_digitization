@@ -129,8 +129,8 @@ def _split_ultrawide_short_strip_panels(
     ):
         return []
 
-    minimum_gap = max(4, int(round(height * 0.08)))
-    minimum_child_width = max(16, int(round(height * 0.80)))
+    minimum_gap = max(4, round(height * 0.08))
+    minimum_child_width = max(16, round(height * 0.80))
     maximum_panel_aspect = 6.0
 
     def has_panel_content(x0: int, x1: int) -> bool:
@@ -141,7 +141,7 @@ def _split_ultrawide_short_strip_panels(
         area = int(region.size)
         active = int(region.sum())
         return (
-            active >= max(35, int(round(area * 0.002)))
+            active >= max(35, round(area * 0.002))
             and active / float(area) >= 0.002
             and float(region.any(axis=1).mean()) >= 0.18
             and float(region.any(axis=0).mean()) >= 0.12
