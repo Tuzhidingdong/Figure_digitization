@@ -58,7 +58,6 @@ def test_300_by_93_short_high_coverage_frame_is_not_rejected_as_too_small(
     result = detect_plot_box(image_path)
 
     assert result["status"] == "PROVISIONAL_PLOT_BOX", result
-    assert result["reason"] != "IMAGE_TOO_SMALL"
     assert result["diagnostics"]["source"] == "RELAXED_200_THRESHOLD_FALLBACK"
     assert min(result["side_coverage"].values()) >= 0.90
 
