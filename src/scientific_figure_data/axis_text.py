@@ -472,6 +472,7 @@ def _robust_monotonic_subset(
         ranked_slope_clusters.append({
             "items": winner["items"],
             "score": winner["score"],
+            "residual_tolerance": winner.get("residual_tolerance", tolerance),
             "fit": winner["fit"],
         })
     ranked_slope_clusters.sort(key=lambda item: item["score"], reverse=True)
@@ -539,6 +540,9 @@ def _robust_monotonic_subset(
             "slope": float(cluster["fit"]["slope"]),
             "support_count": len(cluster["items"]),
             "rmse": float(cluster["fit"]["rmse"]),
+            "residual_tolerance": float(
+                cluster.get("residual_tolerance", tolerance)
+            ),
         }
         geometry_metric = geometry_metrics_by_index.get(index)
         if geometry_metric is not None:
