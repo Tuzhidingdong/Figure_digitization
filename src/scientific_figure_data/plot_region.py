@@ -161,16 +161,17 @@ def _band_any_coverage(mask, y0: int, y1: int, x0: int, x1: int, axis: int) -> f
     return float(supported.mean()) if supported.size else 0.0
 
 
-def _strict_luminance_200_projection_frames(
+def _strict_luminance_projection_frames(
     luminance,
     *,
+    threshold: float = 200.0,
     minimum_width_fraction: float,
     minimum_height_fraction: float,
 ) -> list[dict]:
     """Enumerate strictly closed, high-continuity frames at luminance <= 200."""
     import numpy as np
 
-    mask = np.asarray(luminance <= 200.0, dtype=bool)
+    mask = np.asarray(luminance <= float(threshold), dtype=bool)
     height, width = mask.shape
     row_profile = mask.mean(axis=1)
     column_profile = mask.mean(axis=0)
@@ -490,7 +491,7 @@ def detect_plot_box(
             # Use an independent strict projection only when no relaxed
             # candidate passed the four-sided continuity gate. A competing
             # set of strong candidates remains fail-closed above.
-            projected_frames = _strict_luminance_200_projection_frames(
+            projected_frames = _strict_luminance_projection_frames(
                 luminance,
                 minimum_width_fraction=minimum_width_fraction,
                 minimum_height_fraction=minimum_height_fraction,
@@ -697,12 +698,20 @@ def detect_plot_box(
                         continue
                     if not 0.18 <= box_width / box_height <= 5.5:
                         continue
-                    horizontal_top = float(dark[top, left:right].mean())
-                    horizontal_bottom = float(dark[bottom, left:right].mean())
-                    vertical_left = float(dark[top:bottom, left].mean())
-                    vertical_right = float(dark[top:bottom, right].mean())
-                    sides = (horizontal_top, horizontal_bottom, vertical_left, vertical_right)
-                    if min(sides) < minimum_side_coverage:
+                    side_support = _frame_side_support(
+                        dark, (left, top, right, bottom)
+                    )
+                    sides = tuple(
+                        side_support[name]["support"]
+                        for name in ("top", "bottom", "left", "right")
+                    )
+                    if (
+                        min(sides) < minimum_side_coverage
+                        or max(
+                            side_support[name]["longest_gap"]
+                            for name in ("top", "bottom", "left", "right")
+                        ) > 3
+                    ):
                         continue
                     coverage = sum(sides) / 4.0
                     area_fraction = (box_width * box_height) / (width * height)
@@ -775,22 +784,20 @@ def detect_plot_box(
                     or not 0.18 <= box_width / max(1, box_height) <= 5.5
                 ):
                     continue
-                horizontal_top = float(
-                    dark[max(0, top - 1):min(height, top + 2), left:far_right + 1].mean()
+                extension_support = _frame_side_support(
+                    dark, (left, top, far_right, bottom)
                 )
-                horizontal_bottom = float(
-                    dark[max(0, bottom - 1):min(height, bottom + 2), left:far_right + 1].mean()
+                sides = tuple(
+                    extension_support[name]["support"]
+                    for name in ("top", "bottom", "left", "right")
                 )
-                vertical_left = float(
-                    dark[top:bottom + 1, max(0, left - 1):min(width, left + 2)].mean()
-                )
-                vertical_right = float(
-                    dark[top:bottom + 1, max(0, far_right - 1):min(width, far_right + 2)].mean()
-                )
-                sides = (
-                    horizontal_top, horizontal_bottom, vertical_left, vertical_right
-                )
-                if min(sides) < minimum_side_coverage:
+                if (
+                    min(sides) < minimum_side_coverage
+                    or max(
+                        extension_support[name]["longest_gap"]
+                        for name in ("top", "bottom", "left", "right")
+                    ) > 3
+                ):
                     continue
 
                 expanded_box = (left, top, far_right, bottom)
@@ -1344,6 +1351,33 @@ def detect_plot_box_candidates(
     short_frame_mode = (
         original_width >= 120 and 70 <= original_height < 100
     )
+    if short_frame_mode and not selected:
+        projection_frames = _strict_luminance_projection_frames(
+            luminance,
+            threshold=float(_luminance_threshold),
+            minimum_width_fraction=minimum_width_fraction,
+            minimum_height_fraction=minimum_height_fraction,
+        )
+        if len(projection_frames) == 1:
+            projected = projection_frames[0]
+            analysis_box = list(projected["pixel_bbox"])
+            px0, py0, px1, py1 = analysis_box
+            projected_box = [
+                max(0, min(original_width, int(round(px0 * original_width / float(width))))),
+                max(0, min(original_height, int(round(py0 * original_height / float(height))))),
+                max(0, min(original_width, int(round(px1 * original_width / float(width))))),
+                max(0, min(original_height, int(round(py1 * original_height / float(height))))),
+            ]
+            projected["analysis_pixel_bbox"] = analysis_box
+            projected["pixel_bbox"] = projected_box
+            projected["normalized_bbox"] = [
+                projected_box[0] / original_width,
+                projected_box[1] / original_height,
+                projected_box[2] / original_width,
+                projected_box[3] / original_height,
+            ]
+            projected["image_size"] = [original_width, original_height]
+            selected = [projected]
     if short_frame_mode:
         selected = [
             item for item in selected
