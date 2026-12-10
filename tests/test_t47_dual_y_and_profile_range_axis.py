@@ -10,8 +10,13 @@ from scientific_figure_data.pipeline import (
 )
 
 
-def _axis_items(values: list[float], *, x_offset: float = 0.0) -> list[dict]:
-    pixels = [76.0, 110.5, 145.0, 179.5, 214.0]
+def _axis_items(
+    values: list[float],
+    *,
+    x_offset: float = 0.0,
+    pixels: list[float] | None = None,
+) -> list[dict]:
+    pixels = pixels or [76.0, 110.5, 145.0, 179.5, 214.0]
     return [
         {
             "pixel": pixel,
@@ -30,8 +35,14 @@ def _axis_items(values: list[float], *, x_offset: float = 0.0) -> list[dict]:
 def _competing_scales(
     primary: list[float], secondary: list[float]
 ) -> list[dict]:
-    return _axis_items(primary, x_offset=18.0) + _axis_items(
-        secondary, x_offset=480.0
+    return _axis_items(
+        primary,
+        x_offset=18.0,
+        pixels=[100.0, 250.0, 400.0, 550.0, 700.0],
+    ) + _axis_items(
+        secondary,
+        x_offset=480.0,
+        pixels=[180.0, 220.0, 260.0, 300.0, 340.0],
     )
 
 
