@@ -1,0 +1,333 @@
+{
+ "schema_version": "1.0",
+ "task": "L20 V5.3.7 RC (PR #79) end-to-end retest and field-level causal audit on 5 real AZIB CE papers",
+ "accepted_at_utc": "2026-12-10T01:47:19Z",
+ "pr": 79,
+ "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/79",
+ "feature_branch": "feat/v5.3.7-rc-axis-geometry-and-rescue-20261209",
+ "locked_head_sha": "0a276907ef29808ad439161db61a4dde656286ca",
+ "base_sha": "2875e3c314ebc79606d00079ad49aab60b945284",
+ "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr79_v537_acceptance_20261210",
+ "input_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input",
+ "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l20_20261210\\output\\v537_rc_acceptance_20261210\\standard_deep_temp_run_01",
+ "output_root_path_length": 124,
+ "pdf_sha256_l7_verification": {
+  "checked": 5,
+  "matched": 5,
+  "papers": {
+   "AZIB-CE-01": {
+    "file": "10_1002_aenm_202303971.pdf",
+    "sha256": "9bd016d24da16afd30da2c78fc396899fe8ca4db50c8a852bd73332baf292852"
+   },
+   "AZIB-CE-02": {
+    "file": "10_1016_j_cej_2024_154795.pdf",
+    "sha256": "c6f65c6f426b83ba74da040f8e30b002eac5f4a7b80d971bdcc8142f67d63a60"
+   },
+   "AZIB-CE-03": {
+    "file": "10_1021_acs_nanolett_2c02514.pdf",
+    "sha256": "2ccb4c5a09ab8b8ae8af7dbeeda9f4d411008676153b8fcfedbff8f009ed2238"
+   },
+   "AZIB-CE-04": {
+    "file": "10_1021_acsami_4c15737.pdf",
+    "sha256": "02716aea4c260122b2347bc9c02e8393aa3853875170585cd59267966f1f9c6f"
+   },
+   "AZIB-CE-05": {
+    "file": "10_1039_d3cc03147k.pdf",
+    "sha256": "0cc64f8719976cd3e7849f1a66fbdf7126dfaa6928518626521509928905741d"
+   }
+  }
+ },
+ "run": {
+  "exit_code": 0,
+  "papers_seen": 5,
+  "failed": 0,
+  "completed_with_review": 5,
+  "elapsed_seconds": 441.592,
+  "peak_rss_mib": 836.9,
+  "algorithm_implementation_fingerprint": "a25865836161f28495ec0752c086e88be5aa96e6d7820a1082a17d1e64b66287",
+  "profile_config_fingerprint": "f09b3184893a7d98a2d46c5a968e4a1b51a820819edbf94ad17ad26c4d33e2aa"
+ },
+ "comparison_l14_l17_l18_l20": [
+  {
+   "metric": "Panels retained in causal bundle",
+   "l14": 30,
+   "l17": 14,
+   "l18": 13,
+   "l20": 13
+  },
+  {
+   "metric": "Series in bundle",
+   "l14": 133,
+   "l17": 39,
+   "l18": 36,
+   "l20": 36
+  },
+  {
+   "metric": "Points in bundle",
+   "l14": 12118,
+   "l17": 3464,
+   "l18": 2975,
+   "l20": 2975
+  },
+  {
+   "metric": "Series with physical (x, y)",
+   "l14": 14,
+   "l17": 1,
+   "l18": 0,
+   "l20": 1
+  },
+  {
+   "metric": "Flagged physical series",
+   "l14": 9,
+   "l17": 1,
+   "l18": 0,
+   "l20": 1
+  },
+  {
+   "metric": "Condition rows (non NOT_REPORTED)",
+   "l14": 396,
+   "l17": 112,
+   "l18": 104,
+   "l20": 104
+  },
+  {
+   "metric": "  CONFLICTING_EVIDENCE",
+   "l14": 237,
+   "l17": 66,
+   "l18": 54,
+   "l20": 54
+  },
+  {
+   "metric": "  REPORTED",
+   "l14": 159,
+   "l17": 46,
+   "l18": 50,
+   "l20": 50
+  },
+  {
+   "metric": "Panels with calibrated curve points",
+   "l14": 4,
+   "l17": 1,
+   "l18": 0,
+   "l20": 1
+  },
+  {
+   "metric": "Panels READY_FOR_CAUSAL_REVIEW",
+   "l14": 0,
+   "l17": 0,
+   "l18": 0,
+   "l20": 0
+  },
+  {
+   "metric": "Panels with CONFLICTING_CONDITION_EVIDENCE",
+   "l14": 26,
+   "l17": 5,
+   "l18": 4,
+   "l20": 4
+  },
+  {
+   "metric": "Panels with CURVES_MISSING_OR_UNCALIBRATED",
+   "l14": 26,
+   "l17": 13,
+   "l18": 13,
+   "l20": 12
+  }
+ ],
+ "t35_t36": {
+  "t35_geometry": {
+   "aenm_crop": {
+    "l18": [
+     108,
+     210,
+     379,
+     530
+    ],
+    "l20": [
+     40,
+     210,
+     397,
+     530
+    ]
+   },
+   "aenm_plot_box": {
+    "l18": [
+     32,
+     46,
+     231,
+     274
+    ],
+    "l20": [
+     100,
+     46,
+     299,
+     274
+    ]
+   },
+   "cej_crop": {
+    "l18": [
+     0,
+     16,
+     648,
+     364
+    ],
+    "l20": [
+     0,
+     16,
+     760,
+     364
+    ]
+   },
+   "cej_plot_box_unchanged": [
+    38,
+    50,
+    348,
+    298
+   ],
+   "cej_bottom_axis_actual_x_run": [
+    113,
+    647
+   ]
+  },
+  "t36_rescue": {
+   "cej_x_strip": {
+    "l18": [
+     27,
+     278,
+     359,
+     348
+    ],
+    "l20": [
+     0,
+     278,
+     760,
+     348
+    ],
+    "white_padding_px": 20,
+    "rescued_numeric_tokens": 0
+   },
+   "acsami_frame01_y_strip": {
+    "l18": [
+     0,
+     21,
+     26,
+     258
+    ],
+    "l20": [
+     0,
+     21,
+     68,
+     258
+    ],
+    "rescued_y_ticks": 4
+   },
+   "acsami_frame02_y_strip": {
+    "l18": [
+     0,
+     8,
+     130,
+     657
+    ],
+    "l20": [
+     0,
+     8,
+     498,
+     657
+    ]
+   },
+   "acsami_frame02_x_strip": {
+    "l18": [
+     50,
+     587,
+     1256,
+     715
+    ],
+    "l20": [
+     0,
+     587,
+     1256,
+     715
+    ]
+   },
+   "acsami_frame02_x_status": "AMBIGUOUS_SLOPE_SCALE_COMPETITION"
+  },
+  "three_ce_panel_outcomes": {
+   "10.1016_j.cej.2024.154795|auto-frame-02": "X_NOT_FIXED (4 y-only + 2 none)",
+   "10.1002_aenm.202303971|auto-frame-05": "FIXED (2 dual + 1 none)",
+   "10.1021_acsami.4c15737|auto-frame-01": "PARTIAL (1 dual + 3 y-only + 1 none; X 4->1)",
+   "10.1021_acsami.4c15737|auto-frame-02": "NOT_FIXED (11 none)"
+  },
+  "first_ready_panel": false
+ },
+ "physical_sanity": {
+  "total_series": 36,
+  "series_with_numeric_xy": 1,
+  "flagged_series": 1,
+  "series": [
+   {
+    "paper_id": "10.1002_aenm.202303971",
+    "label": "AZIB-CE-01",
+    "panel_id": "auto-frame-05",
+    "series_id": "10.1002_aenm.202303971__MAIN_FIG_P7_04_auto-frame-05_unassigned_auto_chromatic_01",
+    "point_count": 178,
+    "physical_point_count": 178,
+    "x_min": 1220.9893136611022,
+    "x_max": 1806.2483771936525,
+    "y_min": 94.68875578843796,
+    "y_max": 97.21929557410631,
+    "x_monotonic_fraction": 0.904,
+    "x_strict_increasing_fraction": 0.7006,
+    "y_scale_guess": "percent",
+    "flags": [
+     "X_NOT_MONOTONIC"
+    ]
+   }
+  ],
+  "note": "AENM auto-frame-05: 178 points, x 1221.0-1806.2, y 94.69-97.22, X_NOT_MONOTONIC (90.4% non-decreasing)."
+ },
+ "condition_audit": {
+  "rows": 104,
+  "distinct": 20,
+  "status_counts": {
+   "REPORTED": 50,
+   "CONFLICTING_EVIDENCE": 54
+  },
+  "slot_counts": {
+   "current_density": 28,
+   "areal_capacity": 28,
+   "cell_configuration": 37,
+   "electrolyte_concentration": 9,
+   "additive_concentration": 2
+  },
+  "verdict_counts": {
+   "CORRECT_PLAUSIBLE": 12,
+   "UNBOUND_CONFLICT": 8
+  },
+  "identical_to_l18_counts": true
+ },
+ "panel_readiness": {
+  "panels": 13,
+  "ready_now": 0,
+  "reasons": {
+   "CONFLICTING_CONDITION_EVIDENCE": 4,
+   "CURVES_MISSING_OR_UNCALIBRATED": 12,
+   "NO_REPORTED_CONDITIONS": 5
+  },
+  "panels_with_calibrated_curves": 1,
+  "required_slots_in_profile": []
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "panels": [
+   "AZIB-CE-01/MAIN_FIG_P7_04/auto-frame-05",
+   "AZIB-CE-02/MAIN_FIG_P5_01/auto-frame-02"
+  ],
+  "contains_pdf_or_full_text": false
+ },
+ "overall_result": "PARTIAL_AXIS_RESCUE_NO_READY_PANEL",
+ "artifacts": [
+  "V537_RC_ACCEPTANCE_AUDIT.md",
+  "ACCEPTANCE_SUMMARY.json",
+  "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "EVIDENCE_SHA256.txt"
+ ]
+}
