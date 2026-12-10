@@ -5,6 +5,7 @@ from typing import Any
 
 from .chart_classifier import classify_figure_region
 from .context_index import extract_figure_caption_evidence
+from .plot_region import _frame_side_support
 
 
 def _runs(mask) -> list[tuple[int, int]]:
@@ -558,6 +559,192 @@ def detect_panel_regions(
             ]
             panel["ocr_tick_labels_included"] = len(boxes)
 
+
+    # Re-open every provisional auto-panel as an independent frame-search
+    # domain. Projection leaves can still contain side-by-side or vertically
+    # stacked plots when another subplot bridges the figure-wide projection.
+    # Only strong, complete, area-qualified siblings may replace their parent.
+    recursive_panel_frames: list[dict] = []
+    recursive_panel_diagnostics: list[dict] = []
+    recursive_parent_groups: list[dict] = []
+    recursive_regions = [
+        panel for panel in panels
+        if isinstance(panel.get("bbox"), list) and len(panel["bbox"]) == 4
+    ]
+    if not recursive_regions:
+        recursive_regions = [{"panel_id": "auto-full-image", "bbox": [0, 0, width, height]}]
+
+    def _candidate_iou(first_box, second_box) -> float:
+        ax0, ay0, ax1, ay1 = [int(value) for value in first_box]
+        bx0, by0, bx1, by1 = [int(value) for value in second_box]
+        intersection = max(0, min(ax1, bx1) - max(ax0, bx0)) * max(
+            0, min(ay1, by1) - max(ay0, by0)
+        )
+        area_a = max(1, (ax1 - ax0) * (ay1 - ay0))
+        area_b = max(1, (bx1 - bx0) * (by1 - by0))
+        return intersection / float(area_a + area_b - intersection)
+
+    with Image.open(image_path) as recursive_source:
+        for parent_panel in recursive_regions:
+            parent_box = [int(value) for value in parent_panel["bbox"]]
+            parent_x0, parent_y0, parent_x1, parent_y1 = parent_box
+            parent_width, parent_height = parent_x1 - parent_x0, parent_y1 - parent_y0
+            if parent_width < 120 or parent_height < 70:
+                continue
+            parent_crop = recursive_source.crop(tuple(parent_box))
+            try:
+                best_candidates = []
+                used_threshold = 178.0
+                for threshold in (178.0, 200.0):
+                    local_result = detect_plot_box_candidates(
+                        image_path,
+                        max_candidates=min(24, max(12, max_panels * 2)),
+                        minimum_width_fraction=0.14,
+                        minimum_height_fraction=0.14,
+                        minimum_line_fraction=0.08,
+                        minimum_adjacent_coverage=0.50,
+                        max_axis_lines=48,
+                        _source_image=parent_crop,
+                        _suppress_enclosing_frames=True,
+                        _luminance_threshold=threshold,
+                    )
+                    with parent_crop.convert("RGB") as support_rgb_image:
+                        support_rgb = np.asarray(support_rgb_image, dtype=np.uint8)
+                    support_luminance = (
+                        0.2126 * support_rgb[:, :, 0].astype(np.float32)
+                        + 0.7152 * support_rgb[:, :, 1].astype(np.float32)
+                        + 0.0722 * support_rgb[:, :, 2].astype(np.float32)
+                    )
+                    support_mask = support_luminance <= threshold
+                    qualified = []
+                    for candidate in local_result.get("candidates", []):
+                        if not isinstance(candidate, dict) or candidate.get(
+                            "candidate_type"
+                        ) == "OPEN_AXIS_CORNER":
+                            continue
+                        try:
+                            local_box = [int(value) for value in candidate["pixel_bbox"]]
+                            side_support = _frame_side_support(support_mask, local_box)
+                            coverage = {
+                                side: float(side_support[side]["support"])
+                                for side in ("top", "bottom", "left", "right")
+                            }
+                            if min(coverage.values()) < 0.90:
+                                continue
+                            candidate["side_coverage"] = coverage
+                        except (KeyError, TypeError, ValueError, OverflowError):
+                            continue
+                        cx0, cy0, cx1, cy1 = local_box
+                        area_fraction = (
+                            (cx1 - cx0) * (cy1 - cy0)
+                            / float(max(1, parent_width * parent_height))
+                        )
+                        if (
+                            cx1 - cx0 < parent_width * 0.18
+                            or cy1 - cy0 < parent_height * 0.18
+                            or not 0.12 <= area_fraction <= 0.82
+                        ):
+                            continue
+                        qualified.append(candidate)
+
+                    qualified.sort(key=lambda item: (
+                        -float(item.get("score", 0.0)),
+                        -(
+                            (item["pixel_bbox"][2] - item["pixel_bbox"][0])
+                            * (item["pixel_bbox"][3] - item["pixel_bbox"][1])
+                        ),
+                    ))
+                    deduplicated_local = []
+                    for candidate in qualified:
+                        if any(
+                            _candidate_iou(candidate["pixel_bbox"], prior["pixel_bbox"]) >= 0.72
+                            for prior in deduplicated_local
+                        ):
+                            continue
+                        deduplicated_local.append(candidate)
+
+                    independent = []
+                    for candidate in deduplicated_local:
+                        box = candidate["pixel_bbox"]
+                        independent_of_all = True
+                        for prior in independent:
+                            prior_box = prior["pixel_bbox"]
+                            if _candidate_iou(box, prior_box) >= 0.10:
+                                independent_of_all = False
+                                break
+                            ix0, iy0 = max(box[0], prior_box[0]), max(box[1], prior_box[1])
+                            ix1, iy1 = min(box[2], prior_box[2]), min(box[3], prior_box[3])
+                            intersection = max(0, ix1 - ix0) * max(0, iy1 - iy0)
+                            smaller_area = min(
+                                max(1, (box[2] - box[0]) * (box[3] - box[1])),
+                                max(1, (prior_box[2] - prior_box[0]) * (prior_box[3] - prior_box[1])),
+                            )
+                            if intersection / float(smaller_area) >= 0.10:
+                                independent_of_all = False
+                                break
+                        if independent_of_all:
+                            independent.append(candidate)
+                        if len(independent) >= max_panels:
+                            break
+
+                    if len(independent) > len(best_candidates):
+                        best_candidates = independent
+                        used_threshold = threshold
+                    if len(independent) >= 2:
+                        break
+            finally:
+                parent_crop.close()
+
+            if best_candidates:
+                recursive_parent_groups.append({
+                    "panel": parent_panel,
+                    "bbox": parent_box,
+                    "candidates": best_candidates,
+                    "luminance_threshold": used_threshold,
+                })
+
+    # A composite parent with two or more sibling frames is the strongest
+    # signal. Otherwise, two or more distinct auto-panels each containing one
+    # complete frame should also flow through the same relative-plot-box path.
+    populated_groups = [
+        group for group in recursive_parent_groups if group["candidates"]
+    ]
+    has_composite_parent = any(
+        len(group["candidates"]) >= 2 for group in populated_groups
+    )
+    if has_composite_parent or len(populated_groups) >= 2:
+        for group in populated_groups:
+            parent_panel = group["panel"]
+            parent_box = group["bbox"]
+            parent_x0, parent_y0 = parent_box[0], parent_box[1]
+            used_threshold = group["luminance_threshold"]
+            recursive_panel_diagnostics.append({
+                "parent_panel_id": parent_panel.get("panel_id"),
+                "parent_bbox": parent_box,
+                "candidate_count": len(group["candidates"]),
+                "luminance_threshold": used_threshold,
+            })
+            for candidate in group["candidates"]:
+                item = dict(candidate)
+                lx0, ly0, lx1, ly1 = [
+                    int(value) for value in candidate["pixel_bbox"]
+                ]
+                global_box = [
+                    parent_x0 + lx0, parent_y0 + ly0,
+                    parent_x0 + lx1, parent_y0 + ly1,
+                ]
+                item["pixel_bbox"] = global_box
+                item["normalized_bbox"] = [
+                    global_box[0] / width, global_box[1] / height,
+                    global_box[2] / width, global_box[3] / height,
+                ]
+                item["image_size"] = [width, height]
+                item["source_region_bbox"] = parent_box
+                item["recursive_parent_panel_id"] = parent_panel.get("panel_id")
+                item["recursive_luminance_threshold"] = used_threshold
+                item["candidate_type"] = "RECURSIVE_PANEL_FRAME_CANDIDATE"
+                recursive_panel_frames.append(item)
+
     # Run plot-frame fallback whenever whitespace splitting did not produce
     # at least two geometrically usable panels. The pre-filter leaf count is
     # not sufficient: recursive splits can yield several text-sized fragments
@@ -594,7 +781,7 @@ def detect_panel_regions(
     caption_count_mismatch = (
         panel_label_count >= 2 and len(panels) != panel_label_count
     )
-    if (
+    if not recursive_panel_frames and (
         (
             not caption_count_mismatch
             and (
@@ -602,7 +789,11 @@ def detect_panel_regions(
                 or (len(panels) >= 2 and not contains_composite_region)
             )
         )
-        or (panel_budget >= 2 and len(panels) == panel_budget)
+        or (
+            panel_budget >= 2
+            and len(panels) == panel_budget
+            and not contains_composite_region
+        )
     ):
         return {
             "status": "PROVISIONAL_PANELS_DETECTED",
@@ -657,18 +848,42 @@ def detect_panel_regions(
             item["source_region_bbox"] = list(source_region)
         frames.append(item)
 
+    for recursive_candidate in recursive_panel_frames:
+        add_frame(
+            recursive_candidate,
+            source_region=recursive_candidate.get("source_region_bbox"),
+        )
+
     # A conservative full-image rectangular detector can retain a large plot
     # that spans most of the figure. It complements, rather than replaces,
     # local multi-frame scans because a dense row of subplots can hide its
     # vertical dividers in the whole-image projection.
     if full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
-        add_frame({
-            "pixel_bbox": full_plot_detection.get("pixel_bbox"),
-            "score": full_plot_detection.get("score", 0.0),
-            "candidate_type": "FULL_IMAGE_RECTANGULAR_FRAME",
-            "side_coverage": full_plot_detection.get("side_coverage", {}),
-            "provisional": True,
-        })
+        full_box = full_plot_detection.get("pixel_bbox")
+        recursive_children_explain_outer = False
+        if (
+            isinstance(full_box, (list, tuple)) and len(full_box) == 4
+            and len(recursive_panel_frames) >= 2
+        ):
+            fx0, fy0, fx1, fy1 = [int(value) for value in full_box]
+            enclosed_recursive_children = [
+                candidate for candidate in recursive_panel_frames
+                if (
+                    fx0 <= int(candidate["pixel_bbox"][0])
+                    and fy0 <= int(candidate["pixel_bbox"][1])
+                    and fx1 >= int(candidate["pixel_bbox"][2])
+                    and fy1 >= int(candidate["pixel_bbox"][3])
+                )
+            ]
+            recursive_children_explain_outer = len(enclosed_recursive_children) >= 2
+        if not recursive_children_explain_outer:
+            add_frame({
+                "pixel_bbox": full_box,
+                "score": full_plot_detection.get("score", 0.0),
+                "candidate_type": "FULL_IMAGE_RECTANGULAR_FRAME",
+                "side_coverage": full_plot_detection.get("side_coverage", {}),
+                "provisional": True,
+            })
 
     # Scan independent horizontal bands and overlapping column tiles. Real
     # papers often place three compact plots on one row; a single full-width
@@ -687,6 +902,10 @@ def detect_panel_regions(
             scan_y_bands = [(lower_y0, height)]
         else:
             scan_y_bands = []
+        # The same-row scan is deferred until the lower band has produced
+        # independent complete frames. A narrow full-image winner alone is
+        # insufficient evidence: a single chart with a centered plot would
+        # otherwise be split by its own internal traces/whitespace.
     else:
         scan_y_bands = [
             (0, round(height * 0.52)),
@@ -721,9 +940,11 @@ def detect_panel_regions(
             if region_x1 - region_x0 >= width * 0.18:
                 scan_regions.add((region_x0, band_y0, region_x1, band_y1))
 
-    with Image.open(image_path) as source:
+    def scan_region_batch(
+        source, regions, *, retry_luminance_200: bool = False
+    ) -> None:
         for region_x0, region_y0, region_x1, region_y1 in sorted(
-            scan_regions, key=lambda box: (box[1], box[0], box[3], box[2])
+            regions, key=lambda box: (box[1], box[0], box[3], box[2])
         ):
             region_width = region_x1 - region_x0
             region_height = region_y1 - region_y0
@@ -737,8 +958,7 @@ def detect_panel_regions(
 
             crop = source.crop((region_x0, region_y0, region_x1, region_y1))
             # Standard and relaxed passes inspect the same pixels. Keep the
-            # crop in memory and share threshold-independent decoded planes;
-            # do not encode a temporary PNG only to decode it again.
+            # crop in memory and share threshold-independent decoded planes.
             analysis_cache = {}
             try:
                 local_detection = detect_plot_box_candidates(
@@ -748,16 +968,12 @@ def detect_panel_regions(
                 )
                 local_candidates = local_detection.get("candidates", [])
                 frame_detections.append({
-                    "region_bbox": [
-                        region_x0, region_y0, region_x1, region_y1
-                    ],
+                    "region_bbox": [region_x0, region_y0, region_x1, region_y1],
                     "image_size": [region_width, region_height],
                     "detection_mode": "STANDARD",
                     "detection": local_detection,
                 })
                 if not local_candidates:
-                    # Reuse the same decoded raster, ink planes and integral
-                    # images while changing only the established retry thresholds.
                     relaxed_detection = detect_plot_box_candidates(
                         image_path,
                         max_candidates=16,
@@ -769,13 +985,34 @@ def detect_panel_regions(
                     )
                     local_candidates = relaxed_detection.get("candidates", [])
                     frame_detections.append({
-                        "region_bbox": [
-                            region_x0, region_y0, region_x1, region_y1
-                        ],
+                        "region_bbox": [region_x0, region_y0, region_x1, region_y1],
                         "image_size": [region_width, region_height],
                         "detection_mode": "RELAXED_BORDER_RETRY",
                         "detection": relaxed_detection,
                     })
+                if retry_luminance_200:
+                    light_detection = detect_plot_box_candidates(
+                        image_path,
+                        max_candidates=16,
+                        minimum_line_fraction=0.06,
+                        minimum_adjacent_coverage=0.34,
+                        max_axis_lines=48,
+                        _source_image=crop,
+                        _analysis_cache=analysis_cache,
+                        _luminance_threshold=200.0,
+                    )
+                    light_candidates = [
+                        candidate for candidate in light_detection.get("candidates", [])
+                        if _has_complete_plot_frame(candidate)
+                    ]
+                    frame_detections.append({
+                        "region_bbox": [region_x0, region_y0, region_x1, region_y1],
+                        "image_size": [region_width, region_height],
+                        "detection_mode": "RELAXED_200_THRESHOLD_RETRY",
+                        "detection": light_detection,
+                    })
+                    if light_candidates:
+                        local_candidates = list(local_candidates) + light_candidates
                 for candidate in local_candidates:
                     add_frame(
                         candidate, region_x0, region_y0,
@@ -783,6 +1020,36 @@ def detect_panel_regions(
                     )
             finally:
                 crop.close()
+
+    with Image.open(image_path) as source:
+        scan_region_batch(source, scan_regions)
+
+    if full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
+        full_box = [int(value) for value in full_plot_detection["pixel_bbox"]]
+        full_band_width = full_box[2] - full_box[0]
+        lower_siblings = [
+            candidate for candidate in frames
+            if (
+                _has_complete_plot_frame(candidate)
+                and int(candidate["pixel_bbox"][1])
+                >= int(full_box[3]) + round(height * 0.04)
+            )
+        ]
+        if full_band_width < width * 0.72 and len(lower_siblings) >= 2:
+            upper_band = (
+                max(0, full_box[1] - round(height * 0.04)),
+                min(height, full_box[3] + round(height * 0.04)),
+            )
+            upper_regions = {
+                (round(width * left), upper_band[0], round(width * right), upper_band[1])
+                for left, right in column_windows
+                if round(width * (right - left)) >= width * 0.18
+            }
+            if upper_band[1] - upper_band[0] >= height * 0.18 and upper_regions:
+                with Image.open(image_path) as source:
+                    scan_region_batch(
+                        source, upper_regions, retry_luminance_200=True
+                    )
 
     def intersection_over_union(first, second):
         ax0, ay0, ax1, ay1 = first
@@ -814,15 +1081,21 @@ def detect_panel_regions(
                 explained_by_outer = True
                 break
             px0, py0, px1, py1 = prior_box
-            if px0 <= box[0] and py0 <= box[1] and px1 >= box[2] and py1 >= box[3]:
+            prior_is_complete = _has_complete_plot_frame(prior)
+            if (
+                prior_is_complete
+                and px0 <= box[0] and py0 <= box[1]
+                and px1 >= box[2] and py1 >= box[3]
+            ):
                 explained_by_outer = True
                 break
-            # A candidate whose center is inside a previously accepted plot
-            # and whose area is mostly covered is an internal trace/grid
-            # fragment, not a separate panel.
+            # Only a complete four-sided outer frame can explain a local
+            # candidate as an internal trace/grid fragment. A weak stitched
+            # envelope must not swallow independently detected sibling plots.
             cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
             if (
-                px0 <= cx <= px1 and py0 <= cy <= py1
+                prior_is_complete
+                and px0 <= cx <= px1 and py0 <= cy <= py1
                 and intersection_over_union(box, prior_box) > 0.12
             ):
                 explained_by_outer = True
@@ -914,7 +1187,7 @@ def detect_panel_regions(
             covered = (
                 max(0, ix1 - ix0) * max(0, iy1 - iy0)
             ) / float(candidate_area)
-            if covered >= 0.88:
+            if _has_complete_plot_frame(prior) and covered >= 0.88:
                 explained_by_refined_panel = True
                 break
         if not explained_by_refined_panel:
@@ -1044,7 +1317,8 @@ def detect_panel_regions(
                     explained = True
                     break
                 if (
-                    prior_box[0] <= box[0] and prior_box[1] <= box[1]
+                    _has_complete_plot_frame(prior)
+                    and prior_box[0] <= box[0] and prior_box[1] <= box[1]
                     and prior_box[2] >= box[2] and prior_box[3] >= box[3]
                 ):
                     explained = True
@@ -1055,7 +1329,7 @@ def detect_panel_regions(
     frame_limit = min(12, max_panels)
     if panel_label_count >= 2:
         frame_limit = min(frame_limit, panel_label_count)
-    elif len(frame_candidates_preflight) >= 2:
+    elif len(frame_candidates_preflight) >= 2 and not contains_composite_region:
         frame_limit = min(frame_limit, len(frame_candidates_preflight))
     frames = deduplicated[:frame_limit]
     frames.sort(key=lambda item: (
@@ -1071,6 +1345,7 @@ def detect_panel_regions(
         "full_image_plot_detection": full_plot_detection,
         "global_multi_frame_detection": global_frame_detection,
         "region_detections": frame_detections,
+        "recursive_panel_scans": recursive_panel_diagnostics,
         "provisional": True,
     }
 
