@@ -453,8 +453,10 @@ def _resolve_profile_matched_panel_caption_clause(
     panel_label: Any,
     task_profile: dict | None,
     panel_profile_ocr_match: dict | None,
+    panel_ocr_texts: Any = None,
+    condition_slots: Any = None,
 ) -> tuple[str, str | None]:
-    """Use a unique profile-matched caption clause for an unlabelled positive panel."""
+    """Resolve an unlabelled panel clause using profile rules and local OCR."""
     if panel_caption_clause or _panel_label_token(panel_label) is not None:
         return panel_caption_clause, None
     if (
@@ -463,12 +465,16 @@ def _resolve_profile_matched_panel_caption_clause(
         or panel_profile_ocr_match.get("positive_match") is not True
     ):
         return panel_caption_clause, None
-    selected_clause = extract_profile_matched_caption_clauses(
-        figure_caption, task_profile.get("target_selection")
+    selected_clause, provenance = extract_profile_matched_caption_clauses(
+        figure_caption,
+        task_profile.get("target_selection"),
+        panel_ocr_texts=panel_ocr_texts,
+        condition_slots=condition_slots,
+        return_provenance=True,
     )
     if not selected_clause:
         return panel_caption_clause, None
-    return selected_clause, "PROFILE_MATCHED_SUBCLAUSE"
+    return selected_clause, provenance
 
 
 def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
@@ -4142,10 +4148,19 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             panel_caption_clause = extract_panel_caption_clause(
                 figure_caption, panel_label
             )
+            panel_ocr_texts = [
+                row.get("text") or row.get("txt") or row.get("label") or ""
+                for row in ocr_evidence if isinstance(row, dict)
+            ]
             panel_caption_clause, panel_caption_clause_provenance = (
                 _resolve_profile_matched_panel_caption_clause(
                     figure_caption, panel_caption_clause, panel_label,
                     task_profile, panel_profile_ocr_match,
+                    panel_ocr_texts=panel_ocr_texts,
+                    condition_slots=(
+                        task_profile.get("condition_slots")
+                        if isinstance(task_profile, dict) else None
+                    ),
                 )
             )
             for item in extracted:
