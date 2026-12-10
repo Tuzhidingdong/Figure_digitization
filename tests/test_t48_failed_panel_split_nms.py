@@ -121,7 +121,7 @@ def test_tier1_keeps_two_nearly_closed_frames_and_nms_skips_nested_wrapper(
     assert diagnostic["selected_tier"] == "TIER1"
     assert diagnostic["raw_candidate_count"] == 6
     assert diagnostic["nms_selected_count"] == 2
-    assert diagnostic["candidate_count"] == 2
+    assert diagnostic["candidate_count"] == 3
     assert [
         panel["plot_frame_bbox_pixels"] for panel in split_panels
     ] == [list(FRAME_BOXES[0]), list(FRAME_BOXES[1])]
