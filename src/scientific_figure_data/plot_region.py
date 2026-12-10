@@ -241,16 +241,9 @@ def extend_truncated_plot_box_right(
 ) -> tuple[int, int, int, int]:
     """Extend a truncated plot box only across a continuous bottom-axis line.
 
-    The scan is deliberately fail-closed: a gap longer than three pixels
-    between the first and last bottom-axis ink pixels blocks extension. Empty
-    space after the final ink pixel is not treated as an internal line break.
+    A gap longer than three pixels between the first and last bottom-axis ink
+    pixels blocks extension. Empty space after the final ink pixel is ignored.
     """
-    try:
-        import numpy as np
-        from PIL import Image
-    except ImportError:
-        return tuple(int(round(float(value))) for value in plot_box_pixels)
-
     try:
         x0, y0, x1, y1 = (
             int(round(float(value))) for value in plot_box_pixels
@@ -264,21 +257,25 @@ def extend_truncated_plot_box_right(
         return (x0, y0, x1, y1)
 
     try:
-        with Image.open(image_path) as source:
-            converted = source.convert("RGB")
-            try:
-                rgb = np.asarray(converted, dtype=np.uint8).copy()
-            finally:
-                converted.close()
-    except (OSError, ValueError):
+        import numpy as np
+        from PIL import Image
+    except ImportError:
         return (x0, y0, x1, y1)
 
-    height, width = rgb.shape[:2]
-    if (
-        x0 < 0 or y0 < 0 or x1 >= width
-        or y1 < 0 or y1 >= height
-        or width - x1 < max(30.0, 0.30 * box_width)
-    ):
+    try:
+        with Image.open(image_path) as source:
+            width, height = source.size
+            if (
+                x0 < 0 or y0 < 0 or x1 >= width
+                or y1 < 0 or y1 >= height
+                or width - x1 < max(30.0, 0.30 * box_width)
+            ):
+                return (x0, y0, x1, y1)
+            band_top = max(0, y1 - 2)
+            band_bottom = min(height, y1 + 3)
+            with source.crop((0, band_top, width, band_bottom)).convert("RGB") as axis_band:
+                rgb = np.asarray(axis_band, dtype=np.uint8).copy()
+    except (OSError, ValueError):
         return (x0, y0, x1, y1)
 
     luminance = (
@@ -286,22 +283,18 @@ def extend_truncated_plot_box_right(
         + 0.7152 * rgb[:, :, 1].astype(np.float32)
         + 0.0722 * rgb[:, :, 2].astype(np.float32)
     )
-    band = np.any(
-        luminance[max(0, y1 - 2):min(height, y1 + 3), :] <= 178.0,
-        axis=0,
-    )
-    ink_offsets = np.flatnonzero(band[x1:])
+    bottom_axis_ink = np.any(luminance <= 178.0, axis=0)
+    ink_offsets = np.flatnonzero(bottom_axis_ink[x1:])
     if ink_offsets.size == 0:
         return (x0, y0, x1, y1)
 
     far_right = x1 + int(ink_offsets[-1])
-    continuation = band[x1:far_right + 1]
+    continuation = bottom_axis_ink[x1:far_right + 1]
     gaps = np.diff(ink_offsets) - 1
     longest_gap = int(gaps.max()) if gaps.size else 0
     coverage = float(continuation.mean()) if continuation.size else 0.0
     extension = far_right - x1
-    expanded_width = far_right - x0
-    aspect_ratio = expanded_width / float(max(1, box_height))
+    aspect_ratio = (far_right - x0) / float(max(1, box_height))
     if (
         extension < 0.30 * box_width
         or coverage < 0.90
