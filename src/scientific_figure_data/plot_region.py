@@ -807,7 +807,12 @@ def detect_plot_box_candidates(
         )
         with source_context as source:
             original_width, original_height = source.size
-            if original_width < 100 or original_height < 100:
+            short_frame_mode = (
+                original_width >= 120 and 70 <= original_height < 100
+            )
+            if original_width < 100 or (
+                original_height < 100 and not short_frame_mode
+            ):
                 return {
                     "status": "NEEDS_REVIEW",
                     "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
@@ -1203,12 +1208,31 @@ def detect_plot_box_candidates(
             original_box[3] / original_height,
         ]
         item["image_size"] = [original_width, original_height]
+
+    short_frame_mode = (
+        original_width >= 120 and 70 <= original_height < 100
+    )
+    if short_frame_mode:
+        selected = [
+            item for item in selected
+            if (
+                item["pixel_bbox"][2] - item["pixel_bbox"][0] >= 120
+                and isinstance(item.get("side_coverage"), dict)
+                and all(
+                    float(item["side_coverage"].get(side, 0.0)) >= 0.90
+                    for side in ("top", "bottom", "left", "right")
+                )
+            )
+        ]
+
     return {
         "status": "PLOT_FRAME_CANDIDATES_FOUND" if selected else "NEEDS_REVIEW",
         "reason": (
             "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES"
             if len(selected) >= 2 else
             "ONE_SUPPORTED_PLOT_FRAME" if len(selected) == 1 else
+            "NO_HIGH_COVERAGE_FRAME_IN_SHORT_IMAGE"
+            if short_frame_mode and not selected else
             "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY"
         ),
         "image_size": [original_width, original_height],
