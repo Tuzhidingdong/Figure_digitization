@@ -629,13 +629,7 @@ def detect_panel_regions(
                                 side: float(side_support[side]["support"])
                                 for side in ("top", "bottom", "left", "right")
                             }
-                            if (
-                                min(coverage.values()) < 0.90
-                                or max(
-                                    side_support[side]["longest_gap"]
-                                    for side in ("top", "bottom", "left", "right")
-                                ) > 3
-                            ):
+                            if min(coverage.values()) < 0.90:
                                 continue
                             candidate["side_coverage"] = coverage
                         except (KeyError, TypeError, ValueError, OverflowError):
