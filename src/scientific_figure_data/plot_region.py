@@ -1024,6 +1024,7 @@ def detect_plot_box_candidates(
             "width": width,
             "height": height,
             "analysis_scale": analysis_scale,
+            "luminance": luminance,
             "luminance_threshold": float(_luminance_threshold),
             "axis_ink": axis_ink,
             "vertical_ink": vertical_ink,
@@ -1044,6 +1045,7 @@ def detect_plot_box_candidates(
     width = prepared["width"]
     height = prepared["height"]
     analysis_scale = prepared["analysis_scale"]
+    luminance = prepared["luminance"]
     axis_ink = prepared["axis_ink"]
     vertical_ink = prepared["vertical_ink"]
     row_profile = prepared["row_profile"]
