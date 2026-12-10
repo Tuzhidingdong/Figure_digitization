@@ -156,6 +156,7 @@ def test_tier2_splits_two_bottom_left_l_axes_and_preserves_panel_relative_boxes(
     )
 
     original_detect_plot_box = plot_region.detect_plot_box
+    original_detect_plot_box_candidates = plot_region.detect_plot_box_candidates
     _patch_ambiguous_scan(
         monkeypatch,
         [
@@ -189,6 +190,11 @@ def test_tier2_splits_two_bottom_left_l_axes_and_preserves_panel_relative_boxes(
     # The stored plot_box is already panel-relative; a single-panel crop also
     # remains independently detectable as one provisional L-axis plot.
     monkeypatch.setattr(plot_region, "detect_plot_box", original_detect_plot_box)
+    monkeypatch.setattr(
+        plot_region,
+        "detect_plot_box_candidates",
+        original_detect_plot_box_candidates,
+    )
     with Image.open(image_path) as source:
         for panel, frame_box in zip(split_panels, FRAME_BOXES):
             panel_box = panel["bbox"]
