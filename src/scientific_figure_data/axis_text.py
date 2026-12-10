@@ -186,11 +186,135 @@ def _disambiguate_duplicate_x_values(
     return kept, diagnostics
 
 
+def _primary_frame_scale_selection(
+    ranked_clusters: list[dict],
+    *,
+    axis_span_pixels: float | None,
+    spine_pixel: float | None,
+) -> dict | None:
+    """Resolve competing numeric scales only when frame geometry is decisive."""
+    try:
+        axis_span = float(axis_span_pixels)
+        spine = float(spine_pixel)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(axis_span) or axis_span <= 0 or not math.isfinite(spine):
+        return None
+
+    candidate_indices = [
+        index for index, cluster in enumerate(ranked_clusters)
+        if len(cluster.get("items", [])) >= 4
+    ]
+    if len(candidate_indices) < 2:
+        return None
+
+    def finite_coordinate(item: dict, key: str) -> float | None:
+        evidence = item.get("evidence") or {}
+        try:
+            numeric = float(evidence.get(key))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return numeric if math.isfinite(numeric) else None
+
+    all_items = [
+        item
+        for index in candidate_indices
+        for item in ranked_clusters[index]["items"]
+    ]
+    coordinate_spreads = {}
+    for key in ("pixel_x", "pixel_y"):
+        values = [
+            value for item in all_items
+            if (value := finite_coordinate(item, key)) is not None
+        ]
+        if len(values) >= 4:
+            coordinate_spreads[key] = max(values) - min(values)
+    if not coordinate_spreads:
+        return None
+
+    # The coordinate perpendicular to a tick row/column has the smaller spread.
+    spine_coordinate_key = min(
+        coordinate_spreads, key=lambda key: coordinate_spreads[key]
+    )
+    cluster_metrics = []
+    for index in candidate_indices:
+        items = ranked_clusters[index]["items"]
+        pixels = [float(item["pixel"]) for item in items]
+        pixel_coverage = max(pixels) - min(pixels)
+        spine_distances = [
+            abs(value - spine)
+            for item in items
+            if (value := finite_coordinate(item, spine_coordinate_key)) is not None
+        ]
+        if len(spine_distances) < 4:
+            continue
+        cluster_metrics.append({
+            "cluster_index": index,
+            "support_count": len(items),
+            "pixel_coverage": pixel_coverage,
+            "coverage_fraction": pixel_coverage / axis_span,
+            "mean_spine_distance": sum(spine_distances) / len(spine_distances),
+        })
+    if len(cluster_metrics) < 2:
+        return None
+
+    selected_index = None
+    basis = None
+    by_coverage = sorted(
+        cluster_metrics,
+        key=lambda item: (-item["pixel_coverage"], item["cluster_index"]),
+    )
+    broadest, next_broadest = by_coverage[:2]
+    if (
+        broadest["coverage_fraction"] >= 0.45
+        and broadest["pixel_coverage"]
+        >= next_broadest["pixel_coverage"] * 1.35
+    ):
+        selected_index = broadest["cluster_index"]
+        basis = "PIXEL_SPAN_DOMINANCE"
+    else:
+        by_spine_distance = sorted(
+            cluster_metrics,
+            key=lambda item: (
+                item["mean_spine_distance"], item["cluster_index"]
+            ),
+        )
+        nearest, next_nearest = by_spine_distance[:2]
+        distance_gap = (
+            next_nearest["mean_spine_distance"]
+            - nearest["mean_spine_distance"]
+        )
+        required_gap = max(12.0, axis_span * 0.08)
+        if (
+            nearest["mean_spine_distance"] <= axis_span * 0.25
+            and distance_gap >= required_gap
+            and next_nearest["mean_spine_distance"]
+            >= max(
+                nearest["mean_spine_distance"] * 1.5,
+                axis_span * 0.12,
+            )
+        ):
+            selected_index = nearest["cluster_index"]
+            basis = "SPINE_PROXIMITY_DOMINANCE"
+
+    return {
+        "selected_index": selected_index,
+        "basis": basis,
+        "axis_span_pixels": axis_span,
+        "spine_pixel": spine,
+        "spine_coordinate_key": spine_coordinate_key,
+        "coordinate_spreads": coordinate_spreads,
+        "cluster_metrics": cluster_metrics,
+    }
+
+
 def _robust_monotonic_subset(
     items: list[dict],
     *,
     min_confidence: float = 0.90,
     residual_fraction: float = 0.035,
+    axis_span_pixels: float | None = None,
+    spine_pixel: float | None = None,
 ) -> tuple[list[dict], dict]:
     """Select the largest confidence-aware, strictly monotonic linear consensus.
 
@@ -344,33 +468,73 @@ def _robust_monotonic_subset(
     ranked_slope_clusters.sort(key=lambda item: item["score"], reverse=True)
 
     multi_scale_ambiguity = False
+    geometric_suppressed_ids: set[int] = set()
+    geometry_selection = None
+    disambiguation_reason = None
     if ranked_slope_clusters:
         winner = ranked_slope_clusters[0]
         best_items = winner["items"]
         best_fit = winner["fit"]
         best_key = winner["score"]
         if len(ranked_slope_clusters) > 1:
-            next_support = len(ranked_slope_clusters[1]["items"])
-            required_support_margin = max(2, math.ceil(next_support * 0.5))
-            # Competing scales need at least four ticks and a clear support
-            # count advantage over the next-best slope cluster.
-            if (
-                len(best_items) < 4
-                or len(best_items) < next_support + required_support_margin
-            ):
-                multi_scale_ambiguity = True
-                best_items = []
-                best_fit = None
-                best_key = None
+            geometry_selection = _primary_frame_scale_selection(
+                ranked_slope_clusters,
+                axis_span_pixels=axis_span_pixels,
+                spine_pixel=spine_pixel,
+            )
+            selected_cluster_index = (
+                geometry_selection.get("selected_index")
+                if geometry_selection is not None else None
+            )
+            if selected_cluster_index is not None:
+                winner = ranked_slope_clusters[selected_cluster_index]
+                best_items = winner["items"]
+                best_fit = winner["fit"]
+                best_key = winner["score"]
+                selected_item_ids = {id(item) for item in best_items}
+                geometric_suppressed_ids = {
+                    id(item)
+                    for cluster_index, cluster in enumerate(ranked_slope_clusters)
+                    if cluster_index != selected_cluster_index
+                    for item in cluster["items"]
+                    if id(item) not in selected_item_ids
+                }
+                disambiguation_reason = "PRIMARY_FRAME_SPAN_DOMINANCE"
+            else:
+                next_support = len(ranked_slope_clusters[1]["items"])
+                required_support_margin = max(2, math.ceil(next_support * 0.5))
+                # Equal-weight or geometrically inconclusive scales stay fail-closed.
+                if (
+                    len(best_items) < 4
+                    or len(best_items) < next_support + required_support_margin
+                ):
+                    multi_scale_ambiguity = True
+                    best_items = []
+                    best_fit = None
+                    best_key = None
 
-    slope_cluster_diagnostics = [
-        {
+    geometry_metrics_by_index = {
+        item["cluster_index"]: item
+        for item in (
+            geometry_selection.get("cluster_metrics", [])
+            if geometry_selection is not None else []
+        )
+    }
+    slope_cluster_diagnostics = []
+    for index, cluster in enumerate(ranked_slope_clusters):
+        diagnostic = {
             "slope": float(cluster["fit"]["slope"]),
             "support_count": len(cluster["items"]),
             "rmse": float(cluster["fit"]["rmse"]),
         }
-        for cluster in ranked_slope_clusters
-    ]
+        geometry_metric = geometry_metrics_by_index.get(index)
+        if geometry_metric is not None:
+            diagnostic.update({
+                "pixel_coverage": geometry_metric["pixel_coverage"],
+                "coverage_fraction": geometry_metric["coverage_fraction"],
+                "mean_spine_distance": geometry_metric["mean_spine_distance"],
+            })
+        slope_cluster_diagnostics.append(diagnostic)
 
     # A 65% inlier floor still tolerates two isolated artifacts around a
     # four-tick axis (4/6), while avoiding accidental three-of-five fits in a
@@ -378,7 +542,8 @@ def _robust_monotonic_subset(
     # a genuine three-tick line when at most two OCR artifacts sit entirely
     # above/below its pixel interval.
     minimum_consensus_fraction = 0.65
-    consensus_fraction = len(best_items) / max(1, len(eligible))
+    consensus_candidate_count = len(eligible) - len(geometric_suppressed_ids)
+    consensus_fraction = len(best_items) / max(1, consensus_candidate_count)
     endpoint_outlier_exception_applied = False
     if best_items and consensus_fraction < minimum_consensus_fraction:
         selected_ids_for_support = {id(item) for item in best_items}
@@ -414,7 +579,11 @@ def _robust_monotonic_subset(
                 "pixel": float(item["pixel"]),
                 "value": float(item["value"]),
                 "confidence": float(evidence.get("confidence", 1.0) or 0.0),
-                "reason": "NON_MONOTONIC_OR_NONLINEAR_OUTLIER",
+                "reason": (
+                    "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+                    if id(item) in geometric_suppressed_ids
+                    else "NON_MONOTONIC_OR_NONLINEAR_OUTLIER"
+                ),
             })
     else:
         for item in eligible:
@@ -437,8 +606,16 @@ def _robust_monotonic_subset(
         "slope_clusters": slope_cluster_diagnostics,
         "input_count": len(ordered),
         "eligible_count": len(eligible),
+        "consensus_candidate_count": consensus_candidate_count,
+        "geometric_suppressed_count": len(geometric_suppressed_ids),
         "selected_count": len(best_items),
         "consensus_fraction": consensus_fraction,
+        "disambiguation_reason": disambiguation_reason,
+        "disambiguation_basis": (
+            geometry_selection.get("basis")
+            if geometry_selection is not None else None
+        ),
+        "geometry_selection": geometry_selection,
         "minimum_consensus_fraction": minimum_consensus_fraction,
         "minimum_consensus_fraction_applied": True,
         "endpoint_outlier_exception_applied": endpoint_outlier_exception_applied,
@@ -896,13 +1073,22 @@ def extract_numeric_axis_anchors(
     y_right_column = bool(y_right)
 
     selected_x, x_diagnostics = _robust_monotonic_subset(
-        x_values, min_confidence=min_confidence
+        x_values,
+        min_confidence=min_confidence,
+        axis_span_pixels=x1 - x0,
+        spine_pixel=y1,
     )
     selected_left, left_diagnostics = _robust_monotonic_subset(
-        y_left, min_confidence=min_confidence
+        y_left,
+        min_confidence=min_confidence,
+        axis_span_pixels=y1 - y0,
+        spine_pixel=x0,
     )
     selected_right, right_diagnostics = _robust_monotonic_subset(
-        y_right, min_confidence=min_confidence
+        y_right,
+        min_confidence=min_confidence,
+        axis_span_pixels=y1 - y0,
+        spine_pixel=x1,
     )
 
     x_anchors = [
@@ -1114,6 +1300,8 @@ def extract_native_numeric_axis_anchors(
             "bounds_pdf": list(bounds),
             "center_x_pdf": cx,
             "center_y_pdf": cy,
+            "pixel_x": (cx - crop_left) * render_scale,
+            "pixel_y": (crop_top - cy) * render_scale,
             "font_size_pdf": obj.get("font_size"),
             "font_name": obj.get("font_name"),
             "merged_numeric_glyphs": bool(obj.get("merged_numeric_glyphs")),
@@ -1193,13 +1381,22 @@ def extract_native_numeric_axis_anchors(
     y_left_column = bool(y_left)
     y_right_column = bool(y_right)
     selected_x, x_diagnostics = _robust_monotonic_subset(
-        x_values, min_confidence=0.0
+        x_values,
+        min_confidence=0.0,
+        axis_span_pixels=(x1 - x0) * render_scale,
+        spine_pixel=(crop_top - y0) * render_scale,
     )
     selected_left, left_diagnostics = _robust_monotonic_subset(
-        y_left, min_confidence=0.0
+        y_left,
+        min_confidence=0.0,
+        axis_span_pixels=(y1 - y0) * render_scale,
+        spine_pixel=(x0 - crop_left) * render_scale,
     )
     selected_right, right_diagnostics = _robust_monotonic_subset(
-        y_right, min_confidence=0.0
+        y_right,
+        min_confidence=0.0,
+        axis_span_pixels=(y1 - y0) * render_scale,
+        spine_pixel=(x1 - crop_left) * render_scale,
     )
     x_anchors = [
         {"pixel": item["pixel"], "value": item["value"]} for item in selected_x
