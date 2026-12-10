@@ -151,6 +151,98 @@ def _frame_side_support(mask, box) -> dict:
     return result
 
 
+def _band_any_coverage(mask, y0: int, y1: int, x0: int, x1: int, axis: int) -> float:
+    """Measure support across a 3-row/3-column band without mean dilution."""
+    height, width = mask.shape
+    band = mask[max(0, y0):min(height, y1), max(0, x0):min(width, x1)]
+    if band.size == 0:
+        return 0.0
+    supported = band.any(axis=axis)
+    return float(supported.mean()) if supported.size else 0.0
+
+
+def _strict_luminance_200_projection_frames(
+    luminance,
+    *,
+    minimum_width_fraction: float,
+    minimum_height_fraction: float,
+) -> list[dict]:
+    """Enumerate strictly closed, high-continuity frames at luminance <= 200."""
+    import numpy as np
+
+    mask = np.asarray(luminance <= 200.0, dtype=bool)
+    height, width = mask.shape
+    row_profile = mask.mean(axis=1)
+    column_profile = mask.mean(axis=0)
+
+    def supported_positions(profile, dimension: int) -> list[int]:
+        raw = [
+            index for index, fraction in enumerate(profile)
+            if fraction >= 0.12 and dimension * 0.015 <= index <= dimension * 0.985
+        ]
+        clustered = _collapse_nearby(raw, max(1, round(dimension * 0.004)))
+        ranked = []
+        for position in clustered:
+            radius = max(1, round(dimension * 0.002))
+            start = max(0, position - radius)
+            end = min(dimension, position + radius + 1)
+            ranked.append((float(profile[start:end].max()), int(position)))
+        ranked.sort(key=lambda item: (-item[0], item[1]))
+        return sorted(position for _, position in ranked[:32])
+
+    rows = supported_positions(row_profile, height)
+    columns = supported_positions(column_profile, width)
+    frames = []
+    for top_index, top in enumerate(rows[:-1]):
+        for bottom in rows[top_index + 1:]:
+            box_height = bottom - top
+            if (
+                box_height < height * minimum_height_fraction
+                or box_height > height * 0.96
+            ):
+                continue
+            for left_index, left in enumerate(columns[:-1]):
+                for right in columns[left_index + 1:]:
+                    box_width = right - left
+                    if (
+                        box_width < width * minimum_width_fraction
+                        or box_width > width * 0.96
+                        or not 0.18 <= box_width / max(1, box_height) <= 5.5
+                    ):
+                        continue
+                    support = _frame_side_support(mask, (left, top, right, bottom))
+                    if any(
+                        support[side]["support"] < 0.90
+                        or support[side]["longest_gap"] > 3
+                        for side in ("top", "bottom", "left", "right")
+                    ):
+                        continue
+                    frames.append({
+                        "pixel_bbox": [int(left), int(top), int(right), int(bottom)],
+                        "normalized_bbox": [
+                            left / width, top / height, right / width, bottom / height,
+                        ],
+                        "image_size": [width, height],
+                        "side_coverage": {
+                            side: support[side]["support"]
+                            for side in ("top", "bottom", "left", "right")
+                        },
+                        "score": min(
+                            support[side]["support"]
+                            for side in ("top", "bottom", "left", "right")
+                        ),
+                        "candidate_type": "STRICT_LUMINANCE_200_PROJECTION_FRAME",
+                        "provisional": True,
+                    })
+
+    # Exact duplicate boxes collapse; distinct/nested alternatives remain
+    # ambiguous for this single-box fallback and therefore fail closed.
+    unique = {}
+    for frame in frames:
+        unique.setdefault(tuple(frame["pixel_bbox"]), frame)
+    return list(unique.values())
+
+
 def _select_dominant_relaxed_candidate(candidates, image_size, dark_mask=None):
     """Return the overwhelming main frame from relaxed candidates, or None.
 
@@ -352,18 +444,24 @@ def detect_plot_box(
             _luminance_threshold=200.0,
         )
 
+        relaxed_mask = luminance <= 200.0
+
         def has_strong_four_sided_support(candidate: dict) -> bool:
             if candidate.get("candidate_type") == "OPEN_AXIS_CORNER":
                 return False
             coverage = candidate.get("side_coverage")
-            if not isinstance(coverage, dict):
+            box = candidate.get("pixel_bbox")
+            if not isinstance(coverage, dict) or not isinstance(box, (list, tuple)):
                 return False
             try:
+                band_support = _frame_side_support(relaxed_mask, box)
                 return all(
                     float(coverage.get(side, 0.0)) >= 0.90
+                    and band_support[side]["support"] >= 0.90
+                    and band_support[side]["longest_gap"] <= 3
                     for side in ("top", "bottom", "left", "right")
                 )
-            except (TypeError, ValueError, OverflowError):
+            except (KeyError, TypeError, ValueError, OverflowError):
                 return False
 
         candidates = [
@@ -389,7 +487,18 @@ def detect_plot_box(
             candidate = dominant["candidate"]
             selection_rule = dominant["selection_rule"]
         else:
-            return None
+            # Use an independent strict projection only when no relaxed
+            # candidate passed the four-sided continuity gate. A competing
+            # set of strong candidates remains fail-closed above.
+            projected_frames = _strict_luminance_200_projection_frames(
+                luminance,
+                minimum_width_fraction=minimum_width_fraction,
+                minimum_height_fraction=minimum_height_fraction,
+            )
+            if len(projected_frames) != 1:
+                return None
+            candidate = projected_frames[0]
+            selection_rule = "UNIQUE_STRICT_LUMINANCE_200_PROJECTION_FRAME"
 
         if not has_strong_four_sided_support(candidate):
             return None
@@ -445,6 +554,28 @@ def detect_plot_box(
         if len(candidates) == 1:
             candidate = candidates[0]
             open_axis = candidate.get("candidate_type") == "OPEN_AXIS_CORNER"
+            if not open_axis:
+                side_support = _frame_side_support(
+                    luminance <= 178.0, candidate["pixel_bbox"]
+                )
+                if any(
+                    side_support[side]["support"] < 0.90
+                    or side_support[side]["longest_gap"] > 3
+                    for side in ("top", "bottom", "left", "right")
+                ):
+                    high_luminance_fallback = relaxed_200_fallback(reason)
+                    if high_luminance_fallback is not None:
+                        return high_luminance_fallback
+                    return {
+                        "status": "NEEDS_REVIEW",
+                        "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+                        "candidate_boxes": [candidate.get("pixel_bbox")],
+                        "diagnostics": {
+                            "source": "RELAXED_178_THRESHOLD_INCOMPLETE_FRAME",
+                            "fallback_reason": reason,
+                            "side_continuity": side_support,
+                        },
+                    }
             source = (
                 "OPEN_L_AXIS_FALLBACK"
                 if open_axis else "RELAXED_178_THRESHOLD_FALLBACK"
@@ -971,17 +1102,17 @@ def detect_plot_box_candidates(
             if area_fraction < 0.035:
                 continue
 
-            horizontal_top = _integral_mean(
-                axis_integral, max(0, top - 1), min(height, top + 2), left, right
+            horizontal_top = _band_any_coverage(
+                axis_ink, max(0, top - 1), min(height, top + 2), left, right, axis=0
             )
-            horizontal_bottom = _integral_mean(
-                axis_integral, max(0, bottom - 1), min(height, bottom + 2), left, right
+            horizontal_bottom = _band_any_coverage(
+                axis_ink, max(0, bottom - 1), min(height, bottom + 2), left, right, axis=0
             )
-            vertical_left = _integral_mean(
-                vertical_integral, top, bottom, max(0, left - 1), min(width, left + 2)
+            vertical_left = _band_any_coverage(
+                vertical_ink, top, bottom, max(0, left - 1), min(width, left + 2), axis=1
             )
-            vertical_right = _integral_mean(
-                vertical_integral, top, bottom, max(0, right - 1), min(width, right + 2)
+            vertical_right = _band_any_coverage(
+                vertical_ink, top, bottom, max(0, right - 1), min(width, right + 2), axis=1
             )
             sides = (horizontal_top, horizontal_bottom, vertical_left, vertical_right)
 
@@ -1065,10 +1196,10 @@ def detect_plot_box_candidates(
         horizontal_band_y0 = max(0, y - 1)
         horizontal_band_y1 = min(height, y + 2)
         horizontal_coverage_by_segment = {
-            segment: _integral_mean(
-                axis_integral,
+            segment: _band_any_coverage(
+                axis_ink,
                 horizontal_band_y0, horizontal_band_y1,
-                segment[0], segment[1],
+                segment[0], segment[1], axis=0,
             )
             for segment in horizontal_segments
         }
@@ -1094,10 +1225,10 @@ def detect_plot_box_candidates(
                         vertical_side = "bottom"
                     else:
                         continue
-                    vertical_coverage = _integral_mean(
-                        vertical_integral,
+                    vertical_coverage = _band_any_coverage(
+                        vertical_ink,
                         vertical_start, vertical_end,
-                        max(0, x - 1), min(width, x + 2),
+                        max(0, x - 1), min(width, x + 2), axis=1,
                     )
                     adjacent = min(horizontal_coverage, vertical_coverage)
                     if adjacent < minimum_adjacent_coverage:

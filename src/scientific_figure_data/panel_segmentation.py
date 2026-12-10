@@ -5,6 +5,7 @@ from typing import Any
 
 from .chart_classifier import classify_figure_region
 from .context_index import extract_figure_caption_evidence
+from .plot_region import _frame_side_support
 
 
 def _runs(mask) -> list[tuple[int, int]]:
@@ -607,22 +608,36 @@ def detect_panel_regions(
                         _suppress_enclosing_frames=True,
                         _luminance_threshold=threshold,
                     )
+                    with parent_crop.convert("RGB") as support_rgb_image:
+                        support_rgb = np.asarray(support_rgb_image, dtype=np.uint8)
+                    support_luminance = (
+                        0.2126 * support_rgb[:, :, 0].astype(np.float32)
+                        + 0.7152 * support_rgb[:, :, 1].astype(np.float32)
+                        + 0.0722 * support_rgb[:, :, 2].astype(np.float32)
+                    )
+                    support_mask = support_luminance <= threshold
                     qualified = []
                     for candidate in local_result.get("candidates", []):
                         if not isinstance(candidate, dict) or candidate.get(
                             "candidate_type"
                         ) == "OPEN_AXIS_CORNER":
                             continue
-                        coverage = candidate.get("side_coverage")
-                        if not isinstance(coverage, dict):
-                            continue
                         try:
-                            if min(
-                                float(coverage.get(side, 0.0))
-                                for side in ("top", "bottom", "left", "right")
-                            ) < 0.90:
-                                continue
                             local_box = [int(value) for value in candidate["pixel_bbox"]]
+                            side_support = _frame_side_support(support_mask, local_box)
+                            coverage = {
+                                side: float(side_support[side]["support"])
+                                for side in ("top", "bottom", "left", "right")
+                            }
+                            if (
+                                min(coverage.values()) < 0.90
+                                or max(
+                                    side_support[side]["longest_gap"]
+                                    for side in ("top", "bottom", "left", "right")
+                                ) > 3
+                            ):
+                                continue
+                            candidate["side_coverage"] = coverage
                         except (KeyError, TypeError, ValueError, OverflowError):
                             continue
                         cx0, cy0, cx1, cy1 = local_box

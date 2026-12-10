@@ -118,6 +118,69 @@ def test_300_by_93_high_coverage_frame_is_admitted(
         assert result["diagnostics"]["source"] == "RELAXED_200_THRESHOLD_FALLBACK"
 
 
+def test_one_pixel_luminance_192_frame_uses_relaxed_200_fallback(
+    tmp_path: Path,
+):
+    image_path = tmp_path / "one-pixel-frame-luminance-192.png"
+    image = Image.new("RGB", (300, 93), "white")
+    draw = ImageDraw.Draw(image)
+    color = (192, 192, 192)
+    draw.line((18, 9, 282, 9), fill=color, width=1)
+    draw.line((18, 84, 282, 84), fill=color, width=1)
+    draw.line((18, 9, 18, 84), fill=color, width=1)
+    draw.line((282, 9, 282, 84), fill=color, width=1)
+    image.save(image_path)
+
+    candidates = detect_plot_box_candidates(
+        image_path,
+        max_candidates=8,
+        minimum_line_fraction=0.08,
+        minimum_adjacent_coverage=0.50,
+        max_axis_lines=32,
+        _suppress_enclosing_frames=False,
+        _luminance_threshold=200.0,
+    )
+    assert len(candidates["candidates"]) == 1, candidates
+    assert min(candidates["candidates"][0]["side_coverage"].values()) >= 0.90
+
+    result = detect_plot_box(image_path)
+
+    assert result["status"] == "PROVISIONAL_PLOT_BOX", result
+    assert result["diagnostics"]["source"] == "RELAXED_200_THRESHOLD_FALLBACK"
+    assert result["pixel_bbox"] == pytest.approx([18, 9, 282, 84], abs=4)
+    assert min(result["side_coverage"].values()) >= 0.90
+
+
+def test_strict_luminance_200_projection_fallback_recovers_one_closed_frame(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    image_path = tmp_path / "one-pixel-strict-projection-fallback.png"
+    image = Image.new("RGB", (300, 93), "white")
+    draw = ImageDraw.Draw(image)
+    color = (192, 192, 192)
+    draw.line((18, 9, 282, 9), fill=color, width=1)
+    draw.line((18, 84, 282, 84), fill=color, width=1)
+    draw.line((18, 9, 18, 84), fill=color, width=1)
+    draw.line((282, 9, 282, 84), fill=color, width=1)
+    image.save(image_path)
+
+    def no_candidates(*args, **kwargs):
+        return {"status": "NEEDS_REVIEW", "image_size": [300, 93], "candidates": []}
+
+    monkeypatch.setattr(
+        "scientific_figure_data.plot_region.detect_plot_box_candidates",
+        no_candidates,
+    )
+    result = detect_plot_box(image_path)
+
+    assert result["status"] == "PROVISIONAL_PLOT_BOX", result
+    assert result["diagnostics"]["source"] == "RELAXED_200_THRESHOLD_FALLBACK"
+    assert result["diagnostics"]["selection_rule"] == (
+        "UNIQUE_STRICT_LUMINANCE_200_PROJECTION_FRAME"
+    )
+    assert min(result["side_coverage"].values()) >= 0.90
+
+
 def test_parallel_complete_frames_remain_fail_closed_for_single_box_api(
     tmp_path: Path,
 ):
