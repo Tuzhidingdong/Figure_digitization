@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PIL import Image, ImageDraw
 
 from scientific_figure_data.panel_segmentation import detect_panel_regions
@@ -28,31 +29,8 @@ def test_luminance_192_single_frame_uses_strict_200_threshold_fallback(
 
     assert result["status"] == "PROVISIONAL_PLOT_BOX", result
     assert result["diagnostics"]["source"] == "RELAXED_200_THRESHOLD_FALLBACK"
-    assert result["pixel_bbox"] == pytest_approx_box([48, 36, 352, 264], tolerance=2)
+    assert result["pixel_bbox"] == pytest.approx([48, 36, 352, 264], abs=2)
     assert min(result["side_coverage"].values()) >= 0.90
-
-
-def pytest_approx_box(expected, *, tolerance: int):
-    # Keep this test dependency-light while allowing projection clustering to
-    # center the detected raster stroke within its four-pixel line width.
-    return [
-        value for value in expected
-    ] if tolerance == 0 else _ApproxBox(expected, tolerance)
-
-
-class _ApproxBox:
-    def __init__(self, expected, tolerance):
-        self.expected = expected
-        self.tolerance = tolerance
-
-    def __eq__(self, actual):
-        return (
-            len(actual) == len(self.expected)
-            and all(
-                abs(int(observed) - int(wanted)) <= self.tolerance
-                for observed, wanted in zip(actual, self.expected)
-            )
-        )
 
 
 def test_equal_side_by_side_frames_remain_fail_closed_at_200_threshold(
