@@ -5,7 +5,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from scientific_figure_data.axis_text import extract_numeric_axis_anchors
+from scientific_figure_data.axis_text import (
+    extract_native_numeric_axis_anchors,
+    extract_numeric_axis_anchors,
+)
 from scientific_figure_data.calibration import calibration_to_dict, fit_linear_axis
 from scientific_figure_data.plot_region import detect_plot_box
 
@@ -74,6 +77,98 @@ def test_inside_spine_margin_vertical_column_is_accepted_as_left_y_axis():
     calibration = fit_linear_axis("y", extracted["y_left_anchors"])
     assert calibration_to_dict(calibration)["status"] == "CALIBRATED_NUMERIC"
 
+
+
+def test_axis_specific_margins_ignore_inplot_x_numbers_and_keep_inner_y_ticks():
+    plot_box = (20.0, 30.0, 280.0, 230.0)
+    x_positions = (50.0, 120.0, 190.0, 260.0)
+    rows = [
+        _ocr_number(value, center_x, 245.0)
+        for value, center_x in zip(("0", "10", "20", "30"), x_positions)
+    ]
+    # The decoy row is 0.30 * plot_height inside the bottom frame.
+    # A shared 0.36 margin admits it; the X-specific 0.22 band excludes it.
+    rows.extend(
+        _ocr_number(value, center_x, 170.0)
+        for value, center_x in zip(("90", "95", "100", "105"), x_positions)
+    )
+    inner_y_x = plot_box[0] + 0.33 * (plot_box[2] - plot_box[0])
+    rows.extend(
+        _ocr_number(value, inner_y_x, center_y)
+        for value, center_y in zip(
+            ("120", "90", "60", "30"), (50.0, 85.0, 120.0, 155.0)
+        )
+    )
+
+    extracted = extract_numeric_axis_anchors(rows, plot_box)
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [
+        0.0, 10.0, 20.0, 30.0,
+    ]
+    assert [item["pixel_y"] for item in extracted["x_evidence"]] == [
+        245.0, 245.0, 245.0, 245.0,
+    ]
+    assert [item["value"] for item in extracted["y_left_anchors"]] == [
+        120.0, 90.0, 60.0, 30.0,
+    ]
+    assert extracted["diagnostics"]["y_left"]["vertical_column_aligned"] is True
+    assert fit_linear_axis("x", extracted["x_anchors"]).status == "CALIBRATED_NUMERIC"
+    assert fit_linear_axis("y", extracted["y_left_anchors"]).status == "CALIBRATED_NUMERIC"
+
+
+def test_native_axis_specific_margins_exclude_far_x_row_and_keep_inner_y_ticks():
+    plot_bbox = (20.0, 30.0, 280.0, 230.0)
+    objects = []
+
+    def add_text(text: str, center_x: float, center_y: float):
+        objects.append({
+            "object_type": "TEXT",
+            "object_index": len(objects),
+            "text": text,
+            "bounds_pdf": [
+                center_x - 3.0, center_y - 3.0,
+                center_x + 3.0, center_y + 3.0,
+            ],
+            "font_size": 8.0,
+            "font_name": "Arial",
+        })
+
+    x_positions = (50.0, 120.0, 190.0, 260.0)
+    for value, center_x in zip(("0", "10", "20", "30"), x_positions):
+        add_text(value, center_x, 20.0)
+    # 0.30 * plot_height below the bottom edge: outside the 0.22 X band.
+    for value, center_x in zip(("90", "95", "100", "105"), x_positions):
+        add_text(value, center_x, -30.0)
+
+    inner_y_x = plot_bbox[0] + 0.33 * (plot_bbox[2] - plot_bbox[0])
+    for value, center_y in zip(
+        ("120", "90", "60", "30"), (180.0, 140.0, 100.0, 60.0)
+    ):
+        add_text(value, inner_y_x, center_y)
+
+    extracted = extract_native_numeric_axis_anchors(
+        {"objects": objects},
+        plot_bbox,
+        {
+            "crop_left_pdf": 0.0,
+            "crop_top_pdf": 300.0,
+            "render_scale": 1.0,
+        },
+        y_axis_margin_fraction=0.36,
+        x_axis_margin_fraction=0.22,
+    )
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [
+        0.0, 10.0, 20.0, 30.0,
+    ]
+    assert [item["text"] for item in extracted["x_evidence"]] == [
+        "0", "10", "20", "30",
+    ]
+    assert [item["value"] for item in extracted["y_left_anchors"]] == [
+        120.0, 90.0, 60.0, 30.0,
+    ]
+    assert fit_linear_axis("x", extracted["x_anchors"]).status == "CALIBRATED_NUMERIC"
+    assert fit_linear_axis("y", extracted["y_left_anchors"]).status == "CALIBRATED_NUMERIC"
 
 def test_scattered_numeric_labels_remain_fail_closed():
     rows = _y_axis_rows(

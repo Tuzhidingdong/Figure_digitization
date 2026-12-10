@@ -738,7 +738,9 @@ def extract_numeric_axis_anchors(
     plot_box: tuple[float, float, float, float],
     *,
     min_confidence: float = 0.90,
-    margin_fraction: float = 0.36,
+    margin_fraction: float | None = None,
+    y_axis_margin_fraction: float = 0.36,
+    x_axis_margin_fraction: float = 0.22,
     min_margin_pixels: float = 8.0,
 ) -> dict:
     """Extract only numeric tick candidates outside an explicit plot box.
@@ -747,12 +749,19 @@ def extract_numeric_axis_anchors(
     must form a bottom X-tick row or a narrow vertical Y-tick column. A Y column
     may sit just inside a conservative outer frame when its alignment and linear
     numeric sequence provide independent axis evidence. Returned anchors remain provisional.
+
+    ``y_axis_margin_fraction`` controls the horizontal gutter for Y-axis ticks;
+    ``x_axis_margin_fraction`` controls the vertical search band for X-axis ticks.
+    Explicit legacy ``margin_fraction`` applies to both bands for compatibility.
     """
     x0, y0, x1, y1 = [float(value) for value in plot_box]
     if x1 <= x0 or y1 <= y0:
         raise ValueError("plot_box must have positive width and height")
-    margin_x = max(min_margin_pixels, (x1 - x0) * margin_fraction)
-    margin_y = max(min_margin_pixels, (y1 - y0) * margin_fraction)
+    if margin_fraction is not None:
+        y_axis_margin_fraction = float(margin_fraction)
+        x_axis_margin_fraction = float(margin_fraction)
+    margin_x = max(min_margin_pixels, (x1 - x0) * y_axis_margin_fraction)
+    margin_y = max(min_margin_pixels, (y1 - y0) * x_axis_margin_fraction)
     x_candidates = []
     y_left_candidates = []
     y_right_candidates = []
@@ -1057,15 +1066,25 @@ def extract_native_numeric_axis_anchors(
     plot_bbox_pdf: tuple[float, float, float, float],
     crop_mapping: dict,
     *,
-    margin_fraction: float = 0.36,
+    margin_fraction: float | None = None,
+    y_axis_margin_fraction: float = 0.36,
+    x_axis_margin_fraction: float = 0.22,
     min_margin_pdf_points: float = 4.0,
 ) -> dict:
-    """Read numeric tick labels directly from PDF text objects without OCR."""
+    """Read numeric tick labels directly from PDF text objects without OCR.
+
+    The axis-specific fractions separate the horizontal Y-tick gutter from the
+    vertical X-tick search band. Explicit legacy ``margin_fraction`` applies
+    to both bands for compatibility.
+    """
     x0, y0, x1, y1 = [float(value) for value in plot_bbox_pdf]
     if x1 <= x0 or y1 <= y0:
         raise ValueError("plot_bbox_pdf must have positive width and height")
-    margin_x = max(min_margin_pdf_points, (x1 - x0) * margin_fraction)
-    margin_y = max(min_margin_pdf_points, (y1 - y0) * margin_fraction)
+    if margin_fraction is not None:
+        y_axis_margin_fraction = float(margin_fraction)
+        x_axis_margin_fraction = float(margin_fraction)
+    margin_x = max(min_margin_pdf_points, (x1 - x0) * y_axis_margin_fraction)
+    margin_y = max(min_margin_pdf_points, (y1 - y0) * x_axis_margin_fraction)
     crop_left = float(crop_mapping["crop_left_pdf"])
     crop_top = float(crop_mapping["crop_top_pdf"])
     render_scale = float(crop_mapping["render_scale"])

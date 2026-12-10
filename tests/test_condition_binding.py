@@ -212,6 +212,158 @@ class _FakeCatalog:
         }
 
 
+
+
+def _export_readiness_test_panel(
+    tmp_path: Path,
+    *,
+    panel_text: str,
+    condition_slots: list[dict],
+    suffix: str,
+) -> dict:
+    paper_id = f"paper-readiness-{suffix}"
+    figure_id = "figure-1"
+    panel_id = "panel-a"
+    series_id = f"series-readiness-{suffix}"
+    record = {
+        "paper_id": paper_id,
+        "figure_id": figure_id,
+        "panel_id": panel_id,
+        "series_id": series_id,
+        "measurement_id": f"measurement-{series_id}",
+        "label": "Test series",
+        "technique": None,
+        "domain": None,
+        "metadata_json": "{}",
+        "extraction_method": "TEST",
+        "extraction_status": "EXTRACTED",
+        "qc_status": "PASS",
+        "review_state": "REVIEWED_ACCEPTED",
+        "y_axis_side": "LEFT",
+    }
+    points_path = (
+        tmp_path / "papers" / paper_id / "series"
+        / f"{figure_id}__{panel_id}" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True)
+    with points_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(
+            handle,
+            fieldnames=[
+                "series_id", "point_index", "path_segment_index", "x_value",
+                "x_label", "y_value", "pixel_x", "pixel_y", "y_axis_side",
+                "y_mapping_status",
+            ],
+        )
+        writer.writeheader()
+        for point_index, (x_value, y_value) in enumerate(
+            ((0.0, 94.69), (1.0, 97.22))
+        ):
+            writer.writerow({
+                "series_id": series_id,
+                "point_index": point_index,
+                "path_segment_index": 0,
+                "x_value": x_value,
+                "x_label": "",
+                "y_value": y_value,
+                "pixel_x": 40 + point_index * 100,
+                "pixel_y": 200 - point_index * 20,
+                "y_axis_side": "LEFT",
+                "y_mapping_status": "CALIBRATED",
+            })
+
+    result = export_causal_ready_bundle(
+        _FakeCatalog([record]),
+        tmp_path,
+        tmp_path / f"causal-readiness-{suffix}",
+        condition_slots=condition_slots,
+        contexts_by_series={series_id: {"PANEL": panel_text}},
+    )
+    return result["bundle"]["panels"][0]
+
+
+def test_optional_categorical_conflict_warns_without_blocking_causal_readiness(
+    tmp_path: Path,
+):
+    slots = [
+        {
+            "name": "metric_a",
+            "regex": r"Metric A:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": True,
+        },
+        {
+            "name": "metric_b",
+            "regex": r"Metric B:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": True,
+        },
+        {
+            "name": "optional_category",
+            "regex": r"Configuration:\s*(?P<value>[A-Za-z0-9|+-]+)",
+            "value_type": "categorical",
+            "required": False,
+        },
+    ]
+    panel = _export_readiness_test_panel(
+        tmp_path,
+        panel_text=(
+            "Metric A: 2.5. Metric B: 1.0. "
+            "Configuration: Zn||Cu. Configuration: Zn-P||Cu."
+        ),
+        condition_slots=slots,
+        suffix="optional-categorical-conflict",
+    )
+
+    conditions = panel["series"][0]["conditions"]["rule_bound_conditions"]
+    assert conditions["metric_a"]["status"] == "REPORTED"
+    assert conditions["metric_b"]["status"] == "REPORTED"
+    assert conditions["optional_category"]["status"] == "CONFLICTING_EVIDENCE"
+    assert len(conditions["optional_category"]["conflicting_evidence"]) == 2
+    assert panel["unresolved_variables"]["optional_category"]["by_series"][
+        "series-readiness-optional-categorical-conflict"
+    ]["status"] == "CONFLICTING_EVIDENCE"
+    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert panel["causal_readiness_warnings"] == [
+        "OPTIONAL_CATEGORICAL_MULTI_VALUE",
+    ]
+    assert "CONFLICTING_CONDITION_EVIDENCE" not in panel["causal_readiness_reasons"]
+
+
+def test_optional_numeric_conflict_still_blocks_causal_readiness(tmp_path: Path):
+    slots = [
+        {
+            "name": "reported_metric",
+            "regex": r"Metric A:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": True,
+        },
+        {
+            "name": "optional_numeric",
+            "regex": r"Optional metric:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": False,
+        },
+    ]
+    panel = _export_readiness_test_panel(
+        tmp_path,
+        panel_text=(
+            "Metric A: 2.5. Optional metric: 1.0. Optional metric: 2.0."
+        ),
+        condition_slots=slots,
+        suffix="optional-numeric-conflict",
+    )
+
+    conditions = panel["series"][0]["conditions"]["rule_bound_conditions"]
+    assert conditions["reported_metric"]["status"] == "REPORTED"
+    assert conditions["optional_numeric"]["status"] == "CONFLICTING_EVIDENCE"
+    assert "optional_numeric" in panel["unresolved_variables"]
+    assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
+    assert "CONFLICTING_CONDITION_EVIDENCE" in panel["causal_readiness_reasons"]
+    assert panel["causal_readiness_warnings"] == []
+
 def test_four_series_export_shared_controls_contrasts_and_original_curve_references(
     tmp_path: Path,
 ):

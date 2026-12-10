@@ -736,9 +736,9 @@ def export_causal_ready_bundle(
         selected_filters["review_state"] = "REVIEWED_ACCEPTED"
     destination.mkdir(parents=True, exist_ok=True)
 
-    # Slot specifications are caller-supplied configuration. Only the
-    # explicit `required` flag can make an unreported slot block readiness;
-    # unspecified slots stay conservative (required).
+    # Slot specifications are caller-supplied configuration. Unspecified slots
+    # stay conservative (required); optional categorical conflicts are retained
+    # as warnings, while all other conflicts remain fail-closed.
     slot_specs: dict[str, dict] = {}
     if isinstance(condition_slots, dict):
         for name, spec in condition_slots.items():
@@ -1021,8 +1021,23 @@ def export_causal_ready_bundle(
             for slot_name, condition
             in item["conditions"]["rule_bound_conditions"].items()
         ]
-        has_conflict = any(
-            status == "CONFLICTING_EVIDENCE" for _, status in condition_pairs
+        blocking_conflict_slots = set()
+        optional_categorical_conflict_slots = set()
+        for slot_name, status in condition_pairs:
+            if status != "CONFLICTING_EVIDENCE":
+                continue
+            spec = slot_specs.get(slot_name, {})
+            value_type = str(spec.get("value_type") or "").strip().lower()
+            if not bool(spec.get("required", True)) and value_type == "categorical":
+                optional_categorical_conflict_slots.add(slot_name)
+            else:
+                # Required slots, numeric/range slots, and unknown slot types
+                # remain blocking even when explicitly marked optional.
+                blocking_conflict_slots.add(slot_name)
+        has_conflict = bool(blocking_conflict_slots)
+        readiness_warnings = (
+            ["OPTIONAL_CATEGORICAL_MULTI_VALUE"]
+            if optional_categorical_conflict_slots else []
         )
         reported_condition_slot_count = sum(
             status == "REPORTED" for _, status in condition_pairs
@@ -1059,6 +1074,7 @@ def export_causal_ready_bundle(
             "shared_controls": shared_controls,
             "contrast_variables": contrast_variables,
             "unresolved_variables": unresolved_variables,
+            "causal_readiness_warnings": readiness_warnings,
             "causal_readiness": (
                 "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
                 "NOT_READY_UNRESOLVED_CONDITIONS"
