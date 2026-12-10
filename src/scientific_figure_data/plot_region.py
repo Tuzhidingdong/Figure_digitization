@@ -306,20 +306,9 @@ def detect_plot_box(
                 dark_mask=luminance <= 200.0,
             )
             if dominant is None:
-                return {
-                    "status": "NEEDS_REVIEW",
-                    "reason": "MULTIPLE_RELAXED_200_PLOT_FRAME_CANDIDATES",
-                    "candidate_boxes": [
-                        item.get("pixel_bbox") for item in candidates
-                    ],
-                    "diagnostics": {
-                        "source": "RELAXED_200_THRESHOLD_AMBIGUOUS",
-                        "fallback_reason": reason,
-                        "relaxed_dark_threshold": 200.0,
-                        "required_side_coverage": 0.90,
-                        "dominance_rejected": "NO_UNAMBIGUOUS_DOMINANT_FRAME",
-                    },
-                }
+                # Preserve the original 178-threshold fail-closed result and
+                # reason code when the relaxed pass still has parallel frames.
+                return None
             candidate = dominant["candidate"]
             selection_rule = dominant["selection_rule"]
         else:
