@@ -47,7 +47,7 @@ def test_primary_frame_span_dominance_selects_main_multiscale_axis():
     assert diagnostics["status"] == "ROBUST_LINEAR_CONSENSUS_SELECTED"
     assert diagnostics["disambiguation_reason"] == "PRIMARY_FRAME_SPAN_DOMINANCE"
     assert diagnostics["disambiguation_basis"] == "PIXEL_SPAN_DOMINANCE"
-    assert diagnostics["geometry_suppressed_count"] == 5
+    assert diagnostics["geometric_suppressed_count"] == 5
     assert diagnostics["consensus_fraction"] >= 0.65
 
 
