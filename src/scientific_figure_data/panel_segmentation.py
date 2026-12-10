@@ -104,7 +104,7 @@ def _split_failed_panel_plot_frames(
                 updated_panels.append(panel)
                 continue
 
-            crop_path = Path(temp_root) / "panel-{0:03d}.png".format(panel_index)
+            crop_path = Path(temp_root) / f"panel-{panel_index:03d}.png"
             with source.crop((px0, py0, px1, py1)) as crop:
                 crop.save(crop_path, format="PNG")
                 single_detection = detect_plot_box(crop_path)
@@ -112,8 +112,7 @@ def _split_failed_panel_plot_frames(
                 if (
                     single_detection.get("status") != "NEEDS_REVIEW"
                     or not (
-                        reason.startswith("MULTIPLE_")
-                        or reason.startswith("NO_UNAMBIGUOUS_")
+                        reason.startswith(("MULTIPLE_", "NO_UNAMBIGUOUS_"))
                     )
                 ):
                     updated_panels.append(panel)
@@ -273,7 +272,7 @@ def _split_failed_panel_plot_frames(
                         break
 
                     child_panels.append({
-                        "panel_id": "{0}-sub-{1:02d}".format(parent_id, child_index),
+                        "panel_id": f"{parent_id}-sub-{child_index:02d}",
                         "label": panel.get("label"),
                         "bbox": [
                             int(child_x0), int(child_y0),
