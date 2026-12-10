@@ -807,11 +807,9 @@ def detect_plot_box_candidates(
         )
         with source_context as source:
             original_width, original_height = source.size
-            short_frame_mode = (
-                original_width >= 120 and 70 <= original_height < 100
-            )
             if original_width < 100 or (
-                original_height < 100 and not short_frame_mode
+                original_height < 100
+                and not (original_width >= 120 and 70 <= original_height < 100)
             ):
                 return {
                     "status": "NEEDS_REVIEW",
@@ -902,6 +900,9 @@ def detect_plot_box_candidates(
 
     original_width = prepared["original_width"]
     original_height = prepared["original_height"]
+    short_frame_mode = (
+        original_width >= 120 and 70 <= original_height < 100
+    )
     width = prepared["width"]
     height = prepared["height"]
     analysis_scale = prepared["analysis_scale"]
