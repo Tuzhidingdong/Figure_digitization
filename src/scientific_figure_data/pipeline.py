@@ -32,7 +32,8 @@ from .condition_binding import (
     extract_profile_matched_caption_clauses, normalize_condition_text,
 )
 from .plot_region import (
-    detect_plot_box, detect_single_trace_color, detect_chromatic_color_families,
+    detect_plot_box, extend_truncated_plot_box_right,
+    detect_single_trace_color, detect_chromatic_color_families,
     detect_achromatic_trace_family, detect_colored_y_axis_spines,
     estimate_ocr_text_ink_color,
 )
@@ -52,12 +53,12 @@ def _run_axis_margin_strip_ocr(
     axes: list[str],
     *,
     ocr_runner=None,
-    upscale: float = 2.5,
+    upscale: float = 3.0,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """OCR only deficient plot-edge strips and map polygons to panel pixels."""
+    """OCR deficient plot-edge strips and map tiled OCR polygons to panel pixels."""
     if not 2.0 <= float(upscale) <= 3.0:
         raise ValueError("Axis margin OCR upscale must be between 2x and 3x")
-    from PIL import Image, ImageEnhance, ImageOps
+    from PIL import Image, ImageOps
 
     with Image.open(image_path) as source:
         width, height = source.size
@@ -92,6 +93,87 @@ def _run_axis_margin_strip_ocr(
     if ocr_runner is None:
         from .ocr import run_ocr
         ocr_runner = run_ocr
+
+    def _tile_bounds(bounds):
+        left, top, right, bottom = bounds
+        strip_width = right - left
+        strip_height = bottom - top
+        aspect_ratio = strip_width / float(max(1, strip_height))
+        if aspect_ratio <= 4.0:
+            return [bounds]
+        tile_count = min(3, max(2, int(math.ceil(aspect_ratio / 3.5))))
+        tile_width = min(
+            strip_width,
+            int(math.ceil(
+                strip_width / (tile_count - 0.15 * (tile_count - 1))
+            )),
+        )
+        max_start = max(0, strip_width - tile_width)
+        starts = [
+            int(round(index * max_start / float(tile_count - 1)))
+            for index in range(tile_count)
+        ]
+        return [
+            (left + start, top, left + min(strip_width, start + tile_width), bottom)
+            for start in starts
+        ]
+
+    def _polygon_bounds(polygon):
+        xs = [float(point[0]) for point in polygon]
+        ys = [float(point[1]) for point in polygon]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def _same_ocr_record(first, second):
+        first_text = " ".join(str(first.get("text", "")).casefold().split())
+        second_text = " ".join(str(second.get("text", "")).casefold().split())
+        if not first_text or first_text != second_text:
+            return False
+        first_box = _polygon_bounds(first["polygon"])
+        second_box = _polygon_bounds(second["polygon"])
+        ix0 = max(first_box[0], second_box[0])
+        iy0 = max(first_box[1], second_box[1])
+        ix1 = min(first_box[2], second_box[2])
+        iy1 = min(first_box[3], second_box[3])
+        intersection = max(0.0, ix1 - ix0) * max(0.0, iy1 - iy0)
+        first_area = max(0.0, first_box[2] - first_box[0]) * max(
+            0.0, first_box[3] - first_box[1]
+        )
+        second_area = max(0.0, second_box[2] - second_box[0]) * max(
+            0.0, second_box[3] - second_box[1]
+        )
+        union = first_area + second_area - intersection
+        if union > 0 and intersection / union >= 0.50:
+            return True
+        first_center = (
+            (first_box[0] + first_box[2]) / 2.0,
+            (first_box[1] + first_box[3]) / 2.0,
+        )
+        second_center = (
+            (second_box[0] + second_box[2]) / 2.0,
+            (second_box[1] + second_box[3]) / 2.0,
+        )
+        center_distance = math.hypot(
+            first_center[0] - second_center[0],
+            first_center[1] - second_center[1],
+        )
+        width_similarity = abs(
+            (first_box[2] - first_box[0]) - (second_box[2] - second_box[0])
+        )
+        height_similarity = abs(
+            (first_box[3] - first_box[1]) - (second_box[3] - second_box[1])
+        )
+        return (
+            center_distance <= 2.0
+            and width_similarity <= 3.0
+            and height_similarity <= 3.0
+        )
+
+    def _confidence(row):
+        try:
+            return float(row.get("confidence", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
     mapped_rows: list[dict[str, Any]] = []
     strip_diagnostics: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="sfd-axis-margin-") as temp_root:
@@ -103,66 +185,117 @@ def _run_axis_margin_strip_ocr(
                     "bbox_pixels": list(bounds), "record_count": 0,
                 })
                 continue
-            strip_path = Path(temp_root) / f"{axis}.png"
+
+            tiles = _tile_bounds(bounds)
+            tile_diagnostics = []
+            strip_rows: list[dict[str, Any]] = []
+            successful_tiles = 0
+            failed_tiles = 0
+            duplicate_count = 0
             with Image.open(image_path) as original:
-                cropped = original.crop(bounds)
-                enhanced = ImageOps.autocontrast(ImageOps.grayscale(cropped))
-                contrasted = ImageEnhance.Contrast(enhanced).enhance(1.8)
-                padded = ImageOps.expand(contrasted, border=20, fill=255)
-                scaled = padded.resize(
-                    (max(1, int(round(padded.width * upscale))),
-                     max(1, int(round(padded.height * upscale)))),
-                    resample=Image.Resampling.LANCZOS,
-                )
-                scaled.save(strip_path, format="PNG")
-                cropped.close()
-                enhanced.close()
-                contrasted.close()
-                padded.close()
-                scaled.close()
-            try:
-                rows = ocr_runner(strip_path) or []
-            except Exception as exc:
-                strip_diagnostics.append({
-                    "axis": axis, "status": "OCR_FAILED",
-                    "bbox_pixels": list(bounds),
-                    "error_type": type(exc).__name__,
-                    "message": str(exc)[:300],
-                    "record_count": 0,
-                })
-                continue
-            valid_count = 0
-            for row in rows:
-                if not isinstance(row, dict):
-                    continue
-                polygon = row.get("polygon")
-                if not isinstance(polygon, (list, tuple)) or len(polygon) < 2:
-                    continue
-                mapped_polygon = []
-                for point in polygon:
-                    if not isinstance(point, (list, tuple)) or len(point) < 2:
-                        continue
+                for tile_index, tile in enumerate(tiles, 1):
+                    tile_left, tile_top = tile[0], tile[1]
+                    tile_path = Path(temp_root) / f"{axis}-tile-{tile_index:02d}.png"
+                    with original.crop(tile) as cropped:
+                        grayscale = ImageOps.grayscale(cropped)
+                        padded = ImageOps.expand(grayscale, border=20, fill=255)
+                        scaled = padded.resize(
+                            (max(1, int(round(padded.width * upscale))),
+                             max(1, int(round(padded.height * upscale)))),
+                            resample=Image.Resampling.LANCZOS,
+                        )
+                        scaled.save(tile_path, format="PNG")
+                        scaled_size = list(scaled.size)
+                        source_tile_size = list(cropped.size)
+                        scaled.close()
+                        padded.close()
+                        grayscale.close()
+
+                    tile_record_count = 0
                     try:
-                        mapped_polygon.append([
-                            left + (float(point[0]) - 20.0 * upscale) / upscale,
-                            top + (float(point[1]) - 20.0 * upscale) / upscale,
-                        ])
-                    except (TypeError, ValueError, OverflowError):
+                        rows = ocr_runner(tile_path) or []
+                    except Exception as exc:
+                        failed_tiles += 1
+                        tile_diagnostics.append({
+                            "tile_index": tile_index,
+                            "bbox_pixels": list(tile),
+                            "status": "OCR_FAILED",
+                            "upscale": float(upscale),
+                            "white_padding_pixels": 20,
+                            "source_size": source_tile_size,
+                            "scaled_size": scaled_size,
+                            "error_type": type(exc).__name__,
+                            "message": str(exc)[:300],
+                            "record_count": 0,
+                        })
                         continue
-                if len(mapped_polygon) < 2:
-                    continue
-                localized = dict(row)
-                localized["polygon"] = mapped_polygon
-                localized["axis_margin_strip"] = axis
-                localized["axis_margin_strip_bbox_pixels"] = list(bounds)
-                mapped_rows.append(localized)
-                valid_count += 1
+
+                    successful_tiles += 1
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            continue
+                        polygon = row.get("polygon")
+                        if not isinstance(polygon, (list, tuple)) or len(polygon) < 2:
+                            continue
+                        mapped_polygon = []
+                        for point in polygon:
+                            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                                continue
+                            try:
+                                mapped_polygon.append([
+                                    tile_left + (float(point[0]) - 20.0 * upscale) / upscale,
+                                    tile_top + (float(point[1]) - 20.0 * upscale) / upscale,
+                                ])
+                            except (TypeError, ValueError, OverflowError):
+                                continue
+                        if len(mapped_polygon) < 2:
+                            continue
+                        localized = dict(row)
+                        localized["polygon"] = mapped_polygon
+                        localized["axis_margin_strip"] = axis
+                        localized["axis_margin_strip_bbox_pixels"] = list(bounds)
+                        localized["axis_margin_strip_tile_bbox_pixels"] = list(tile)
+                        duplicate_index = next((
+                            index for index, previous in enumerate(strip_rows)
+                            if _same_ocr_record(previous, localized)
+                        ), None)
+                        if duplicate_index is not None:
+                            duplicate_count += 1
+                            previous = strip_rows[duplicate_index]
+                            if _confidence(localized) > _confidence(previous):
+                                strip_rows[duplicate_index] = localized
+                        else:
+                            strip_rows.append(localized)
+                            tile_record_count += 1
+                    tile_diagnostics.append({
+                        "tile_index": tile_index,
+                        "bbox_pixels": list(tile),
+                        "status": "OCR_COMPLETED",
+                        "upscale": float(upscale),
+                        "white_padding_pixels": 20,
+                        "source_size": source_tile_size,
+                        "scaled_size": scaled_size,
+                        "record_count": tile_record_count,
+                    })
+
+            mapped_rows.extend(strip_rows)
+            strip_status = (
+                "OCR_FAILED" if successful_tiles == 0 and failed_tiles
+                else "OCR_COMPLETED_WITH_ERRORS" if failed_tiles
+                else "OCR_COMPLETED"
+            )
             strip_diagnostics.append({
-                "axis": axis, "status": "OCR_COMPLETED",
+                "axis": axis,
+                "status": strip_status,
                 "bbox_pixels": list(bounds),
                 "upscale": float(upscale),
                 "white_padding_pixels": 20,
-                "record_count": valid_count,
+                "record_count": len(strip_rows),
+                "tile_count": len(tiles),
+                "tiling": "HORIZONTAL_OVERLAP" if len(tiles) > 1 else "NONE",
+                "overlap_fraction": 0.15 if len(tiles) > 1 else 0.0,
+                "duplicate_record_count": duplicate_count,
+                "tiles": tile_diagnostics,
             })
     return mapped_rows, {
         "status": "APPLIED" if strip_specs else "NOT_APPLIED",
@@ -171,7 +304,6 @@ def _run_axis_margin_strip_ocr(
         "rescued_ocr_record_count": len(mapped_rows),
         "strips": strip_diagnostics,
     }
-
 
 def _merge_ocr_evidence_rows(
     original_rows: list[dict[str, Any]] | None,
@@ -2007,6 +2139,20 @@ def _extract_panel(
             except OptionalDependencyError:
                 pre_plot_detection = {"status": "UNAVAILABLE"}
         pre_plot_box_pixels = _plot_box_pixels(image_path, pre_plot_box) if pre_plot_box else None
+        if pre_plot_box_pixels:
+            continuation_diagnostics = {}
+            pre_plot_box_pixels = extend_truncated_plot_box_right(
+                image_path, tuple(pre_plot_box_pixels),
+                diagnostics=continuation_diagnostics,
+            )
+            if continuation_diagnostics:
+                pre_plot_detection = dict(pre_plot_detection or {
+                    "status": "UPSTREAM_PANEL_GEOMETRY",
+                })
+                pre_plot_detection["pixel_bbox"] = list(pre_plot_box_pixels)
+                plot_diagnostics = dict(pre_plot_detection.get("diagnostics") or {})
+                plot_diagnostics.update(continuation_diagnostics)
+                pre_plot_detection["diagnostics"] = plot_diagnostics
         pre_plot_box_pixels, pre_ocr_tick_extent = _expand_plot_box_from_ocr_x_ticks(
             ocr_evidence, pre_plot_box_pixels, image_path
         )
@@ -2272,6 +2418,20 @@ def _extract_panel(
             except OptionalDependencyError:
                 plot_detection = {"status": "UNAVAILABLE", "reason": "OPTIONAL_IMAGE_DEPENDENCY_MISSING"}
         plot_box_pixels = _plot_box_pixels(image_path, plot_box)
+        if plot_box_pixels and image_path:
+            continuation_diagnostics = {}
+            plot_box_pixels = extend_truncated_plot_box_right(
+                image_path, tuple(plot_box_pixels),
+                diagnostics=continuation_diagnostics,
+            )
+            if continuation_diagnostics:
+                plot_detection = dict(plot_detection or {
+                    "status": "UPSTREAM_PANEL_GEOMETRY",
+                })
+                plot_detection["pixel_bbox"] = list(plot_box_pixels)
+                plot_diagnostics = dict(plot_detection.get("diagnostics") or {})
+                plot_diagnostics.update(continuation_diagnostics)
+                plot_detection["diagnostics"] = plot_diagnostics
         if resolved_plot_box_pixels is None and plot_box_pixels is not None:
             resolved_plot_box_pixels = tuple(int(value) for value in plot_box_pixels)
         if (plot_box_pixels is None and image_path is None
