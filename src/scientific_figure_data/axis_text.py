@@ -315,6 +315,7 @@ def _robust_monotonic_subset(
     residual_fraction: float = 0.035,
     axis_span_pixels: float | None = None,
     spine_pixel: float | None = None,
+    expected_value_range: tuple[float, float] | None = None,
 ) -> tuple[list[dict], dict]:
     """Select the largest confidence-aware, strictly monotonic linear consensus.
 
@@ -481,6 +482,7 @@ def _robust_monotonic_subset(
     geometric_suppressed_ids: set[int] = set()
     geometry_selection = None
     disambiguation_reason = None
+    profile_range_selection = None
     if ranked_slope_clusters:
         winner = ranked_slope_clusters[0]
         best_items = winner["items"]
@@ -497,6 +499,100 @@ def _robust_monotonic_subset(
                 geometry_selection.get("selected_index")
                 if geometry_selection is not None else None
             )
+            profile_range_ambiguity = False
+            if selected_cluster_index is None and expected_value_range is not None:
+                try:
+                    expected_min, expected_max = (
+                        float(expected_value_range[0]),
+                        float(expected_value_range[1]),
+                    )
+                except (TypeError, ValueError, IndexError, OverflowError):
+                    expected_min = expected_max = float("nan")
+                expected_span = expected_max - expected_min
+                if (
+                    math.isfinite(expected_min)
+                    and math.isfinite(expected_max)
+                    and math.isfinite(expected_span)
+                    and expected_span > 0
+                ):
+                    profile_candidates = [
+                        (index, cluster)
+                        for index, cluster in enumerate(ranked_slope_clusters)
+                        if len(cluster.get("items", [])) >= 4
+                    ]
+                    if len(profile_candidates) >= 2:
+                        range_metrics = []
+                        for cluster_index, cluster in profile_candidates:
+                            values = [
+                                float(item["value"])
+                                for item in cluster["items"]
+                                if math.isfinite(float(item["value"]))
+                            ]
+                            if len(values) < 4:
+                                continue
+                            lower_bound = expected_min - 0.15 * expected_span
+                            upper_bound = expected_max + 0.15 * expected_span
+                            in_range_fraction = sum(
+                                lower_bound <= value <= upper_bound
+                                for value in values
+                            ) / len(values)
+                            violates_nonnegative_floor = (
+                                expected_min >= 0
+                                and any(
+                                    value < expected_min - 0.05 * expected_span
+                                    for value in values
+                                )
+                            )
+                            cluster_value_span = max(values) - min(values)
+                            matches_expected_range = (
+                                in_range_fraction >= 0.80
+                                and not violates_nonnegative_floor
+                                and cluster_value_span >= 0.20 * expected_span
+                            )
+                            range_metrics.append({
+                                "cluster_index": cluster_index,
+                                "support_count": len(values),
+                                "in_range_fraction": in_range_fraction,
+                                "violates_nonnegative_floor": (
+                                    violates_nonnegative_floor
+                                ),
+                                "value_span": cluster_value_span,
+                                "target_span_fraction": (
+                                    cluster_value_span / expected_span
+                                ),
+                                "matches_expected_range": matches_expected_range,
+                            })
+                        matching_indices = [
+                            item["cluster_index"]
+                            for item in range_metrics
+                            if item["matches_expected_range"]
+                        ]
+                        profile_range_selection = {
+                            "expected_value_range": [
+                                expected_min, expected_max
+                            ],
+                            "cluster_metrics": range_metrics,
+                            "selected_index": (
+                                matching_indices[0]
+                                if len(matching_indices) == 1 else None
+                            ),
+                            "status": (
+                                "UNIQUE_MATCH"
+                                if len(matching_indices) == 1
+                                and len(range_metrics) == len(profile_candidates)
+                                else "AMBIGUOUS_OR_NO_MATCH"
+                            ),
+                        }
+                        if (
+                            len(matching_indices) == 1
+                            and len(range_metrics) == len(profile_candidates)
+                        ):
+                            selected_cluster_index = matching_indices[0]
+                            disambiguation_reason = (
+                                "PROFILE_EXPECTED_RANGE_DISAMBIGUATION"
+                            )
+                        else:
+                            profile_range_ambiguity = True
             if selected_cluster_index is not None:
                 winner = ranked_slope_clusters[selected_cluster_index]
                 best_items = winner["items"]
@@ -513,12 +609,16 @@ def _robust_monotonic_subset(
                     for item in cluster["items"]
                     if id(item) not in selected_item_ids
                 }
-                disambiguation_reason = "PRIMARY_FRAME_SPAN_DOMINANCE"
+                disambiguation_reason = (
+                    disambiguation_reason or "PRIMARY_FRAME_SPAN_DOMINANCE"
+                )
             else:
                 next_support = len(ranked_slope_clusters[1]["items"])
                 required_support_margin = max(2, math.ceil(next_support * 0.5))
-                # Equal-weight or geometrically inconclusive scales stay fail-closed.
-                if (
+                # A valid profile range is a strict tie-breaker: when it cannot
+                # identify exactly one eligible scale, do not fall back to
+                # support-count preference.
+                if profile_range_ambiguity or (
                     len(best_items) < 4
                     or len(best_items) < next_support + required_support_margin
                 ):
@@ -597,7 +697,13 @@ def _robust_monotonic_subset(
                 "value": float(item["value"]),
                 "confidence": float(evidence.get("confidence", 1.0) or 0.0),
                 "reason": (
-                    "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+                    "SECONDARY_SCALE_SUPPRESSED_BY_PROFILE_EXPECTED_RANGE"
+                    if (
+                        id(item) in geometric_suppressed_ids
+                        and disambiguation_reason
+                        == "PROFILE_EXPECTED_RANGE_DISAMBIGUATION"
+                    )
+                    else "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
                     if id(item) in geometric_suppressed_ids
                     else "NON_MONOTONIC_OR_NONLINEAR_OUTLIER"
                 ),
@@ -633,6 +739,7 @@ def _robust_monotonic_subset(
             if geometry_selection is not None else None
         ),
         "geometry_selection": geometry_selection,
+        "profile_range_selection": profile_range_selection,
         "minimum_consensus_fraction": minimum_consensus_fraction,
         "minimum_consensus_fraction_applied": True,
         "endpoint_outlier_exception_applied": endpoint_outlier_exception_applied,
@@ -936,6 +1043,8 @@ def extract_numeric_axis_anchors(
     y_axis_margin_fraction: float = 0.36,
     x_axis_margin_fraction: float = 0.22,
     min_margin_pixels: float = 8.0,
+    expected_x_range: tuple[float, float] | None = None,
+    expected_y_range: tuple[float, float] | None = None,
 ) -> dict:
     """Extract only numeric tick candidates outside an explicit plot box.
 
@@ -1094,18 +1203,21 @@ def extract_numeric_axis_anchors(
         min_confidence=min_confidence,
         axis_span_pixels=x1 - x0,
         spine_pixel=y1,
+        expected_value_range=expected_x_range,
     )
     selected_left, left_diagnostics = _robust_monotonic_subset(
         y_left,
         min_confidence=min_confidence,
         axis_span_pixels=y1 - y0,
         spine_pixel=x0,
+        expected_value_range=expected_y_range,
     )
     selected_right, right_diagnostics = _robust_monotonic_subset(
         y_right,
         min_confidence=min_confidence,
         axis_span_pixels=y1 - y0,
         spine_pixel=x1,
+        expected_value_range=expected_y_range,
     )
 
     x_anchors = [
@@ -1273,6 +1385,8 @@ def extract_native_numeric_axis_anchors(
     y_axis_margin_fraction: float = 0.36,
     x_axis_margin_fraction: float = 0.22,
     min_margin_pdf_points: float = 4.0,
+    expected_x_range: tuple[float, float] | None = None,
+    expected_y_range: tuple[float, float] | None = None,
 ) -> dict:
     """Read numeric tick labels directly from PDF text objects without OCR.
 
@@ -1402,18 +1516,21 @@ def extract_native_numeric_axis_anchors(
         min_confidence=0.0,
         axis_span_pixels=(x1 - x0) * render_scale,
         spine_pixel=(crop_top - y0) * render_scale,
+        expected_value_range=expected_x_range,
     )
     selected_left, left_diagnostics = _robust_monotonic_subset(
         y_left,
         min_confidence=0.0,
         axis_span_pixels=(y1 - y0) * render_scale,
         spine_pixel=(x0 - crop_left) * render_scale,
+        expected_value_range=expected_y_range,
     )
     selected_right, right_diagnostics = _robust_monotonic_subset(
         y_right,
         min_confidence=0.0,
         axis_span_pixels=(y1 - y0) * render_scale,
         spine_pixel=(x1 - crop_left) * render_scale,
+        expected_value_range=expected_y_range,
     )
     x_anchors = [
         {"pixel": item["pixel"], "value": item["value"]} for item in selected_x
