@@ -990,10 +990,7 @@ def detect_panel_regions(
                         "detection_mode": "RELAXED_BORDER_RETRY",
                         "detection": relaxed_detection,
                     })
-                if retry_luminance_200 and not any(
-                    _has_complete_plot_frame(candidate)
-                    for candidate in local_candidates
-                ):
+                if retry_luminance_200:
                     light_detection = detect_plot_box_candidates(
                         image_path,
                         max_candidates=16,
@@ -1015,7 +1012,7 @@ def detect_panel_regions(
                         "detection": light_detection,
                     })
                     if light_candidates:
-                        local_candidates = light_candidates
+                        local_candidates = list(local_candidates) + light_candidates
                 for candidate in local_candidates:
                     add_frame(
                         candidate, region_x0, region_y0,
