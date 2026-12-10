@@ -1,0 +1,411 @@
+{
+ "schema_version": "1.0",
+ "task": "L21 V5.3.8 RC (PR #84) end-to-end acceptance retest and field-level causal audit on 5 real AZIB CE papers",
+ "accepted_at_utc": "2026-12-10T03:41:36Z",
+ "pr": 84,
+ "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/84",
+ "feature_branch": "feat/v5.3.8-rc-causal-ce-ready-20261210",
+ "locked_head_sha": "2732be93b36a60605ca5ba195743936e0f22752f",
+ "base_sha": "0a276907ef29808ad439161db61a4dde656286ca",
+ "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr84_v538_acceptance_20261210",
+ "input_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input",
+ "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l21_20261210\\output\\v538_rc_acceptance_20261210\\standard_deep_temp_run_01",
+ "output_root_path_length": 124,
+ "pdf_sha256_l7_verification": {
+  "checked": 5,
+  "matched": 5,
+  "papers": {
+   "AZIB-CE-01": {
+    "file": "10_1002_aenm_202303971.pdf",
+    "sha256": "9bd016d24da16afd30da2c78fc396899fe8ca4db50c8a852bd73332baf292852"
+   },
+   "AZIB-CE-02": {
+    "file": "10_1016_j_cej_2024_154795.pdf",
+    "sha256": "c6f65c6f426b83ba74da040f8e30b002eac5f4a7b80d971bdcc8142f67d63a60"
+   },
+   "AZIB-CE-03": {
+    "file": "10_1021_acs_nanolett_2c02514.pdf",
+    "sha256": "2ccb4c5a09ab8b8ae8af7dbeeda9f4d411008676153b8fcfedbff8f009ed2238"
+   },
+   "AZIB-CE-04": {
+    "file": "10_1021_acsami_4c15737.pdf",
+    "sha256": "02716aea4c260122b2347bc9c02e8393aa3853875170585cd59267966f1f9c6f"
+   },
+   "AZIB-CE-05": {
+    "file": "10_1039_d3cc03147k.pdf",
+    "sha256": "0cc64f8719976cd3e7849f1a66fbdf7126dfaa6928518626521509928905741d"
+   }
+  }
+ },
+ "run": {
+  "exit_code": 0,
+  "papers_seen": 5,
+  "failed": 0,
+  "completed_with_review": 5,
+  "elapsed_seconds": 497.598,
+  "peak_rss_mib": 579.1,
+  "algorithm_implementation_fingerprint": "8dd9d9dc100454934b379abcb5e4a6a61b546c3b1665a1b19c175469cf5cca75",
+  "profile_config_fingerprint": "f09b3184893a7d98a2d46c5a968e4a1b51a820819edbf94ad17ad26c4d33e2aa"
+ },
+ "comparison_l14_l17_l18_l20_l21": [
+  {
+   "metric": "Panels retained in causal bundle",
+   "l14": 30,
+   "l17": 14,
+   "l18": 13,
+   "l20": 13,
+   "l21": 13
+  },
+  {
+   "metric": "Series in bundle",
+   "l14": 133,
+   "l17": 39,
+   "l18": 36,
+   "l20": 36,
+   "l21": 38
+  },
+  {
+   "metric": "Points in bundle",
+   "l14": 12118,
+   "l17": 3464,
+   "l18": 2975,
+   "l20": 2975,
+   "l21": 2762
+  },
+  {
+   "metric": "Series with physical (x, y)",
+   "l14": 14,
+   "l17": 1,
+   "l18": 0,
+   "l20": 1,
+   "l21": 8
+  },
+  {
+   "metric": "Flagged physical series",
+   "l14": 9,
+   "l17": 1,
+   "l18": 0,
+   "l20": 1,
+   "l21": 2
+  },
+  {
+   "metric": "Condition rows (non NOT_REPORTED)",
+   "l14": 396,
+   "l17": 112,
+   "l18": 104,
+   "l20": 104,
+   "l21": 108
+  },
+  {
+   "metric": "  CONFLICTING_EVIDENCE",
+   "l14": 237,
+   "l17": 66,
+   "l18": 54,
+   "l20": 54,
+   "l21": 54
+  },
+  {
+   "metric": "  REPORTED",
+   "l14": 159,
+   "l17": 46,
+   "l18": 50,
+   "l20": 50,
+   "l21": 54
+  },
+  {
+   "metric": "Panels with calibrated curve points",
+   "l14": 4,
+   "l17": 1,
+   "l18": 0,
+   "l20": 1,
+   "l21": 2
+  },
+  {
+   "metric": "Panels READY_FOR_CAUSAL_REVIEW",
+   "l14": 0,
+   "l17": 0,
+   "l18": 0,
+   "l20": 0,
+   "l21": 2
+  },
+  {
+   "metric": "Panels with CONFLICTING_CONDITION_EVIDENCE",
+   "l14": 26,
+   "l17": 5,
+   "l18": 4,
+   "l20": 4,
+   "l21": 2
+  },
+  {
+   "metric": "Panels with CURVES_MISSING_OR_UNCALIBRATED",
+   "l14": 26,
+   "l17": 13,
+   "l18": 13,
+   "l20": 12,
+   "l21": 11
+  }
+ ],
+ "t38_t41": {
+  "t38": {
+   "independent_x_y_margins": "CEJ panel exports X and Y for 7 series",
+   "non_blocking_categorical_readiness": "CEJ READY with shared controls cell_configuration + electrolyte_concentration"
+  },
+  "t39": {
+   "plot_box_cej": [
+    38,
+    50,
+    348,
+    298
+   ],
+   "x_calibration_cej": "CALIBRATED_NUMERIC",
+   "note": "functional X calibration achieved although stored plot_box right edge is unchanged"
+  },
+  "t40": {
+   "aenm_x_monotonic_fraction": {
+    "l20": 0.904,
+    "l21": 1.0
+   },
+   "aenm_flag": "X_NOT_MONOTONIC removed"
+  },
+  "t41": {
+   "panels_detected": {
+    "l20": 30,
+    "l21": 34
+   },
+   "panels_retained": 13,
+   "skipped_with_ce_text": 0,
+   "l200_fallback_rescued_nanolett_or_cc": false
+  },
+  "first_ready_panel": true,
+  "ready_panel_count": 2
+ },
+ "ready_panels": [
+  {
+   "paper_id": "10.1002_aenm.202303971",
+   "panel_id": "auto-frame-05",
+   "figure_id": "MAIN_FIG_P7_04",
+   "calibrated_series": 1,
+   "reported_slots": 6,
+   "shared_controls": [
+    "areal_capacity",
+    "current_density"
+   ]
+  },
+  {
+   "paper_id": "10.1016_j.cej.2024.154795",
+   "panel_id": "auto-frame-02",
+   "figure_id": "MAIN_FIG_P5_01",
+   "calibrated_series": 7,
+   "reported_slots": 16,
+   "shared_controls": [
+    "cell_configuration",
+    "electrolyte_concentration"
+   ],
+   "contrast_variables": [
+    "data_object_identity"
+   ]
+  }
+ ],
+ "physical_sanity": {
+  "total_series": 38,
+  "series_with_numeric_xy": 8,
+  "flagged_series": 2,
+  "flag_counts": {
+   "NEGATIVE_X": 2,
+   "X_CONSTANT": 1,
+   "X_NOT_MONOTONIC": 1,
+   "X_DECREASING_DOMINANT": 1,
+   "Y_CONSTANT": 1
+  },
+  "defect": "CEJ READY panel contains 2 NEGATIVE_X series (TR03 x -68.27..-12.05, marker x -80.32)",
+  "series": [
+   {
+    "paper_id": "10.1002_aenm.202303971",
+    "label": "AZIB-CE-01",
+    "panel_id": "auto-frame-05",
+    "series_id": "10.1002_aenm.202303971__MAIN_FIG_P7_04_auto-frame-05_unassigned_auto_chromatic_01",
+    "point_count": 71,
+    "physical_point_count": 71,
+    "x_min": 1220.9893136611022,
+    "x_max": 1796.1577036844703,
+    "y_min": 94.72957094627132,
+    "y_max": 97.21929557410631,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.7857,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR01",
+    "point_count": 583,
+    "physical_point_count": 583,
+    "x_min": 94.3775100401607,
+    "x_max": 1275.1004016064257,
+    "y_min": 94.46580388750542,
+    "y_max": 96.44205142305444,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR02",
+    "point_count": 47,
+    "physical_point_count": 47,
+    "x_min": 757.0281124497992,
+    "x_max": 883.5341365461848,
+    "y_min": 75.49382754623481,
+    "y_max": 79.44632261733285,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR03",
+    "point_count": 15,
+    "physical_point_count": 15,
+    "x_min": -68.2730923694779,
+    "x_max": -12.048192771084302,
+    "y_min": 23.32089260774063,
+    "y_max": 28.45913620016809,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": [
+     "NEGATIVE_X"
+    ]
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR07",
+    "point_count": 10,
+    "physical_point_count": 10,
+    "x_min": 989.9598393574297,
+    "x_max": 1042.1686746987953,
+    "y_min": 63.63634233294068,
+    "y_max": 79.44632261733285,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR08",
+    "point_count": 9,
+    "physical_point_count": 9,
+    "x_min": 357.4297188755021,
+    "x_max": 393.57429718875505,
+    "y_min": 26.878138171728878,
+    "y_max": 27.668637185948484,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR09",
+    "point_count": 9,
+    "physical_point_count": 9,
+    "x_min": 530.1204819277109,
+    "x_max": 574.2971887550201,
+    "y_min": 24.111391621960237,
+    "y_max": 27.668637185948484,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "marker:marker-0dfb564912d39e2a83e5",
+    "point_count": 1,
+    "physical_point_count": 1,
+    "x_min": -80.321285140562,
+    "x_max": -80.321285140562,
+    "y_min": 96.837300930164,
+    "y_max": 96.837300930164,
+    "x_monotonic_fraction": 0.0,
+    "x_strict_increasing_fraction": 0.0,
+    "y_scale_guess": "percent",
+    "flags": [
+     "NEGATIVE_X",
+     "X_CONSTANT",
+     "X_NOT_MONOTONIC",
+     "X_DECREASING_DOMINANT",
+     "Y_CONSTANT"
+    ]
+   }
+  ]
+ },
+ "condition_audit": {
+  "rows": 108,
+  "distinct": 20,
+  "status_counts": {
+   "REPORTED": 54,
+   "CONFLICTING_EVIDENCE": 54
+  },
+  "slot_counts": {
+   "current_density": 28,
+   "areal_capacity": 28,
+   "cell_configuration": 39,
+   "electrolyte_concentration": 11,
+   "additive_concentration": 2
+  },
+  "verdict_counts": {
+   "CORRECT_PLAUSIBLE": 12,
+   "UNBOUND_CONFLICT": 8
+  }
+ },
+ "panel_readiness": {
+  "panels": 13,
+  "ready_now": 2,
+  "reasons": {
+   "CURVES_MISSING_OR_UNCALIBRATED": 11,
+   "NO_REPORTED_CONDITIONS": 5,
+   "CONFLICTING_CONDITION_EVIDENCE": 2
+  },
+  "panels_with_calibrated_curves": 2,
+  "required_slots_in_profile": []
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "panels": [
+   "AZIB-CE-01/MAIN_FIG_P7_04/auto-frame-05",
+   "AZIB-CE-02/MAIN_FIG_P5_01/auto-frame-02"
+  ],
+  "contains_pdf_or_full_text": false
+ },
+ "overall_result": "CONDITIONAL_PASS",
+ "merge_to_main_verdict": {
+  "verdict": "CONDITIONAL_GO",
+  "go_if_bar": "first real CE panels causally ready with no regression",
+  "hold_if_bar": "all 5 CE papers must produce calibrated CE curves",
+  "blocking_defect": "negative X series inside a READY panel (CEJ)"
+ },
+ "artifacts": [
+  "V538_RC_ACCEPTANCE_AUDIT.md",
+  "ACCEPTANCE_SUMMARY.json",
+  "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "EVIDENCE_SHA256.txt"
+ ]
+}
