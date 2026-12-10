@@ -233,6 +233,91 @@ def _select_dominant_relaxed_candidate(candidates, image_size, dark_mask=None):
     }
 
 
+def extend_truncated_plot_box_right(
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    *,
+    diagnostics: dict | None = None,
+) -> tuple[int, int, int, int]:
+    """Extend a truncated plot box only across a continuous bottom-axis line.
+
+    The scan is deliberately fail-closed: a gap longer than three pixels
+    between the first and last bottom-axis ink pixels blocks extension. Empty
+    space after the final ink pixel is not treated as an internal line break.
+    """
+    try:
+        import numpy as np
+        from PIL import Image
+    except ImportError:
+        return tuple(int(round(float(value))) for value in plot_box_pixels)
+
+    try:
+        x0, y0, x1, y1 = (
+            int(round(float(value))) for value in plot_box_pixels
+        )
+    except (TypeError, ValueError, OverflowError):
+        return tuple(plot_box_pixels)
+
+    box_width = x1 - x0
+    box_height = y1 - y0
+    if box_width <= 0 or box_height <= 0:
+        return (x0, y0, x1, y1)
+
+    try:
+        with Image.open(image_path) as source:
+            converted = source.convert("RGB")
+            try:
+                rgb = np.asarray(converted, dtype=np.uint8)
+            finally:
+                converted.close()
+    except (OSError, ValueError):
+        return (x0, y0, x1, y1)
+
+    height, width = rgb.shape[:2]
+    if (
+        x0 < 0 or y0 < 0 or x1 >= width
+        or y1 < 0 or y1 >= height
+        or width - x1 < max(30.0, 0.30 * box_width)
+    ):
+        return (x0, y0, x1, y1)
+
+    luminance = (
+        0.2126 * rgb[:, :, 0].astype(np.float32)
+        + 0.7152 * rgb[:, :, 1].astype(np.float32)
+        + 0.0722 * rgb[:, :, 2].astype(np.float32)
+    )
+    band = np.any(
+        luminance[max(0, y1 - 2):min(height, y1 + 3), :] <= 178.0,
+        axis=0,
+    )
+    ink_offsets = np.flatnonzero(band[x1:])
+    if ink_offsets.size == 0:
+        return (x0, y0, x1, y1)
+
+    far_right = x1 + int(ink_offsets[-1])
+    continuation = band[x1:far_right + 1]
+    gaps = np.diff(ink_offsets) - 1
+    longest_gap = int(gaps.max()) if gaps.size else 0
+    coverage = float(continuation.mean()) if continuation.size else 0.0
+    extension = far_right - x1
+    expanded_width = far_right - x0
+    aspect_ratio = expanded_width / float(max(1, box_height))
+    if (
+        extension < 0.30 * box_width
+        or coverage < 0.90
+        or longest_gap > 3
+        or not 0.18 <= aspect_ratio <= 5.5
+    ):
+        return (x0, y0, x1, y1)
+
+    if diagnostics is not None:
+        diagnostics["right_axis_continuation_extended"] = True
+        diagnostics["right_axis_continuation_far_right"] = int(far_right)
+        diagnostics["right_axis_continuation_coverage"] = round(coverage, 4)
+        diagnostics["right_axis_continuation_longest_gap"] = longest_gap
+    return (x0, y0, int(far_right), y1)
+
+
 def detect_plot_box(
     image_path: Path,
     *,
