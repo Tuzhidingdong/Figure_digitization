@@ -789,7 +789,11 @@ def detect_panel_regions(
                 or (len(panels) >= 2 and not contains_composite_region)
             )
         )
-        or (panel_budget >= 2 and len(panels) == panel_budget)
+        or (
+            panel_budget >= 2
+            and len(panels) == panel_budget
+            and not contains_composite_region
+        )
     ):
         return {
             "status": "PROVISIONAL_PANELS_DETECTED",
