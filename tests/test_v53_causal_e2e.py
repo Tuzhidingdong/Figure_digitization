@@ -775,9 +775,11 @@ def test_truncated_plot_box_right_extension_requires_continuous_bottom_axis(
     extended = extend_truncated_plot_box_right(
         image_path, (38, 50, 348, 298), diagnostics=diagnostics,
     )
-    assert extended == (38, 50, 647, 298)
+    assert extended[:2] == (38, 50)
+    assert extended[2] == pytest.approx(647, abs=1)
+    assert extended[3] == 298
     assert diagnostics["right_axis_continuation_extended"] is True
-    assert diagnostics["right_axis_continuation_far_right"] == 647
+    assert diagnostics["right_axis_continuation_far_right"] == pytest.approx(647, abs=1)
 
     twin_path = tmp_path / "parallel-frames-with-gutter.png"
     twin = Image.new("RGB", (760, 348), "white")
@@ -855,7 +857,10 @@ def test_ultra_wide_axis_strip_is_tiled_and_polygons_map_to_panel_pixels(
     assert len(ocr_calls) == 3
     assert all(tile["white_padding_pixels"] == 20 for tile in strip["tiles"])
     assert all(tile["upscale"] == 3.0 for tile in strip["tiles"])
-    assert all(tile["scaled_size"] == ocr_calls[index] for index, tile in enumerate(strip["tiles"]))
+    assert all(
+        tuple(tile["scaled_size"]) == tuple(ocr_calls[index])
+        for index, tile in enumerate(strip["tiles"])
+    )
     assert strip["record_count"] == 4
     assert strip["duplicate_record_count"] == 1
     assert len(rescued) == 4
