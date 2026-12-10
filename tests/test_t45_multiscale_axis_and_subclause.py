@@ -51,6 +51,35 @@ def test_primary_frame_span_dominance_selects_main_multiscale_axis():
     assert diagnostics["consensus_fraction"] >= 0.65
 
 
+
+def test_primary_spine_proximity_resolves_without_span_dominance():
+    main_axis = [
+        _y_tick(value, pixel)
+        for value, pixel in zip(
+            (120, 90, 60, 30, 0),
+            (100, 250, 400, 550, 700),
+        )
+    ]
+    inset_axis = [
+        _y_tick(value, pixel, pixel_x=180.0)
+        for value, pixel in zip(
+            (0.2, 0.1, 0.0, -0.1, -0.2),
+            (120, 260, 400, 540, 680),
+        )
+    ]
+
+    selected, diagnostics = _robust_monotonic_subset(
+        main_axis + inset_axis,
+        min_confidence=0.90,
+        axis_span_pixels=800.0,
+        spine_pixel=60.0,
+    )
+
+    assert [item["value"] for item in selected] == [120, 90, 60, 30, 0]
+    assert diagnostics["disambiguation_reason"] == "PRIMARY_FRAME_SPAN_DOMINANCE"
+    assert diagnostics["disambiguation_basis"] == "SPINE_PROXIMITY_DOMINANCE"
+
+
 def test_equal_span_and_equal_spine_multiscale_axes_remain_fail_closed():
     first_scale = [
         _y_tick(value, pixel)

@@ -349,6 +349,7 @@ def _robust_monotonic_subset(
     best_items: list[dict] = []
     best_fit = None
     best_key = None
+    best_residual_tolerance = tolerance
     candidate_hypotheses = []
 
     for first_index in range(len(eligible) - 1):
@@ -360,12 +361,19 @@ def _robust_monotonic_subset(
             if delta_pixel <= 1e-9 or abs(delta_value) <= 1e-9:
                 continue
             slope = delta_value / delta_pixel
+            # Use the value span represented by this line hypothesis, rather
+            # than the mixed candidate-pool range. Otherwise a large primary
+            # scale can give a tiny inset scale an excessively loose residual
+            # tolerance and erase the very slope clusters geometry must compare.
+            hypothesis_tolerance = max(
+                1e-6, abs(delta_value) * residual_fraction
+            )
             intercept = float(first["value"]) - slope * float(first["pixel"])
             consensus = [
                 item for item in eligible
                 if abs(
                     slope * float(item["pixel"]) + intercept - float(item["value"])
-                ) <= tolerance
+                ) <= hypothesis_tolerance
             ]
             if len(consensus) < minimum_support:
                 continue
@@ -380,7 +388,7 @@ def _robust_monotonic_subset(
                     item for item in eligible
                     if abs(
                         slope * float(item["pixel"]) + intercept - float(item["value"])
-                    ) <= tolerance
+                    ) <= hypothesis_tolerance
                 ]
                 if len(refined) == len(consensus):
                     consensus = refined
@@ -409,7 +417,7 @@ def _robust_monotonic_subset(
                 for item in consensus
             ]
             maximum_residual = max(residuals, default=0.0)
-            if maximum_residual > tolerance:
+            if maximum_residual > hypothesis_tolerance:
                 continue
             confidence_sum = sum(
                 float((item.get("evidence") or {}).get("confidence", 1.0) or 0.0)
@@ -422,6 +430,7 @@ def _robust_monotonic_subset(
             candidate_hypotheses.append({
                 "items": consensus,
                 "score": score,
+                "residual_tolerance": hypothesis_tolerance,
                 "fit": {
                     "slope": slope,
                     "intercept": intercept,
@@ -476,6 +485,7 @@ def _robust_monotonic_subset(
         best_items = winner["items"]
         best_fit = winner["fit"]
         best_key = winner["score"]
+        best_residual_tolerance = winner.get("residual_tolerance", tolerance)
         if len(ranked_slope_clusters) > 1:
             geometry_selection = _primary_frame_scale_selection(
                 ranked_slope_clusters,
@@ -491,6 +501,9 @@ def _robust_monotonic_subset(
                 best_items = winner["items"]
                 best_fit = winner["fit"]
                 best_key = winner["score"]
+                best_residual_tolerance = winner.get(
+                    "residual_tolerance", tolerance
+                )
                 selected_item_ids = {id(item) for item in best_items}
                 geometric_suppressed_ids = {
                     id(item)
@@ -619,7 +632,7 @@ def _robust_monotonic_subset(
         "minimum_consensus_fraction": minimum_consensus_fraction,
         "minimum_consensus_fraction_applied": True,
         "endpoint_outlier_exception_applied": endpoint_outlier_exception_applied,
-        "residual_tolerance": tolerance,
+        "residual_tolerance": best_residual_tolerance,
         "fit": best_fit,
         "outliers": rejected,
     }
