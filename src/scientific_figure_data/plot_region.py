@@ -261,6 +261,93 @@ def detect_plot_box(
     if width < 40 or height < 40:
         return {"status": "NEEDS_REVIEW", "reason": "IMAGE_TOO_SMALL"}
 
+    def relaxed_200_fallback(reason: str) -> dict | None:
+        """Accept only one high-coverage closed frame at luminance <= 200."""
+        candidate_result = detect_plot_box_candidates(
+            image_path,
+            max_candidates=8,
+            minimum_width_fraction=minimum_width_fraction,
+            minimum_height_fraction=minimum_height_fraction,
+            minimum_line_fraction=0.12,
+            minimum_adjacent_coverage=0.50,
+            max_axis_lines=32,
+            _suppress_enclosing_frames=False,
+            _luminance_threshold=200.0,
+        )
+
+        def has_strong_four_sided_support(candidate: dict) -> bool:
+            if candidate.get("candidate_type") == "OPEN_AXIS_CORNER":
+                return False
+            coverage = candidate.get("side_coverage")
+            if not isinstance(coverage, dict):
+                return False
+            try:
+                return all(
+                    float(coverage.get(side, 0.0)) >= 0.90
+                    for side in ("top", "bottom", "left", "right")
+                )
+            except (TypeError, ValueError, OverflowError):
+                return False
+
+        candidates = [
+            candidate
+            for candidate in candidate_result.get("candidates", [])
+            if isinstance(candidate, dict)
+            and has_strong_four_sided_support(candidate)
+        ]
+        selection_rule = "UNIQUE_HIGH_COVERAGE_RECTANGULAR_FRAME"
+        dominant = None
+        if len(candidates) == 1:
+            candidate = candidates[0]
+        elif len(candidates) > 1:
+            dominant = _select_dominant_relaxed_candidate(
+                candidates,
+                candidate_result.get("image_size") or [width, height],
+                dark_mask=luminance <= 200.0,
+            )
+            if dominant is None:
+                # Preserve the original 178-threshold fail-closed result and
+                # reason code when the relaxed pass still has parallel frames.
+                return None
+            candidate = dominant["candidate"]
+            selection_rule = dominant["selection_rule"]
+        else:
+            return None
+
+        if not has_strong_four_sided_support(candidate):
+            return None
+        return {
+            "status": "PROVISIONAL_PLOT_BOX",
+            "pixel_bbox": candidate["pixel_bbox"],
+            "normalized_bbox": candidate["normalized_bbox"],
+            "image_size": candidate["image_size"],
+            "side_coverage": candidate.get("side_coverage", {}),
+            "score": candidate.get("score"),
+            "diagnostics": {
+                "source": "RELAXED_200_THRESHOLD_FALLBACK",
+                "fallback_reason": reason,
+                "relaxed_dark_threshold": 200.0,
+                "candidate_type": candidate.get(
+                    "candidate_type", "RECTANGULAR_FRAME"
+                ),
+                "selection_rule": selection_rule,
+                **(
+                    {
+                        "dominant_area_fraction": dominant["area_fraction"],
+                        "area_ratio_to_second_nonoverlap": dominant[
+                            "area_ratio_to_second_nonoverlap"
+                        ],
+                        "side_continuity": dominant["side_continuity"],
+                        "suppressed_candidates": dominant[
+                            "suppressed_candidates"
+                        ],
+                    }
+                    if dominant is not None else {}
+                ),
+            },
+            "provisional": True,
+        }
+
     def relaxed_fallback(
         reason: str,
         horizontal_count: int = 0,
@@ -332,6 +419,9 @@ def detect_plot_box(
                     },
                     "provisional": True,
                 }
+            high_luminance_fallback = relaxed_200_fallback(reason)
+            if high_luminance_fallback is not None:
+                return high_luminance_fallback
             return {
                 "status": "NEEDS_REVIEW",
                 "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
@@ -345,6 +435,9 @@ def detect_plot_box(
                     "dominance_rejected": "NO_UNAMBIGUOUS_DOMINANT_FRAME",
                 },
             }
+        high_luminance_fallback = relaxed_200_fallback(reason)
+        if high_luminance_fallback is not None:
+            return high_luminance_fallback
         return {
             "status": "NEEDS_REVIEW",
             "reason": reason,
@@ -595,6 +688,7 @@ def detect_plot_box_candidates(
     _source_image: Any | None = None,
     _analysis_cache: dict | None = None,
     _suppress_enclosing_frames: bool = True,
+    _luminance_threshold: float = 178.0,
 ) -> dict:
     """Detect multiple independent chart frames in one source figure.
 
@@ -622,6 +716,12 @@ def detect_plot_box_candidates(
         _analysis_cache.get("plot_region_prepared")
         if isinstance(_analysis_cache, dict) else None
     )
+    if (
+        prepared is not None
+        and float(prepared.get("luminance_threshold", 178.0))
+        != float(_luminance_threshold)
+    ):
+        prepared = None
     if prepared is None:
         source_context = (
             nullcontext(_source_image)
@@ -689,7 +789,7 @@ def detect_plot_box_candidates(
         chroma = (
             rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
         )
-        dark = luminance <= 178.0
+        dark = luminance <= float(_luminance_threshold)
         # Mostly achromatic ink locates axes; saturated data traces can be
         # long and nearly horizontal/vertical and must not dominate the scan.
         axis_ink = dark & (chroma <= 65)
@@ -706,6 +806,7 @@ def detect_plot_box_candidates(
             "width": width,
             "height": height,
             "analysis_scale": analysis_scale,
+            "luminance_threshold": float(_luminance_threshold),
             "axis_ink": axis_ink,
             "vertical_ink": vertical_ink,
             "row_profile": row_profile,
