@@ -565,6 +565,7 @@ def detect_panel_regions(
     # Only strong, complete, area-qualified siblings may replace their parent.
     recursive_panel_frames: list[dict] = []
     recursive_panel_diagnostics: list[dict] = []
+    recursive_parent_groups: list[dict] = []
     recursive_regions = [
         panel for panel in panels
         if isinstance(panel.get("bbox"), list) and len(panel["bbox"]) == 4
@@ -677,24 +678,48 @@ def detect_panel_regions(
                         if len(independent) >= max_panels:
                             break
 
-                    if len(independent) >= 2:
+                    if len(independent) > len(best_candidates):
                         best_candidates = independent
                         used_threshold = threshold
+                    if len(independent) >= 2:
                         break
             finally:
                 parent_crop.close()
 
-            if len(best_candidates) < 2:
-                continue
+            if best_candidates:
+                recursive_parent_groups.append({
+                    "panel": parent_panel,
+                    "bbox": parent_box,
+                    "candidates": best_candidates,
+                    "luminance_threshold": used_threshold,
+                })
+
+    # A composite parent with two or more sibling frames is the strongest
+    # signal. Otherwise, two or more distinct auto-panels each containing one
+    # complete frame should also flow through the same relative-plot-box path.
+    populated_groups = [
+        group for group in recursive_parent_groups if group["candidates"]
+    ]
+    has_composite_parent = any(
+        len(group["candidates"]) >= 2 for group in populated_groups
+    )
+    if has_composite_parent or len(populated_groups) >= 2:
+        for group in populated_groups:
+            parent_panel = group["panel"]
+            parent_box = group["bbox"]
+            parent_x0, parent_y0 = parent_box[0], parent_box[1]
+            used_threshold = group["luminance_threshold"]
             recursive_panel_diagnostics.append({
                 "parent_panel_id": parent_panel.get("panel_id"),
                 "parent_bbox": parent_box,
-                "candidate_count": len(best_candidates),
+                "candidate_count": len(group["candidates"]),
                 "luminance_threshold": used_threshold,
             })
-            for candidate in best_candidates:
+            for candidate in group["candidates"]:
                 item = dict(candidate)
-                lx0, ly0, lx1, ly1 = [int(value) for value in candidate["pixel_bbox"]]
+                lx0, ly0, lx1, ly1 = [
+                    int(value) for value in candidate["pixel_bbox"]
+                ]
                 global_box = [
                     parent_x0 + lx0, parent_y0 + ly0,
                     parent_x0 + lx1, parent_y0 + ly1,
