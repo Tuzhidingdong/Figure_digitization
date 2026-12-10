@@ -45,7 +45,7 @@ def test_300_by_93_short_high_coverage_frame_is_not_rejected_as_too_small(
     tmp_path: Path,
     brightness: int,
 ):
-    image_path = tmp_path / "short-frame-{0}.png".format(brightness)
+    image_path = tmp_path / f"short-frame-{brightness}.png"
     image = Image.new("RGB", (300, 93), "white")
     _draw_frame(
         ImageDraw.Draw(image),
@@ -83,7 +83,7 @@ def test_failed_composite_panel_is_split_into_two_single_plot_panels(
             (45, 580, 415, 960),
         )
 
-    image_path = tmp_path / "{0}-{1}.png".format(orientation, brightness)
+    image_path = tmp_path / f"{orientation}-{brightness}.png"
     image = Image.new("RGB", image_size, "white")
     draw = ImageDraw.Draw(image)
     for frame_box in frame_boxes:
@@ -120,7 +120,7 @@ def test_failed_composite_panel_is_split_into_two_single_plot_panels(
 
     with Image.open(image_path) as source:
         for panel in split_panels:
-            crop_path = tmp_path / "{0}.png".format(panel["panel_id"])
+            crop_path = tmp_path / f"{panel['panel_id']}.png"
             with source.crop(tuple(panel["bbox"])) as crop:
                 crop.save(crop_path)
             local_detection = detect_plot_box(crop_path)
