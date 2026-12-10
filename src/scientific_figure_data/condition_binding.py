@@ -75,25 +75,168 @@ def extract_panel_caption_clause(
 
 
 
-def extract_profile_matched_caption_clauses(
-    figure_caption: Any, target_selection: Any,
-) -> str:
-    """Return one uniquely profile-matched labelled sub-caption, or empty text.
+def _caption_panel_ocr_text(value: Any) -> str:
+    """Normalize OCR input supplied as text, records, or a sequence of either."""
+    if isinstance(value, str):
+        return normalize_condition_text(value)
+    if isinstance(value, Mapping):
+        selected = (
+            value.get("text") or value.get("txt") or value.get("label") or ""
+        )
+        return normalize_condition_text(selected)
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        return "\n".join(
+            text for item in value
+            if (text := _caption_panel_ocr_text(item)).strip()
+        )
+    return ""
 
-    Each conventional panel clause is evaluated independently. Positive
-    selection expressions are supplied by the caller's Task Profile; matching
-    exclusions veto only their own clause. Ambiguous or absent matches fail
-    closed rather than choosing by order.
-    """
-    if not isinstance(target_selection, Mapping):
+
+_NUMERIC_UNIT_CONDITION = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(?P<value>[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:[eE][+-]?\d+)?)"
+    r"\s*"
+    r"(?P<unit>(?:[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%*/^._-]*"
+    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%*/^._-]*){0,2}))"
+)
+
+
+def _caption_numeric_unit_signatures(
+    text: str,
+    condition_slots: Any,
+) -> set[tuple[str, str]]:
+    """Extract domain-neutral normalized value/unit pairs from caller patterns."""
+    signatures: set[tuple[str, str]] = set()
+    normalized_text = normalize_condition_text(text)
+
+    for match in _NUMERIC_UNIT_CONDITION.finditer(normalized_text):
+        unit = re.sub(r"\s+", "", match.group("unit")).casefold().rstrip(".,;:")
+        if unit in {"and", "or", "at", "in", "for", "during", "with"}:
+            continue
+        raw_value = match.group("value")
+        if re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", raw_value):
+            raw_value = raw_value.replace(",", "")
+        else:
+            raw_value = raw_value.replace(",", ".")
+        try:
+            numeric_value = Decimal(raw_value).normalize().to_eng_string()
+        except InvalidOperation:
+            continue
+        signatures.add((numeric_value, unit))
+
+    try:
+        slots = _slot_items(condition_slots) if condition_slots is not None else []
+    except (TypeError, ValueError):
+        slots = []
+    for _slot_name, spec in slots:
+        patterns = (
+            spec.get("regex") or spec.get("pattern") or spec.get("patterns")
+            or spec.get("extraction_regexes")
+        )
+        try:
+            for pattern_value in _as_patterns(patterns):
+                expression, options = _pattern_value(pattern_value)
+                flags = re.MULTILINE
+                if options.get("case_sensitive") is not True:
+                    flags |= re.IGNORECASE
+                for match in re.finditer(expression, normalized_text, flags):
+                    unit_value = (
+                        _captured_unit(match)
+                        or options.get("unit")
+                        or spec.get("unit")
+                    )
+                    if unit_value in (None, ""):
+                        continue
+                    value_key, unit_key = _normalized_value(
+                        _captured_value(match), unit_value
+                    )
+                    signatures.add((
+                        value_key, re.sub(r"\s+", "", unit_key)
+                    ))
+        except (TypeError, ValueError, re.error, InvalidOperation):
+            continue
+    return signatures
+
+
+_CAPTION_TOKEN_STOPWORDS = {
+    "about", "after", "also", "and", "are", "been", "before", "between",
+    "both", "but", "can", "data", "each", "figure", "from", "into", "its",
+    "more", "most", "over", "same", "show", "shows", "such", "than", "that",
+    "the", "their", "there", "these", "this", "those", "through", "under",
+    "using", "were", "what", "when", "where", "which", "while", "with",
+}
+
+
+def _caption_discriminative_tokens(text: str) -> set[str]:
+    return {
+        token.casefold()
+        for token in re.findall(r"[A-Za-z][A-Za-z0-9_-]{3,}", text)
+        if token.casefold() not in _CAPTION_TOKEN_STOPWORDS
+    }
+
+
+def _ocr_disambiguated_caption_clause(
+    clauses: list[str],
+    panel_ocr_texts: Any,
+    condition_slots: Any,
+) -> str:
+    """Return a clause only when normalized OCR evidence gives one strict winner."""
+    ocr_text = _caption_panel_ocr_text(panel_ocr_texts)
+    if not ocr_text.strip():
         return ""
+
+    ocr_signatures = _caption_numeric_unit_signatures(ocr_text, condition_slots)
+    ocr_tokens = _caption_discriminative_tokens(ocr_text)
+    candidate_tokens = [
+        _caption_discriminative_tokens(clause) for clause in clauses
+    ]
+    token_frequency: dict[str, int] = {}
+    for tokens in candidate_tokens:
+        for token in tokens:
+            token_frequency[token] = token_frequency.get(token, 0) + 1
+
+    scores = []
+    for index, clause in enumerate(clauses):
+        clause_signatures = _caption_numeric_unit_signatures(
+            clause, condition_slots
+        )
+        condition_overlap = len(clause_signatures & ocr_signatures)
+        unique_clause_tokens = {
+            token for token in candidate_tokens[index]
+            if token_frequency.get(token) == 1
+        }
+        token_overlap = len(unique_clause_tokens & ocr_tokens)
+        scores.append(4 * condition_overlap + token_overlap)
+
+    if not scores:
+        return ""
+    best_score = max(scores)
+    if best_score <= 0 or scores.count(best_score) != 1:
+        return ""
+    return clauses[scores.index(best_score)]
+
+
+def extract_profile_matched_caption_clauses(
+    figure_caption: Any,
+    target_selection: Any,
+    panel_ocr_texts: Any = None,
+    condition_slots: Any = None,
+    *,
+    return_provenance: bool = False,
+) -> str | tuple[str, str | None]:
+    """Return one profile-matched clause; OCR may resolve multiple matches."""
+    if not isinstance(target_selection, Mapping):
+        result = ("", None)
+        return result if return_provenance else result[0]
     caption = normalize_condition_text(figure_caption).strip()
     if not caption:
-        return ""
+        result = ("", None)
+        return result if return_provenance else result[0]
 
     markers = list(_PANEL_MARKER.finditer(caption))
     if not markers:
-        return ""
+        result = ("", None)
+        return result if return_provenance else result[0]
 
     positive_fields = (
         "caption_include_patterns",
@@ -110,9 +253,11 @@ def extract_profile_matched_caption_clauses(
             target_selection.get("caption_exclude_patterns")
         )
     except (TypeError, ValueError):
-        return ""
+        result = ("", None)
+        return result if return_provenance else result[0]
     if not any(positive_patterns.values()):
-        return ""
+        result = ("", None)
+        return result if return_provenance else result[0]
 
     require_caption_match = target_selection.get("require_caption_match") is True
     matched_clauses: list[str] = []
@@ -128,18 +273,27 @@ def extract_profile_matched_caption_clauses(
             }
             excluded = _matches_any_pattern(clause, exclude_patterns)
         except (TypeError, ValueError, re.error):
-            return ""
+            result = ("", None)
+            return result if return_provenance else result[0]
         positive_match = any(field_matches.values())
         if require_caption_match and not field_matches["caption_include_patterns"]:
             positive_match = False
         if positive_match and not excluded:
             matched_clauses.append(clause)
-            if len(matched_clauses) > 1:
-                return ""
 
-    return matched_clauses[0] if len(matched_clauses) == 1 else ""
-
-
+    if len(matched_clauses) == 1:
+        result = (matched_clauses[0], "PROFILE_MATCHED_SUBCLAUSE")
+    elif len(matched_clauses) > 1 and panel_ocr_texts is not None:
+        selected = _ocr_disambiguated_caption_clause(
+            matched_clauses, panel_ocr_texts, condition_slots
+        )
+        result = (
+            (selected, "OCR_DISAMBIGUATED_SUBCLAUSE")
+            if selected else ("", None)
+        )
+    else:
+        result = ("", None)
+    return result if return_provenance else result[0]
 def _as_patterns(value: Any) -> list[Any]:
     if value in (None, ""):
         return []
