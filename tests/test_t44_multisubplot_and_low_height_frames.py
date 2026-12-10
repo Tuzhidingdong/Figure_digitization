@@ -8,7 +8,10 @@ from PIL import Image, ImageDraw
 from scientific_figure_data.panel_segmentation import (
     _split_failed_panel_plot_frames,
 )
-from scientific_figure_data.plot_region import detect_plot_box
+from scientific_figure_data.plot_region import (
+    detect_plot_box,
+    detect_plot_box_candidates,
+)
 
 
 def _draw_frame(draw: ImageDraw.ImageDraw, box, color, width: int = 1) -> None:
@@ -60,6 +63,36 @@ def test_300_by_93_short_high_coverage_frame_is_not_rejected_as_too_small(
     assert result["status"] == "PROVISIONAL_PLOT_BOX", result
     assert result["diagnostics"]["source"] == "RELAXED_200_THRESHOLD_FALLBACK"
     assert min(result["side_coverage"].values()) >= 0.90
+
+
+@pytest.mark.parametrize("brightness", [178, 192])
+def test_short_height_candidate_scan_keeps_only_strong_closed_frames(
+    tmp_path: Path,
+    brightness: int,
+):
+    image_path = tmp_path / f"short-candidate-{brightness}.png"
+    image = Image.new("RGB", (300, 93), "white")
+    _draw_frame(
+        ImageDraw.Draw(image),
+        (18, 8, 282, 85),
+        (brightness, brightness, brightness),
+        width=3,
+    )
+    image.save(image_path)
+
+    result = detect_plot_box_candidates(
+        image_path,
+        _luminance_threshold=200.0,
+    )
+
+    candidates = result.get("candidates", [])
+    assert candidates, result
+    assert all(
+        candidate.get("candidate_type") != "OPEN_AXIS_CORNER"
+        and candidate["pixel_bbox"][2] - candidate["pixel_bbox"][0] >= 120
+        and min(candidate["side_coverage"].values()) >= 0.90
+        for candidate in candidates
+    )
 
 
 @pytest.mark.parametrize("orientation", ["side_by_side", "stacked"])
