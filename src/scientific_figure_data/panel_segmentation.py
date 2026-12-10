@@ -1029,15 +1029,21 @@ def detect_panel_regions(
                 explained_by_outer = True
                 break
             px0, py0, px1, py1 = prior_box
-            if px0 <= box[0] and py0 <= box[1] and px1 >= box[2] and py1 >= box[3]:
+            prior_is_complete = _has_complete_plot_frame(prior)
+            if (
+                prior_is_complete
+                and px0 <= box[0] and py0 <= box[1]
+                and px1 >= box[2] and py1 >= box[3]
+            ):
                 explained_by_outer = True
                 break
-            # A candidate whose center is inside a previously accepted plot
-            # and whose area is mostly covered is an internal trace/grid
-            # fragment, not a separate panel.
+            # Only a complete four-sided outer frame can explain a local
+            # candidate as an internal trace/grid fragment. A weak stitched
+            # envelope must not swallow independently detected sibling plots.
             cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
             if (
-                px0 <= cx <= px1 and py0 <= cy <= py1
+                prior_is_complete
+                and px0 <= cx <= px1 and py0 <= cy <= py1
                 and intersection_over_union(box, prior_box) > 0.12
             ):
                 explained_by_outer = True
@@ -1129,7 +1135,7 @@ def detect_panel_regions(
             covered = (
                 max(0, ix1 - ix0) * max(0, iy1 - iy0)
             ) / float(candidate_area)
-            if covered >= 0.88:
+            if _has_complete_plot_frame(prior) and covered >= 0.88:
                 explained_by_refined_panel = True
                 break
         if not explained_by_refined_panel:
@@ -1259,7 +1265,8 @@ def detect_panel_regions(
                     explained = True
                     break
                 if (
-                    prior_box[0] <= box[0] and prior_box[1] <= box[1]
+                    _has_complete_plot_frame(prior)
+                    and prior_box[0] <= box[0] and prior_box[1] <= box[1]
                     and prior_box[2] >= box[2] and prior_box[3] >= box[3]
                 ):
                     explained = True
@@ -1270,7 +1277,7 @@ def detect_panel_regions(
     frame_limit = min(12, max_panels)
     if panel_label_count >= 2:
         frame_limit = min(frame_limit, panel_label_count)
-    elif len(frame_candidates_preflight) >= 2:
+    elif len(frame_candidates_preflight) >= 2 and not contains_composite_region:
         frame_limit = min(frame_limit, len(frame_candidates_preflight))
     frames = deduplicated[:frame_limit]
     frames.sort(key=lambda item: (
