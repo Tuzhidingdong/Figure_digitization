@@ -352,19 +352,89 @@ def detect_plot_box(
             _luminance_threshold=200.0,
         )
 
-        def has_strong_four_sided_support(candidate: dict) -> bool:
+        relaxed_mask = luminance <= 200.0
+
+        def any_side_coverage(candidate: dict) -> dict | None:
             if candidate.get("candidate_type") == "OPEN_AXIS_CORNER":
-                return False
-            coverage = candidate.get("side_coverage")
-            if not isinstance(coverage, dict):
-                return False
-            try:
-                return all(
-                    float(coverage.get(side, 0.0)) >= 0.90
+                return None
+            bbox = candidate.get("pixel_bbox")
+            if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+                return None
+            support = _frame_side_support(relaxed_mask, bbox)
+            coverage = {
+                side: float(support[side]["support"])
+                for side in ("top", "bottom", "left", "right")
+            }
+            candidate["_side_support_any"] = support
+            candidate["side_coverage"] = coverage
+            return coverage
+
+        def has_strong_four_sided_support(candidate: dict) -> bool:
+            coverage = any_side_coverage(candidate)
+            return bool(
+                coverage is not None
+                and all(
+                    coverage.get(side, 0.0) >= 0.90
                     for side in ("top", "bottom", "left", "right")
                 )
-            except (TypeError, ValueError, OverflowError):
-                return False
+            )
+
+        def strict_single_projection_frame() -> dict | None:
+            """Return exactly one closed frame from relaxed luminance projections."""
+            row_positions = [
+                index for index, fraction in enumerate(relaxed_mask.mean(axis=1))
+                if fraction >= minimum_side_coverage
+                and 0.025 * height <= index <= 0.975 * height
+            ]
+            column_positions = [
+                index for index, fraction in enumerate(relaxed_mask.mean(axis=0))
+                if fraction >= minimum_side_coverage
+                and 0.025 * width <= index <= 0.975 * width
+            ]
+            row_positions = _collapse_nearby(
+                row_positions, max(1, round(height * 0.008))
+            )
+            column_positions = _collapse_nearby(
+                column_positions, max(1, round(width * 0.008))
+            )
+
+            projected = {}
+            for top_index, top in enumerate(row_positions[:-1]):
+                for bottom in row_positions[top_index + 1:]:
+                    box_height = bottom - top
+                    if box_height < height * minimum_height_fraction:
+                        continue
+                    for left_index, left in enumerate(column_positions[:-1]):
+                        for right in column_positions[left_index + 1:]:
+                            box_width = right - left
+                            if box_width < width * minimum_width_fraction:
+                                continue
+                            if not 0.18 <= box_width / float(max(1, box_height)) <= 5.5:
+                                continue
+                            bbox = (left, top, right, bottom)
+                            support = _frame_side_support(relaxed_mask, bbox)
+                            coverage = {
+                                side: float(support[side]["support"])
+                                for side in ("top", "bottom", "left", "right")
+                            }
+                            if min(coverage.values()) < 0.90:
+                                continue
+                            key = tuple(int(value) for value in bbox)
+                            projected[key] = {
+                                "pixel_bbox": list(key),
+                                "normalized_bbox": [
+                                    left / width, top / height,
+                                    right / width, bottom / height,
+                                ],
+                                "image_size": [width, height],
+                                "side_coverage": coverage,
+                                "_side_support_any": support,
+                                "score": min(coverage.values()),
+                                "candidate_type": "RECTANGULAR_FRAME",
+                            }
+            if len(projected) != 1:
+                return None
+            return next(iter(projected.values()))
 
         candidates = [
             candidate
@@ -380,16 +450,21 @@ def detect_plot_box(
             dominant = _select_dominant_relaxed_candidate(
                 candidates,
                 candidate_result.get("image_size") or [width, height],
-                dark_mask=luminance <= 200.0,
+                dark_mask=relaxed_mask,
             )
-            if dominant is None:
-                # Preserve the original 178-threshold fail-closed result and
-                # reason code when the relaxed pass still has parallel frames.
-                return None
-            candidate = dominant["candidate"]
-            selection_rule = dominant["selection_rule"]
+            if dominant is not None:
+                candidate = dominant["candidate"]
+                selection_rule = dominant["selection_rule"]
+            else:
+                candidate = strict_single_projection_frame()
+                if candidate is None:
+                    return None
+                selection_rule = "UNIQUE_STRICT_SINGLE_BOX_PROJECTION"
         else:
-            return None
+            candidate = strict_single_projection_frame()
+            if candidate is None:
+                return None
+            selection_rule = "UNIQUE_STRICT_SINGLE_BOX_PROJECTION"
 
         if not has_strong_four_sided_support(candidate):
             return None
@@ -404,6 +479,8 @@ def detect_plot_box(
                 "source": "RELAXED_200_THRESHOLD_FALLBACK",
                 "fallback_reason": reason,
                 "relaxed_dark_threshold": 200.0,
+                "side_support_method": "THREE_PIXEL_BAND_ANY",
+                "side_support_any": candidate.get("_side_support_any"),
                 "candidate_type": candidate.get(
                     "candidate_type", "RECTANGULAR_FRAME"
                 ),
@@ -807,7 +884,13 @@ def detect_plot_box_candidates(
         )
         with source_context as source:
             original_width, original_height = source.size
-            if original_width < 100 or original_height < 100:
+            short_height_supported = (
+                70 <= original_height < 100 and original_width >= 120
+            )
+            if (
+                original_width < 100
+                or (original_height < 100 and not short_height_supported)
+            ):
                 return {
                     "status": "NEEDS_REVIEW",
                     "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
@@ -820,7 +903,11 @@ def detect_plot_box_candidates(
                 (max_analysis_pixels / float(original_width * original_height)) ** 0.5,
             )
             analysis_width = max(100, int(original_width * analysis_scale))
-            analysis_height = max(100, int(original_height * analysis_scale))
+            analysis_height = (
+                max(1, int(original_height * analysis_scale))
+                if short_height_supported
+                else max(100, int(original_height * analysis_scale))
+            )
             # Integer rounding must never push the resized image over the
             # explicit memory bound.
             while analysis_width * analysis_height > max_analysis_pixels:
@@ -884,6 +971,7 @@ def detect_plot_box_candidates(
             "height": height,
             "analysis_scale": analysis_scale,
             "luminance_threshold": float(_luminance_threshold),
+            "dark": dark,
             "axis_ink": axis_ink,
             "vertical_ink": vertical_ink,
             "row_profile": row_profile,
@@ -897,9 +985,13 @@ def detect_plot_box_candidates(
 
     original_width = prepared["original_width"]
     original_height = prepared["original_height"]
+    short_height_supported = (
+        70 <= original_height < 100 and original_width >= 120
+    )
     width = prepared["width"]
     height = prepared["height"]
     analysis_scale = prepared["analysis_scale"]
+    dark = prepared["dark"]
     axis_ink = prepared["axis_ink"]
     vertical_ink = prepared["vertical_ink"]
     row_profile = prepared["row_profile"]
@@ -1186,6 +1278,27 @@ def detect_plot_box_candidates(
     ))
     scale_x = original_width / float(width)
     scale_y = original_height / float(height)
+    if short_height_supported:
+        supported_short_frames = []
+        for item in selected:
+            if item.get("candidate_type") == "OPEN_AXIS_CORNER":
+                continue
+            box = item.get("pixel_bbox")
+            if not isinstance(box, (list, tuple)) or len(box) != 4:
+                continue
+            if (int(box[2]) - int(box[0])) * scale_x < 120:
+                continue
+            side_support = _frame_side_support(dark, box)
+            side_coverage = {
+                side: float(side_support[side]["support"])
+                for side in ("top", "bottom", "left", "right")
+            }
+            if min(side_coverage.values()) < 0.90:
+                continue
+            item["side_support_any"] = side_support
+            item["side_coverage"] = side_coverage
+            supported_short_frames.append(item)
+        selected = supported_short_frames
     for item in selected:
         x0, y0, x1, y1 = item["pixel_bbox"]
         original_box = [

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from .chart_classifier import classify_figure_region
@@ -31,6 +32,298 @@ def _ink_mask(image):
     )
     chroma = rgb.max(axis=2).astype(np.int16) - rgb.min(axis=2).astype(np.int16)
     return (luminance < 246) | ((chroma > 28) & (luminance < 252))
+
+
+
+
+def _split_failed_panel_plot_frames(
+    image_path: Path,
+    panels: list[dict],
+    image_size: tuple[int, int],
+    *,
+    max_panels: int = 12,
+) -> tuple[list[dict], list[dict]]:
+    """Split only explicitly ambiguous plot-less panels into independent frames.
+
+    This is a final-list fallback. It never changes a panel that already carries
+    a valid panel-relative plot_box, and it leaves every non-ambiguous or
+    non-qualifying panel untouched.
+    """
+    import numpy as np
+    from PIL import Image
+
+    from .plot_region import (
+        _frame_side_support,
+        _intersection_over_union,
+        detect_plot_box,
+        detect_plot_box_candidates,
+    )
+
+    image_width, image_height = [int(value) for value in image_size]
+    updated_panels: list[dict] = []
+    diagnostics: list[dict] = []
+
+    def valid_plot_box(value) -> bool:
+        if not isinstance(value, (list, tuple)) or len(value) != 4:
+            return False
+        try:
+            x0, y0, x1, y1 = [float(item) for item in value]
+        except (TypeError, ValueError, OverflowError):
+            return False
+        return x1 > x0 and y1 > y0
+
+    def contains(outer, inner) -> bool:
+        return (
+            outer[0] <= inner[0]
+            and outer[1] <= inner[1]
+            and outer[2] >= inner[2]
+            and outer[3] >= inner[3]
+        )
+
+    with Image.open(image_path) as source, TemporaryDirectory(
+        prefix="sfd-failed-panel-frame-"
+    ) as temp_root:
+        for panel_index, panel_row in enumerate(panels):
+            panel = dict(panel_row)
+            if valid_plot_box(panel.get("plot_box")):
+                updated_panels.append(panel)
+                continue
+
+            bbox = panel.get("bbox")
+            if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+                updated_panels.append(panel)
+                continue
+            try:
+                px0, py0, px1, py1 = [int(value) for value in bbox]
+            except (TypeError, ValueError, OverflowError):
+                updated_panels.append(panel)
+                continue
+            px0, py0 = max(0, px0), max(0, py0)
+            px1, py1 = min(image_width, px1), min(image_height, py1)
+            if px1 - px0 < 40 or py1 - py0 < 40:
+                updated_panels.append(panel)
+                continue
+
+            crop_path = Path(temp_root) / f"panel-{panel_index:03d}.png"
+            with source.crop((px0, py0, px1, py1)) as crop:
+                crop.save(crop_path, format="PNG")
+                single_detection = detect_plot_box(crop_path)
+                reason = str(single_detection.get("reason") or "")
+                if (
+                    single_detection.get("status") != "NEEDS_REVIEW"
+                    or not (
+                        reason.startswith(("MULTIPLE_", "NO_UNAMBIGUOUS_"))
+                    )
+                ):
+                    updated_panels.append(panel)
+                    continue
+
+                rgb = np.asarray(crop.convert("RGB"), dtype=np.uint8)
+                luminance = (
+                    0.2126 * rgb[:, :, 0].astype(np.float32)
+                    + 0.7152 * rgb[:, :, 1].astype(np.float32)
+                    + 0.0722 * rgb[:, :, 2].astype(np.float32)
+                )
+                pooled_candidates = []
+                for threshold in (178.0, 200.0):
+                    candidate_result = detect_plot_box_candidates(
+                        crop_path,
+                        max_candidates=min(24, max(8, max_panels * 2)),
+                        minimum_line_fraction=0.06,
+                        minimum_adjacent_coverage=0.34,
+                        max_axis_lines=48,
+                        _source_image=crop,
+                        _suppress_enclosing_frames=False,
+                        _luminance_threshold=threshold,
+                    )
+                    for candidate in candidate_result.get("candidates", []):
+                        if (
+                            not isinstance(candidate, dict)
+                            or candidate.get("candidate_type") == "OPEN_AXIS_CORNER"
+                        ):
+                            continue
+                        candidate_box = candidate.get("pixel_bbox")
+                        if not isinstance(candidate_box, (list, tuple)) or len(candidate_box) != 4:
+                            continue
+                        try:
+                            cx0, cy0, cx1, cy1 = [
+                                int(value) for value in candidate_box
+                            ]
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if (
+                            cx0 < 0 or cy0 < 0
+                            or cx1 > crop.width or cy1 > crop.height
+                            or cx1 <= cx0 or cy1 <= cy0
+                        ):
+                            continue
+                        side_support = _frame_side_support(
+                            luminance <= threshold, (cx0, cy0, cx1, cy1)
+                        )
+                        side_coverage = {
+                            side: float(side_support[side]["support"])
+                            for side in ("top", "bottom", "left", "right")
+                        }
+                        if min(side_coverage.values()) < 0.90:
+                            continue
+
+                        accepted = dict(candidate)
+                        accepted["pixel_bbox"] = [cx0, cy0, cx1, cy1]
+                        accepted["side_support_any"] = side_support
+                        accepted["side_coverage_any"] = side_coverage
+                        accepted["luminance_threshold"] = threshold
+                        candidate_strength = (
+                            min(side_coverage.values()),
+                            float(candidate.get("score", 0.0) or 0.0),
+                        )
+                        duplicate_index = next(
+                            (
+                                index for index, prior in enumerate(pooled_candidates)
+                                if _intersection_over_union(
+                                    accepted["pixel_bbox"], prior["pixel_bbox"]
+                                ) >= 0.50
+                            ),
+                            None,
+                        )
+                        if duplicate_index is None:
+                            pooled_candidates.append(accepted)
+                        else:
+                            prior = pooled_candidates[duplicate_index]
+                            prior_strength = (
+                                min(prior["side_coverage_any"].values()),
+                                float(prior.get("score", 0.0) or 0.0),
+                            )
+                            if candidate_strength > prior_strength:
+                                pooled_candidates[duplicate_index] = accepted
+
+                if len(pooled_candidates) < 2 or len(pooled_candidates) > max_panels:
+                    updated_panels.append(panel)
+                    continue
+
+                pooled_candidates.sort(key=lambda item: (
+                    item["pixel_bbox"][1], item["pixel_bbox"][0]
+                ))
+                independent = True
+                for first_index, first in enumerate(pooled_candidates[:-1]):
+                    for second in pooled_candidates[first_index + 1:]:
+                        first_box = first["pixel_bbox"]
+                        second_box = second["pixel_bbox"]
+                        if (
+                            _intersection_over_union(first_box, second_box) >= 0.10
+                            or contains(first_box, second_box)
+                            or contains(second_box, first_box)
+                        ):
+                            independent = False
+                            break
+                    if not independent:
+                        break
+                if not independent:
+                    updated_panels.append(panel)
+                    continue
+
+                child_panels = []
+                parent_id = str(panel.get("panel_id") or "auto-panel")
+                for child_index, candidate in enumerate(pooled_candidates, 1):
+                    fx0, fy0, fx1, fy1 = [
+                        px0 + candidate["pixel_bbox"][0],
+                        py0 + candidate["pixel_bbox"][1],
+                        px0 + candidate["pixel_bbox"][2],
+                        py0 + candidate["pixel_bbox"][3],
+                    ]
+                    frame_width = fx1 - fx0
+                    frame_height = fy1 - fy0
+                    margin_x = max(18, round(frame_width * 0.16))
+                    margin_y = max(18, round(frame_height * 0.20))
+                    child_x0 = max(px0, fx0 - margin_x)
+                    child_y0 = max(py0, fy0 - margin_y)
+                    child_x1 = min(px1, fx1 + margin_x)
+                    child_y1 = min(py1, fy1 + margin_y)
+
+                    for sibling in pooled_candidates:
+                        sx0, sy0, sx1, sy1 = [
+                            px0 + sibling["pixel_bbox"][0],
+                            py0 + sibling["pixel_bbox"][1],
+                            px0 + sibling["pixel_bbox"][2],
+                            py0 + sibling["pixel_bbox"][3],
+                        ]
+                        if (sx0, sy0, sx1, sy1) == (fx0, fy0, fx1, fy1):
+                            continue
+                        sibling_width = sx1 - sx0
+                        sibling_height = sy1 - sy0
+                        overlap_y = max(0, min(fy1, sy1) - max(fy0, sy0))
+                        overlap_x = max(0, min(fx1, sx1) - max(fx0, sx0))
+                        if overlap_y >= 0.30 * min(frame_height, sibling_height):
+                            if sy1 <= fy0:
+                                child_y0 = max(child_y0, sy1)
+                            elif sy0 >= fy1:
+                                child_y1 = min(child_y1, sy0)
+                        if overlap_x >= 0.30 * min(frame_width, sibling_width):
+                            if sx1 <= fx0:
+                                child_x0 = max(child_x0, sx1)
+                            elif sx0 >= fx1:
+                                child_x1 = min(child_x1, sx0)
+
+                    if (
+                        child_x0 > fx0 or child_y0 > fy0
+                        or child_x1 < fx1 or child_y1 < fy1
+                        or child_x1 <= child_x0 or child_y1 <= child_y0
+                    ):
+                        child_panels = []
+                        break
+
+                    child_panels.append({
+                        "panel_id": f"{parent_id}-sub-{child_index:02d}",
+                        "label": panel.get("label"),
+                        "bbox": [
+                            int(child_x0), int(child_y0),
+                            int(child_x1), int(child_y1),
+                        ],
+                        "bbox_coordinate_space": "IMAGE_PIXELS",
+                        "plot_box": [
+                            int(fx0 - child_x0), int(fy0 - child_y0),
+                            int(fx1 - child_x0), int(fy1 - child_y0),
+                        ],
+                        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+                        "plot_frame_bbox_pixels": [fx0, fy0, fx1, fy1],
+                        "plot_frame_score": candidate.get("score"),
+                        "plot_frame_side_support_any": candidate[
+                            "side_support_any"
+                        ],
+                        "segmentation_provenance": (
+                            "AUTO_FAILED_PANEL_INDEPENDENT_FRAME_FALLBACK"
+                        ),
+                        "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
+                        "segmentation_confidence": round(
+                            max(
+                                0.0,
+                                min(0.95, float(candidate.get("score", 0.0) or 0.0)),
+                            ),
+                            4,
+                        ),
+                        "segmentation_confidence_status": "HEURISTIC_UNCALIBRATED",
+                        "split_parent_panel_id": parent_id,
+                        "split_trigger_reason": reason,
+                        "split_luminance_threshold": candidate[
+                            "luminance_threshold"
+                        ],
+                    })
+
+                if len(child_panels) < 2:
+                    updated_panels.append(panel)
+                    continue
+
+                updated_panels.extend(child_panels)
+                diagnostics.append({
+                    "source_panel_id": parent_id,
+                    "trigger_reason": reason,
+                    "thresholds_tried": [178.0, 200.0],
+                    "candidate_count": len(pooled_candidates),
+                    "accepted_plot_frame_boxes": [
+                        row["plot_frame_bbox_pixels"] for row in child_panels
+                    ],
+                })
+
+    return updated_panels, diagnostics
 
 
 def _has_complete_plot_frame(candidate: dict, minimum_side_coverage: float = 0.55) -> bool:
@@ -276,12 +569,19 @@ def detect_panel_regions(
                     }
                     for index, (x0, y0, x1, y1) in enumerate(strip_boxes, 1)
                 ]
+                panels, fallback_split_diagnostics = _split_failed_panel_plot_frames(
+                    image_path, panels, (width, height), max_panels=max_panels
+                )
                 return {
                     "status": "PROVISIONAL_PANELS_DETECTED",
                     "reason": "ULTRAWIDE_SHORT_STRIP_VERTICAL_GUTTERS",
                     "image_size": [width, height],
                     "panel_count": len(panels),
                     "panel_budget": len(panels),
+                    **(
+                        {"failed_panel_plot_frame_split": fallback_split_diagnostics}
+                        if fallback_split_diagnostics else {}
+                    ),
                     "panel_budget_source": (
                         "ULTRAWIDE_SHORT_STRIP_VERTICAL_GUTTERS"
                     ),
@@ -604,6 +904,9 @@ def detect_panel_regions(
         )
         or (panel_budget >= 2 and len(panels) == panel_budget)
     ):
+        panels, fallback_split_diagnostics = _split_failed_panel_plot_frames(
+            image_path, panels, (width, height), max_panels=max_panels
+        )
         return {
             "status": "PROVISIONAL_PANELS_DETECTED",
             "reason": "BROAD_WHITESPACE_GUTTERS_AFTER_OCR_MASK" if ocr_masked_pixels else "BROAD_WHITESPACE_GUTTERS",
@@ -615,6 +918,10 @@ def detect_panel_regions(
             },
             "panel_count": len(panels),
             "panel_budget": panel_budget,
+            **(
+                {"failed_panel_plot_frame_split": fallback_split_diagnostics}
+                if fallback_split_diagnostics else {}
+            ),
             "panel_budget_source": panel_budget_source,
             "caption_panel_labels": caption_evidence.get("panel_labels", []),
             "panel_count_prior": {
