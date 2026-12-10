@@ -791,13 +791,7 @@ def detect_plot_box(
                     extension_support[name]["support"]
                     for name in ("top", "bottom", "left", "right")
                 )
-                if (
-                    min(sides) < minimum_side_coverage
-                    or max(
-                        extension_support[name]["longest_gap"]
-                        for name in ("top", "bottom", "left", "right")
-                    ) > 3
-                ):
+                if min(sides) < minimum_side_coverage:
                     continue
 
                 expanded_box = (left, top, far_right, bottom)
