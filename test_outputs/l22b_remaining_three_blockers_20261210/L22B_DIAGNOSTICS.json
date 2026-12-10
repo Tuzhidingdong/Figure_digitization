@@ -1,0 +1,1132 @@
+{
+ "schema_version": "1.0",
+ "task": "L22b forensic dump - Chem. Commun. Y axis, ACSAMI Y axis and subclause, Nano Letters split",
+ "source": {
+  "pr": 89,
+  "sha": "5652a74e432f439f55e55c64f37368e4d689d324",
+  "output": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l22_20261210\\output\\v539_rc_acceptance_20261210"
+ },
+ "contains_images": false,
+ "contains_paper_text": false,
+ "item1_cc_auto01_y_axis": {
+  "crop_width_height": [
+   619,
+   262
+  ],
+  "plot_box_in_panel_layout": null,
+  "plot_detection": {
+   "status": "PROVISIONAL_PLOT_BOX",
+   "pixel_bbox": [
+    68,
+    80,
+    306,
+    214
+   ],
+   "normalized_bbox": [
+    0.1098546042003231,
+    0.3053435114503817,
+    0.49434571890145396,
+    0.816793893129771
+   ],
+   "image_size": [
+    619,
+    262
+   ],
+   "side_coverage": {
+    "top": 0.9874,
+    "bottom": 1.0,
+    "left": 0.9254,
+    "right": 1.0
+   },
+   "score": 0.8159529819390443,
+   "diagnostics": {
+    "source": "RELAXED_200_THRESHOLD_FALLBACK",
+    "fallback_reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "relaxed_dark_threshold": 200.0,
+    "side_support_method": "THREE_PIXEL_BAND_ANY",
+    "side_support_any": {
+     "top": {
+      "support": 0.9874,
+      "longest_gap": 2
+     },
+     "bottom": {
+      "support": 1.0,
+      "longest_gap": 0
+     },
+     "left": {
+      "support": 0.9254,
+      "longest_gap": 4
+     },
+     "right": {
+      "support": 1.0,
+      "longest_gap": 0
+     }
+    },
+    "candidate_type": "RECTANGULAR_FRAME",
+    "selection_rule": "UNIQUE_HIGH_COVERAGE_RECTANGULAR_FRAME"
+   },
+   "provisional": true
+  },
+  "rescue_diagnostics": [
+   {
+    "axis_margin_strip_ocr_rescue": true,
+    "attempted_axes": [
+     "y"
+    ],
+    "new_tick_count": 0,
+    "new_ticks_by_axis": {
+     "x": 0,
+     "y": 0
+    },
+    "status": "NO_CALIBRATION_RESCUE",
+    "strip_ocr_record_count": 12,
+    "strip_diagnostics": {
+     "status": "APPLIED",
+     "upscale": 3.0,
+     "requested_axes": [
+      "y"
+     ],
+     "rescued_ocr_record_count": 12,
+     "strips": [
+      {
+       "axis": "y",
+       "status": "OCR_COMPLETED",
+       "bbox_pixels": [
+        16,
+        75,
+        154,
+        219
+       ],
+       "upscale": 3.0,
+       "white_padding_pixels": 20,
+       "record_count": 12,
+       "tile_count": 1,
+       "tiling": "NONE",
+       "overlap_fraction": 0.0,
+       "duplicate_record_count": 0,
+       "tiles": [
+        {
+         "tile_index": 1,
+         "bbox_pixels": [
+          16,
+          75,
+          154,
+          219
+         ],
+         "status": "OCR_COMPLETED",
+         "upscale": 3.0,
+         "white_padding_pixels": 20,
+         "source_size": [
+          138,
+          144
+         ],
+         "scaled_size": [
+          534,
+          552
+         ],
+         "record_count": 12
+        }
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "y_axis_diagnostics": [
+   {
+    "axis": "y_left",
+    "status": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "selected_count": 6,
+    "eligible_count": 6,
+    "consensus_fraction": 1.0,
+    "column_selection": {
+     "status": "VERTICAL_COLUMN_SELECTED",
+     "input_count": 6,
+     "expanded_band_candidate_count": 6,
+     "eligible_count": 6,
+     "confidence_eligible_count": 6,
+     "selected_count": 6,
+     "selected_confident_count": 6,
+     "support_fraction": 1.0,
+     "minimum_support_fraction": 0.5,
+     "minimum_count": 3,
+     "horizontal_tolerance": 9.52,
+     "horizontal_spread": 6.0,
+     "vertical_span": 138.0,
+     "minimum_vertical_span": 33.5,
+     "outliers": []
+    },
+    "slope_clusters": [
+     {
+      "slope": -0.7238656070265618,
+      "support_count": 6,
+      "rmse": 0.19130257584445867,
+      "residual_tolerance": 0.7000000000000001
+     }
+    ],
+    "outliers": []
+   },
+   {
+    "axis": "y_right",
+    "status": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "selected_count": 6,
+    "eligible_count": 6,
+    "consensus_fraction": 1.0,
+    "column_selection": {
+     "status": "VERTICAL_COLUMN_SELECTED",
+     "input_count": 6,
+     "expanded_band_candidate_count": 8,
+     "eligible_count": 8,
+     "confidence_eligible_count": 6,
+     "selected_count": 6,
+     "selected_confident_count": 6,
+     "support_fraction": 1.0,
+     "minimum_support_fraction": 0.5,
+     "minimum_count": 3,
+     "horizontal_tolerance": 9.52,
+     "horizontal_spread": 7.0,
+     "vertical_span": 137.5,
+     "minimum_vertical_span": 33.5,
+     "outliers": [
+      {
+       "text": "0",
+       "pixel": 171.0,
+       "pixel_x": 380.0,
+       "confidence": 0.84978,
+       "reason": "LOW_CONFIDENCE",
+       "geometry_reason": "OUTSIDE_DOMINANT_VERTICAL_COLUMN"
+      },
+      {
+       "text": "0",
+       "pixel": 187.5,
+       "pixel_x": 380.0,
+       "confidence": 0.74848,
+       "reason": "LOW_CONFIDENCE",
+       "geometry_reason": "OUTSIDE_DOMINANT_VERTICAL_COLUMN"
+      }
+     ]
+    },
+    "slope_clusters": [
+     {
+      "slope": -0.7268564527694262,
+      "support_count": 6,
+      "rmse": 0.24911838899918765,
+      "residual_tolerance": 0.7000000000000001
+     }
+    ],
+    "outliers": []
+   }
+  ],
+  "y_calibrations": [
+   {
+    "series_id": "10.1039_d3cc03147k__MAIN_FIG_P3_04_auto-01_unassigned_auto_chromatic_01",
+    "y_calibration": null,
+    "y_axis_calibrations": {
+     "LEFT": {
+      "status": "CALIBRATED_NUMERIC",
+      "anchors": [
+       {
+        "pixel": 76.0,
+        "value": 100.0
+       },
+       {
+        "pixel": 104.0,
+        "value": 80.0
+       },
+       {
+        "pixel": 131.5,
+        "value": 60.0
+       },
+       {
+        "pixel": 159.5,
+        "value": 40.0
+       },
+       {
+        "pixel": 187.0,
+        "value": 20.0
+       },
+       {
+        "pixel": 214.0,
+        "value": 0.0
+       }
+      ]
+     },
+     "RIGHT": {
+      "status": "CALIBRATED_NUMERIC",
+      "anchors": [
+       {
+        "pixel": 76.0,
+        "value": 100.0
+       },
+       {
+        "pixel": 104.0,
+        "value": 80.0
+       },
+       {
+        "pixel": 131.5,
+        "value": 60.0
+       },
+       {
+        "pixel": 159.5,
+        "value": 40.0
+       },
+       {
+        "pixel": 186.5,
+        "value": 20.0
+       },
+       {
+        "pixel": 213.5,
+        "value": 0.0
+       }
+      ]
+     }
+    }
+   },
+   {
+    "series_id": "10.1039_d3cc03147k__MAIN_FIG_P3_04_auto-01_unassigned_auto_chromatic_02",
+    "y_calibration": null,
+    "y_axis_calibrations": {
+     "LEFT": {
+      "status": "CALIBRATED_NUMERIC",
+      "anchors": [
+       {
+        "pixel": 76.0,
+        "value": 100.0
+       },
+       {
+        "pixel": 104.0,
+        "value": 80.0
+       },
+       {
+        "pixel": 131.5,
+        "value": 60.0
+       },
+       {
+        "pixel": 159.5,
+        "value": 40.0
+       },
+       {
+        "pixel": 187.0,
+        "value": 20.0
+       },
+       {
+        "pixel": 214.0,
+        "value": 0.0
+       }
+      ]
+     },
+     "RIGHT": {
+      "status": "CALIBRATED_NUMERIC",
+      "anchors": [
+       {
+        "pixel": 76.0,
+        "value": 100.0
+       },
+       {
+        "pixel": 104.0,
+        "value": 80.0
+       },
+       {
+        "pixel": 131.5,
+        "value": 60.0
+       },
+       {
+        "pixel": 159.5,
+        "value": 40.0
+       },
+       {
+        "pixel": 186.5,
+        "value": 20.0
+       },
+       {
+        "pixel": 213.5,
+        "value": 0.0
+       }
+      ]
+     }
+    }
+   }
+  ],
+  "ocr_probe_left_region": {
+   "region_xyxy": [
+    0,
+    0,
+    108,
+    262
+   ],
+   "white_border": 20,
+   "upscale": 3.0,
+   "tokens": [
+    {
+     "confidence": 0.99637,
+     "center_x": 27.0,
+     "center_y": 34.83,
+     "axis": null,
+     "text": "a"
+    },
+    {
+     "confidence": 0.99999,
+     "center_x": 52.67,
+     "center_y": 49.0,
+     "axis": null,
+     "text": "120"
+    },
+    {
+     "confidence": 0.99803,
+     "center_x": 32.67,
+     "center_y": 66.0,
+     "axis": null,
+     "text": "%"
+    },
+    {
+     "confidence": 0.99998,
+     "center_x": 52.67,
+     "center_y": 76.67,
+     "axis": null,
+     "text": "100"
+    },
+    {
+     "confidence": 0.99973,
+     "center_x": 33.83,
+     "center_y": 109.83,
+     "axis": null,
+     "text": "efficiency"
+    },
+    {
+     "confidence": 0.99999,
+     "center_x": 55.33,
+     "center_y": 104.33,
+     "axis": null,
+     "text": "80"
+    },
+    {
+     "confidence": 0.99993,
+     "center_x": 97.67,
+     "center_y": 101.5,
+     "axis": null,
+     "text": "Ave"
+    },
+    {
+     "confidence": 0.99999,
+     "center_x": 55.5,
+     "center_y": 131.67,
+     "axis": null,
+     "text": "60"
+    },
+    {
+     "confidence": 0.99995,
+     "center_x": 32.83,
+     "center_y": 172.5,
+     "axis": null,
+     "text": "Coulombic"
+    },
+    {
+     "confidence": 0.87233,
+     "center_x": 55.5,
+     "center_y": 159.5,
+     "axis": null,
+     "text": "40"
+    },
+    {
+     "confidence": 1.0,
+     "center_x": 55.33,
+     "center_y": 186.5,
+     "axis": null,
+     "text": "20"
+    },
+    {
+     "confidence": 0.79732,
+     "center_x": 104.17,
+     "center_y": 186.42,
+     "axis": null,
+     "text": "Z"
+    },
+    {
+     "confidence": 0.99986,
+     "center_x": 104.33,
+     "center_y": 203.67,
+     "axis": null,
+     "text": "B"
+    },
+    {
+     "confidence": 0.99937,
+     "center_x": 59.17,
+     "center_y": 214.33,
+     "axis": null,
+     "text": "0"
+    },
+    {
+     "confidence": 0.99925,
+     "center_x": 67.75,
+     "center_y": 225.92,
+     "axis": null,
+     "text": "0"
+    },
+    {
+     "confidence": 0.99625,
+     "center_x": 27.83,
+     "center_y": 243.67,
+     "axis": null,
+     "text": "C"
+    }
+   ],
+   "numeric_tokens": [
+    {
+     "confidence": 0.99999,
+     "center_x": 52.67,
+     "center_y": 49.0,
+     "axis": null,
+     "text": "120"
+    },
+    {
+     "confidence": 0.99998,
+     "center_x": 52.67,
+     "center_y": 76.67,
+     "axis": null,
+     "text": "100"
+    },
+    {
+     "confidence": 0.99999,
+     "center_x": 55.33,
+     "center_y": 104.33,
+     "axis": null,
+     "text": "80"
+    },
+    {
+     "confidence": 0.99999,
+     "center_x": 55.5,
+     "center_y": 131.67,
+     "axis": null,
+     "text": "60"
+    },
+    {
+     "confidence": 0.87233,
+     "center_x": 55.5,
+     "center_y": 159.5,
+     "axis": null,
+     "text": "40"
+    },
+    {
+     "confidence": 1.0,
+     "center_x": 55.33,
+     "center_y": 186.5,
+     "axis": null,
+     "text": "20"
+    },
+    {
+     "confidence": 0.99937,
+     "center_x": 59.17,
+     "center_y": 214.33,
+     "axis": null,
+     "text": "0"
+    },
+    {
+     "confidence": 0.99925,
+     "center_x": 67.75,
+     "center_y": 225.92,
+     "axis": null,
+     "text": "0"
+    }
+   ]
+  },
+  "conclusion": {
+   "y_ticks_in_strip": true,
+   "ocr_read_them": true,
+   "rejected_by_consensus": false,
+   "blocker": "both LEFT and RIGHT Y calibrations succeed and y_axis_side is UNASSIGNED -> AMBIGUOUS_DUAL_Y_AXIS_SERIES_ASSOCIATION, so y_calibration stays None",
+   "left_right_anchor_difference_px": 0.5
+  }
+ },
+ "item2_acsami_frame02": {
+  "x_y_axis_diagnostics": [
+   {
+    "axis": "x",
+    "status": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "input_count": 12,
+    "eligible_count": 12,
+    "selected_count": 7,
+    "consensus_fraction": 1.0,
+    "minimum_consensus_fraction": 0.65,
+    "disambiguation_reason": "PRIMARY_FRAME_SPAN_DOMINANCE",
+    "disambiguation_basis": "PIXEL_SPAN_DOMINANCE",
+    "geometry_selection": {
+     "selected_index": 0,
+     "basis": "PIXEL_SPAN_DOMINANCE",
+     "axis_span_pixels": 1132.0,
+     "spine_pixel": 636.0,
+     "spine_coordinate_key": "pixel_y",
+     "coordinate_spreads": {
+      "pixel_x": 1117.5,
+      "pixel_y": 3.0
+     },
+     "cluster_metrics": [
+      {
+       "cluster_index": 0,
+       "support_count": 7,
+       "pixel_coverage": 655.0,
+       "coverage_fraction": 0.5786219081272085,
+       "mean_spine_distance": 17.071428571428573
+      },
+      {
+       "cluster_index": 1,
+       "support_count": 5,
+       "pixel_coverage": 345.0,
+       "coverage_fraction": 0.3047703180212014,
+       "mean_spine_distance": 15.5
+      }
+     ]
+    },
+    "slope_clusters": [
+     {
+      "slope": 2.7482374077386003,
+      "support_count": 7,
+      "rmse": 0.7279103251552859,
+      "residual_tolerance": 10.500000000000002,
+      "pixel_coverage": 655.0,
+      "coverage_fraction": 0.5786219081272085,
+      "mean_spine_distance": 17.071428571428573
+     },
+     {
+      "slope": 0.6956505374320481,
+      "support_count": 5,
+      "rmse": 0.1301444516784996,
+      "residual_tolerance": 2.1,
+      "pixel_coverage": 345.0,
+      "coverage_fraction": 0.3047703180212014,
+      "mean_spine_distance": 15.5
+     }
+    ],
+    "column_selection": {
+     "status": null,
+     "input_count": null,
+     "eligible_count": null,
+     "confidence_eligible_count": null,
+     "selected_count": null,
+     "support_fraction": null,
+     "horizontal_tolerance": null,
+     "horizontal_spread": null,
+     "vertical_span": null,
+     "minimum_vertical_span": null
+    },
+    "outliers": [
+     {
+      "text": "0",
+      "pixel": 862.5,
+      "value": 0.0,
+      "confidence": 0.99991,
+      "reason": "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+     },
+     {
+      "text": "60",
+      "pixel": 949.0,
+      "value": 60.0,
+      "confidence": 1.0,
+      "reason": "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+     },
+     {
+      "text": "120",
+      "pixel": 1035.5,
+      "value": 120.0,
+      "confidence": 0.99999,
+      "reason": "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+     },
+     {
+      "text": "180",
+      "pixel": 1121.5,
+      "value": 180.0,
+      "confidence": 0.99998,
+      "reason": "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+     },
+     {
+      "text": "240",
+      "pixel": 1207.5,
+      "value": 240.0,
+      "confidence": 1.0,
+      "reason": "SECONDARY_SCALE_SUPPRESSED_BY_PRIMARY_FRAME_GEOMETRY"
+     }
+    ]
+   },
+   {
+    "axis": "y_left",
+    "status": "AMBIGUOUS_SLOPE_SCALE_COMPETITION",
+    "input_count": 11,
+    "eligible_count": 10,
+    "selected_count": 0,
+    "consensus_fraction": 0.0,
+    "minimum_consensus_fraction": 0.65,
+    "disambiguation_reason": null,
+    "disambiguation_basis": null,
+    "geometry_selection": {
+     "selected_index": null,
+     "basis": null,
+     "axis_span_pixels": 607.0,
+     "spine_pixel": 90.0,
+     "spine_coordinate_key": "pixel_x",
+     "coordinate_spreads": {
+      "pixel_x": 14.0,
+      "pixel_y": 571.5
+     },
+     "cluster_metrics": [
+      {
+       "cluster_index": 0,
+       "support_count": 5,
+       "pixel_coverage": 246.0,
+       "coverage_fraction": 0.4052718286655684,
+       "mean_spine_distance": 23.73265431722005
+      },
+      {
+       "cluster_index": 1,
+       "support_count": 5,
+       "pixel_coverage": 209.5,
+       "coverage_fraction": 0.34514003294892914,
+       "mean_spine_distance": 17.1
+      }
+     ]
+    },
+    "slope_clusters": [
+     {
+      "slope": -0.001623340685333637,
+      "support_count": 5,
+      "rmse": 0.0006653996465217127,
+      "residual_tolerance": 0.0035000000000000005,
+      "pixel_coverage": 246.0,
+      "coverage_fraction": 0.4052718286655684,
+      "mean_spine_distance": 23.73265431722005
+     },
+     {
+      "slope": -0.5719675903207162,
+      "support_count": 5,
+      "rmse": 0.13413896043279513,
+      "residual_tolerance": 1.05,
+      "pixel_coverage": 209.5,
+      "coverage_fraction": 0.34514003294892914,
+      "mean_spine_distance": 17.1
+     }
+    ],
+    "column_selection": {
+     "status": "VERTICAL_COLUMN_SELECTED",
+     "input_count": 16,
+     "eligible_count": 22,
+     "confidence_eligible_count": 19,
+     "selected_count": 11,
+     "support_fraction": 0.5263157894736842,
+     "horizontal_tolerance": 45.28,
+     "horizontal_spread": 14.0,
+     "vertical_span": 571.5,
+     "minimum_vertical_span": 151.75
+    },
+    "outliers": [
+     {
+      "text": "0.0",
+      "pixel": 512.5,
+      "value": 0.0,
+      "confidence": 0.89563,
+      "reason": "LOW_CONFIDENCE"
+     },
+     {
+      "text": "120",
+      "pixel": 63.5,
+      "value": 120.0,
+      "confidence": 0.99999,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "90",
+      "pixel": 115.5,
+      "value": 90.0,
+      "confidence": 0.99631,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "60",
+      "pixel": 168.5,
+      "value": 60.0,
+      "confidence": 0.99996,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "30",
+      "pixel": 221.0,
+      "value": 30.0,
+      "confidence": 0.99998,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "0",
+      "pixel": 273.0,
+      "value": 0.0,
+      "confidence": 0.99956,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "0.2",
+      "pixel": 389.0,
+      "value": 0.2,
+      "confidence": 0.99992,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "0.1",
+      "pixel": 450.5,
+      "value": 0.1,
+      "confidence": 0.99998,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "0.0",
+      "pixel": 512.7374064127604,
+      "value": 0.0,
+      "confidence": 0.99999,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "-0.1",
+      "pixel": 574.5,
+      "value": -0.1,
+      "confidence": 0.99995,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     },
+     {
+      "text": "-0.2",
+      "pixel": 635.0,
+      "value": -0.2,
+      "confidence": 0.99989,
+      "reason": "NO_ROBUST_LINEAR_CONSENSUS"
+     }
+    ]
+   }
+  ],
+  "blocking_conditions": {
+   "primary_frame_scale_selection": {
+    "candidate_clusters": 2,
+    "branch_a_coverage_fraction_ge_0.45": {
+     "broadest": 0.4053,
+     "passes": false
+    },
+    "branch_a_pixel_coverage_ratio_ge_1.35": {
+     "broadest": 246.0,
+     "next": 209.5,
+     "ratio": 1.174,
+     "passes": false
+    },
+    "branch_b_spine_distance_gap": {
+     "nearest": 17.1,
+     "next": 23.73,
+     "gap": 6.63,
+     "required_gap": 48.56,
+     "passes": false
+    },
+    "result_selected_index": null,
+    "code_lines": [
+     "axis_text.py:268-274 (branch A)",
+     "axis_text.py:288-296 (branch B)"
+    ]
+   }
+  },
+  "caption_clause_audit": {
+   "caption_normalized_length": 388,
+   "panel_marker_count": 5,
+   "clause_count": 5,
+   "clauses": [
+    {
+     "index": 0,
+     "text_head": "the Coulombic efficiency (CE)",
+     "field_matches": {
+      "caption_include_patterns": true,
+      "x_axis_patterns": false,
+      "y_axis_patterns": true,
+      "expected_units": false
+     },
+     "excluded": false,
+     "selected_by_target": true
+    },
+    {
+     "index": 1,
+     "text_head": "charge-discharge cycle\ncurves, and",
+     "field_matches": {
+      "caption_include_patterns": false,
+      "x_axis_patterns": true,
+      "y_axis_patterns": false,
+      "expected_units": false
+     },
+     "excluded": false,
+     "selected_by_target": false
+    },
+    {
+     "index": 2,
+     "text_head": "hydrogen evolution reaction (HER) performance of different Zn||Ti asymmetric cel",
+     "field_matches": {
+      "caption_include_patterns": false,
+      "x_axis_patterns": false,
+      "y_axis_patterns": false,
+      "expected_units": false
+     },
+     "excluded": false,
+     "selected_by_target": false
+    },
+    {
+     "index": 3,
+     "text_head": "5 mA cm-2 and 1 mAh cm-2, and",
+     "field_matches": {
+      "caption_include_patterns": false,
+      "x_axis_patterns": false,
+      "y_axis_patterns": false,
+      "expected_units": false
+     },
+     "excluded": false,
+     "selected_by_target": false
+    },
+    {
+     "index": 4,
+     "text_head": "10 mA cm-2 and 10 mAh cm-2",
+     "field_matches": {
+      "caption_include_patterns": false,
+      "x_axis_patterns": false,
+      "y_axis_patterns": false,
+      "expected_units": false
+     },
+     "excluded": false,
+     "selected_by_target": false
+    }
+   ],
+   "target_selection": {
+    "require_caption_match": true,
+    "require_primary_target_match": true,
+    "fields_with_patterns": [
+     "caption_include_patterns",
+     "x_axis_patterns",
+     "y_axis_patterns",
+     "expected_units"
+    ],
+    "exclude_pattern_count": 1
+   },
+   "per_panel": {
+    "auto-frame-01": {
+     "panel_label": "A",
+     "panel_caption_clause_provenance": null,
+     "panel_ocr_tokens": [
+      "0",
+      "00",
+      "100",
+      "120",
+      "2",
+      "2 mA",
+      "30",
+      "60",
+      "90",
+      "98.0%"
+     ],
+     "selected_clause_head": "the Coulombic efficiency (CE)",
+     "provenance": "PROFILE_MATCHED_SUBCLAUSE",
+     "matched_clause_count": 1,
+     "ocr_scores": [
+      {
+       "index": 0,
+       "condition_overlap": 0,
+       "unique_token_overlap": 2,
+       "score": 2
+      }
+     ]
+    },
+    "auto-frame-02": {
+     "panel_label": "B",
+     "panel_caption_clause_provenance": null,
+     "panel_ocr_tokens": [
+      "0",
+      "0.0",
+      "0.00",
+      "0.05",
+      "0.1",
+      "0.1 M",
+      "0.1 V",
+      "0.10",
+      "0.15",
+      "0.2",
+      "0.25",
+      "0.3",
+      "0.30",
+      "0.35",
+      "0.4",
+      "0.40",
+      "0.6",
+      "0.6 V",
+      "0.8",
+      "0.9",
+      "00",
+      "1",
+      "1 mA",
+      "1.0",
+      "10 mA",
+      "100",
+      "120",
+      "1200",
+      "1500",
+      "180",
+      "1800",
+      "2",
+      "2 mA",
+      "20",
+      "200",
+      "240",
+      "25",
+      "3",
+      "30",
+      "300"
+     ],
+     "selected_clause_head": "the Coulombic efficiency (CE)",
+     "provenance": "PROFILE_MATCHED_SUBCLAUSE",
+     "matched_clause_count": 1,
+     "ocr_scores": [
+      {
+       "index": 0,
+       "condition_overlap": 0,
+       "unique_token_overlap": 2,
+       "score": 2
+      }
+     ]
+    }
+   }
+  },
+  "conclusion": {
+   "y_axis_blocker": "AMBIGUOUS_SLOPE_SCALE_COMPETITION: two 5-point Y scales (CE 0-120 and voltage -0.2..0.2), neither geometrically dominant",
+   "ocr_disambiguated_subclause_used": false,
+   "why": "1/5 marker clauses matched -> PROFILE_MATCHED_SUBCLAUSE (condition_binding.py:284); OCR branch 286-293 needs >1",
+   "condition_conflicts_48": "figure-level areal_capacity/current_density/cell_configuration values conflict; unrelated to caption clauses"
+  }
+ },
+ "item3_nanolett_split": {
+  "panels": [
+   {
+    "panel_id": "auto-01",
+    "bbox": [
+     0,
+     0,
+     1336,
+     611
+    ],
+    "plot_box": null,
+    "failed_panel_plot_frame_split": null
+   },
+   {
+    "panel_id": "auto-02",
+    "bbox": [
+     0,
+     611,
+     1336,
+     977
+    ],
+    "plot_box": null,
+    "failed_panel_plot_frame_split": null
+   },
+   {
+    "panel_id": "1",
+    "bbox": null,
+    "plot_box": null,
+    "failed_panel_plot_frame_split": null
+   },
+   {
+    "panel_id": "1",
+    "bbox": null,
+    "plot_box": null,
+    "failed_panel_plot_frame_split": null
+   }
+  ],
+  "replay": [
+   {
+    "panel_id": "auto-01",
+    "bbox": [
+     0,
+     0,
+     1336,
+     611
+    ],
+    "plot_box": null,
+    "detect_plot_box": {
+     "status": "NEEDS_REVIEW",
+     "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES"
+    },
+    "candidates_178_200": {
+     "178": {
+      "raw_candidate_count": 15,
+      "passed_four_sided_090": 0,
+      "candidates": []
+     },
+     "200": {
+      "raw_candidate_count": 15,
+      "passed_four_sided_090": 0,
+      "candidates": []
+     }
+    },
+    "pooled_candidate_count": 0,
+    "pooled_candidates": [],
+    "blocking_pairs": null,
+    "blocked_at": "panel_segmentation.py:199 (len(pooled_candidates) < 2 or > max_panels)"
+   },
+   {
+    "panel_id": "auto-02",
+    "bbox": [
+     0,
+     611,
+     1336,
+     977
+    ],
+    "plot_box": null,
+    "detect_plot_box": {
+     "status": "NEEDS_REVIEW",
+     "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES"
+    },
+    "candidates_178_200": {
+     "178": {
+      "raw_candidate_count": 24,
+      "passed_four_sided_090": 0,
+      "candidates": []
+     },
+     "200": {
+      "raw_candidate_count": 24,
+      "passed_four_sided_090": 0,
+      "candidates": []
+     }
+    },
+    "pooled_candidate_count": 0,
+    "pooled_candidates": [],
+    "blocking_pairs": null,
+    "blocked_at": "panel_segmentation.py:199 (len(pooled_candidates) < 2 or > max_panels)"
+   },
+   {
+    "panel_id": "1",
+    "bbox": null,
+    "plot_box": null,
+    "detect_plot_box": null,
+    "candidates_178_200": null,
+    "pooled_candidate_count": null,
+    "pooled_candidates": null,
+    "blocking_pairs": null,
+    "blocked_at": null
+   },
+   {
+    "panel_id": "1",
+    "bbox": null,
+    "plot_box": null,
+    "detect_plot_box": null,
+    "candidates_178_200": null,
+    "pooled_candidate_count": null,
+    "pooled_candidates": null,
+    "blocking_pairs": null,
+    "blocked_at": null
+   }
+  ],
+  "conclusion": {
+   "blocked_at": "panel_segmentation.py:167 (min(side_coverage.values()) < 0.90 -> continue)",
+   "passed_four_sided_090": {
+    "auto-01": 0,
+    "auto-02": 0
+   },
+   "pooled_candidates": {
+    "auto-01": 0,
+    "auto-02": 0
+   },
+   "independence_check_reached": false,
+   "persisted_failed_panel_plot_frame_split": false
+  }
+ }
+}
