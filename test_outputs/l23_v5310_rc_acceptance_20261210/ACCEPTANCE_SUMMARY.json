@@ -1,0 +1,469 @@
+{
+ "schema_version": "1.0",
+ "task": "L23 V5.3.10 RC (PR #92) end-to-end acceptance retest and field-level causal audit on 5 real AZIB CE papers",
+ "accepted_at_utc": "2026-12-10T15:16:29Z",
+ "pr": 92,
+ "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/92",
+ "feature_branch": "feat/v5.3.10-rc-full-ce-axis-and-split-20261210",
+ "locked_head_sha": "42d7ab4a68192f26315936f822adb5e373b98dc3",
+ "base_sha": "5652a74e432f439f55e55c64f37368e4d689d324",
+ "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr92_v5310_acceptance_20261210",
+ "input_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input",
+ "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l23_20261210\\output\\v5310_rc_acceptance_20261210\\standard_deep_temp_run_01",
+ "output_root_path_length": 125,
+ "pdf_sha256_l7_verification": {
+  "checked": 5,
+  "matched": 5,
+  "papers": {
+   "AZIB-CE-01": {
+    "file": "10_1002_aenm_202303971.pdf",
+    "sha256": "9bd016d24da16afd30da2c78fc396899fe8ca4db50c8a852bd73332baf292852"
+   },
+   "AZIB-CE-02": {
+    "file": "10_1016_j_cej_2024_154795.pdf",
+    "sha256": "c6f65c6f426b83ba74da040f8e30b002eac5f4a7b80d971bdcc8142f67d63a60"
+   },
+   "AZIB-CE-03": {
+    "file": "10_1021_acs_nanolett_2c02514.pdf",
+    "sha256": "2ccb4c5a09ab8b8ae8af7dbeeda9f4d411008676153b8fcfedbff8f009ed2238"
+   },
+   "AZIB-CE-04": {
+    "file": "10_1021_acsami_4c15737.pdf",
+    "sha256": "02716aea4c260122b2347bc9c02e8393aa3853875170585cd59267966f1f9c6f"
+   },
+   "AZIB-CE-05": {
+    "file": "10_1039_d3cc03147k.pdf",
+    "sha256": "0cc64f8719976cd3e7849f1a66fbdf7126dfaa6928518626521509928905741d"
+   }
+  }
+ },
+ "run": {
+  "exit_code": 0,
+  "papers_seen": 5,
+  "failed": 0,
+  "completed_with_review": 5,
+  "elapsed_seconds": 389.315,
+  "peak_rss_mib": 416.6,
+  "algorithm_implementation_fingerprint": "5e5fd76116fadd2eedd94d2286ec1432d23ac60aacd58f30fac76073f6d82a51",
+  "profile_config_fingerprint": "9a4dd435294c3fccb7dcffea3d0352967672262b371f1b38415713fc1fef60f3"
+ },
+ "comparison": {
+  "panels": {
+   "L14": 30,
+   "L17": 14,
+   "L18": 13,
+   "L20": 13,
+   "L21": 13,
+   "L22": 13,
+   "L23": 13
+  },
+  "series": {
+   "L14": 133,
+   "L17": 39,
+   "L18": 36,
+   "L20": 36,
+   "L21": 38,
+   "L22": 42,
+   "L23": 42
+  },
+  "points": {
+   "L14": 12118,
+   "L17": 3464,
+   "L18": 2975,
+   "L20": 2975,
+   "L21": 2762,
+   "L22": 2879,
+   "L23": 2879
+  },
+  "physical": {
+   "L14": 14,
+   "L17": 1,
+   "L18": 0,
+   "L20": 1,
+   "L21": 8,
+   "L22": 6,
+   "L23": 13
+  },
+  "flagged": {
+   "L14": 9,
+   "L17": 1,
+   "L18": 0,
+   "L20": 1,
+   "L21": 2,
+   "L22": 0,
+   "L23": 1
+  },
+  "cond_rows": {
+   "L14": 396,
+   "L17": 112,
+   "L18": 104,
+   "L20": 104,
+   "L21": 108,
+   "L22": 112,
+   "L23": 100
+  },
+  "conflicts": {
+   "L14": 237,
+   "L17": 66,
+   "L18": 54,
+   "L20": 54,
+   "L21": 54,
+   "L22": 54,
+   "L23": 42
+  },
+  "reported": {
+   "L14": 159,
+   "L17": 46,
+   "L18": 50,
+   "L20": 50,
+   "L21": 54,
+   "L22": 58,
+   "L23": 58
+  },
+  "panels_calibrated": {
+   "L14": 4,
+   "L17": 1,
+   "L18": 0,
+   "L20": 1,
+   "L21": 2,
+   "L22": 2,
+   "L23": 4
+  },
+  "ready": {
+   "L14": 0,
+   "L17": 0,
+   "L18": 0,
+   "L20": 0,
+   "L21": 2,
+   "L22": 2,
+   "L23": 3
+  },
+  "conflict_reason": {
+   "L14": 26,
+   "L17": 5,
+   "L18": 4,
+   "L20": 4,
+   "L21": 2,
+   "L22": 2,
+   "L23": 2
+  },
+  "uncalibrated_reason": {
+   "L14": 26,
+   "L17": 13,
+   "L18": 13,
+   "L20": 12,
+   "L21": 11,
+   "L22": 11,
+   "L23": 9
+  },
+  "no_reported_reason": {
+   "L14": 4,
+   "L17": 5,
+   "L18": 5,
+   "L20": 5,
+   "L21": 5,
+   "L22": 5,
+   "L23": 5
+  }
+ },
+ "t47_t48": {
+  "t47": {
+   "equivalent_dual_y_fold": {
+    "status": "WORKS",
+    "evidence": "EQUIVALENT_DUAL_Y / DUAL_Y_COLLAPSED in Chem. Commun.; auto-01 READY"
+   },
+   "profile_expected_range_disambiguation": {
+    "status": "WORKS",
+    "evidence": "ACSAMI y_left PROFILE_EXPECTED_RANGE_DISAMBIGUATION; 4 physical series"
+   },
+   "diagnostics_persisted": true
+  },
+  "t48": {
+   "nanolett_split": "NOT_APPLIED (failed_panel_plot_frame_split null; 4 panels unchanged; 0 points)",
+   "cc_p3_05_panels": 5,
+   "status": "LIMITED"
+  },
+  "ready_panels": {
+   "count": 3,
+   "ids": [
+    "AZIB-CE-01/auto-frame-05",
+    "AZIB-CE-02/auto-frame-02",
+    "AZIB-CE-05/auto-01"
+   ]
+  }
+ },
+ "physical_sanity": {
+  "total_series": 42,
+  "series_with_numeric_xy": 13,
+  "flagged_series": 1,
+  "flag_counts": {
+   "Y_ABOVE_105": 1,
+   "Y_ABOVE_120_SEVERE": 1
+  },
+  "series": [
+   {
+    "paper_id": "10.1002_aenm.202303971",
+    "label": "AZIB-CE-01",
+    "panel_id": "auto-frame-05",
+    "series_id": "10.1002_aenm.202303971__MAIN_FIG_P7_04_auto-frame-05_unassigned_auto_chromatic_01",
+    "point_count": 71,
+    "physical_point_count": 71,
+    "x_min": 1220.9893136611022,
+    "x_max": 1796.1577036844703,
+    "y_min": 94.72957094627132,
+    "y_max": 97.21929557410631,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.7857,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR01",
+    "point_count": 583,
+    "physical_point_count": 583,
+    "x_min": 94.3775100401607,
+    "x_max": 1275.1004016064257,
+    "y_min": 94.46580388750542,
+    "y_max": 96.44205142305444,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR02",
+    "point_count": 47,
+    "physical_point_count": 47,
+    "x_min": 757.0281124497992,
+    "x_max": 883.5341365461848,
+    "y_min": 75.49382754623481,
+    "y_max": 79.44632261733285,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR07",
+    "point_count": 10,
+    "physical_point_count": 10,
+    "x_min": 989.9598393574297,
+    "x_max": 1042.1686746987953,
+    "y_min": 63.63634233294068,
+    "y_max": 79.44632261733285,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR08",
+    "point_count": 9,
+    "physical_point_count": 9,
+    "x_min": 357.4297188755021,
+    "x_max": 393.57429718875505,
+    "y_min": 26.878138171728878,
+    "y_max": 27.668637185948484,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR09",
+    "point_count": 9,
+    "physical_point_count": 9,
+    "x_min": 530.1204819277109,
+    "x_max": 574.2971887550201,
+    "y_min": 24.111391621960237,
+    "y_max": 27.668637185948484,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_03",
+    "point_count": 207,
+    "physical_point_count": 207,
+    "x_min": 227.8596511359309,
+    "x_max": 796.7447945378212,
+    "y_min": 97.34948364794279,
+    "y_max": 100.20932159954637,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_04",
+    "point_count": 407,
+    "physical_point_count": 407,
+    "x_min": 1192.4909812521796,
+    "x_max": 1865.8091461481367,
+    "y_min": 17.27402100304252,
+    "y_max": 80.1904559383213,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.6034,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_05",
+    "point_count": 162,
+    "physical_point_count": 162,
+    "x_min": 1318.9099020081553,
+    "x_max": 1656.9431031600031,
+    "y_min": 67.60716895126555,
+    "y_max": 90.4858725640942,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.7578,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_06",
+    "point_count": 289,
+    "physical_point_count": 289,
+    "x_min": 2308.2753687940512,
+    "x_max": 3099.767742222768,
+    "y_min": 45.87240051907834,
+    "y_max": 125.94786316397861,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": [
+     "Y_ABOVE_105",
+     "Y_ABOVE_120_SEVERE"
+    ]
+   },
+   {
+    "paper_id": "10.1039_d3cc03147k",
+    "label": "AZIB-CE-05",
+    "panel_id": "auto-01",
+    "series_id": "10.1039_d3cc03147k__MAIN_FIG_P3_04_auto-01_unassigned_auto_chromatic_01",
+    "point_count": 113,
+    "physical_point_count": 113,
+    "x_min": 1.8410507652458676,
+    "x_max": 103.48493310892616,
+    "y_min": 81.36750963781768,
+    "y_max": 95.84482177834892,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.9375,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1039_d3cc03147k",
+    "label": "AZIB-CE-05",
+    "panel_id": "auto-01",
+    "series_id": "marker:marker-4a105ba10a5bf2e6ac1e",
+    "point_count": 2,
+    "physical_point_count": 2,
+    "x_min": 1.841050765246,
+    "x_max": 14.980216622872,
+    "y_min": 20.562798647587,
+    "y_max": 55.503067633152,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1039_d3cc03147k",
+    "label": "AZIB-CE-05",
+    "panel_id": "auto-01",
+    "series_id": "marker:marker-549ff224cd4183e87408",
+    "point_count": 2,
+    "physical_point_count": 2,
+    "x_min": 1.841050765246,
+    "x_max": 14.909549923719,
+    "y_min": 8.118824997193,
+    "y_max": 76.128894239766,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   }
+  ]
+ },
+ "condition_audit": {
+  "rows": 100,
+  "distinct": 20,
+  "status_counts": {
+   "REPORTED": 58,
+   "CONFLICTING_EVIDENCE": 42
+  },
+  "slot_counts": {
+   "current_density": 24,
+   "areal_capacity": 24,
+   "cell_configuration": 33,
+   "electrolyte_concentration": 13,
+   "additive_concentration": 6
+  },
+  "verdict_counts": {
+   "CORRECT_PLAUSIBLE": 12,
+   "UNBOUND_CONFLICT": 8
+  }
+ },
+ "panel_readiness": {
+  "panels": 13,
+  "ready_now": 3,
+  "reasons": {
+   "CURVES_MISSING_OR_UNCALIBRATED": 9,
+   "NO_REPORTED_CONDITIONS": 5,
+   "CONFLICTING_CONDITION_EVIDENCE": 2
+  },
+  "panels_with_calibrated_curves": 4
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "panels": [
+   "AZIB-CE-01/MAIN_FIG_P7_04/auto-frame-05",
+   "AZIB-CE-02/MAIN_FIG_P5_01/auto-frame-02"
+  ],
+  "contains_pdf_or_full_text": false
+ },
+ "overall_result": "BEST_RC_SO_FAR_3_READY_PANELS_PURITY_GAPS_REMAIN",
+ "merge_to_main_verdict": {
+  "verdict": "CONDITIONAL_GO",
+  "reason": "strongest RC so far (3 READY across 3 papers, no crash/fabrication), but >120% CE series and low-y fragments are still accepted inside READY panels",
+  "blocking_examples": [
+   "AZIB-CE-04/auto-frame-02 branch-06 y_max=125.95",
+   "AZIB-CE-02/auto-frame-02 TR08/TR09 y~24-28"
+  ]
+ },
+ "artifacts": [
+  "V5310_RC_ACCEPTANCE_AUDIT.md",
+  "ACCEPTANCE_SUMMARY.json",
+  "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "EVIDENCE_SHA256.txt"
+ ]
+}
