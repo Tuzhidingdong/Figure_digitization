@@ -140,6 +140,10 @@ def _find_color_components(
         start = max(0, mask.shape[1] - edge_width)
         mask[:, start:] = False
         edge_axis_columns_removed.extend(range(x0 + start, x1))
+    # Keep the detected source pixels before morphological closing. The closed
+    # mask is useful for component/skeleton topology, but its bridge pixels are
+    # not observations and must never appear in the exported trace.
+    source_mask = mask.copy()
     mask = _close_binary_mask(mask)
     active_count = int(mask.sum())
     if active_count > max_color_pixels:
@@ -234,11 +238,21 @@ def _find_color_components(
             summary["rejection_reason"] = "COMPONENT_X_SPAN_TOO_SHORT"
             rejected.append(summary)
             continue
+        source_pixels = [
+            (py, px) for py, px in pixels if source_mask[py, px]
+        ]
         candidate = {
             **summary,
             "source_component_index": source_component_index,
             "local_fragment_candidate": bool(
                 local_vertical_candidate or local_2d_candidate
+            ),
+            # Skeleton topology may include pixels introduced by the closing
+            # operation. Keep the original matching pixels separately so the
+            # final trace can map each X column back to a real image pixel.
+            "source_coords": (
+                np.asarray(source_pixels, dtype=np.int32).reshape(-1, 2)
+                + np.asarray([y0, x0], dtype=np.int32)
             ),
             "coords": (
                 np.asarray(pixels, dtype=np.int32)
@@ -1609,30 +1623,104 @@ def trace_monotonic_color(
         int(item.get("bbox", [0, 0, 0, 0])[0]),
         int(item.get("bbox", [0, 0, 0, 0])[1]),
     ))
+    # Skeleton traversal order can briefly backtrack at junctions, and
+    # disconnected components can overlap in X. Build observations by integer
+    # X column, retaining one nearest-to-skeleton *source* pixel per column.
+    # This also discards any morphology-only bridge pixel instead of
+    # interpolating or fabricating a replacement.
+    candidates_by_x: dict[int, list[tuple[int, int, dict, int]]] = {}
+    raw_path_pixel_count = 0
+    source_path_pixel_count = 0
+    for source_segment_index, component in enumerate(selected_group):
+        raw_path_pixel_count += len(component.get("path", []))
+        source_y_by_x: dict[int, list[int]] = {}
+        source_coords = component.get("source_coords")
+        if source_coords is None:
+            source_coords = component.get("coords", [])
+        for source_py, source_px in source_coords:
+            source_y_by_x.setdefault(int(source_px), []).append(int(source_py))
+        for skeleton_py, skeleton_px in component.get("path", []):
+            pixel_x = int(skeleton_px)
+            source_ys = source_y_by_x.get(pixel_x)
+            if not source_ys:
+                # The skeleton coordinate was created by mask closing, not
+                # supported by a matching source-image pixel in this column.
+                continue
+            source_py = min(
+                source_ys,
+                key=lambda value: (abs(value - int(skeleton_py)), value),
+            )
+            candidates_by_x.setdefault(pixel_x, []).append((
+                int(source_py), int(source_segment_index), component,
+                int(skeleton_py),
+            ))
+            source_path_pixel_count += 1
+
+    selected_source_pixels = []
+    duplicate_x_candidates_discarded = 0
+    for pixel_x in sorted(candidates_by_x):
+        candidates = candidates_by_x[pixel_x]
+        skeleton_ys = sorted(item[3] for item in candidates)
+        middle = len(skeleton_ys) // 2
+        center_y = (
+            float(skeleton_ys[middle])
+            if len(skeleton_ys) % 2
+            else (skeleton_ys[middle - 1] + skeleton_ys[middle]) / 2.0
+        )
+        selected = min(
+            candidates,
+            key=lambda item: (
+                abs(item[0] - center_y),
+                abs(item[3] - center_y),
+                item[0],
+                item[1],
+            ),
+        )
+        selected_source_pixels.append((
+            int(pixel_x), int(selected[0]), int(selected[1]), selected[2],
+        ))
+        duplicate_x_candidates_discarded += len(candidates) - 1
+
     points = []
     path_segments = []
-    for segment_index, component in enumerate(selected_group):
-        path = component["path"]
-        start_point_index = len(points)
-        points.extend(
-            SeriesPoint(
-                point_index=len(points),
-                x=map_pixel(x_calibration, float(px)) if x_calibration else None,
-                y=map_pixel(y_calibration, float(py)) if y_calibration else None,
-                pixel_x=float(px),
-                pixel_y=float(py),
-            )
-            for py, px in path
+    current_segment = None
+    previous_source_segment_index = None
+    previous_pixel_x = None
+    for pixel_x, pixel_y, source_segment_index, component in selected_source_pixels:
+        starts_new_segment = (
+            current_segment is None
+            or source_segment_index != previous_source_segment_index
+            or pixel_x > previous_pixel_x + 1
         )
-        end_point_index = len(points) - 1
-        path_segments.append({
-            "segment_index": int(segment_index),
-            "start_point_index": int(start_point_index),
-            "end_point_index": int(end_point_index),
-            "point_count": int(end_point_index - start_point_index + 1),
-            "bbox": [int(value) for value in component["bbox"]],
-            "path_kind": component.get("path_kind", "FULL_X_SPAN_PATH"),
-        })
+        if starts_new_segment:
+            if current_segment is not None:
+                current_segment["segment_index"] = int(len(path_segments))
+                path_segments.append(current_segment)
+            start_point_index = len(points)
+            current_segment = {
+                "start_point_index": int(start_point_index),
+                "end_point_index": int(start_point_index - 1),
+                "point_count": 0,
+                "bbox": [int(value) for value in component["bbox"]],
+                "path_kind": component.get("path_kind", "FULL_X_SPAN_PATH"),
+                "source_segment_index": int(source_segment_index),
+            }
+
+        points.append(SeriesPoint(
+            point_index=len(points),
+            x=map_pixel(x_calibration, float(pixel_x)) if x_calibration else None,
+            y=map_pixel(y_calibration, float(pixel_y)) if y_calibration else None,
+            pixel_x=float(pixel_x),
+            pixel_y=float(pixel_y),
+        ))
+        current_segment["end_point_index"] = int(len(points) - 1)
+        current_segment["point_count"] += 1
+        previous_source_segment_index = source_segment_index
+        previous_pixel_x = pixel_x
+
+    if current_segment is not None:
+        current_segment["segment_index"] = int(len(path_segments))
+        path_segments.append(current_segment)
 
     if not points:
         return [], {
@@ -1700,7 +1788,7 @@ def trace_monotonic_color(
             else "raster_color_connected_path"
         ),
         "path_model": "CONNECTED_2D_PIXEL_COMPONENTS_WITH_EXPLICIT_SEGMENT_BREAKS",
-        "path_order": "LEFT_TO_RIGHT_WITHIN_EACH_DISCONNECTED_SEGMENT",
+        "path_order": "STRICTLY_INCREASING_SOURCE_PIXEL_X_WITH_EXPLICIT_SEGMENT_BREAKS",
         "component_index": selected_index,
         "component_count": len(groups),
         "component_bbox": component_bbox,
@@ -1708,6 +1796,21 @@ def trace_monotonic_color(
         "component_x_span": int(component_bbox[2] - component_bbox[0]),
         "component_y_span": int(component_bbox[3] - component_bbox[1]),
         "path_points": len(points),
+        "generated_pixels": 0,
+        "interpolated_pixels": 0,
+        "pixel_x_ordering": {
+            "status": "STRICTLY_INCREASING",
+            "raw_path_pixel_count": int(raw_path_pixel_count),
+            "source_path_pixel_candidate_count": int(source_path_pixel_count),
+            "output_point_count": int(len(points)),
+            "non_source_skeleton_positions_discarded": int(
+                raw_path_pixel_count - source_path_pixel_count
+            ),
+            "duplicate_x_candidates_discarded": int(
+                duplicate_x_candidates_discarded
+            ),
+            "one_source_pixel_per_integer_x_column": True,
+        },
         "path_segment_count": len(path_segments),
         "path_segments": path_segments,
         "plot_box": result.get("plot_box"),
