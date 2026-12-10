@@ -1,0 +1,2977 @@
+[
+ {
+  "azib": "AZIB-CE-03",
+  "paper_id": "10.1021_acs.nanolett.2c02514",
+  "figure_id": "MAIN_FIG_P20_05",
+  "variant": "parent",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input\\10.1021_acs.nanolett.2c02514\\extracted_figures\\MAIN\\MAIN_MAIN_FIG_P20_05.png",
+  "exists": true,
+  "width": 1336,
+  "height": 977,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 887,
+     "start": 110,
+     "end": 770,
+     "length": 661,
+     "width_fraction": 0.4948
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 612,
+     "end": 897,
+     "length": 286,
+     "height_fraction": 0.2927
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1098,
+    "max_row_profile": 0.5404,
+    "max_col_profile": 0.7656
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 887,
+     "start": 110,
+     "end": 771,
+     "length": 662,
+     "width_fraction": 0.4955
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 612,
+     "end": 897,
+     "length": 286,
+     "height_fraction": 0.2927
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.122,
+    "max_row_profile": 0.851,
+    "max_col_profile": 0.7677
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 887,
+     "start": 110,
+     "end": 771,
+     "length": 662,
+     "width_fraction": 0.4955
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 612,
+     "end": 898,
+     "length": 287,
+     "height_fraction": 0.2938
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.145,
+    "max_row_profile": 0.8563,
+    "max_col_profile": 0.7707
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 887,
+     "start": 109,
+     "end": 771,
+     "length": 663,
+     "width_fraction": 0.4963
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 611,
+     "end": 898,
+     "length": 288,
+     "height_fraction": 0.2948
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.161,
+    "max_row_profile": 0.8608,
+    "max_col_profile": 0.7769
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      315,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      495,
+      563
+     ],
+     [
+      119,
+      316,
+      568,
+      612
+     ],
+     [
+      313,
+      316,
+      764,
+      563
+     ]
+    ],
+    "horizontal_candidates": 0,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      315,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      495,
+      563
+     ],
+     [
+      119,
+      316,
+      568,
+      612
+     ],
+     [
+      313,
+      316,
+      764,
+      563
+     ]
+    ],
+    "horizontal_candidates": 1,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      315,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      495,
+      563
+     ],
+     [
+      119,
+      316,
+      568,
+      612
+     ],
+     [
+      313,
+      316,
+      764,
+      563
+     ]
+    ],
+    "horizontal_candidates": 1,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      315,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      495,
+      563
+     ],
+     [
+      119,
+      316,
+      568,
+      612
+     ],
+     [
+      313,
+      316,
+      764,
+      563
+     ]
+    ],
+    "horizontal_candidates": 1,
+    "vertical_candidates": 2
+   },
+   "candidates_default": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 12,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       62,
+       32,
+       338,
+       208
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7878736413043479,
+      "area_fraction": 0.037215231767784795,
+      "side_coverage": {
+       "top": 0.5978260869565217,
+       "bottom": 0.4384057971014493,
+       "left": 0.6193181818181818,
+       "right": 0.6496212121212122
+      }
+     },
+     {
+      "pixel_bbox": [
+       338,
+       32,
+       632,
+       316
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8188615023474178,
+      "area_fraction": 0.06396827634393444,
+      "side_coverage": {
+       "top": 0.6666666666666666,
+       "bottom": 1.0,
+       "left": 0.5375586854460094,
+       "right": 0.11737089201877934
+      }
+     },
+     {
+      "pixel_bbox": [
+       338,
+       32,
+       666,
+       237
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8125081300813009,
+      "area_fraction": 0.051514167162093415,
+      "side_coverage": {
+       "top": 0.6666666666666666,
+       "bottom": 0.026422764227642278,
+       "left": 0.656910569105691,
+       "right": 0.07804878048780488
+      }
+     },
+     {
+      "pixel_bbox": [
+       338,
+       32,
+       748,
+       208
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7788631859756098,
+      "area_fraction": 0.05528349646663684,
+      "side_coverage": {
+       "top": 0.5829268292682926,
+       "bottom": 0.08130081300813008,
+       "left": 0.6496212121212122,
+       "right": 0.1590909090909091
+      }
+     },
+     {
+      "pixel_bbox": [
+       119,
+       40,
+       820,
+       316
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8027436628660231,
+      "area_fraction": 0.14822657652964286,
+      "side_coverage": {
+       "top": 0.09747979077508322,
+       "bottom": 0.9243937232524965,
+       "left": 0.5591787439613527,
+       "right": 0.31280193236714976
+      }
+     },
+     {
+      "pixel_bbox": [
+       934,
+       40,
+       1302,
+       237
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8145029610829103,
+      "area_fraction": 0.055540914077678825,
+      "side_coverage": {
+       "top": 0.6666666666666666,
+       "bottom": 0.08695652173913043,
+       "left": 0.39593908629441626,
+       "right": 0.6615905245346869
+      }
+     },
+     {
+      "pixel_bbox": [
+       119,
+       316,
+       632,
+       612
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8483164414414415,
+      "area_fraction": 0.11633437321876207,
+      "side_coverage": {
+       "top": 1.0,
+       "bottom": 0.15334632878492527,
+       "left": 0.6441441441441441,
+       "right": 0.240990990990991
+      }
+     },
+     {
+      "pixel_bbox": [
+       313,
+       316,
+       764,
+       563
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8745070521049341,
+      "area_fraction": 0.08534389767037062,
+      "side_coverage": {
+       "top": 0.9992609016999261,
+       "bottom": 0.3377679231337768,
+       "left": 0.09716599190283401,
+       "right": 0.7058029689608637
+      }
+     },
+     {
+      "pixel_bbox": [
+       338,
+       316,
+       764,
+       718
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8044502253988275,
+      "area_fraction": 0.13120024025643698,
+      "side_coverage": {
+       "top": 0.9992175273865415,
+       "bottom": 0.2214397496087637,
+       "left": 0.10945273631840796,
+       "right": 0.5414593698175788
+      }
+     },
+     {
+      "pixel_bbox": [
+       338,
+       316,
+       820,
+       612
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7876679726926097,
+      "area_fraction": 0.10930442084102011,
+      "side_coverage": {
+       "top": 0.8900414937759336,
+       "bottom": 0.1632088520055325,
+       "left": 0.10135135135135136,
+       "right": 0.5337837837837838
+      }
+     },
+     {
+      "pixel_bbox": [
+       119,
+       640,
+       764,
+       889
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8213580445814265,
+      "area_fraction": 0.12304331970654392,
+      "side_coverage": {
+       "top": 0.668733850129199,
+       "bottom": 0.36795865633074937,
+       "left": 0.6974564926372155,
+       "right": 0.3654618473895582
+      }
+     },
+     {
+      "pixel_bbox": [
+       119,
+       640,
+       632,
+       936
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7975466255729413,
+      "area_fraction": 0.11633437321876207,
+      "side_coverage": {
+       "top": 0.6673164392462638,
+       "bottom": 0.16244314489928524,
+       "left": 0.6216216216216216,
+       "right": 0.14752252252252251
+      }
+     }
+    ],
+    "horizontal_candidate_count": 19,
+    "vertical_candidate_count": 20
+   },
+   "candidates_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 11,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       442,
+       32,
+       826,
+       260
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6685287600511696,
+      "area_fraction": 0.0670756746486556,
+      "side_coverage": {
+       "top": 0.4565972222222222,
+       "bottom": 0.12413194444444445,
+       "left": 0.19736842105263158,
+       "right": 0.38011695906432746
+      }
+     },
+     {
+      "pixel_bbox": [
+       826,
+       40,
+       1098,
+       260
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7004166666666667,
+      "area_fraction": 0.04584485072843055,
+      "side_coverage": {
+       "top": 0.6666666666666666,
+       "bottom": 0.12990196078431374,
+       "left": 0.3939393939393939,
+       "right": 0.30606060606060603
+      }
+     },
+     {
+      "pixel_bbox": [
+       61,
+       112,
+       442,
+       316
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7699673685090834,
+      "area_fraction": 0.05954620952567741,
+      "side_coverage": {
+       "top": 0.048118985126859144,
+       "bottom": 0.8915135608048994,
+       "left": 0.4918300653594771,
+       "right": 0.16666666666666666
+      }
+     },
+     {
+      "pixel_bbox": [
+       442,
+       112,
+       826,
+       316
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7207150607638889,
+      "area_fraction": 0.060015077317218175,
+      "side_coverage": {
+       "top": 0.07465277777777778,
+       "bottom": 0.8480902777777778,
+       "left": 0.16666666666666666,
+       "right": 0.3888888888888889
+      }
+     },
+     {
+      "pixel_bbox": [
+       826,
+       112,
+       1098,
+       308
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6625118484893958,
+      "area_fraction": 0.040843594285329035,
+      "side_coverage": {
+       "top": 0.06004901960784314,
+       "bottom": 0.39338235294117646,
+       "left": 0.3843537414965986,
+       "right": 0.3129251700680272
+      }
+     },
+     {
+      "pixel_bbox": [
+       826,
+       308,
+       1098,
+       572
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6862729779411765,
+      "area_fraction": 0.05501382087411666,
+      "side_coverage": {
+       "top": 0.39338235294117646,
+       "bottom": 0.10294117647058823,
+       "left": 0.5542929292929293,
+       "right": 0.09722222222222222
+      }
+     },
+     {
+      "pixel_bbox": [
+       61,
+       316,
+       826,
+       504
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7820888871506049,
+      "area_fraction": 0.11018393101208024,
+      "side_coverage": {
+       "top": 0.8697167755991285,
+       "bottom": 0.13376906318082787,
+       "left": 0.44148936170212766,
+       "right": 0.526595744680851
+      }
+     },
+     {
+      "pixel_bbox": [
+       61,
+       316,
+       442,
+       528
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.757364897489229,
+      "area_fraction": 0.0618813549972726,
+      "side_coverage": {
+       "top": 0.8915135608048994,
+       "bottom": 0.04374453193350831,
+       "left": 0.46226415094339623,
+       "right": 0.1069182389937107
+      }
+     },
+     {
+      "pixel_bbox": [
+       442,
+       316,
+       826,
+       572
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7919417317708334,
+      "area_fraction": 0.07531303820199928,
+      "side_coverage": {
+       "top": 0.8480902777777778,
+       "bottom": 0.041666666666666664,
+       "left": 0.10546875,
+       "right": 0.5559895833333334
+      }
+     },
+     {
+      "pixel_bbox": [
+       442,
+       460,
+       826,
+       640
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6976058304398148,
+      "area_fraction": 0.05295447998578074,
+      "side_coverage": {
+       "top": 0.1467013888888889,
+       "bottom": 0.5720486111111112,
+       "left": 0.07962962962962963,
+       "right": 0.4148148148148148
+      }
+     },
+     {
+      "pixel_bbox": [
+       61,
+       640,
+       442,
+       840
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7228976213910762,
+      "area_fraction": 0.05837863678987981,
+      "side_coverage": {
+       "top": 0.6150481189851269,
+       "bottom": 0.02099737532808399,
+       "left": 0.46166666666666667,
+       "right": 0.11
+      }
+     }
+    ],
+    "horizontal_candidate_count": 32,
+    "vertical_candidate_count": 5
+   },
+   "candidates_very_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 2,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       61,
+       367,
+       692,
+       640
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6702059085042446,
+      "area_fraction": 0.1319747914610901,
+      "side_coverage": {
+       "top": 0.1347068145800317,
+       "bottom": 0.6354992076069731,
+       "left": 0.3321123321123321,
+       "right": 0.1623931623931624
+      }
+     },
+     {
+      "pixel_bbox": [
+       61,
+       640,
+       692,
+       836
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7207454929277575,
+      "area_fraction": 0.09475113233103905,
+      "side_coverage": {
+       "top": 0.6354992076069731,
+       "bottom": 0.0491283676703645,
+       "left": 0.45068027210884354,
+       "right": 0.15476190476190477
+      }
+     }
+    ],
+    "horizontal_candidate_count": 23,
+    "vertical_candidate_count": 3
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-03",
+  "paper_id": "10.1021_acs.nanolett.2c02514",
+  "figure_id": "MAIN_FIG_P20_05",
+  "variant": "auto-01",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l20_20261210\\output\\v537_rc_acceptance_20261210\\standard_deep_temp_run_01\\papers\\10.1021_acs.nanolett.2c02514\\evidence\\MAIN_FIG_P20_05_auto-01.png",
+  "exists": true,
+  "width": 1336,
+  "height": 611,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 317,
+     "start": 111,
+     "end": 768,
+     "length": 658,
+     "width_fraction": 0.4925
+    },
+    "best_vertical_line": {
+     "col": 961,
+     "start": 308,
+     "end": 566,
+     "length": 259,
+     "height_fraction": 0.4239
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1326,
+    "max_row_profile": 0.5404,
+    "max_col_profile": 0.7954
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 317,
+     "start": 111,
+     "end": 768,
+     "length": 658,
+     "width_fraction": 0.4925
+    },
+    "best_vertical_line": {
+     "col": 119,
+     "start": 315,
+     "end": 573,
+     "length": 259,
+     "height_fraction": 0.4239
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1493,
+    "max_row_profile": 0.851,
+    "max_col_profile": 0.7971
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 563,
+     "start": 112,
+     "end": 772,
+     "length": 661,
+     "width_fraction": 0.4948
+    },
+    "best_vertical_line": {
+     "col": 119,
+     "start": 315,
+     "end": 573,
+     "length": 259,
+     "height_fraction": 0.4239
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1775,
+    "max_row_profile": 0.8563,
+    "max_col_profile": 0.7987
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 563,
+     "start": 111,
+     "end": 772,
+     "length": 662,
+     "width_fraction": 0.4955
+    },
+    "best_vertical_line": {
+     "col": 961,
+     "start": 307,
+     "end": 566,
+     "length": 260,
+     "height_fraction": 0.4255
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1972,
+    "max_row_profile": 0.8608,
+    "max_col_profile": 0.8069
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      316,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      494,
+      480
+     ],
+     [
+      119,
+      316,
+      694,
+      480
+     ],
+     [
+      119,
+      316,
+      494,
+      563
+     ]
+    ],
+    "horizontal_candidates": 0,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      316,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      494,
+      480
+     ],
+     [
+      119,
+      316,
+      694,
+      480
+     ],
+     [
+      119,
+      316,
+      494,
+      563
+     ]
+    ],
+    "horizontal_candidates": 1,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      316,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      494,
+      480
+     ],
+     [
+      119,
+      316,
+      694,
+      480
+     ],
+     [
+      119,
+      316,
+      494,
+      563
+     ]
+    ],
+    "horizontal_candidates": 1,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      111,
+      316,
+      769,
+      574
+     ],
+     [
+      119,
+      316,
+      494,
+      480
+     ],
+     [
+      119,
+      316,
+      694,
+      480
+     ],
+     [
+      119,
+      316,
+      494,
+      563
+     ]
+    ],
+    "horizontal_candidates": 1,
+    "vertical_candidates": 1
+   },
+   "candidates_default": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 6,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       119,
+       32,
+       394,
+       158
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.824902380952381,
+      "area_fraction": 0.04244783754912434,
+      "side_coverage": {
+       "top": 0.6690909090909091,
+       "bottom": 0.1503030303030303,
+       "left": 0.7248677248677249,
+       "right": 0.25132275132275134
+      }
+     },
+     {
+      "pixel_bbox": [
+       119,
+       40,
+       764,
+       316
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8120359861251546,
+      "area_fraction": 0.2180826562913453,
+      "side_coverage": {
+       "top": 0.053229974160206715,
+       "bottom": 0.999483204134367,
+       "left": 0.5591787439613527,
+       "right": 0.15338164251207728
+      }
+     },
+     {
+      "pixel_bbox": [
+       494,
+       244,
+       764,
+       480
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7550790960451979,
+      "area_fraction": 0.0780599194409871,
+      "side_coverage": {
+       "top": 0.7333333333333333,
+       "bottom": 0.445679012345679,
+       "left": 0.11440677966101695,
+       "right": 0.5028248587570622
+      }
+     },
+     {
+      "pixel_bbox": [
+       119,
+       316,
+       394,
+       480
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8804420731707318,
+      "area_fraction": 0.055249566333780885,
+      "side_coverage": {
+       "top": 1.0,
+       "bottom": 0.007272727272727273,
+       "left": 0.7195121951219512,
+       "right": 0.14634146341463414
+      }
+     },
+     {
+      "pixel_bbox": [
+       449,
+       316,
+       764,
+       480
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8751129500580721,
+      "area_fraction": 0.06328586689142174,
+      "side_coverage": {
+       "top": 0.9989417989417989,
+       "bottom": 0.382010582010582,
+       "left": 0.14634146341463414,
+       "right": 0.7073170731707317
+      }
+     },
+     {
+      "pixel_bbox": [
+       552,
+       316,
+       823,
+       480
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7613030442804428,
+      "area_fraction": 0.0544459362780168,
+      "side_coverage": {
+       "top": 0.7933579335793358,
+       "bottom": 0.4108241082410824,
+       "left": 0.21544715447154472,
+       "right": 0.5
+      }
+     }
+    ],
+    "horizontal_candidate_count": 16,
+    "vertical_candidate_count": 19
+   },
+   "candidates_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 3,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       62,
+       32,
+       441,
+       168
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7832998506130685,
+      "area_fraction": 0.06314376157668297,
+      "side_coverage": {
+       "top": 0.6165347405452947,
+       "bottom": 0.14072119613016712,
+       "left": 0.6029411764705882,
+       "right": 0.2647058823529412
+      }
+     },
+     {
+      "pixel_bbox": [
+       62,
+       112,
+       441,
+       244
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8422918498973908,
+      "area_fraction": 0.06128659211854524,
+      "side_coverage": {
+       "top": 0.04573438874230431,
+       "bottom": 0.9085312225153914,
+       "left": 0.6565656565656566,
+       "right": 0.06060606060606061
+      }
+     },
+     {
+      "pixel_bbox": [
+       62,
+       316,
+       441,
+       460
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7401580212303333,
+      "area_fraction": 0.06685810049295844,
+      "side_coverage": {
+       "top": 0.8935795954265612,
+       "bottom": 0.048372911169744945,
+       "left": 0.4212962962962963,
+       "right": 0.1597222222222222
+      }
+     }
+    ],
+    "horizontal_candidate_count": 29,
+    "vertical_candidate_count": 4
+   },
+   "candidates_very_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 21,
+    "vertical_candidate_count": 3
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-03",
+  "paper_id": "10.1021_acs.nanolett.2c02514",
+  "figure_id": "MAIN_FIG_P20_05",
+  "variant": "auto-02",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l20_20261210\\output\\v537_rc_acceptance_20261210\\standard_deep_temp_run_01\\papers\\10.1021_acs.nanolett.2c02514\\evidence\\MAIN_FIG_P20_05_auto-02.png",
+  "exists": true,
+  "width": 1336,
+  "height": 366,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 276,
+     "start": 110,
+     "end": 770,
+     "length": 661,
+     "width_fraction": 0.4948
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 1,
+     "end": 286,
+     "length": 286,
+     "height_fraction": 0.7814
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 6,
+    "dark_fraction": 0.0716,
+    "max_row_profile": 0.5314,
+    "max_col_profile": 0.7814
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 276,
+     "start": 110,
+     "end": 771,
+     "length": 662,
+     "width_fraction": 0.4955
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 1,
+     "end": 286,
+     "length": 286,
+     "height_fraction": 0.7814
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 7,
+    "dark_fraction": 0.0765,
+    "max_row_profile": 0.5487,
+    "max_col_profile": 0.7814
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 276,
+     "start": 110,
+     "end": 771,
+     "length": 662,
+     "width_fraction": 0.4955
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 1,
+     "end": 287,
+     "length": 287,
+     "height_fraction": 0.7842
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 8,
+    "dark_fraction": 0.0907,
+    "max_row_profile": 0.5644,
+    "max_col_profile": 0.7896
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 276,
+     "start": 109,
+     "end": 771,
+     "length": 663,
+     "width_fraction": 0.4963
+    },
+    "best_vertical_line": {
+     "col": 1295,
+     "start": 0,
+     "end": 287,
+     "length": 288,
+     "height_fraction": 0.7869
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 12,
+    "dark_fraction": 0.1005,
+    "max_row_profile": 0.5749,
+    "max_col_profile": 0.8087
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      118,
+      28,
+      762,
+      281
+     ],
+     [
+      417,
+      28,
+      762,
+      276
+     ],
+     [
+      118,
+      107,
+      762,
+      276
+     ],
+     [
+      417,
+      107,
+      762,
+      276
+     ]
+    ],
+    "horizontal_candidates": 0,
+    "vertical_candidates": 5
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      118,
+      28,
+      762,
+      281
+     ],
+     [
+      417,
+      28,
+      762,
+      276
+     ],
+     [
+      118,
+      107,
+      762,
+      276
+     ],
+     [
+      417,
+      107,
+      762,
+      276
+     ]
+    ],
+    "horizontal_candidates": 0,
+    "vertical_candidates": 5
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      118,
+      28,
+      762,
+      281
+     ],
+     [
+      417,
+      28,
+      762,
+      276
+     ],
+     [
+      118,
+      107,
+      762,
+      276
+     ],
+     [
+      417,
+      107,
+      762,
+      276
+     ]
+    ],
+    "horizontal_candidates": 0,
+    "vertical_candidates": 5
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_RELAXED_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_AMBIGUOUS",
+    "candidate_boxes": [
+     [
+      118,
+      28,
+      762,
+      281
+     ],
+     [
+      417,
+      28,
+      762,
+      276
+     ],
+     [
+      118,
+      107,
+      762,
+      276
+     ],
+     [
+      417,
+      107,
+      762,
+      276
+     ]
+    ],
+    "horizontal_candidates": 0,
+    "vertical_candidates": 5
+   },
+   "candidates_default": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 4,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       118,
+       28,
+       379,
+       107
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.820321729957806,
+      "area_fraction": 0.042167713752822224,
+      "side_coverage": {
+       "top": 0.6666666666666666,
+       "bottom": 0.010217113665389528,
+       "left": 0.6962025316455697,
+       "right": 0.17721518987341772
+      }
+     },
+     {
+      "pixel_bbox": [
+       495,
+       28,
+       762,
+       107
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8526951476793249,
+      "area_fraction": 0.04313708648277216,
+      "side_coverage": {
+       "top": 0.6666666666666666,
+       "bottom": 0.31585518102372034,
+       "left": 0.17721518987341772,
+       "right": 0.9578059071729957
+      }
+     },
+     {
+      "pixel_bbox": [
+       118,
+       107,
+       379,
+       276
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8209285047647117,
+      "area_fraction": 0.09020688131932855,
+      "side_coverage": {
+       "top": 0.010217113665389528,
+       "bottom": 0.669220945083014,
+       "left": 0.6923076923076923,
+       "right": 0.05917159763313609
+      }
+     },
+     {
+      "pixel_bbox": [
+       495,
+       107,
+       762,
+       276
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.8540553228582615,
+      "area_fraction": 0.09228060272896829,
+      "side_coverage": {
+       "top": 0.31585518102372034,
+       "bottom": 0.6679151061173533,
+       "left": 0.0650887573964497,
+       "right": 0.9644970414201184
+      }
+     }
+    ],
+    "horizontal_candidate_count": 7,
+    "vertical_candidate_count": 20
+   },
+   "candidates_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 7,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       441,
+       28,
+       818,
+       117
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7372968512502608,
+      "area_fraction": 0.06861890972154053,
+      "side_coverage": {
+       "top": 0.5800176834659593,
+       "bottom": 0.05128205128205128,
+       "left": 0.25842696629213485,
+       "right": 0.5056179775280899
+      }
+     },
+     {
+      "pixel_bbox": [
+       60,
+       107,
+       441,
+       276
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7115124477783472,
+      "area_fraction": 0.13168130951212328,
+      "side_coverage": {
+       "top": 0.02537182852143482,
+       "bottom": 0.5914260717410323,
+       "left": 0.4418145956607495,
+       "right": 0.05917159763313609
+      }
+     },
+     {
+      "pixel_bbox": [
+       932,
+       107,
+       1213,
+       281
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6918379044463534,
+      "area_fraction": 0.09999263767546873,
+      "side_coverage": {
+       "top": 0.013048635824436536,
+       "bottom": 0.3760379596678529,
+       "left": 0.6590038314176245,
+       "right": 0.18007662835249041
+      }
+     },
+     {
+      "pixel_bbox": [
+       441,
+       135,
+       818,
+       276
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7511089712236081,
+      "area_fraction": 0.10871085697457544,
+      "side_coverage": {
+       "top": 0.058355437665782495,
+       "bottom": 0.6091954022988506,
+       "left": 0.0,
+       "right": 0.5295508274231678
+      }
+     },
+     {
+      "pixel_bbox": [
+       932,
+       135,
+       1280,
+       281
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6910094702933921,
+      "area_fraction": 0.1039069402179248,
+      "side_coverage": {
+       "top": 0.07662835249042145,
+       "bottom": 0.37452107279693486,
+       "left": 0.6575342465753424,
+       "right": 0.0867579908675799
+      }
+     },
+     {
+      "pixel_bbox": [
+       1051,
+       135,
+       1294,
+       281
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6465054752240825,
+      "area_fraction": 0.07255570825561991,
+      "side_coverage": {
+       "top": 0.102880658436214,
+       "bottom": 0.36899862825788754,
+       "left": 0.0365296803652968,
+       "right": 0.3538812785388128
+      }
+     },
+     {
+      "pixel_bbox": [
+       932,
+       229,
+       1198,
+       324
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6545682957393484,
+      "area_fraction": 0.05167942802918753,
+      "side_coverage": {
+       "top": 0.06516290726817042,
+       "bottom": 0.37092731829573933,
+       "left": 0.37543859649122807,
+       "right": 0.12631578947368421
+      }
+     }
+    ],
+    "horizontal_candidate_count": 12,
+    "vertical_candidate_count": 25
+   },
+   "candidates_very_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 5,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       452,
+       6,
+       818,
+       107
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6123862130065466,
+      "area_fraction": 0.07559880239520958,
+      "side_coverage": {
+       "top": 0.07285974499089254,
+       "bottom": 0.2650273224043716,
+       "left": 0.1485148514851485,
+       "right": 0.39933993399339934
+      }
+     },
+     {
+      "pixel_bbox": [
+       61,
+       29,
+       452,
+       122
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6668311310031259,
+      "area_fraction": 0.07436561303622263,
+      "side_coverage": {
+       "top": 0.6163682864450127,
+       "bottom": 0.02216538789428815,
+       "left": 0.32974910394265233,
+       "right": 0.24731182795698925
+      }
+     },
+     {
+      "pixel_bbox": [
+       452,
+       29,
+       818,
+       116
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.7370296306764651,
+      "area_fraction": 0.06511976047904192,
+      "side_coverage": {
+       "top": 0.5774134790528234,
+       "bottom": 0.0546448087431694,
+       "left": 0.25287356321839083,
+       "right": 0.5057471264367817
+      }
+     },
+     {
+      "pixel_bbox": [
+       452,
+       107,
+       818,
+       200
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6272824123038957,
+      "area_fraction": 0.06961077844311377,
+      "side_coverage": {
+       "top": 0.2650273224043716,
+       "bottom": 0.030054644808743168,
+       "left": 0.10752688172043011,
+       "right": 0.5197132616487455
+      }
+     },
+     {
+      "pixel_bbox": [
+       908,
+       200,
+       1200,
+       280
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6003152825342466,
+      "area_fraction": 0.04777330584732175,
+      "side_coverage": {
+       "top": 0.026255707762557076,
+       "bottom": 0.3105022831050228,
+       "left": 0.2625,
+       "right": 0.0375
+      }
+     }
+    ],
+    "horizontal_candidate_count": 26,
+    "vertical_candidate_count": 12
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-05",
+  "paper_id": "10.1039_d3cc03147k",
+  "figure_id": "MAIN_FIG_P3_04",
+  "variant": "parent",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input\\10.1039_d3cc03147k\\extracted_figures\\MAIN\\MAIN_MAIN_FIG_P3_04.png",
+  "exists": true,
+  "width": 619,
+  "height": 657,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 262,
+     "start": 78,
+     "end": 581,
+     "length": 504,
+     "width_fraction": 0.8142
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 262,
+     "end": 408,
+     "length": 147,
+     "height_fraction": 0.2237
+    },
+    "rows_with_run_ge_50pct": 60,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1048,
+    "max_row_profile": 0.8288,
+    "max_col_profile": 0.4658
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 403,
+     "start": 78,
+     "end": 582,
+     "length": 505,
+     "width_fraction": 0.8158
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 262,
+     "end": 408,
+     "length": 147,
+     "height_fraction": 0.2237
+    },
+    "rows_with_run_ge_50pct": 61,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1121,
+    "max_row_profile": 0.8304,
+    "max_col_profile": 0.4688
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 403,
+     "start": 77,
+     "end": 582,
+     "length": 506,
+     "width_fraction": 0.8174
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 262,
+     "end": 408,
+     "length": 147,
+     "height_fraction": 0.2237
+    },
+    "rows_with_run_ge_50pct": 61,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.126,
+    "max_row_profile": 0.8352,
+    "max_col_profile": 0.4825
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 262,
+     "start": 77,
+     "end": 582,
+     "length": 506,
+     "width_fraction": 0.8174
+    },
+    "best_vertical_line": {
+     "col": 67,
+     "start": 49,
+     "end": 217,
+     "length": 169,
+     "height_fraction": 0.2572
+    },
+    "rows_with_run_ge_50pct": 63,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1408,
+    "max_row_profile": 0.8384,
+    "max_col_profile": 0.4916
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 6,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 7,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 9,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 9,
+    "vertical_candidates": 0
+   },
+   "candidates_default": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 15,
+    "vertical_candidate_count": 16
+   },
+   "candidates_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 22,
+    "vertical_candidate_count": 18
+   },
+   "candidates_very_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 11,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       70,
+       27,
+       330,
+       262
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6335088652482269,
+      "area_fraction": 0.15023986741516118,
+      "side_coverage": {
+       "top": 0.038461538461538464,
+       "bottom": 0.3333333333333333,
+       "left": 0.04539007092198582,
+       "right": 0.3347517730496454
+      }
+     },
+     {
+      "pixel_bbox": [
+       32,
+       76,
+       330,
+       262
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6370717417189868,
+      "area_fraction": 0.13629288659717764,
+      "side_coverage": {
+       "top": 0.06375838926174497,
+       "bottom": 0.3053691275167785,
+       "left": 0.4050179211469534,
+       "right": 0.3602150537634409
+      }
+     },
+     {
+      "pixel_bbox": [
+       330,
+       76,
+       588,
+       262
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6344571038592982,
+      "area_fraction": 0.11799853940292562,
+      "side_coverage": {
+       "top": 0.046511627906976744,
+       "bottom": 0.3281653746770026,
+       "left": 0.3602150537634409,
+       "right": 0.03225806451612903
+      }
+     },
+     {
+      "pixel_bbox": [
+       330,
+       86,
+       588,
+       404
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6212740115060212,
+      "area_fraction": 0.20173943833403413,
+      "side_coverage": {
+       "top": 0.029715762273901807,
+       "bottom": 0.35142118863049093,
+       "left": 0.29979035639413,
+       "right": 0.012578616352201259
+      }
+     },
+     {
+      "pixel_bbox": [
+       70,
+       214,
+       330,
+       404
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.600838056680162,
+      "area_fraction": 0.12147053110161969,
+      "side_coverage": {
+       "top": 0.020512820512820513,
+       "bottom": 0.3487179487179487,
+       "left": 0.25263157894736843,
+       "right": 0.1631578947368421
+      }
+     },
+     {
+      "pixel_bbox": [
+       56,
+       262,
+       330,
+       404
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6198841926253384,
+      "area_fraction": 0.0956715672895105,
+      "side_coverage": {
+       "top": 0.3284671532846715,
+       "bottom": 0.3442822384428224,
+       "left": 0.2863849765258216,
+       "right": 0.21830985915492956
+      }
+     },
+     {
+      "pixel_bbox": [
+       70,
+       308,
+       330,
+       454
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6099771689497717,
+      "area_fraction": 0.09334051337282355,
+      "side_coverage": {
+       "top": 0.029487179487179487,
+       "bottom": 0.3333333333333333,
+       "left": 0.228310502283105,
+       "right": 0.2785388127853881
+      }
+     },
+     {
+      "pixel_bbox": [
+       330,
+       308,
+       588,
+       454
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6091777503451206,
+      "area_fraction": 0.09262250942380183,
+      "side_coverage": {
+       "top": 0.007751937984496124,
+       "bottom": 0.3268733850129199,
+       "left": 0.2785388127853881,
+       "right": 0.0410958904109589
+      }
+     },
+     {
+      "pixel_bbox": [
+       70,
+       404,
+       330,
+       546
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6152254423979776,
+      "area_fraction": 0.09078323903384208,
+      "side_coverage": {
+       "top": 0.3487179487179487,
+       "bottom": 0.011538461538461539,
+       "left": 0.19014084507042253,
+       "right": 0.2863849765258216
+      }
+     },
+     {
+      "pixel_bbox": [
+       330,
+       404,
+       588,
+       546
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6155599683371548,
+      "area_fraction": 0.09008490642588945,
+      "side_coverage": {
+       "top": 0.35142118863049093,
+       "bottom": 0.0103359173126615,
+       "left": 0.2863849765258216,
+       "right": 0.04225352112676056
+      }
+     },
+     {
+      "pixel_bbox": [
+       56,
+       454,
+       330,
+       596
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6197762885096467,
+      "area_fraction": 0.0956715672895105,
+      "side_coverage": {
+       "top": 0.3284671532846715,
+       "bottom": 0.3491484184914842,
+       "left": 0.284037558685446,
+       "right": 0.21830985915492956
+      }
+     }
+    ],
+    "horizontal_candidate_count": 31,
+    "vertical_candidate_count": 8
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-05",
+  "paper_id": "10.1039_d3cc03147k",
+  "figure_id": "MAIN_FIG_P3_04",
+  "variant": "auto-01",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l20_20261210\\output\\v537_rc_acceptance_20261210\\standard_deep_temp_run_01\\papers\\10.1039_d3cc03147k\\evidence\\MAIN_FIG_P3_04_auto-01.png",
+  "exists": true,
+  "width": 619,
+  "height": 262,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 75,
+     "start": 168,
+     "end": 305,
+     "length": 138,
+     "width_fraction": 0.2229
+    },
+    "best_vertical_line": {
+     "col": 319,
+     "start": 19,
+     "end": 43,
+     "length": 25,
+     "height_fraction": 0.0954
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0434,
+    "max_row_profile": 0.4685,
+    "max_col_profile": 0.4008
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 75,
+     "start": 168,
+     "end": 305,
+     "length": 138,
+     "width_fraction": 0.2229
+    },
+    "best_vertical_line": {
+     "col": 362,
+     "start": 120,
+     "end": 217,
+     "length": 98,
+     "height_fraction": 0.374
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0554,
+    "max_row_profile": 0.79,
+    "max_col_profile": 0.6069
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 214,
+     "start": 65,
+     "end": 306,
+     "length": 242,
+     "width_fraction": 0.391
+    },
+    "best_vertical_line": {
+     "col": 305,
+     "start": 80,
+     "end": 215,
+     "length": 136,
+     "height_fraction": 0.5191
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 3,
+    "dark_fraction": 0.0811,
+    "max_row_profile": 0.7964,
+    "max_col_profile": 0.6221
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 49,
+     "start": 359,
+     "end": 600,
+     "length": 242,
+     "width_fraction": 0.391
+    },
+    "best_vertical_line": {
+     "col": 67,
+     "start": 49,
+     "end": 217,
+     "length": 169,
+     "height_fraction": 0.645
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 6,
+    "dark_fraction": 0.1002,
+    "max_row_profile": 0.8094,
+    "max_col_profile": 0.6756
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 1,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_200": {
+    "status": "PROVISIONAL_PLOT_BOX",
+    "reason": null,
+    "pixel_bbox": [
+     68,
+     49,
+     305,
+     214
+    ],
+    "side_coverage": {
+     "top": 0.9915611814345991,
+     "bottom": 1.0,
+     "left": 0.9212121212121213,
+     "right": 0.9757575757575757
+    },
+    "source": "STRICT_165_RECTANGULAR_FRAME",
+    "candidate_boxes": null,
+    "horizontal_candidates": null,
+    "vertical_candidates": null
+   },
+   "detect_plot_box_220": {
+    "status": "PROVISIONAL_PLOT_BOX",
+    "reason": null,
+    "pixel_bbox": [
+     68,
+     50,
+     599,
+     214
+    ],
+    "side_coverage": {
+     "top": 0.911487758945386,
+     "bottom": 0.9096045197740112,
+     "left": 1.0,
+     "right": 0.975609756097561
+    },
+    "source": "STRICT_165_RECTANGULAR_FRAME",
+    "candidate_boxes": null,
+    "horizontal_candidates": null,
+    "vertical_candidates": null
+   },
+   "candidates_default": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 10,
+    "vertical_candidate_count": 9
+   },
+   "candidates_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 11,
+    "vertical_candidate_count": 32
+   },
+   "candidates_very_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 7,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       140,
+       50,
+       326,
+       106
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.620265376984127,
+      "area_fraction": 0.06422572728730161,
+      "side_coverage": {
+       "top": 0.2974910394265233,
+       "bottom": 0.008960573476702509,
+       "left": 0.09523809523809523,
+       "right": 0.35119047619047616
+      }
+     },
+     {
+      "pixel_bbox": [
+       184,
+       50,
+       361,
+       106
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6105923796072101,
+      "area_fraction": 0.06111803080565798,
+      "side_coverage": {
+       "top": 0.2730696798493409,
+       "bottom": 0.07721280602636535,
+       "left": 0.06547619047619048,
+       "right": 0.35714285714285715
+      }
+     },
+     {
+      "pixel_bbox": [
+       203,
+       50,
+       326,
+       112
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6160427594195297,
+      "area_fraction": 0.047022407478202966,
+      "side_coverage": {
+       "top": 0.28184281842818426,
+       "bottom": 0.005420054200542005,
+       "left": 0.053763440860215055,
+       "right": 0.3709677419354839
+      }
+     },
+     {
+      "pixel_bbox": [
+       361,
+       50,
+       506,
+       106
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6362797619047619,
+      "area_fraction": 0.05006844331536953,
+      "side_coverage": {
+       "top": 0.3333333333333333,
+       "bottom": 0.006896551724137931,
+       "left": 0.35714285714285715,
+       "right": 0.06547619047619048
+      }
+     },
+     {
+      "pixel_bbox": [
+       326,
+       86,
+       506,
+       174
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6412314814814815,
+      "area_fraction": 0.09767046085165682,
+      "side_coverage": {
+       "top": 0.053703703703703705,
+       "bottom": 0.2814814814814815,
+       "left": 0.5757575757575758,
+       "right": 0.0
+      }
+     },
+     {
+      "pixel_bbox": [
+       361,
+       102,
+       506,
+       174
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.5682874445748566,
+      "area_fraction": 0.06437371283404654,
+      "side_coverage": {
+       "top": 0.006896551724137931,
+       "bottom": 0.3333333333333333,
+       "left": 0.3287037037037037,
+       "right": 0.0
+      }
+     },
+     {
+      "pixel_bbox": [
+       361,
+       174,
+       506,
+       225
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.4438050799349474,
+      "area_fraction": 0.04559804659078297,
+      "side_coverage": {
+       "top": 0.3333333333333333,
+       "bottom": 0.10344827586206896,
+       "left": 0.37254901960784315,
+       "right": 0.0
+      }
+     }
+    ],
+    "horizontal_candidate_count": 22,
+    "vertical_candidate_count": 22
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-05",
+  "paper_id": "10.1039_d3cc03147k",
+  "figure_id": "MAIN_FIG_P3_04",
+  "variant": "auto-02",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l20_20261210\\output\\v537_rc_acceptance_20261210\\standard_deep_temp_run_01\\papers\\10.1039_d3cc03147k\\evidence\\MAIN_FIG_P3_04_auto-02.png",
+  "exists": true,
+  "width": 619,
+  "height": 395,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 0,
+     "start": 78,
+     "end": 581,
+     "length": 504,
+     "width_fraction": 0.8142
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 0,
+     "end": 146,
+     "length": 147,
+     "height_fraction": 0.3722
+    },
+    "rows_with_run_ge_50pct": 60,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1455,
+    "max_row_profile": 0.8288,
+    "max_col_profile": 0.7595
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 141,
+     "start": 78,
+     "end": 582,
+     "length": 505,
+     "width_fraction": 0.8158
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 0,
+     "end": 146,
+     "length": 147,
+     "height_fraction": 0.3722
+    },
+    "rows_with_run_ge_50pct": 61,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1497,
+    "max_row_profile": 0.8304,
+    "max_col_profile": 0.7595
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 141,
+     "start": 77,
+     "end": 582,
+     "length": 506,
+     "width_fraction": 0.8174
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 0,
+     "end": 146,
+     "length": 147,
+     "height_fraction": 0.3722
+    },
+    "rows_with_run_ge_50pct": 61,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1557,
+    "max_row_profile": 0.8352,
+    "max_col_profile": 0.762
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 0,
+     "start": 77,
+     "end": 582,
+     "length": 506,
+     "width_fraction": 0.8174
+    },
+    "best_vertical_line": {
+     "col": 82,
+     "start": 191,
+     "end": 338,
+     "length": 148,
+     "height_fraction": 0.3747
+    },
+    "rows_with_run_ge_50pct": 63,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.1676,
+    "max_row_profile": 0.8384,
+    "max_col_profile": 0.7722
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 5,
+    "vertical_candidates": 1
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_SIMILAR_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": null,
+    "candidate_boxes": [
+     [
+      82,
+      70,
+      581,
+      333
+     ],
+     [
+      82,
+      192,
+      581,
+      333
+     ]
+    ],
+    "horizontal_candidates": null,
+    "vertical_candidates": null
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_SIMILAR_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": null,
+    "candidate_boxes": [
+     [
+      82,
+      71,
+      581,
+      333
+     ],
+     [
+      82,
+      192,
+      581,
+      333
+     ]
+    ],
+    "horizontal_candidates": null,
+    "vertical_candidates": null
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "MULTIPLE_SIMILAR_PLOT_FRAME_CANDIDATES",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": null,
+    "candidate_boxes": [
+     [
+      82,
+      71,
+      582,
+      333
+     ],
+     [
+      82,
+      192,
+      582,
+      333
+     ]
+    ],
+    "horizontal_candidates": null,
+    "vertical_candidates": null
+   },
+   "candidates_default": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 6,
+    "vertical_candidate_count": 7
+   },
+   "candidates_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_PLOT_FRAME_CANDIDATE_PASSED_GEOMETRY",
+    "candidate_count": 0,
+    "candidates": [],
+    "horizontal_candidate_count": 15,
+    "vertical_candidate_count": 13
+   },
+   "candidates_very_relaxed": {
+    "status": "PLOT_FRAME_CANDIDATES_FOUND",
+    "reason": "MULTIPLE_SPATIALLY_DISTINCT_PLOT_FRAMES",
+    "candidate_count": 9,
+    "candidates": [
+     {
+      "pixel_bbox": [
+       315,
+       46,
+       559,
+       142
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6269889856557377,
+      "area_fraction": 0.09580172184617901,
+      "side_coverage": {
+       "top": 0.0,
+       "bottom": 0.35382513661202186,
+       "left": 0.3125,
+       "right": 0.05555555555555555
+      }
+     },
+     {
+      "pixel_bbox": [
+       70,
+       68,
+       315,
+       142
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6123132009560581,
+      "area_fraction": 0.07414981288726202,
+      "side_coverage": {
+       "top": 0.012244897959183673,
+       "bottom": 0.34965986394557824,
+       "left": 0.27927927927927926,
+       "right": 0.25675675675675674
+      }
+     },
+     {
+      "pixel_bbox": [
+       315,
+       68,
+       588,
+       142
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6028079521829521,
+      "area_fraction": 0.08262407721723482,
+      "side_coverage": {
+       "top": 0.007326007326007326,
+       "bottom": 0.3504273504273504,
+       "left": 0.25675675675675674,
+       "right": 0.0
+      }
+     },
+     {
+      "pixel_bbox": [
+       20,
+       192,
+       315,
+       266
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6104958199725149,
+      "area_fraction": 0.08928242776221346,
+      "side_coverage": {
+       "top": 0.29152542372881357,
+       "bottom": 0.04745762711864407,
+       "left": 0.0,
+       "right": 0.2927927927927928
+      }
+     },
+     {
+      "pixel_bbox": [
+       70,
+       192,
+       315,
+       282
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.637,
+      "area_fraction": 0.09018220486288624,
+      "side_coverage": {
+       "top": 0.3333333333333333,
+       "bottom": 0.013605442176870748,
+       "left": 0.2074074074074074,
+       "right": 0.362962962962963
+      }
+     },
+     {
+      "pixel_bbox": [
+       315,
+       192,
+       559,
+       282
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.637,
+      "area_fraction": 0.08981411423079283,
+      "side_coverage": {
+       "top": 0.3333333333333333,
+       "bottom": 0.0,
+       "left": 0.362962962962963,
+       "right": 0.011111111111111112
+      }
+     },
+     {
+      "pixel_bbox": [
+       315,
+       232,
+       559,
+       334
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6254016326475945,
+      "area_fraction": 0.1017893294615652,
+      "side_coverage": {
+       "top": 0.012295081967213115,
+       "bottom": 0.3592896174863388,
+       "left": 0.30718954248366015,
+       "right": 0.03594771241830065
+      }
+     },
+     {
+      "pixel_bbox": [
+       315,
+       258,
+       579,
+       334
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6063898026315789,
+      "area_fraction": 0.08205967158135825,
+      "side_coverage": {
+       "top": 0.0,
+       "bottom": 0.3573232323232323,
+       "left": 0.2631578947368421,
+       "right": 0.013157894736842105
+      }
+     },
+     {
+      "pixel_bbox": [
+       37,
+       262,
+       315,
+       334
+      ],
+      "candidate_type": "RECTANGULAR_FRAME",
+      "score": 0.6359002381428192,
+      "area_fraction": 0.0818633565775751,
+      "side_coverage": {
+       "top": 0.0539568345323741,
+       "bottom": 0.3381294964028777,
+       "left": 0.33796296296296297,
+       "right": 0.2222222222222222
+      }
+     }
+    ],
+    "horizontal_candidate_count": 23,
+    "vertical_candidate_count": 11
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-05",
+  "paper_id": "10.1039_d3cc03147k",
+  "figure_id": "MAIN_FIG_P3_05",
+  "variant": "parent",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input\\10.1039_d3cc03147k\\extracted_figures\\MAIN\\MAIN_MAIN_FIG_P3_05.png",
+  "exists": true,
+  "width": 1506,
+  "height": 93,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 159,
+     "end": 662,
+     "length": 504,
+     "width_fraction": 0.3347
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0519,
+    "max_row_profile": 0.3546,
+    "max_col_profile": 0.4516
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 159,
+     "end": 662,
+     "length": 504,
+     "width_fraction": 0.3347
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0576,
+    "max_row_profile": 0.3546,
+    "max_col_profile": 0.4516
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 158,
+     "end": 662,
+     "length": 505,
+     "width_fraction": 0.3353
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0707,
+    "max_row_profile": 0.3592,
+    "max_col_profile": 0.4624
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 158,
+     "end": 663,
+     "length": 506,
+     "width_fraction": 0.336
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0808,
+    "max_row_profile": 0.3619,
+    "max_col_profile": 0.4731
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "candidates_default": {
+    "status": "NEEDS_REVIEW",
+    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+    "candidate_count": null,
+    "candidates": [],
+    "horizontal_candidate_count": null,
+    "vertical_candidate_count": null
+   },
+   "candidates_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+    "candidate_count": null,
+    "candidates": [],
+    "horizontal_candidate_count": null,
+    "vertical_candidate_count": null
+   },
+   "candidates_very_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+    "candidate_count": null,
+    "candidates": [],
+    "horizontal_candidate_count": null,
+    "vertical_candidate_count": null
+   }
+  }
+ },
+ {
+  "azib": "AZIB-CE-05",
+  "paper_id": "10.1039_d3cc03147k",
+  "figure_id": "MAIN_FIG_P3_05",
+  "variant": "whole-figure",
+  "path": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l20_20261210\\output\\v537_rc_acceptance_20261210\\standard_deep_temp_run_01\\papers\\10.1039_d3cc03147k\\evidence\\MAIN_FIG_P3_05_1.png",
+  "exists": true,
+  "width": 1506,
+  "height": 93,
+  "thresholds": {
+   "165": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 159,
+     "end": 662,
+     "length": 504,
+     "width_fraction": 0.3347
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0519,
+    "max_row_profile": 0.3546,
+    "max_col_profile": 0.4516
+   },
+   "178": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 159,
+     "end": 662,
+     "length": 504,
+     "width_fraction": 0.3347
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0576,
+    "max_row_profile": 0.3546,
+    "max_col_profile": 0.4516
+   },
+   "200": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 158,
+     "end": 662,
+     "length": 505,
+     "width_fraction": 0.3353
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0707,
+    "max_row_profile": 0.3592,
+    "max_col_profile": 0.4624
+   },
+   "220": {
+    "best_horizontal_line": {
+     "row": 12,
+     "start": 158,
+     "end": 663,
+     "length": 506,
+     "width_fraction": 0.336
+    },
+    "best_vertical_line": {
+     "col": 911,
+     "start": 0,
+     "end": 38,
+     "length": 39,
+     "height_fraction": 0.4194
+    },
+    "rows_with_run_ge_50pct": 0,
+    "cols_with_run_ge_50pct": 0,
+    "dark_fraction": 0.0808,
+    "max_row_profile": 0.3619,
+    "max_col_profile": 0.4731
+   }
+  },
+  "probes": {
+   "detect_plot_box_165": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_178": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_200": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "detect_plot_box_220": {
+    "status": "NEEDS_REVIEW",
+    "reason": "NO_UNAMBIGUOUS_RECTANGULAR_FRAME",
+    "pixel_bbox": null,
+    "side_coverage": null,
+    "source": "RELAXED_178_THRESHOLD_NO_CANDIDATE",
+    "candidate_boxes": null,
+    "horizontal_candidates": 0,
+    "vertical_candidates": 0
+   },
+   "candidates_default": {
+    "status": "NEEDS_REVIEW",
+    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+    "candidate_count": null,
+    "candidates": [],
+    "horizontal_candidate_count": null,
+    "vertical_candidate_count": null
+   },
+   "candidates_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+    "candidate_count": null,
+    "candidates": [],
+    "horizontal_candidate_count": null,
+    "vertical_candidate_count": null
+   },
+   "candidates_very_relaxed": {
+    "status": "NEEDS_REVIEW",
+    "reason": "IMAGE_TOO_SMALL_FOR_PLOT_FRAME_CANDIDATES",
+    "candidate_count": null,
+    "candidates": [],
+    "horizontal_candidate_count": null,
+    "vertical_candidate_count": null
+   }
+  }
+ }
+]
