@@ -1047,7 +1047,7 @@ def detect_panel_regions(
                 (round(width * left), upper_band[0], round(width * right), upper_band[1])
                 for left, right in column_windows
                 if round(width * (right - left)) >= width * 0.18
-            } - scan_regions
+            }
             if upper_band[1] - upper_band[0] >= height * 0.18 and upper_regions:
                 with Image.open(image_path) as source:
                     scan_region_batch(
