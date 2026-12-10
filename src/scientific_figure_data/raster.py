@@ -1633,8 +1633,13 @@ def trace_monotonic_color(
     # This also discards any morphology-only bridge pixel instead of
     # interpolating or fabricating a replacement.
     candidates_by_x: dict[int, list[tuple[int, int, dict, int]]] = {}
+    vertical_source_pixels: list[tuple[int, int, int, dict]] = []
     raw_path_pixel_count = 0
     source_path_pixel_count = 0
+    vertical_review_path_count = sum(
+        1 for item in selected_group
+        if item.get("path_kind") == "LOCAL_VERTICAL_FRAGMENT_NEEDS_REVIEW"
+    )
     for source_segment_index, component in enumerate(selected_group):
         raw_path_pixel_count += len(component.get("path", []))
         source_y_by_x: dict[int, list[int]] = {}
@@ -1643,6 +1648,10 @@ def trace_monotonic_color(
             source_coords = component.get("coords", [])
         for source_py, source_px in source_coords:
             source_y_by_x.setdefault(int(source_px), []).append(int(source_py))
+        is_vertical_review_path = (
+            component.get("path_kind") == "LOCAL_VERTICAL_FRAGMENT_NEEDS_REVIEW"
+        )
+        seen_vertical_source_pixels = set()
         for skeleton_py, skeleton_px in component.get("path", []):
             pixel_x = int(skeleton_px)
             source_ys = source_y_by_x.get(pixel_x)
@@ -1654,11 +1663,23 @@ def trace_monotonic_color(
                 source_ys,
                 key=lambda value: (abs(value - int(skeleton_py)), value),
             )
+            source_path_pixel_count += 1
+            if is_vertical_review_path:
+                # A vertical fragment cannot be represented by strictly
+                # increasing X. Preserve each distinct real source observation
+                # as its own review segment instead of collapsing it to 1 point.
+                source_pixel = (pixel_x, int(source_py))
+                if source_pixel not in seen_vertical_source_pixels:
+                    vertical_source_pixels.append((
+                        pixel_x, int(source_py), int(source_segment_index),
+                        component,
+                    ))
+                    seen_vertical_source_pixels.add(source_pixel)
+                continue
             candidates_by_x.setdefault(pixel_x, []).append((
                 int(source_py), int(source_segment_index), component,
                 int(skeleton_py),
             ))
-            source_path_pixel_count += 1
 
     selected_source_pixels = []
     duplicate_x_candidates_discarded = 0
@@ -1684,6 +1705,11 @@ def trace_monotonic_color(
             int(pixel_x), int(selected[0]), int(selected[1]), selected[2],
         ))
         duplicate_x_candidates_discarded += len(candidates) - 1
+
+    # Keep vertical review-only fragments intact. Sort only their observations
+    # by source coordinate; nonvertical curve observations remain one per X.
+    selected_source_pixels.extend(vertical_source_pixels)
+    selected_source_pixels.sort(key=lambda item: (item[0], item[2], item[1]))
 
     points = []
     path_segments = []
@@ -1792,7 +1818,11 @@ def trace_monotonic_color(
             else "raster_color_connected_path"
         ),
         "path_model": "CONNECTED_2D_PIXEL_COMPONENTS_WITH_EXPLICIT_SEGMENT_BREAKS",
-        "path_order": "STRICTLY_INCREASING_SOURCE_PIXEL_X_WITH_EXPLICIT_SEGMENT_BREAKS",
+        "path_order": (
+            "STRICTLY_INCREASING_SOURCE_PIXEL_X_WITH_EXPLICIT_SEGMENT_BREAKS"
+            if not vertical_review_path_count
+            else "STRICT_X_NONVERTICAL_PATHS_WITH_VERTICAL_REVIEW_SEGMENTS"
+        ),
         "component_index": selected_index,
         "component_count": len(groups),
         "component_bbox": component_bbox,
@@ -1803,7 +1833,11 @@ def trace_monotonic_color(
         "generated_pixels": 0,
         "interpolated_pixels": 0,
         "pixel_x_ordering": {
-            "status": "STRICTLY_INCREASING",
+            "status": (
+                "STRICTLY_INCREASING" if not vertical_review_path_count
+                else "VERTICAL_REVIEW_SEGMENTS_PRESERVED"
+            ),
+            "vertical_review_path_count": int(vertical_review_path_count),
             "raw_path_pixel_count": int(raw_path_pixel_count),
             "source_path_pixel_candidate_count": int(source_path_pixel_count),
             "output_point_count": int(len(points)),
@@ -1813,7 +1847,7 @@ def trace_monotonic_color(
             "duplicate_x_candidates_discarded": int(
                 duplicate_x_candidates_discarded
             ),
-            "one_source_pixel_per_integer_x_column": True,
+            "one_source_pixel_per_integer_x_column": not bool(vertical_review_path_count),
         },
         "path_segment_count": len(path_segments),
         "path_segments": path_segments,
