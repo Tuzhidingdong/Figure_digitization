@@ -1306,8 +1306,165 @@ def test_profile_y_range_flags_out_of_bounds_curve_and_blocks_readiness(tmp_path
     )
 
     panel = result["bundle"]["panels"][0]
-    curve = panel["series"][0]["raw_curve"]
+    assert panel["series"] == []
+    assert len(panel["quarantined_out_of_bounds_series"]) == 1
+    curve = panel["quarantined_out_of_bounds_series"][0]["raw_curve"]
     assert "OUT_OF_PROFILE_Y_BOUNDS" in curve["curve_sanity_flags"]
-    assert panel["causal_readiness"] == "NOT_READY_UNCALIBRATED_CURVES"
-    assert "CURVES_OUT_OF_PROFILE_Y_BOUNDS" in panel["causal_readiness_reasons"]
+    assert panel["causal_readiness"] != "READY_FOR_CAUSAL_REVIEW"
     assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]
+
+
+def _export_expected_x_bounds_panel(
+    tmp_path: Path,
+    *,
+    series_specs: list[dict],
+    suffix: str,
+) -> dict:
+    paper_id = f"paper-x-bounds-{suffix}"
+    figure_id = "figure-1"
+    panel_id = "panel-a"
+    records = []
+    points_path = (
+        tmp_path / "papers" / paper_id / "series"
+        / f"{figure_id}__{panel_id}" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = [
+        "series_id", "point_index", "path_segment_index", "x_value",
+        "x_label", "y_value", "pixel_x", "pixel_y", "y_axis_side",
+        "y_mapping_status",
+    ]
+    with points_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+        for spec in series_specs:
+            series_id = spec["series_id"]
+            records.append({
+                "paper_id": paper_id,
+                "figure_id": figure_id,
+                "panel_id": panel_id,
+                "series_id": series_id,
+                "measurement_id": f"measurement-{series_id}",
+                "label": spec.get("label", series_id),
+                "technique": None,
+                "domain": None,
+                "metadata_json": "{}",
+                "extraction_method": "TEST",
+                "extraction_status": "EXTRACTED",
+                "qc_status": "PASS",
+                "review_state": "REVIEWED_ACCEPTED",
+                "y_axis_side": "LEFT",
+            })
+            for point_index, (x_value, y_value) in enumerate(spec["points"]):
+                writer.writerow({
+                    "series_id": series_id,
+                    "point_index": point_index,
+                    "path_segment_index": 0,
+                    "x_value": x_value,
+                    "x_label": "",
+                    "y_value": y_value,
+                    "pixel_x": 40 + point_index * 8,
+                    "pixel_y": 200 - point_index * 3,
+                    "y_axis_side": "LEFT",
+                    "y_mapping_status": "CALIBRATED",
+                })
+
+    destination = tmp_path / f"causal-x-bounds-{suffix}"
+    destination.mkdir(parents=True)
+    (destination / "profile_prefilter_audit.json").write_text(
+        json.dumps({"profile_id": "example_azib_ce"}), encoding="utf-8",
+    )
+    condition_slots = [{
+        "name": "reported_condition",
+        "regex": r"Condition:\s*(?P<value>[A-Za-z]+)",
+        "inheritance_scope": "paper",
+        "required": False,
+    }]
+    contexts_by_series = {
+        spec["series_id"]: {"PAPER": "Condition: present"}
+        for spec in series_specs
+    }
+    result = export_causal_ready_bundle(
+        _FakeCatalog(records),
+        tmp_path,
+        destination,
+        condition_slots=condition_slots,
+        contexts_by_series=contexts_by_series,
+    )
+    return result["bundle"]["panels"][0]
+
+
+def test_profile_x_bounds_quarantine_fragments_without_blocking_a_valid_panel(
+    tmp_path: Path,
+):
+    panel = _export_expected_x_bounds_panel(
+        tmp_path,
+        suffix="mixed-ce-panel",
+        series_specs=[
+            {
+                "series_id": "cej-main-track",
+                "label": "Main track",
+                "points": [(float(index), 96.0 + index * 0.1) for index in range(12)],
+            },
+            {
+                "series_id": "cej-negative-fragment",
+                "label": "Cross-panel fragment",
+                "points": [(-68.27, 98.0), (-12.05, 98.2)],
+            },
+            {
+                "series_id": "cej-negative-marker",
+                "label": "Cross-panel marker",
+                "points": [(-80.32, 97.5)],
+            },
+        ],
+    )
+
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert [item["series_id"] for item in panel["series"]] == ["cej-main-track"]
+    assert all(
+        point["x"] >= 0.0
+        for item in panel["series"]
+        for point in item["raw_curve"]["points"]
+    )
+    quarantined = panel["quarantined_out_of_bounds_series"]
+    assert {item["series_id"] for item in quarantined} == {
+        "cej-negative-fragment", "cej-negative-marker",
+    }
+    assert all(
+        "OUT_OF_PROFILE_X_BOUNDS" in item["raw_curve"]["curve_sanity_flags"]
+        for item in quarantined
+    )
+    assert panel["contrast_variables"] == {}
+    assert panel["series_count"] == 1
+
+
+def test_profile_x_bounds_quarantine_keeps_a_pure_negative_x_panel_not_ready(
+    tmp_path: Path,
+):
+    panel = _export_expected_x_bounds_panel(
+        tmp_path,
+        suffix="negative-only-panel",
+        series_specs=[
+            {
+                "series_id": "negative-track-a",
+                "points": [(-80.0, 96.0), (-40.0, 97.0)],
+            },
+            {
+                "series_id": "negative-track-b",
+                "points": [(-60.0, 95.0), (-10.0, 98.0)],
+            },
+        ],
+    )
+
+    assert panel["series"] == []
+    assert len(panel["quarantined_out_of_bounds_series"]) == 2
+    assert panel["causal_readiness"] != "READY_FOR_CAUSAL_REVIEW"
+    assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]
+    assert panel["contrast_variables"] == {}
+
+
+def test_curve_sanity_flags_apply_expected_x_bounds_to_finite_physical_points():
+    assert _curve_sanity_flags(
+        [{"x": -1.0, "y": 2.0}, {"x": 1.0, "y": 3.0}],
+        expected_x_range={"min": 0.0, "max": 10.0},
+    ) == ["OUT_OF_PROFILE_X_BOUNDS"]

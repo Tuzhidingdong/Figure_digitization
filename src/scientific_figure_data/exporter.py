@@ -151,7 +151,7 @@ def _optional_int(value: Any) -> int | None:
     return int(number)
 
 
-def _validated_expected_y_range(value: Any) -> dict[str, float] | None:
+def _validated_expected_range(value: Any) -> dict[str, float] | None:
     if not isinstance(value, dict):
         return None
     minimum, maximum = value.get("min"), value.get("max")
@@ -166,8 +166,18 @@ def _validated_expected_y_range(value: Any) -> dict[str, float] | None:
     return {"min": minimum, "max": maximum}
 
 
-def _load_profile_expected_y_range(destination: Path) -> dict[str, float] | None:
-    """Resolve the profile from the persisted prefilter audit without domain defaults."""
+def _validated_expected_y_range(value: Any) -> dict[str, float] | None:
+    return _validated_expected_range(value)
+
+
+def _validated_expected_x_range(value: Any) -> dict[str, float] | None:
+    return _validated_expected_range(value)
+
+
+def _load_profile_expected_range(
+    destination: Path, axis: str,
+) -> dict[str, float] | None:
+    """Resolve one optional physical-coordinate range from the profile audit."""
     try:
         audit = json.loads(
             (destination / "profile_prefilter_audit.json").read_text(encoding="utf-8")
@@ -183,13 +193,19 @@ def _load_profile_expected_y_range(destination: Path) -> dict[str, float] | None
     except (FileNotFoundError, KeyError, ValueError, RuntimeError):
         return None
     selection = profile.get("target_selection")
-    return _validated_expected_y_range(
-        selection.get("expected_y_range") if isinstance(selection, dict) else None
-    )
+    value = selection.get(f"expected_{axis}_range") if isinstance(selection, dict) else None
+    return _validated_expected_range(value)
 
+
+def _load_profile_expected_y_range(destination: Path) -> dict[str, float] | None:
+    return _load_profile_expected_range(destination, "y")
+
+
+def _load_profile_expected_x_range(destination: Path) -> dict[str, float] | None:
+    return _load_profile_expected_range(destination, "x")
 
 def _curve_sanity_flags(
-    points: Any, expected_y_range: Any = None,
+    points: Any, expected_y_range: Any = None, expected_x_range: Any = None,
 ) -> list[str]:
     """Flag degenerate geometry using only finite physical x/y coordinates."""
     raw_points = list(points or [])
@@ -218,6 +234,14 @@ def _curve_sanity_flags(
         y_values = [point[1] for point in physical_points]
         if max(y_values) - min(y_values) <= 1e-9:
             flags.append("Y_CONSTANT")
+    valid_x_range = _validated_expected_x_range(expected_x_range)
+    if valid_x_range and physical_points:
+        x_values = [point[0] for point in physical_points]
+        if (
+            min(x_values) < valid_x_range["min"]
+            or max(x_values) > valid_x_range["max"]
+        ):
+            flags.append("OUT_OF_PROFILE_X_BOUNDS")
     valid_range = _validated_expected_y_range(expected_y_range)
     if valid_range and physical_points:
         ordered_y = sorted(point[1] for point in physical_points)
@@ -769,6 +793,7 @@ def export_causal_ready_bundle(
         destination, selected_filters
     )
     profile_expected_y_range = _load_profile_expected_y_range(destination)
+    profile_expected_x_range = _load_profile_expected_x_range(destination)
 
     def append_marker_candidates(key, panel_series):
         nonlocal series_count, point_count, missing_curve_count
@@ -890,7 +915,7 @@ def export_causal_ready_bundle(
                     "source_file": source_file,
                     "points": marker_points,
                     "point_count": len(marker_points),
-                    "curve_sanity_flags": _curve_sanity_flags(marker_points, profile_expected_y_range),
+                    "curve_sanity_flags": _curve_sanity_flags(marker_points, profile_expected_y_range, profile_expected_x_range),
                     "point_semantics": (
                         "Direct marker-centroid coordinates; physical values are populated "
                         "only when the corresponding numeric axis calibration is valid."
@@ -918,6 +943,23 @@ def export_causal_ready_bundle(
         )
         group_digest = hashlib.sha256(group_key.encode("utf-8")).hexdigest()[:20]
         panel_contrast_group_id = f"pcg-{group_digest}"
+        quarantined_out_of_bounds_series = []
+        in_bounds_panel_series = []
+        out_of_bounds_flags = {
+            "OUT_OF_PROFILE_X_BOUNDS",
+            "OUT_OF_PROFILE_Y_BOUNDS",
+        }
+        for item in panel_series:
+            curve = item.get("raw_curve") or {}
+            flags = set(curve.get("curve_sanity_flags") or [])
+            if flags.intersection(out_of_bounds_flags):
+                # Keep every source/provenance field while excluding private
+                # exporter state from the serialized audit record.
+                item.pop("_bound_conditions", None)
+                quarantined_out_of_bounds_series.append(item)
+            else:
+                in_bounds_panel_series.append(item)
+        panel_series = in_bounds_panel_series
         slot_names = sorted({
             slot for item in panel_series for slot in item["_bound_conditions"]
         })
@@ -996,7 +1038,7 @@ def export_causal_ready_bundle(
                 return False
             if {
                 "Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY",
-                "OUT_OF_PROFILE_Y_BOUNDS",
+                "OUT_OF_PROFILE_X_BOUNDS", "OUT_OF_PROFILE_Y_BOUNDS",
             }.intersection(curve.get("curve_sanity_flags") or []):
                 return False
             for point in points:
@@ -1070,6 +1112,7 @@ def export_causal_ready_bundle(
             "figure_id": figure_id,
             "panel_id": panel_id,
             "series_count": len(panel_series),
+            "quarantined_out_of_bounds_series": quarantined_out_of_bounds_series,
             "reported_condition_slot_count": reported_condition_slot_count,
             "shared_controls": shared_controls,
             "contrast_variables": contrast_variables,
@@ -1135,7 +1178,7 @@ def export_causal_ready_bundle(
                     "source_file": source_file,
                     "points": points,
                     "point_count": len(points),
-                    "curve_sanity_flags": _curve_sanity_flags(points, profile_expected_y_range),
+                    "curve_sanity_flags": _curve_sanity_flags(points, profile_expected_y_range, profile_expected_x_range),
                     "point_semantics": (
                         "Original reconstructed x/y values; no interpolation, "
                         "smoothing, normalization, or derived metrics."

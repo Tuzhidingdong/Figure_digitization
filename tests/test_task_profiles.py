@@ -9,6 +9,7 @@ import pytest
 from scientific_figure_data.models import InputArtifact, PaperSnapshot
 from scientific_figure_data.profiles import (
     load_task_profile, match_panel_ocr_evidence, match_target_figure,
+    validate_task_profile,
 )
 from scientific_figure_data import pipeline, scheduler
 from scientific_figure_data.scheduler import _process_paper_task
@@ -31,11 +32,15 @@ def test_schema_and_both_external_profiles_validate_independently():
     assert selection_schema["expected_y_range"]["required"] == ["min", "max"]
     assert selection_schema["expected_y_range"]["properties"]["min"]["type"] == "number"
     assert selection_schema["expected_y_range"]["properties"]["max"]["type"] == "number"
+    assert selection_schema["expected_x_range"]["required"] == ["min", "max"]
+    assert selection_schema["expected_x_range"]["properties"]["min"]["type"] == "number"
+    assert selection_schema["expected_x_range"]["properties"]["max"]["type"] == "number"
     ce = load_task_profile("example_azib_ce")
     kinetics = load_task_profile("example_catalysis_kinetics")
     assert ce["target_selection"]["require_caption_match"] is True
     assert ce["target_selection"]["require_primary_target_match"] is True
     assert ce["target_selection"]["expected_y_range"] == {"min": 0.0, "max": 110.0}
+    assert ce["target_selection"]["expected_x_range"] == {"min": 0.0, "max": 100000.0}
     assert {
         slot["slot_name"] for slot in ce["condition_slots"] if slot["required"]
     } == set()
@@ -44,6 +49,40 @@ def test_schema_and_both_external_profiles_validate_independently():
     assert ce["profile_id"] != kinetics["profile_id"]
     assert len(ce["condition_slots"]) >= 4
     assert len(kinetics["condition_slots"]) >= 4
+
+
+def test_expected_x_range_is_optional_and_requires_finite_increasing_bounds():
+    profile = load_task_profile("example_catalysis_kinetics")
+    assert "expected_x_range" not in profile["target_selection"]
+    assert validate_task_profile(profile) is profile
+
+    base = load_task_profile("example_catalysis_kinetics")
+    invalid_ranges = (
+        {"min": 5.0, "max": 1.0},
+        {"min": float("nan"), "max": 10.0},
+        {"min": 0.0, "max": float("inf")},
+        {"min": True, "max": 10.0},
+        {"min": 0.0},
+    )
+    for invalid_range in invalid_ranges:
+        candidate = {
+            **base,
+            "target_selection": {
+                **base["target_selection"],
+                "expected_x_range": invalid_range,
+            },
+        }
+        with pytest.raises(ValueError, match="expected_x_range"):
+            validate_task_profile(candidate)
+
+    valid = {
+        **base,
+        "target_selection": {
+            **base["target_selection"],
+            "expected_x_range": {"min": -2.5, "max": 10.0},
+        },
+    }
+    assert validate_task_profile(valid) is valid
 
 
 def test_json_profile_loading_and_invalid_profile_fail_closed(tmp_path):
