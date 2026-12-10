@@ -902,18 +902,10 @@ def detect_panel_regions(
             scan_y_bands = [(lower_y0, height)]
         else:
             scan_y_bands = []
-        full_band_width = int(full_box[2]) - int(full_box[0])
-        if full_band_width < width * 0.72:
-            # A narrow full-image winner can be one panel inside a composite
-            # row, not an authoritative frame for the whole horizontal band.
-            # Re-scan that same y-band with the overlapping column windows so
-            # adjacent panels (for example an upper-right panel C) are visible.
-            upper_band = (
-                max(0, _full_y0 - round(height * 0.04)),
-                min(height, full_y1 + round(height * 0.04)),
-            )
-            if upper_band[1] - upper_band[0] >= height * 0.18:
-                scan_y_bands.insert(0, upper_band)
+        # The same-row scan is deferred until the lower band has produced
+        # independent complete frames. A narrow full-image winner alone is
+        # insufficient evidence: a single chart with a centered plot would
+        # otherwise be split by its own internal traces/whitespace.
     else:
         scan_y_bands = [
             (0, round(height * 0.52)),
@@ -948,9 +940,9 @@ def detect_panel_regions(
             if region_x1 - region_x0 >= width * 0.18:
                 scan_regions.add((region_x0, band_y0, region_x1, band_y1))
 
-    with Image.open(image_path) as source:
+    def scan_region_batch(source, regions) -> None:
         for region_x0, region_y0, region_x1, region_y1 in sorted(
-            scan_regions, key=lambda box: (box[1], box[0], box[3], box[2])
+            regions, key=lambda box: (box[1], box[0], box[3], box[2])
         ):
             region_width = region_x1 - region_x0
             region_height = region_y1 - region_y0
@@ -964,8 +956,7 @@ def detect_panel_regions(
 
             crop = source.crop((region_x0, region_y0, region_x1, region_y1))
             # Standard and relaxed passes inspect the same pixels. Keep the
-            # crop in memory and share threshold-independent decoded planes;
-            # do not encode a temporary PNG only to decode it again.
+            # crop in memory and share threshold-independent decoded planes.
             analysis_cache = {}
             try:
                 local_detection = detect_plot_box_candidates(
@@ -975,16 +966,12 @@ def detect_panel_regions(
                 )
                 local_candidates = local_detection.get("candidates", [])
                 frame_detections.append({
-                    "region_bbox": [
-                        region_x0, region_y0, region_x1, region_y1
-                    ],
+                    "region_bbox": [region_x0, region_y0, region_x1, region_y1],
                     "image_size": [region_width, region_height],
                     "detection_mode": "STANDARD",
                     "detection": local_detection,
                 })
                 if not local_candidates:
-                    # Reuse the same decoded raster, ink planes and integral
-                    # images while changing only the established retry thresholds.
                     relaxed_detection = detect_plot_box_candidates(
                         image_path,
                         max_candidates=16,
@@ -996,9 +983,7 @@ def detect_panel_regions(
                     )
                     local_candidates = relaxed_detection.get("candidates", [])
                     frame_detections.append({
-                        "region_bbox": [
-                            region_x0, region_y0, region_x1, region_y1
-                        ],
+                        "region_bbox": [region_x0, region_y0, region_x1, region_y1],
                         "image_size": [region_width, region_height],
                         "detection_mode": "RELAXED_BORDER_RETRY",
                         "detection": relaxed_detection,
@@ -1010,6 +995,34 @@ def detect_panel_regions(
                     )
             finally:
                 crop.close()
+
+    with Image.open(image_path) as source:
+        scan_region_batch(source, scan_regions)
+
+    if full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
+        full_box = [int(value) for value in full_plot_detection["pixel_bbox"]]
+        full_band_width = full_box[2] - full_box[0]
+        lower_siblings = [
+            candidate for candidate in frames
+            if (
+                _has_complete_plot_frame(candidate)
+                and int(candidate["pixel_bbox"][1])
+                >= int(full_box[3]) + round(height * 0.04)
+            )
+        ]
+        if full_band_width < width * 0.72 and len(lower_siblings) >= 2:
+            upper_band = (
+                max(0, full_box[1] - round(height * 0.04)),
+                min(height, full_box[3] + round(height * 0.04)),
+            )
+            upper_regions = {
+                (round(width * left), upper_band[0], round(width * right), upper_band[1])
+                for left, right in column_windows
+                if round(width * (right - left)) >= width * 0.18
+            } - scan_regions
+            if upper_band[1] - upper_band[0] >= height * 0.18 and upper_regions:
+                with Image.open(image_path) as source:
+                    scan_region_batch(source, upper_regions)
 
     def intersection_over_union(first, second):
         ax0, ay0, ax1, ay1 = first
