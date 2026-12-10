@@ -846,13 +846,31 @@ def detect_panel_regions(
     # local multi-frame scans because a dense row of subplots can hide its
     # vertical dividers in the whole-image projection.
     if full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
-        add_frame({
-            "pixel_bbox": full_plot_detection.get("pixel_bbox"),
-            "score": full_plot_detection.get("score", 0.0),
-            "candidate_type": "FULL_IMAGE_RECTANGULAR_FRAME",
-            "side_coverage": full_plot_detection.get("side_coverage", {}),
-            "provisional": True,
-        })
+        full_box = full_plot_detection.get("pixel_bbox")
+        recursive_children_explain_outer = False
+        if (
+            isinstance(full_box, (list, tuple)) and len(full_box) == 4
+            and len(recursive_panel_frames) >= 2
+        ):
+            fx0, fy0, fx1, fy1 = [int(value) for value in full_box]
+            enclosed_recursive_children = [
+                candidate for candidate in recursive_panel_frames
+                if (
+                    fx0 <= int(candidate["pixel_bbox"][0])
+                    and fy0 <= int(candidate["pixel_bbox"][1])
+                    and fx1 >= int(candidate["pixel_bbox"][2])
+                    and fy1 >= int(candidate["pixel_bbox"][3])
+                )
+            ]
+            recursive_children_explain_outer = len(enclosed_recursive_children) >= 2
+        if not recursive_children_explain_outer:
+            add_frame({
+                "pixel_bbox": full_box,
+                "score": full_plot_detection.get("score", 0.0),
+                "candidate_type": "FULL_IMAGE_RECTANGULAR_FRAME",
+                "side_coverage": full_plot_detection.get("side_coverage", {}),
+                "provisional": True,
+            })
 
     # Scan independent horizontal bands and overlapping column tiles. Real
     # papers often place three compact plots on one row; a single full-width
