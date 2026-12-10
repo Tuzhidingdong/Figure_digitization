@@ -91,7 +91,7 @@ def test_equal_span_and_equal_spine_multiscale_axes_remain_fail_closed():
     second_scale = [
         _y_tick(value, pixel)
         for value, pixel in zip(
-            (1000, 750, 500, 250, 0),
+            (1000, 750, 500, 250, 50),
             (100, 250, 400, 550, 700),
         )
     ]
@@ -103,8 +103,8 @@ def test_equal_span_and_equal_spine_multiscale_axes_remain_fail_closed():
         spine_pixel=60.0,
     )
 
-    assert selected == []
-    assert diagnostics["status"] == "AMBIGUOUS_SLOPE_SCALE_COMPETITION"
+    assert selected == [], diagnostics
+    assert diagnostics["status"] == "AMBIGUOUS_SLOPE_SCALE_COMPETITION", diagnostics
     assert diagnostics["disambiguation_reason"] is None
 
 
