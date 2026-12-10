@@ -767,7 +767,9 @@ def test_truncated_plot_box_right_extension_requires_continuous_bottom_axis(
     draw = ImageDraw.Draw(image)
     draw.line((38, 50, 348, 50), fill=(25, 25, 25), width=2)
     draw.line((38, 50, 38, 298), fill=(25, 25, 25), width=2)
-    draw.line((38, 298, 647, 298), fill=(25, 25, 25), width=2)
+    # Three missing pixels are tolerated; larger inter-panel gutters are not.
+    draw.line((38, 298, 400, 298), fill=(25, 25, 25), width=2)
+    draw.line((404, 298, 647, 298), fill=(25, 25, 25), width=2)
     draw.line((647, 50, 647, 298), fill=(25, 25, 25), width=2)
     image.save(image_path)
     diagnostics = {}
@@ -868,6 +870,14 @@ def test_ultra_wide_axis_strip_is_tiled_and_polygons_map_to_panel_pixels(
     by_text = {row["text"]: row for row in rescued}
     for center_x in expected_centers:
         polygon = by_text[f"tick-{int(center_x)}"]["polygon"]
+        expected_polygon = [
+            [center_x - 2, 250.0],
+            [center_x + 2, 250.0],
+            [center_x + 2, 254.0],
+            [center_x - 2, 254.0],
+        ]
+        for actual_point, expected_point in zip(polygon, expected_polygon):
+            assert actual_point == pytest.approx(expected_point, abs=1e-6)
         center = (
             sum(point[0] for point in polygon) / len(polygon),
             sum(point[1] for point in polygon) / len(polygon),
