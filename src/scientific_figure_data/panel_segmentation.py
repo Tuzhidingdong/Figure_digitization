@@ -940,7 +940,9 @@ def detect_panel_regions(
             if region_x1 - region_x0 >= width * 0.18:
                 scan_regions.add((region_x0, band_y0, region_x1, band_y1))
 
-    def scan_region_batch(source, regions) -> None:
+    def scan_region_batch(
+        source, regions, *, retry_luminance_200: bool = False
+    ) -> None:
         for region_x0, region_y0, region_x1, region_y1 in sorted(
             regions, key=lambda box: (box[1], box[0], box[3], box[2])
         ):
@@ -988,6 +990,32 @@ def detect_panel_regions(
                         "detection_mode": "RELAXED_BORDER_RETRY",
                         "detection": relaxed_detection,
                     })
+                if retry_luminance_200 and not any(
+                    _has_complete_plot_frame(candidate)
+                    for candidate in local_candidates
+                ):
+                    light_detection = detect_plot_box_candidates(
+                        image_path,
+                        max_candidates=16,
+                        minimum_line_fraction=0.06,
+                        minimum_adjacent_coverage=0.34,
+                        max_axis_lines=48,
+                        _source_image=crop,
+                        _analysis_cache=analysis_cache,
+                        _luminance_threshold=200.0,
+                    )
+                    light_candidates = [
+                        candidate for candidate in light_detection.get("candidates", [])
+                        if _has_complete_plot_frame(candidate)
+                    ]
+                    frame_detections.append({
+                        "region_bbox": [region_x0, region_y0, region_x1, region_y1],
+                        "image_size": [region_width, region_height],
+                        "detection_mode": "RELAXED_200_THRESHOLD_RETRY",
+                        "detection": light_detection,
+                    })
+                    if light_candidates:
+                        local_candidates = light_candidates
                 for candidate in local_candidates:
                     add_frame(
                         candidate, region_x0, region_y0,
@@ -1022,7 +1050,9 @@ def detect_panel_regions(
             } - scan_regions
             if upper_band[1] - upper_band[0] >= height * 0.18 and upper_regions:
                 with Image.open(image_path) as source:
-                    scan_region_batch(source, upper_regions)
+                    scan_region_batch(
+                        source, upper_regions, retry_luminance_200=True
+                    )
 
     def intersection_over_union(first, second):
         ax0, ay0, ax1, ay1 = first
