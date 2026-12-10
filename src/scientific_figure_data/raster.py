@@ -291,6 +291,10 @@ def _find_color_components(
             components.append({
                 **path_summary,
                 "path": path,
+                # Keep the pre-closing observations attached to every derived
+                # path. The final tracer must choose a real source pixel near
+                # each skeleton column; a path-only record cannot do that.
+                "source_coords": candidate["source_coords"],
                 "path_qc": {
                     **path_qc,
                     "selected_path_index": path_index,
