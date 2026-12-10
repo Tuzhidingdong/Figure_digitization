@@ -267,7 +267,7 @@ def extend_truncated_plot_box_right(
         with Image.open(image_path) as source:
             converted = source.convert("RGB")
             try:
-                rgb = np.asarray(converted, dtype=np.uint8)
+                rgb = np.asarray(converted, dtype=np.uint8).copy()
             finally:
                 converted.close()
     except (OSError, ValueError):
