@@ -155,6 +155,37 @@ def test_tier2_splits_two_bottom_left_l_axes_and_preserves_panel_relative_boxes(
         ("MULTIPLE_", "NO_UNAMBIGUOUS_")
     )
 
+    _patch_ambiguous_scan(
+        monkeypatch,
+        [
+            (FRAME_BOXES[0], "OPEN_AXIS_CORNER", 0.88),
+            (FRAME_BOXES[1], "OPEN_AXIS_CORNER", 0.87),
+        ],
+    )
+    split_panels, diagnostics = _split_failed_panel_plot_frames(
+        image_path,
+        [_parent_panel()],
+        IMAGE_SIZE,
+        max_panels=12,
+    )
+
+    assert len(split_panels) == 2, diagnostics
+    assert len(diagnostics) == 1, diagnostics
+    diagnostic = diagnostics[0]
+    assert diagnostic["selected_tier"] == "TIER2"
+    assert diagnostic["raw_candidate_count"] == 4
+    assert diagnostic["nms_selected_count"] == 2
+    assert diagnostic["selected_candidate_tiers"] == ["TIER2", "TIER2"]
+    assert all(
+        panel["plot_frame_candidate_type"] == "OPEN_AXIS_CORNER"
+        for panel in split_panels
+    )
+    assert [
+        panel["plot_frame_bbox_pixels"] for panel in split_panels
+    ] == [list(FRAME_BOXES[0]), list(FRAME_BOXES[1])]
+
+    # The pipeline consumes this stored panel-relative plot_box directly;
+    # no second single-frame guess is needed for these open-axis crops.
     for panel, frame_box in zip(split_panels, FRAME_BOXES):
         px0, py0, _, _ = panel["bbox"]
         x0, y0, x1, y1 = frame_box
