@@ -1,5 +1,6 @@
 name: Windows CI
 # V5.3.10 validation: T48 tiered failed-panel frame selection and greedy NMS; five-job Windows and F04 acceptance.
+# T48 test follow-up snapshot: 57498512428381189475.
 
 on:
   push:
