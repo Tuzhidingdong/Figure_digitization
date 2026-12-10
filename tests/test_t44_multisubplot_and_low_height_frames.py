@@ -40,6 +40,18 @@ def _draw_pair(image: Image.Image, orientation: str) -> None:
             width=3,
         )
 
+    # Sparse structural marks bridge the broad inter-frame gutter so the
+    # ordinary figure-wide whitespace pass cannot solve this fixture first.
+    # The panel-local frame scan must therefore recover both siblings.
+    if orientation == "horizontal":
+        center = width // 2
+        for y in range(90, height - 70, 8):
+            draw.line((center - 22, y, center + 22, y), fill=(185, 185, 185), width=1)
+    else:
+        center = height // 2
+        for x in range(90, width - 70, 8):
+            draw.line((x, center - 18, x, center + 18), fill=(185, 185, 185), width=1)
+
 
 @pytest.mark.parametrize(
     ("orientation", "size"),
@@ -58,6 +70,8 @@ def test_recursive_panel_split_finds_two_independent_plot_frames(
     assert result["status"] == "PROVISIONAL_PANELS_DETECTED", result
     assert result["panel_count"] == 2, result
     assert len(result["panels"]) == 2
+    recursive_scans = result["plot_frame_detection"]["recursive_panel_scans"]
+    assert any(item["candidate_count"] == 2 for item in recursive_scans), result
     for panel in result["panels"]:
         assert panel["plot_box_coordinate_space"] == "PANEL_IMAGE_PIXELS"
         x0, y0, x1, y1 = panel["bbox"]
