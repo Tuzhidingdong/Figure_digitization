@@ -45,10 +45,13 @@ def _split_failed_panel_plot_frames(
 ) -> tuple[list[dict], list[dict]]:
     """Split only explicitly ambiguous plot-less panels into independent frames.
 
-    This is a final-list fallback. It never changes a panel that already carries
-    a valid panel-relative plot_box, and it leaves every non-ambiguous or
-    non-qualifying panel untouched.
+    This final-list fallback never changes panels with an existing plot_box and
+    only runs after the single-frame detector explicitly reports ambiguity.
+    Candidate selection is tiered and uses greedy NMS so one nested distractor
+    cannot discard otherwise independent subplot frames.
     """
+    import math
+
     import numpy as np
     from PIL import Image
 
@@ -79,6 +82,35 @@ def _split_failed_panel_plot_frames(
             and outer[2] >= inner[2]
             and outer[3] >= inner[3]
         )
+
+    def finite_score(value) -> float:
+        try:
+            score = float(value or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+        return score if math.isfinite(score) else 0.0
+
+    def greedy_nms(candidates: list[dict]) -> list[dict]:
+        ordered = sorted(
+            candidates,
+            key=lambda item: item["_selection_key"],
+            reverse=True,
+        )
+        selected: list[dict] = []
+        for candidate in ordered:
+            box = candidate["pixel_bbox"]
+            suppressed = any(
+                _intersection_over_union(box, prior["pixel_bbox"]) >= 0.10
+                or contains(box, prior["pixel_bbox"])
+                or contains(prior["pixel_bbox"], box)
+                for prior in selected
+            )
+            if suppressed:
+                continue
+            selected.append(candidate)
+            if len(selected) >= max_panels:
+                break
+        return selected
 
     with Image.open(image_path) as source, TemporaryDirectory(
         prefix="sfd-failed-panel-frame-"
@@ -111,9 +143,7 @@ def _split_failed_panel_plot_frames(
                 reason = str(single_detection.get("reason") or "")
                 if (
                     single_detection.get("status") != "NEEDS_REVIEW"
-                    or not (
-                        reason.startswith(("MULTIPLE_", "NO_UNAMBIGUOUS_"))
-                    )
+                    or not reason.startswith(("MULTIPLE_", "NO_UNAMBIGUOUS_"))
                 ):
                     updated_panels.append(panel)
                     continue
@@ -124,7 +154,11 @@ def _split_failed_panel_plot_frames(
                     + 0.7152 * rgb[:, :, 1].astype(np.float32)
                     + 0.0722 * rgb[:, :, 2].astype(np.float32)
                 )
-                pooled_candidates = []
+                crop_width, crop_height = crop.size
+                crop_area = max(1, crop_width * crop_height)
+                raw_candidate_count = 0
+                pooled_candidates: list[dict] = []
+
                 for threshold in (178.0, 200.0):
                     candidate_result = detect_plot_box_candidates(
                         crop_path,
@@ -136,14 +170,20 @@ def _split_failed_panel_plot_frames(
                         _suppress_enclosing_frames=False,
                         _luminance_threshold=threshold,
                     )
-                    for candidate in candidate_result.get("candidates", []):
-                        if (
-                            not isinstance(candidate, dict)
-                            or candidate.get("candidate_type") == "OPEN_AXIS_CORNER"
-                        ):
+                    raw_candidates = candidate_result.get("candidates", [])
+                    if isinstance(raw_candidates, list):
+                        raw_candidate_count += len(raw_candidates)
+                    else:
+                        continue
+
+                    for candidate in raw_candidates:
+                        if not isinstance(candidate, dict):
                             continue
                         candidate_box = candidate.get("pixel_bbox")
-                        if not isinstance(candidate_box, (list, tuple)) or len(candidate_box) != 4:
+                        if (
+                            not isinstance(candidate_box, (list, tuple))
+                            or len(candidate_box) != 4
+                        ):
                             continue
                         try:
                             cx0, cy0, cx1, cy1 = [
@@ -153,10 +193,11 @@ def _split_failed_panel_plot_frames(
                             continue
                         if (
                             cx0 < 0 or cy0 < 0
-                            or cx1 > crop.width or cy1 > crop.height
+                            or cx1 > crop_width or cy1 > crop_height
                             or cx1 <= cx0 or cy1 <= cy0
                         ):
                             continue
+
                         side_support = _frame_side_support(
                             luminance <= threshold, (cx0, cy0, cx1, cy1)
                         )
@@ -164,21 +205,61 @@ def _split_failed_panel_plot_frames(
                             side: float(side_support[side]["support"])
                             for side in ("top", "bottom", "left", "right")
                         }
-                        if min(side_coverage.values()) < 0.90:
+                        bottom_support = side_coverage["bottom"]
+                        left_support = side_coverage["left"]
+                        width = cx1 - cx0
+                        height = cy1 - cy0
+                        area = width * height
+                        area_fraction = area / float(crop_area)
+                        aspect_ratio = width / float(max(1, height))
+                        minimum_side = min(side_coverage.values())
+                        mean_side = sum(side_coverage.values()) / 4.0
+
+                        # Tier 1: closed or nearly closed rectangular frames.
+                        if (
+                            minimum_side >= 0.72
+                            and mean_side >= 0.82
+                            and bottom_support >= 0.82
+                            and left_support >= 0.82
+                        ):
+                            selection_tier = "TIER1"
+                            tier_priority = 2
+                            min_side_or_bl_support = minimum_side
+                        # Tier 2 is considered only when Tier 1 cannot supply
+                        # two independent frames. It deliberately accepts L axes.
+                        elif (
+                            bottom_support >= 0.82
+                            and left_support >= 0.82
+                            and 0.06 <= area_fraction <= 0.70
+                            and 0.25 <= aspect_ratio <= 4.5
+                        ):
+                            selection_tier = "TIER2"
+                            tier_priority = 1
+                            min_side_or_bl_support = min(
+                                bottom_support, left_support
+                            )
+                        else:
                             continue
 
+                        score = finite_score(candidate.get("score"))
                         accepted = dict(candidate)
-                        accepted["pixel_bbox"] = [cx0, cy0, cx1, cy1]
-                        accepted["side_support_any"] = side_support
-                        accepted["side_coverage_any"] = side_coverage
-                        accepted["luminance_threshold"] = threshold
-                        candidate_strength = (
-                            min(side_coverage.values()),
-                            float(candidate.get("score", 0.0) or 0.0),
-                        )
+                        accepted.update({
+                            "pixel_bbox": [cx0, cy0, cx1, cy1],
+                            "side_support_any": side_support,
+                            "side_coverage_any": side_coverage,
+                            "luminance_threshold": threshold,
+                            "_selection_tier": selection_tier,
+                            "_selection_key": (
+                                tier_priority,
+                                min_side_or_bl_support,
+                                score,
+                                area,
+                            ),
+                        })
                         duplicate_index = next(
                             (
-                                index for index, prior in enumerate(pooled_candidates)
+                                index
+                                for index, prior in enumerate(pooled_candidates)
                                 if _intersection_over_union(
                                     accepted["pixel_bbox"], prior["pixel_bbox"]
                                 ) >= 0.50
@@ -187,43 +268,43 @@ def _split_failed_panel_plot_frames(
                         )
                         if duplicate_index is None:
                             pooled_candidates.append(accepted)
-                        else:
-                            prior = pooled_candidates[duplicate_index]
-                            prior_strength = (
-                                min(prior["side_coverage_any"].values()),
-                                float(prior.get("score", 0.0) or 0.0),
-                            )
-                            if candidate_strength > prior_strength:
-                                pooled_candidates[duplicate_index] = accepted
-
-                if len(pooled_candidates) < 2 or len(pooled_candidates) > max_panels:
-                    updated_panels.append(panel)
-                    continue
-
-                pooled_candidates.sort(key=lambda item: (
-                    item["pixel_bbox"][1], item["pixel_bbox"][0]
-                ))
-                independent = True
-                for first_index, first in enumerate(pooled_candidates[:-1]):
-                    for second in pooled_candidates[first_index + 1:]:
-                        first_box = first["pixel_bbox"]
-                        second_box = second["pixel_bbox"]
-                        if (
-                            _intersection_over_union(first_box, second_box) >= 0.10
-                            or contains(first_box, second_box)
-                            or contains(second_box, first_box)
+                        elif (
+                            accepted["_selection_key"]
+                            > pooled_candidates[duplicate_index]["_selection_key"]
                         ):
-                            independent = False
-                            break
-                    if not independent:
-                        break
-                if not independent:
+                            pooled_candidates[duplicate_index] = accepted
+
+                tier1_candidates = [
+                    item for item in pooled_candidates
+                    if item["_selection_tier"] == "TIER1"
+                ]
+                tier1_selected = greedy_nms(tier1_candidates)
+                if len(tier1_selected) >= 2:
+                    nms_selected = tier1_selected
+                    selected_tier = "TIER1"
+                else:
+                    # Re-run over the combined pool. Tier priority in the sort
+                    # key guarantees all eligible Tier 1 boxes are considered
+                    # before Tier 2 open-axis candidates.
+                    nms_selected = greedy_nms(pooled_candidates)
+                    selected_tier = "TIER2"
+
+                if len(nms_selected) < 2:
                     updated_panels.append(panel)
                     continue
 
+                # The panel list is kept in normal reading order; NMS ranking
+                # remains available on each selected candidate for diagnostics.
+                selected_candidates = sorted(
+                    nms_selected,
+                    key=lambda item: (
+                        item["pixel_bbox"][1],
+                        item["pixel_bbox"][0],
+                    ),
+                )
                 child_panels = []
                 parent_id = str(panel.get("panel_id") or "auto-panel")
-                for child_index, candidate in enumerate(pooled_candidates, 1):
+                for child_index, candidate in enumerate(selected_candidates, 1):
                     fx0, fy0, fx1, fy1 = [
                         px0 + candidate["pixel_bbox"][0],
                         py0 + candidate["pixel_bbox"][1],
@@ -239,7 +320,7 @@ def _split_failed_panel_plot_frames(
                     child_x1 = min(px1, fx1 + margin_x)
                     child_y1 = min(py1, fy1 + margin_y)
 
-                    for sibling in pooled_candidates:
+                    for sibling in selected_candidates:
                         sx0, sy0, sx1, sy1 = [
                             px0 + sibling["pixel_bbox"][0],
                             py0 + sibling["pixel_bbox"][1],
@@ -286,6 +367,10 @@ def _split_failed_panel_plot_frames(
                         "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
                         "plot_frame_bbox_pixels": [fx0, fy0, fx1, fy1],
                         "plot_frame_score": candidate.get("score"),
+                        "plot_frame_candidate_type": candidate.get(
+                            "candidate_type", "RECTANGULAR_FRAME"
+                        ),
+                        "plot_frame_tier": candidate["_selection_tier"],
                         "plot_frame_side_support_any": candidate[
                             "side_support_any"
                         ],
@@ -294,10 +379,7 @@ def _split_failed_panel_plot_frames(
                         ),
                         "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
                         "segmentation_confidence": round(
-                            max(
-                                0.0,
-                                min(0.95, float(candidate.get("score", 0.0) or 0.0)),
-                            ),
+                            max(0.0, min(0.95, finite_score(candidate.get("score")))),
                             4,
                         ),
                         "segmentation_confidence_status": "HEURISTIC_UNCALIBRATED",
@@ -318,13 +400,18 @@ def _split_failed_panel_plot_frames(
                     "trigger_reason": reason,
                     "thresholds_tried": [178.0, 200.0],
                     "candidate_count": len(pooled_candidates),
+                    "raw_candidate_count": raw_candidate_count,
+                    "nms_selected_count": len(nms_selected),
+                    "selected_tier": selected_tier,
+                    "selected_candidate_tiers": [
+                        row["plot_frame_tier"] for row in child_panels
+                    ],
                     "accepted_plot_frame_boxes": [
                         row["plot_frame_bbox_pixels"] for row in child_panels
                     ],
                 })
 
     return updated_panels, diagnostics
-
 
 def _has_complete_plot_frame(candidate: dict, minimum_side_coverage: float = 0.55) -> bool:
     """Return true only when all four independent frame sides are supported."""
