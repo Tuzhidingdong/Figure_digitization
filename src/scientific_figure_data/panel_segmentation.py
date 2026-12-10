@@ -114,6 +114,110 @@ def _best_split(mask, rect: tuple[int, int, int, int], min_gap: int,
     }
 
 
+def _split_ultrawide_short_strip_panels(
+    mask,
+    *,
+    max_panels: int,
+) -> list[tuple[int, int, int, int]]:
+    """Split a very wide, short raster strip at broad vertical whitespace."""
+    height, width = mask.shape
+    if (
+        width < 400
+        or height >= 110
+        or width / float(max(1, height)) <= 6.0
+        or max_panels < 2
+    ):
+        return []
+
+    minimum_gap = max(4, int(round(height * 0.08)))
+    minimum_child_width = max(16, int(round(height * 0.80)))
+    maximum_panel_aspect = 6.0
+
+    def has_panel_content(x0: int, x1: int) -> bool:
+        region = mask[:, x0:x1]
+        region_width = x1 - x0
+        if region_width <= 0 or region.size == 0:
+            return False
+        area = int(region.size)
+        active = int(region.sum())
+        return (
+            active >= max(35, int(round(area * 0.002)))
+            and active / float(area) >= 0.002
+            and float(region.any(axis=1).mean()) >= 0.18
+            and float(region.any(axis=0).mean()) >= 0.12
+        )
+
+    def best_vertical_gutter(x0: int, x1: int):
+        region_width = x1 - x0
+        if region_width < minimum_child_width * 2 + minimum_gap:
+            return None
+        profile = mask[:, x0:x1].mean(axis=0)
+        candidates = []
+        for start, end in _runs(profile <= 0.05):
+            gap = end - start
+            if gap < minimum_gap:
+                continue
+            left_width, right_width = start, region_width - end
+            if min(left_width, right_width) < minimum_child_width:
+                continue
+            left_x1, right_x0 = x0 + start, x0 + end
+            if not (
+                has_panel_content(x0, left_x1)
+                and has_panel_content(right_x0, x1)
+            ):
+                continue
+            balance = min(left_width, right_width) / float(
+                max(left_width, right_width)
+            )
+            blankness = 1.0 - min(
+                1.0, float(profile[start:end].mean()) / 0.05
+            )
+            gap_strength = min(1.0, gap / max(minimum_gap, height * 0.30))
+            score = 0.50 * gap_strength + 0.30 * balance + 0.20 * blankness
+            candidates.append((score, gap, start, end))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (-item[0], -item[1], item[2]))
+        return candidates[0][2], candidates[0][3]
+
+    def partition(
+        x0: int,
+        x1: int,
+        *,
+        force_split: bool = False,
+    ) -> list[tuple[int, int, int, int]]:
+        region_width = x1 - x0
+        aspect = region_width / float(max(1, height))
+        if not force_split and aspect <= maximum_panel_aspect:
+            return [(x0, 0, x1, height)]
+        gutter = best_vertical_gutter(x0, x1)
+        if gutter is None:
+            return [(x0, 0, x1, height)]
+        start, end = gutter
+        left_x1, right_x0 = x0 + start, x0 + end
+        left = partition(x0, left_x1)
+        right = partition(right_x0, x1)
+        if (
+            not left
+            or not right
+            or len(left) + len(right) > max_panels
+        ):
+            return [(x0, 0, x1, height)]
+        return left + right
+
+    boxes = partition(0, width, force_split=True)
+    if len(boxes) < 2 or len(boxes) > max_panels:
+        return []
+    for x0, _y0, x1, _y1 in boxes:
+        aspect = (x1 - x0) / float(max(1, height))
+        if (
+            not 0.80 <= aspect <= maximum_panel_aspect
+            or not has_panel_content(x0, x1)
+        ):
+            return []
+    return sorted(boxes, key=lambda box: box[0])
+
+
 def detect_panel_regions(
     image_path: Path,
     *,
@@ -145,6 +249,50 @@ def detect_panel_regions(
 
     with Image.open(image_path) as source:
         width, height = source.size
+        if (
+            width >= 400
+            and height < 110
+            and width / float(max(1, height)) > 6.0
+        ):
+            strip_mask = _ink_mask(source)
+            strip_boxes = _split_ultrawide_short_strip_panels(
+                strip_mask, max_panels=max_panels
+            )
+            if len(strip_boxes) >= 2:
+                panels = [
+                    {
+                        "panel_id": f"auto-{index:02d}",
+                        "label": None,
+                        "bbox": [x0, y0, x1, y1],
+                        "bbox_coordinate_space": "IMAGE_PIXELS",
+                        "segmentation_provenance": (
+                            "AUTO_RASTER_WHITESPACE_SEGMENTATION"
+                        ),
+                        "segmentation_status": "PROVISIONAL_GEOMETRY_SPLIT",
+                        "segmentation_confidence": 0.75,
+                        "segmentation_confidence_status": "UN_CALIBRATED",
+                        "split_axis": "VERTICAL",
+                        "split_source": "SHORT_STRIP_WHITESPACE",
+                    }
+                    for index, (x0, y0, x1, y1) in enumerate(strip_boxes, 1)
+                ]
+                return {
+                    "status": "PROVISIONAL_PANELS_DETECTED",
+                    "reason": "ULTRAWIDE_SHORT_STRIP_VERTICAL_GUTTERS",
+                    "image_size": [width, height],
+                    "panel_count": len(panels),
+                    "panel_budget": len(panels),
+                    "panel_budget_source": (
+                        "ULTRAWIDE_SHORT_STRIP_VERTICAL_GUTTERS"
+                    ),
+                    "panel_count_prior": {
+                        "expected_panel_count": None,
+                        "observed_panel_count": len(panels),
+                        "count_mismatch": False,
+                    },
+                    "panels": panels,
+                    "provisional": True,
+                }
         if width < 100 or height < 100:
             return {
                 "status": "NEEDS_REVIEW",
