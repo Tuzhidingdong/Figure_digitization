@@ -903,14 +903,7 @@ def detect_panel_regions(
         else:
             scan_y_bands = []
         full_band_width = int(full_box[2]) - int(full_box[0])
-        if (
-            full_band_width < width * 0.72
-            and (
-                panel_label_count >= 2
-                or len(frame_candidates_preflight) >= 2
-                or int(frame_preflight.get("candidate_count", 0)) >= 3
-            )
-        ):
+        if full_band_width < width * 0.72:
             # A narrow full-image winner can be one panel inside a composite
             # row, not an authoritative frame for the whole horizontal band.
             # Re-scan that same y-band with the overlapping column windows so
