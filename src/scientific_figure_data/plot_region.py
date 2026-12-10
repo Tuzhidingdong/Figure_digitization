@@ -971,6 +971,7 @@ def detect_plot_box_candidates(
             "height": height,
             "analysis_scale": analysis_scale,
             "luminance_threshold": float(_luminance_threshold),
+            "dark": dark,
             "axis_ink": axis_ink,
             "vertical_ink": vertical_ink,
             "row_profile": row_profile,
@@ -984,9 +985,13 @@ def detect_plot_box_candidates(
 
     original_width = prepared["original_width"]
     original_height = prepared["original_height"]
+    short_height_supported = (
+        70 <= original_height < 100 and original_width >= 120
+    )
     width = prepared["width"]
     height = prepared["height"]
     analysis_scale = prepared["analysis_scale"]
+    dark = prepared["dark"]
     axis_ink = prepared["axis_ink"]
     vertical_ink = prepared["vertical_ink"]
     row_profile = prepared["row_profile"]
@@ -1273,6 +1278,27 @@ def detect_plot_box_candidates(
     ))
     scale_x = original_width / float(width)
     scale_y = original_height / float(height)
+    if short_height_supported:
+        supported_short_frames = []
+        for item in selected:
+            if item.get("candidate_type") == "OPEN_AXIS_CORNER":
+                continue
+            box = item.get("pixel_bbox")
+            if not isinstance(box, (list, tuple)) or len(box) != 4:
+                continue
+            if (int(box[2]) - int(box[0])) * scale_x < 120:
+                continue
+            side_support = _frame_side_support(dark, box)
+            side_coverage = {
+                side: float(side_support[side]["support"])
+                for side in ("top", "bottom", "left", "right")
+            }
+            if min(side_coverage.values()) < 0.90:
+                continue
+            item["side_support_any"] = side_support
+            item["side_coverage"] = side_coverage
+            supported_short_frames.append(item)
+        selected = supported_short_frames
     for item in selected:
         x0, y0, x1, y1 = item["pixel_bbox"]
         original_box = [
