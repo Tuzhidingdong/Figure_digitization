@@ -1,0 +1,192 @@
+{
+ "schema_version": "1.0",
+ "paper_id": "10.1021_acsami.4c15737",
+ "figure_id": "MAIN_FIG_P6_05",
+ "panel_id": "auto-frame-02",
+ "source_commit": "42d7ab4a68192f26315936f822adb5e373b98dc3",
+ "note": "Slot candidates are value+unit only, grouped by source level. No paper text is retained.",
+ "slot_candidates": {
+  "current_density": {
+   "PAPER": [
+    "1 A g",
+    "2 A g"
+   ],
+   "FIGURE": [],
+   "PANEL": [],
+   "SERIES": [],
+   "bound": {
+    "status": "CONFLICTING_EVIDENCE",
+    "value": null,
+    "unit": null,
+    "source_level": "FIGURE",
+    "source_span_values": [
+     "5 mA cm-2"
+    ],
+    "conflicting_values": [
+     "10 mA cm-2",
+     "5 mA cm-2"
+    ]
+   }
+  },
+  "areal_capacity": {
+   "PAPER": [],
+   "FIGURE": [],
+   "PANEL": [],
+   "SERIES": [],
+   "bound": {
+    "status": "CONFLICTING_EVIDENCE",
+    "value": null,
+    "unit": null,
+    "source_level": "FIGURE",
+    "source_span_values": [
+     "1 mAh cm-2"
+    ],
+    "conflicting_values": [
+     "1 mAh cm-2",
+     "10 mAh cm-2"
+    ]
+   }
+  },
+  "cell_configuration": {
+   "PAPER": [
+    "Zn||Cu",
+    "Zn||MnO2",
+    "Zn||Ti",
+    "Zn||Zn"
+   ],
+   "FIGURE": [
+    "Zn||Cu",
+    "Zn||Ti",
+    "Zn||Zn"
+   ],
+   "PANEL": [],
+   "SERIES": [],
+   "bound": {
+    "status": "CONFLICTING_EVIDENCE",
+    "value": null,
+    "unit": null,
+    "source_level": "FIGURE",
+    "source_span_values": [
+     "Zn||Cu"
+    ],
+    "conflicting_values": [
+     "Zn||Cu",
+     "Zn||Ti",
+     "Zn||Zn"
+    ]
+   }
+  },
+  "electrolyte_concentration": {
+   "PAPER": [
+    "0.2 M",
+    "2 M"
+   ],
+   "FIGURE": [],
+   "PANEL": [],
+   "SERIES": [],
+   "bound": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null,
+    "source_level": null,
+    "source_span_values": [],
+    "conflicting_values": []
+   }
+  },
+  "additive_concentration": {
+   "PAPER": [
+    "1 mm",
+    "12 mm"
+   ],
+   "FIGURE": [],
+   "PANEL": [],
+   "SERIES": [],
+   "bound": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null,
+    "source_level": null,
+    "source_span_values": [],
+    "conflicting_values": []
+   }
+  }
+ },
+ "panel_ocr_numeric_unit_tokens": [
+  "0.1 M",
+  "1 mAh cm-2",
+  "10 mA cm2",
+  "2 mA cm-2",
+  "5 mA cm-2"
+ ],
+ "panel_ocr_text_sharing": {
+  "distinct_texts": 2,
+  "series_with_shared_text": 6,
+  "series_with_empty_text": 1
+ },
+ "paper_level_linked_unresolved_concentration_values": [
+  {
+   "numeric_values": [
+    10.0
+   ],
+   "unit": "mA/cm2",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    5.0
+   ],
+   "unit": "mA/cm2",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    1.0
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    10.0
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    142.7
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    150.0
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    157.2
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    2.0,
+    10.0
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  },
+  {
+   "numeric_values": [
+    240.0
+   ],
+   "unit": "mol/L",
+   "condition_scope": "UNRESOLVED"
+  }
+ ]
+}
