@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from re import compile as re_compile
 from tempfile import TemporaryDirectory
 from typing import Any
 
@@ -9,9 +8,59 @@ from .chart_classifier import classify_figure_region
 from .context_index import extract_figure_caption_evidence
 
 
-_CAPTION_PANEL_RANGE_RE = re_compile(
-    r"(?i)(?<![A-Z0-9])\(?\s*([A-Z])\s*\)?\s*(?:[-–—]|\bto\b)\s*\(?\s*([A-Z])\s*\)?(?![A-Z0-9])"
-)
+def _iter_caption_panel_letter_ranges(caption_text: str):
+    """Yield ASCII letter endpoints from the supported caption range forms."""
+    text = str(caption_text or "")
+
+    def is_panel_letter(value: str) -> bool:
+        return len(value) == 1 and "A" <= value.upper() <= "Z"
+
+    for index, char in enumerate(text):
+        if not is_panel_letter(char):
+            continue
+        if index and (text[index - 1].isalnum() or text[index - 1] == "_"):
+            continue
+
+        position = index + 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position < len(text) and text[position] == ")":
+            position += 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+
+        if position < len(text) and text[position] in "-–—":
+            position += 1
+        elif text[position:position + 2].lower() == "to":
+            after_to = position + 2
+            if after_to < len(text) and (
+                text[after_to].isalnum() or text[after_to] == "_"
+            ):
+                continue
+            position = after_to
+        else:
+            continue
+
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position < len(text) and text[position] == "(":
+            position += 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position >= len(text) or not is_panel_letter(text[position]):
+            continue
+
+        first, last = char.upper(), text[position].upper()
+        position += 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position < len(text) and text[position] == ")":
+            position += 1
+        if position < len(text) and (
+            text[position].isalnum() or text[position] == "_"
+        ):
+            continue
+        yield first, last
 
 
 def _caption_panel_label_metadata(
@@ -30,8 +79,7 @@ def _caption_panel_label_metadata(
         if len(str(label).strip()) == 1
         and "A" <= str(label).strip().upper() <= "Z"
     }
-    for match in _CAPTION_PANEL_RANGE_RE.finditer(str(caption_text or "")):
-        first, last = match.group(1).upper(), match.group(2).upper()
+    for first, last in _iter_caption_panel_letter_ranges(caption_text):
         span = ord(last) - ord(first) + 1
         if ord(last) >= ord(first) and 2 <= span <= 12:
             labels.update(chr(code) for code in range(ord(first), ord(last) + 1))
