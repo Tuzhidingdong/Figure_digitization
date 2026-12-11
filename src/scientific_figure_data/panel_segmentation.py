@@ -810,7 +810,6 @@ def detect_panel_regions(
     )
     caption_evidence = dict(caption_evidence)
     caption_evidence["panel_labels"] = caption_panel_labels
-    panel_label_count = len(caption_panel_labels)
 
     # Reject paragraph-like raster crops before projections or local frame scans.
     # A complete plot frame or a supplied vector frame always vetoes rejection.
