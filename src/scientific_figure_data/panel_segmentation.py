@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import re
 from pathlib import Path
+from re import compile as re_compile
 from tempfile import TemporaryDirectory
 from typing import Any
 
@@ -9,7 +9,7 @@ from .chart_classifier import classify_figure_region
 from .context_index import extract_figure_caption_evidence
 
 
-_CAPTION_PANEL_RANGE_RE = re.compile(
+_CAPTION_PANEL_RANGE_RE = re_compile(
     r"(?<![A-Z0-9])\(?\s*([A-Z])\s*\)?\s*(?:[-–—]|\bto\b)\s*\(?\s*([A-Z])\s*\)?(?![A-Z0-9])",
     re.IGNORECASE,
 )
