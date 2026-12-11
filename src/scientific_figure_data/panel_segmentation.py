@@ -10,7 +10,7 @@ from .context_index import extract_figure_caption_evidence
 
 
 _CAPTION_PANEL_RANGE_RE = re.compile(
-    r"(?<![A-Z0-9])\(?\s*([A-L])\s*\)?\s*(?:[-–—]|\bto\b)\s*\(?\s*([A-L])\s*\)?(?![A-Z0-9])",
+    r"(?<![A-Z0-9])\(?\s*([A-Z])\s*\)?\s*(?:[-–—]|\bto\b)\s*\(?\s*([A-Z])\s*\)?(?![A-Z0-9])",
     re.IGNORECASE,
 )
 
@@ -29,7 +29,7 @@ def _caption_panel_label_metadata(
         str(label).strip().upper()
         for label in (parsed_labels or [])
         if len(str(label).strip()) == 1
-        and "A" <= str(label).strip().upper() <= "L"
+        and "A" <= str(label).strip().upper() <= "Z"
     }
     for match in _CAPTION_PANEL_RANGE_RE.finditer(str(caption_text or "")):
         first, last = match.group(1).upper(), match.group(2).upper()

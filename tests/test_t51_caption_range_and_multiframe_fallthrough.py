@@ -98,8 +98,10 @@ def _patch_frame_candidate_scan(
 @pytest.mark.parametrize(
     ("caption", "expected_source"),
     [
-        ("Figure 5. (A)-(H) show the measured response.", "CAPTION_PANEL_LABELS"),
+        ("Figure 5. (A-H) show the measured response.", "CAPTION_PANEL_LABELS"),
+        ("Figure 5. (a)-(h) show the measured response.", "CAPTION_PANEL_LABELS"),
         ("Figure 5. a–h show the measured response.", "CAPTION_PANEL_LABELS"),
+        ("Figure 5. A to H show the measured response.", "CAPTION_PANEL_LABELS"),
     ],
 )
 def test_caption_letter_ranges_expand_to_eight_panel_budget(
