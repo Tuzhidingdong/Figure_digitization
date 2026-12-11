@@ -8,6 +8,106 @@ from .chart_classifier import classify_figure_region
 from .context_index import extract_figure_caption_evidence
 
 
+def _iter_caption_panel_letter_ranges(caption_text: str):
+    """Yield ASCII letter endpoints from the supported caption range forms."""
+    text = str(caption_text or "")
+
+    def is_panel_letter(value: str) -> bool:
+        return len(value) == 1 and "A" <= value.upper() <= "Z"
+
+    for index, char in enumerate(text):
+        if not is_panel_letter(char):
+            continue
+        if index and (text[index - 1].isalnum() or text[index - 1] == "_"):
+            continue
+
+        position = index + 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position < len(text) and text[position] == ")":
+            position += 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+
+        if position < len(text) and text[position] in "-–—":
+            position += 1
+        elif text[position:position + 2].lower() == "to":
+            after_to = position + 2
+            if after_to < len(text) and (
+                text[after_to].isalnum() or text[after_to] == "_"
+            ):
+                continue
+            position = after_to
+        else:
+            continue
+
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position < len(text) and text[position] == "(":
+            position += 1
+        while position < len(text) and text[position].isspace():
+            position += 1
+        if position >= len(text) or not is_panel_letter(text[position]):
+            continue
+
+        first, last = char.upper(), text[position].upper()
+        position += 1
+        if position < len(text) and text[position] == ")":
+            position += 1
+        if position < len(text) and (
+            text[position].isalnum() or text[position] == "_"
+        ):
+            continue
+        yield first, last
+
+
+def _caption_panel_label_metadata(
+    caption_text: str,
+    parsed_labels: list[str] | None,
+) -> tuple[list[str], int | None, int | None]:
+    """Return normalized panel labels, an exact count, and a span upper bound.
+
+    A contiguous label sequence is a precise count. Sparse endpoint labels are
+    only a range upper bound; two distant labels must never become an exact
+    two-panel budget.
+    """
+    labels = {
+        str(label).strip().upper()
+        for label in (parsed_labels or [])
+        if len(str(label).strip()) == 1
+        and "A" <= str(label).strip().upper() <= "Z"
+    }
+    for first, last in _iter_caption_panel_letter_ranges(caption_text):
+        span = ord(last) - ord(first) + 1
+        if ord(last) >= ord(first) and 2 <= span <= 12:
+            labels.update(chr(code) for code in range(ord(first), ord(last) + 1))
+
+    ordered = sorted(labels)
+    if not ordered:
+        return [], None, None
+    if len(ordered) == 1:
+        return ordered, 1, 1
+
+    codes = [ord(label) for label in ordered]
+    span = codes[-1] - codes[0] + 1
+    if span == len(ordered):
+        return ordered, len(ordered), len(ordered)
+    if 2 <= span <= 12:
+        return ordered, None, span
+    return ordered, None, None
+
+
+def _has_valid_panel_plot_box(panel: dict) -> bool:
+    value = panel.get("plot_box")
+    if not isinstance(value, (list, tuple)) or len(value) != 4:
+        return False
+    try:
+        x0, y0, x1, y1 = [float(item) for item in value]
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return x1 > x0 and y1 > y0
+
+
 def _runs(mask) -> list[tuple[int, int]]:
     values = [bool(value) for value in mask]
     output: list[tuple[int, int]] = []
@@ -289,8 +389,17 @@ def _split_failed_panel_plot_frames(
                     nms_selected = greedy_nms(pooled_candidates)
                     selected_tier = "TIER2"
 
+                parent_id = str(panel.get("panel_id") or "auto-panel")
                 if len(nms_selected) < 2:
                     updated_panels.append(panel)
+                    diagnostics.append({
+                        "source_panel_id": parent_id,
+                        "status": "NO_INDEPENDENT_FRAMES",
+                        "trigger_reason": reason,
+                        "raw_candidate_count": raw_candidate_count,
+                        "candidate_count": len(pooled_candidates),
+                        "nms_selected_count": len(nms_selected),
+                    })
                     continue
 
                 # The panel list is kept in normal reading order; NMS ranking
@@ -303,7 +412,6 @@ def _split_failed_panel_plot_frames(
                     ),
                 )
                 child_panels = []
-                parent_id = str(panel.get("panel_id") or "auto-panel")
                 for child_index, candidate in enumerate(selected_candidates, 1):
                     fx0, fy0, fx1, fy1 = [
                         px0 + candidate["pixel_bbox"][0],
@@ -397,6 +505,7 @@ def _split_failed_panel_plot_frames(
                 updated_panels.extend(child_panels)
                 diagnostics.append({
                     "source_panel_id": parent_id,
+                    "status": "SPLIT_INDEPENDENT_FRAMES",
                     "trigger_reason": reason,
                     "thresholds_tried": [178.0, 200.0],
                     "candidate_count": len(pooled_candidates),
@@ -732,13 +841,20 @@ def detect_panel_regions(
             for item in vector_frame_boxes
         )
     )
-    caption_evidence = extract_figure_caption_evidence(
-        " ".join([str(caption or "")] + [
-            str(row.get("text") or "") for row in ocr_rows
-            if isinstance(row, dict)
-        ])
+    caption_text = " ".join([str(caption or "")] + [
+        str(row.get("text") or "") for row in ocr_rows
+        if isinstance(row, dict)
+    ])
+    caption_evidence = extract_figure_caption_evidence(caption_text)
+    (
+        caption_panel_labels,
+        caption_panel_count_exact,
+        caption_panel_count_upper_bound,
+    ) = _caption_panel_label_metadata(
+        caption_text, caption_evidence.get("panel_labels", [])
     )
-    panel_label_count = len(caption_evidence.get("panel_labels", []))
+    caption_evidence = dict(caption_evidence)
+    caption_evidence["panel_labels"] = caption_panel_labels
 
     # Reject paragraph-like raster crops before projections or local frame scans.
     # A complete plot frame or a supplied vector frame always vetoes rejection.
@@ -780,9 +896,15 @@ def detect_panel_regions(
         item for item in frame_preflight.get("candidates", [])
         if isinstance(item, dict) and _has_complete_plot_frame(item)
     ]
-    if panel_label_count >= 2:
-        panel_budget = min(max_panels, panel_label_count)
+    if caption_panel_count_exact is not None and caption_panel_count_exact >= 2:
+        panel_budget = min(max_panels, caption_panel_count_exact)
         panel_budget_source = "CAPTION_PANEL_LABELS"
+    elif (
+        caption_panel_count_upper_bound is not None
+        and caption_panel_count_upper_bound >= 2
+    ):
+        panel_budget = min(max_panels, caption_panel_count_upper_bound)
+        panel_budget_source = "CAPTION_PANEL_LABEL_SPAN_UPPER_BOUND"
     elif len(frame_candidates_preflight) >= 2:
         panel_budget = min(max_panels, len(frame_candidates_preflight))
         panel_budget_source = "INDEPENDENT_COMPLETE_PLOT_FRAMES"
@@ -792,6 +914,23 @@ def detect_panel_regions(
     else:
         panel_budget = min(max_panels, 1)
         panel_budget_source = "NO_INDEPENDENT_PANEL_EVIDENCE"
+
+    def make_panel_count_prior(observed_count: int) -> dict:
+        exact_count = (
+            caption_panel_count_exact
+            if caption_panel_count_exact is not None
+            and caption_panel_count_exact >= 2
+            else None
+        )
+        return {
+            "expected_panel_count": exact_count,
+            "caption_panel_count_upper_bound": caption_panel_count_upper_bound,
+            "candidate_complete_plot_frames": len(frame_candidates_preflight),
+            "observed_panel_count": observed_count,
+            "count_mismatch": bool(
+                exact_count is not None and observed_count != exact_count
+            ),
+        }
 
     leaves: list[tuple[tuple[int, int, int, int], float]] = []
 
@@ -979,8 +1118,13 @@ def detect_panel_regions(
         for panel in panels
     )
     caption_count_mismatch = (
-        panel_label_count >= 2 and len(panels) != panel_label_count
+        caption_panel_count_exact is not None
+        and caption_panel_count_exact >= 2
+        and len(panels) != caption_panel_count_exact
     )
+    native_multiframe_fallthrough = False
+    whitespace_fallback_panels: list[dict] = []
+    whitespace_fallback_diagnostics: list[dict] = []
     if (
         (
             not caption_count_mismatch
@@ -991,38 +1135,52 @@ def detect_panel_regions(
         )
         or (panel_budget >= 2 and len(panels) == panel_budget)
     ):
-        panels, fallback_split_diagnostics = _split_failed_panel_plot_frames(
+        split_panels, fallback_split_diagnostics = _split_failed_panel_plot_frames(
             image_path, panels, (width, height), max_panels=max_panels
         )
-        return {
-            "status": "PROVISIONAL_PANELS_DETECTED",
-            "reason": "BROAD_WHITESPACE_GUTTERS_AFTER_OCR_MASK" if ocr_masked_pixels else "BROAD_WHITESPACE_GUTTERS",
-            "image_size": [width, height],
-            "ocr_layout_evidence": {
-                "status": "APPLIED" if ocr_masked_pixels else "NOT_AVAILABLE",
-                "masked_ink_pixel_count": ocr_masked_pixels,
-                "ocr_row_count": len(ocr_rows) if isinstance(ocr_rows, list) else 0,
-            },
-            "panel_count": len(panels),
-            "panel_budget": panel_budget,
-            **(
-                {"failed_panel_plot_frame_split": fallback_split_diagnostics}
-                if fallback_split_diagnostics else {}
-            ),
-            "panel_budget_source": panel_budget_source,
-            "caption_panel_labels": caption_evidence.get("panel_labels", []),
-            "panel_count_prior": {
-                "expected_panel_count": panel_label_count or None,
-                "candidate_complete_plot_frames": len(frame_candidates_preflight),
-                "observed_panel_count": len(panels),
-                "count_mismatch": bool(
-                    panel_label_count >= 2 and len(panels) != panel_label_count
+        panels = split_panels
+        has_failed_multiple_frame_split = any(
+            isinstance(item, dict)
+            and item.get("status") == "NO_INDEPENDENT_FRAMES"
+            and str(item.get("trigger_reason") or "").startswith("MULTIPLE_")
+            and isinstance(item.get("nms_selected_count"), (int, float))
+            and int(item.get("nms_selected_count", 0)) < 2
+            for item in fallback_split_diagnostics
+        )
+        if (
+            panels
+            and all(not _has_valid_panel_plot_box(panel) for panel in panels)
+            and has_failed_multiple_frame_split
+        ):
+            # The whitespace panels are only coarse parent regions. A failed
+            # single-frame MULTIPLE_* scan must not hide the native whole-image
+            # and region-local multi-frame detector below.
+            native_multiframe_fallthrough = True
+            whitespace_fallback_panels = [dict(panel) for panel in panels]
+            whitespace_fallback_diagnostics = list(fallback_split_diagnostics)
+        else:
+            return {
+                "status": "PROVISIONAL_PANELS_DETECTED",
+                "reason": "BROAD_WHITESPACE_GUTTERS_AFTER_OCR_MASK" if ocr_masked_pixels else "BROAD_WHITESPACE_GUTTERS",
+                "image_size": [width, height],
+                "ocr_layout_evidence": {
+                    "status": "APPLIED" if ocr_masked_pixels else "NOT_AVAILABLE",
+                    "masked_ink_pixel_count": ocr_masked_pixels,
+                    "ocr_row_count": len(ocr_rows) if isinstance(ocr_rows, list) else 0,
+                },
+                "panel_count": len(panels),
+                "panel_budget": panel_budget,
+                **(
+                    {"failed_panel_plot_frame_split": fallback_split_diagnostics}
+                    if fallback_split_diagnostics else {}
                 ),
-            },
-            "body_text_rejection_diagnostic": body_text_diagnostic,
-            "panels": panels,
-            "provisional": True,
-        }
+                "panel_budget_source": panel_budget_source,
+                "caption_panel_labels": caption_evidence.get("panel_labels", []),
+                "panel_count_prior": make_panel_count_prior(len(panels)),
+                "body_text_rejection_diagnostic": body_text_diagnostic,
+                "panels": panels,
+                "provisional": True,
+            }
 
     frame_detections = []
     frames = []
@@ -1447,8 +1605,13 @@ def detect_panel_regions(
                 deduplicated.append(candidate)
 
     frame_limit = min(12, max_panels)
-    if panel_label_count >= 2:
-        frame_limit = min(frame_limit, panel_label_count)
+    if caption_panel_count_exact is not None and caption_panel_count_exact >= 2:
+        frame_limit = min(frame_limit, caption_panel_count_exact)
+    elif (
+        caption_panel_count_upper_bound is not None
+        and caption_panel_count_upper_bound >= 2
+    ):
+        frame_limit = min(frame_limit, caption_panel_count_upper_bound)
     elif len(frame_candidates_preflight) >= 2:
         frame_limit = min(frame_limit, len(frame_candidates_preflight))
     frames = deduplicated[:frame_limit]
@@ -1668,16 +1831,14 @@ def detect_panel_regions(
             },
             "panel_count": len(panel_rows),
             "panel_budget": panel_budget,
+            **(
+                {"failed_panel_plot_frame_split": whitespace_fallback_diagnostics}
+                if native_multiframe_fallthrough and whitespace_fallback_diagnostics
+                else {}
+            ),
             "panel_budget_source": panel_budget_source,
             "caption_panel_labels": caption_evidence.get("panel_labels", []),
-            "panel_count_prior": {
-                "expected_panel_count": panel_label_count or None,
-                "candidate_complete_plot_frames": len(frame_candidates_preflight),
-                "observed_panel_count": len(panel_rows),
-                "count_mismatch": bool(
-                    panel_label_count >= 2 and len(panel_rows) != panel_label_count
-                ),
-            },
+            "panel_count_prior": make_panel_count_prior(len(panel_rows)),
             "body_text_rejection_diagnostic": body_text_diagnostic,
             "plot_frame_detection": frame_detection,
             "whitespace_split_diagnostic": {
@@ -1689,11 +1850,46 @@ def detect_panel_regions(
             "provisional": True,
         }
 
-    if panel_label_count < 2 and (
-        len(frames) == 1
-        or (
-            not frames
-            and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+    if native_multiframe_fallthrough:
+        return {
+            "status": "PROVISIONAL_PANELS_DETECTED",
+            "reason": (
+                "BROAD_WHITESPACE_GUTTERS_AFTER_OCR_MASK"
+                if ocr_masked_pixels else "BROAD_WHITESPACE_GUTTERS"
+            ),
+            "image_size": [width, height],
+            "ocr_layout_evidence": {
+                "status": "APPLIED" if ocr_masked_pixels else "NOT_AVAILABLE",
+                "masked_ink_pixel_count": ocr_masked_pixels,
+                "ocr_row_count": len(ocr_rows),
+            },
+            "panel_count": len(whitespace_fallback_panels),
+            "panel_budget": panel_budget,
+            "failed_panel_plot_frame_split": whitespace_fallback_diagnostics,
+            "panel_budget_source": panel_budget_source,
+            "caption_panel_labels": caption_evidence.get("panel_labels", []),
+            "panel_count_prior": make_panel_count_prior(
+                len(whitespace_fallback_panels)
+            ),
+            "body_text_rejection_diagnostic": body_text_diagnostic,
+            "plot_frame_detection": frame_detection,
+            "native_multiframe_fallback": {
+                "status": "NO_TWO_INDEPENDENT_PLOT_FRAMES",
+                "candidate_frame_count": len(frames),
+                "panel_row_count": len(panel_rows),
+            },
+            "panels": whitespace_fallback_panels,
+            "provisional": True,
+        }
+
+    if (
+        (caption_panel_count_exact is None or caption_panel_count_exact < 2)
+        and (
+            len(frames) == 1
+            or (
+                not frames
+                and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+            )
         )
     ):
         candidate = frames[0] if frames else {
@@ -1710,12 +1906,7 @@ def detect_panel_regions(
             "panel_budget": panel_budget,
             "panel_budget_source": panel_budget_source,
             "caption_panel_labels": caption_evidence.get("panel_labels", []),
-            "panel_count_prior": {
-                "expected_panel_count": panel_label_count or None,
-                "candidate_complete_plot_frames": len(frame_candidates_preflight),
-                "observed_panel_count": 1,
-                "count_mismatch": False,
-            },
+            "panel_count_prior": make_panel_count_prior(1),
             "body_text_rejection_diagnostic": body_text_diagnostic,
             "panels": [],
             "provisional": True,
@@ -1725,7 +1916,11 @@ def detect_panel_regions(
         "status": "NO_CONFIDENT_PANEL_SPLIT",
         "reason": (
             "CAPTION_PANEL_COUNT_NOT_SUPPORTED_BY_GEOMETRY"
-            if panel_label_count >= 2 and max(len(panel_rows), len(frames)) < panel_label_count
+            if (
+                caption_panel_count_exact is not None
+                and caption_panel_count_exact >= 2
+                and max(len(panel_rows), len(frames)) < caption_panel_count_exact
+            )
             else "SPLIT_REGIONS_FAILED_MINIMUM_GEOMETRY"
             if leaves else "NO_WHITESPACE_GUTTER_OR_PLOT_FRAME_CANDIDATES"
         ),
@@ -1738,15 +1933,9 @@ def detect_panel_regions(
         "panel_budget": panel_budget,
         "panel_budget_source": panel_budget_source,
         "caption_panel_labels": caption_evidence.get("panel_labels", []),
-        "panel_count_prior": {
-            "expected_panel_count": panel_label_count or None,
-            "candidate_complete_plot_frames": len(frame_candidates_preflight),
-            "observed_panel_count": max(len(panel_rows), len(frames)),
-            "count_mismatch": bool(
-                panel_label_count >= 2
-                and max(len(panel_rows), len(frames)) != panel_label_count
-            ),
-        },
+        "panel_count_prior": make_panel_count_prior(
+            max(len(panel_rows), len(frames))
+        ),
         "body_text_rejection_diagnostic": body_text_diagnostic,
         "plot_frame_detection": frame_detection,
         "panels": [],
