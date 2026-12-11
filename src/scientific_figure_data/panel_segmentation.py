@@ -10,8 +10,7 @@ from .context_index import extract_figure_caption_evidence
 
 
 _CAPTION_PANEL_RANGE_RE = re_compile(
-    r"(?<![A-Z0-9])\(?\s*([A-Z])\s*\)?\s*(?:[-–—]|\bto\b)\s*\(?\s*([A-Z])\s*\)?(?![A-Z0-9])",
-    re.IGNORECASE,
+    r"(?i)(?<![A-Z0-9])\(?\s*([A-Z])\s*\)?\s*(?:[-–—]|\bto\b)\s*\(?\s*([A-Z])\s*\)?(?![A-Z0-9])"
 )
 
 
