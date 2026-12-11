@@ -175,6 +175,41 @@ def test_sparse_caption_labels_do_not_short_circuit_native_multi_frame_detection
     ), result
 
 
+
+def test_sparse_caption_labels_do_not_create_an_exact_two_panel_mismatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    image_path = _image_file(tmp_path)
+    monkeypatch.setattr(
+        panel_segmentation,
+        "_ink_mask",
+        lambda _image: np.ones((IMAGE_SIZE[1], IMAGE_SIZE[0]), dtype=bool),
+    )
+    full_frame = _candidate((60, 60, 1140, 740))
+    _patch_frame_candidate_scan(monkeypatch, [full_frame])
+    monkeypatch.setattr(
+        plot_region,
+        "detect_plot_box",
+        lambda _path: {
+            "status": "PROVISIONAL_PLOT_BOX",
+            "pixel_bbox": [60, 60, 1140, 740],
+            "score": 0.94,
+            "side_coverage": dict(SIDE_COVERAGE),
+        },
+    )
+
+    result = detect_panel_regions(
+        image_path,
+        caption="Figure 5. Panels (A) and (H) are referenced separately.",
+    )
+
+    assert result["status"] == "SINGLE_PLOT_FRAME_DETECTED", result
+    assert result["panel_budget"] == 8, result
+    assert result["panel_budget_source"] == "CAPTION_PANEL_LABEL_SPAN_UPPER_BOUND"
+    assert result["panel_count_prior"]["expected_panel_count"] is None
+    assert result["panel_count_prior"]["count_mismatch"] is False
+
 def test_failed_exact_two_panel_whitespace_split_falls_through_to_native_frames(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

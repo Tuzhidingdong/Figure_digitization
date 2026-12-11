@@ -1838,11 +1838,14 @@ def detect_panel_regions(
             "provisional": True,
         }
 
-    if panel_label_count < 2 and (
-        len(frames) == 1
-        or (
-            not frames
-            and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+    if (
+        (caption_panel_count_exact is None or caption_panel_count_exact < 2)
+        and (
+            len(frames) == 1
+            or (
+                not frames
+                and full_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+            )
         )
     ):
         candidate = frames[0] if frames else {
@@ -1869,7 +1872,11 @@ def detect_panel_regions(
         "status": "NO_CONFIDENT_PANEL_SPLIT",
         "reason": (
             "CAPTION_PANEL_COUNT_NOT_SUPPORTED_BY_GEOMETRY"
-            if panel_label_count >= 2 and max(len(panel_rows), len(frames)) < panel_label_count
+            if (
+                caption_panel_count_exact is not None
+                and caption_panel_count_exact >= 2
+                and max(len(panel_rows), len(frames)) < caption_panel_count_exact
+            )
             else "SPLIT_REGIONS_FAILED_MINIMUM_GEOMETRY"
             if leaves else "NO_WHITESPACE_GUTTER_OR_PLOT_FRAME_CANDIDATES"
         ),
