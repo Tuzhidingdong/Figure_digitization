@@ -52,8 +52,6 @@ def _iter_caption_panel_letter_ranges(caption_text: str):
 
         first, last = char.upper(), text[position].upper()
         position += 1
-        while position < len(text) and text[position].isspace():
-            position += 1
         if position < len(text) and text[position] == ")":
             position += 1
         if position < len(text) and (
