@@ -680,6 +680,15 @@ def _causal_contexts_for_series(
         "FIGURE_ID", supplied.get("figure_id", metadata.get("figure_id") or record.get("figure_id") or "")
     )
     result["FIGURE_ID"] = str(figure_id or "")
+    panel_ocr = supplied.get(
+        "PANEL_OCR",
+        supplied.get(
+            "panel_ocr",
+            (metadata.get("profile_ocr_evidence") or {}).get("normalized_text")
+            if isinstance(metadata.get("profile_ocr_evidence"), dict) else "",
+        ),
+    )
+    result["PANEL_OCR"] = str(panel_ocr or "")
     return result
 
 
