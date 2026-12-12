@@ -66,7 +66,9 @@ def test_panel_noise_outside_figure_candidates_keeps_conflict():
 
 def test_explicit_absence_prevents_panel_corroboration():
     binding = _bind(
-        _loading_slot(explicit_absent_patterns=[r"\bloading\s+not\s+reported\b"]),
+        _loading_slot(
+            explicit_absent_patterns=[r"\bloading\s+not\s+reported\b"]
+        ),
         "Loadings were 1 mAh cm-2 and 10 mAh cm-2; loading not reported.",
         "Panel OCR: 1 mAh cm-2.",
     )

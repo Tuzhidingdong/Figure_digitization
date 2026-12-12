@@ -457,7 +457,9 @@ def _normalized_unit_key(unit: Any) -> str:
     # Uppercase letters can distinguish a prefix or unit symbol (for example,
     # m vs M, mM vs MM, or Pa vs pa). Keep the complete spelling whenever the
     # source contains uppercase; all-lowercase spellings retain legacy folding.
-    return normalized if any(char.isupper() for char in normalized) else normalized.casefold()
+    if any(char.isupper() for char in normalized):
+        return normalized
+    return normalized.casefold()
 
 
 def _normalized_value(value: Any, unit: Any) -> tuple[str, str]:
@@ -734,6 +736,7 @@ def _corroborate_figure_conflict_with_panel(
             item["span"] for item in selected_panel_matches
         ],
     }
+
 
 def bind_conditions(
     slot_specs: Any,
