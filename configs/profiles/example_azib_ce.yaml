@@ -86,7 +86,9 @@ condition_slots:
     required: false
     explicit_absent_patterns: ['(?i)concentration not specified']
     context_anchor_patterns:
-      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell)\b'
+      - '(?i)\b(?:test(?:ing|ed)?|cycling|charge|discharge|electrochemical|protocol|cell|electrolyte|aqueous|solution)\b'
+      - '(?i)\bZn\s*\(\s*(?:OTf|CF3SO3|TFSI)\s*\)\s*2\b'
+      - '(?i)\bH2O\s*/\s*DMF\b'
     context_exclude_patterns:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: temperature
