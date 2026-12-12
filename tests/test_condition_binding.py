@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 import warnings
 from pathlib import Path
 
@@ -319,20 +320,24 @@ def test_optional_categorical_conflict_warns_without_blocking_causal_readiness(
     assert conditions["metric_a"]["status"] == "REPORTED"
     assert conditions["metric_b"]["status"] == "REPORTED"
     assert conditions["optional_category"]["status"] == "CONFLICTING_EVIDENCE"
-    assert len(conditions["optional_category"]["conflicting_evidence"]) == 2
-    assert panel["unresolved_variables"]["optional_category"]["by_series"][
+    assert conditions["optional_category"]["value"] is None
+    assert [item["text"] for item in conditions["optional_category"]["conflicting_evidence"]] == [
+        "Configuration: Zn||Cu",
+        "Configuration: Zn-P||Cu",
+    ]
+    optional_category_unresolved = panel["unresolved_variables"]["optional_category"]["by_series"][
         "series-readiness-optional-categorical-conflict"
-    ]["status"] == "CONFLICTING_EVIDENCE"
+    ]
+    assert optional_category_unresolved == conditions["optional_category"]
     assert panel["series"][0]["raw_curve"]["point_count"] == 2
     assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
     assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
-    assert panel["causal_readiness_warnings"] == [
-        "OPTIONAL_CATEGORICAL_MULTI_VALUE",
-    ]
+    assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
+    assert "OPTIONAL_CATEGORICAL_MULTI_VALUE" in panel["causal_readiness_warnings"]
     assert "CONFLICTING_CONDITION_EVIDENCE" not in panel["causal_readiness_reasons"]
 
 
-def test_optional_numeric_conflict_still_blocks_causal_readiness(tmp_path: Path):
+def test_optional_numeric_conflict_warns_without_blocking_causal_readiness(tmp_path: Path):
     slots = [
         {
             "name": "reported_metric",
@@ -359,10 +364,100 @@ def test_optional_numeric_conflict_still_blocks_causal_readiness(tmp_path: Path)
     conditions = panel["series"][0]["conditions"]["rule_bound_conditions"]
     assert conditions["reported_metric"]["status"] == "REPORTED"
     assert conditions["optional_numeric"]["status"] == "CONFLICTING_EVIDENCE"
-    assert "optional_numeric" in panel["unresolved_variables"]
-    assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
-    assert "CONFLICTING_CONDITION_EVIDENCE" in panel["causal_readiness_reasons"]
-    assert panel["causal_readiness_warnings"] == []
+    assert conditions["optional_numeric"]["value"] is None
+    assert [item["text"] for item in conditions["optional_numeric"]["conflicting_evidence"]] == [
+        "Optional metric: 1.0",
+        "Optional metric: 2.0",
+    ]
+    optional_numeric_unresolved = panel["unresolved_variables"]["optional_numeric"]["by_series"][
+        "series-readiness-optional-numeric-conflict"
+    ]
+    assert optional_numeric_unresolved == conditions["optional_numeric"]
+    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
+    assert "CONFLICTING_CONDITION_EVIDENCE" not in panel["causal_readiness_reasons"]
+
+
+def test_required_and_unspecified_numeric_conflicts_remain_fail_closed(tmp_path: Path):
+    cases = [
+        (
+            "explicit-required",
+            {
+                "name": "required_metric",
+                "regex": r"Required metric:\s*(?P<value>\d+(?:\.\d+)?)",
+                "value_type": "number",
+                "required": True,
+            },
+            "Required metric",
+        ),
+        (
+            "default-required",
+            {
+                "name": "default_metric",
+                "regex": r"Default metric:\s*(?P<value>\d+(?:\.\d+)?)",
+                "value_type": "number",
+            },
+            "Default metric",
+        ),
+    ]
+    for suffix, slot, label in cases:
+        panel = _export_readiness_test_panel(
+            tmp_path,
+            panel_text=f"{label}: 1.0. {label}: 2.0.",
+            condition_slots=[slot],
+            suffix=suffix,
+        )
+        condition = panel["series"][0]["conditions"]["rule_bound_conditions"][slot["name"]]
+        assert condition["status"] == "CONFLICTING_EVIDENCE"
+        assert len(condition["conflicting_evidence"]) == 2
+        unresolved = panel["unresolved_variables"][slot["name"]]["by_series"][
+            f"series-readiness-{suffix}"
+        ]
+        assert unresolved == condition
+        assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
+        assert "CONFLICTING_CONDITION_EVIDENCE" in panel["causal_readiness_reasons"]
+
+
+def test_azib_additive_concentration_keeps_mM_case_sensitive():
+    profile = load_task_profile("example_azib_ce")
+    additive_slot = next(
+        slot for slot in profile["condition_slots"]
+        if slot["slot_name"] == "additive_concentration"
+    )
+
+    for millimetre_text in ("1 mm", "12 mm"):
+        assert not any(
+            re.search(pattern, millimetre_text, re.IGNORECASE)
+            for pattern in additive_slot["unit_patterns"]
+        )
+        assert not any(
+            re.search(pattern, millimetre_text, re.IGNORECASE)
+            for pattern in additive_slot["extraction_regexes"]
+        )
+
+    assert any(
+        re.search(pattern, "12.5 mM", re.IGNORECASE)
+        for pattern in additive_slot["unit_patterns"]
+    )
+    assert any(
+        re.search(pattern, "12.5 mM", re.IGNORECASE)
+        for pattern in additive_slot["extraction_regexes"]
+    )
+    millimetre_only = bind_conditions(
+        [additive_slot], {"PANEL": "Thickness values were 1 mm and 12 mm."}
+    )["additive_concentration"]
+    assert millimetre_only["status"] == "NOT_REPORTED"
+
+    reported = bind_conditions(
+        [additive_slot], {"PANEL": "Additive concentration: 12.5 mM."}
+    )["additive_concentration"]
+    assert reported["status"] == "REPORTED"
+    assert reported["value"] == 12.5
+    assert reported["unit"] == "mM"
+
+
 
 def test_four_series_export_shared_controls_contrasts_and_original_curve_references(
     tmp_path: Path,
@@ -1314,13 +1409,14 @@ def test_profile_y_range_flags_out_of_bounds_curve_and_blocks_readiness(tmp_path
     assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]
 
 
-def _export_expected_x_bounds_panel(
+def _export_expected_profile_bounds_panel(
     tmp_path: Path,
     *,
     series_specs: list[dict],
     suffix: str,
+    contexts_by_series: dict | None = None,
 ) -> dict:
-    paper_id = f"paper-x-bounds-{suffix}"
+    paper_id = f"paper-profile-bounds-{suffix}"
     figure_id = "figure-1"
     panel_id = "panel-a"
     records = []
@@ -1369,7 +1465,7 @@ def _export_expected_x_bounds_panel(
                     "y_mapping_status": "CALIBRATED",
                 })
 
-    destination = tmp_path / f"causal-x-bounds-{suffix}"
+    destination = tmp_path / f"causal-profile-bounds-{suffix}"
     destination.mkdir(parents=True)
     (destination / "profile_prefilter_audit.json").write_text(
         json.dumps({"profile_id": "example_azib_ce"}), encoding="utf-8",
@@ -1380,10 +1476,11 @@ def _export_expected_x_bounds_panel(
         "inheritance_scope": "paper",
         "required": False,
     }]
-    contexts_by_series = {
-        spec["series_id"]: {"PAPER": "Condition: present"}
-        for spec in series_specs
-    }
+    if contexts_by_series is None:
+        contexts_by_series = {
+            spec["series_id"]: {"PAPER": "Condition: present"}
+            for spec in series_specs
+        }
     result = export_causal_ready_bundle(
         _FakeCatalog(records),
         tmp_path,
@@ -1397,7 +1494,7 @@ def _export_expected_x_bounds_panel(
 def test_profile_x_bounds_quarantine_fragments_without_blocking_a_valid_panel(
     tmp_path: Path,
 ):
-    panel = _export_expected_x_bounds_panel(
+    panel = _export_expected_profile_bounds_panel(
         tmp_path,
         suffix="mixed-ce-panel",
         series_specs=[
@@ -1441,7 +1538,7 @@ def test_profile_x_bounds_quarantine_fragments_without_blocking_a_valid_panel(
 def test_profile_x_bounds_quarantine_keeps_a_pure_negative_x_panel_not_ready(
     tmp_path: Path,
 ):
-    panel = _export_expected_x_bounds_panel(
+    panel = _export_expected_profile_bounds_panel(
         tmp_path,
         suffix="negative-only-panel",
         series_specs=[
@@ -1468,3 +1565,65 @@ def test_curve_sanity_flags_apply_expected_x_bounds_to_finite_physical_points():
         [{"x": -1.0, "y": 2.0}, {"x": 1.0, "y": 3.0}],
         expected_x_range={"min": 0.0, "max": 10.0},
     ) == ["OUT_OF_PROFILE_X_BOUNDS"]
+
+def test_profile_y_bounds_quarantine_peak_outlier_and_keep_valid_track(
+    tmp_path: Path,
+):
+    valid_series_id = "acsami-valid-track"
+    outlier_series_id = "acsami-high-peak"
+    valid_y_values = [
+        97.35, 97.6, 98.1, 98.5, 99.0, 99.4,
+        99.7, 100.0, 100.1, 100.15, 100.2, 100.21,
+    ]
+    panel = _export_expected_profile_bounds_panel(
+        tmp_path,
+        suffix="mixed-acsami-panel",
+        series_specs=[
+            {
+                "series_id": valid_series_id,
+                "label": "In-profile track",
+                "points": [
+                    (float(index), y_value)
+                    for index, y_value in enumerate(valid_y_values)
+                ],
+            },
+            {
+                "series_id": outlier_series_id,
+                "label": "Peak outside profile",
+                # Its median (85.91) is inside [0, 110]; only strict extrema
+                # detect the out-of-profile peak.
+                "points": [(0.0, 45.87), (1.0, 125.95)],
+            },
+        ],
+        contexts_by_series={
+            valid_series_id: {"PAPER": "Condition: control"},
+            outlier_series_id: {"PAPER": "Condition: treatment"},
+        },
+    )
+
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert panel["series_count"] == 1
+    assert [item["series_id"] for item in panel["series"]] == [valid_series_id]
+    assert all(
+        0.0 <= point["y"] <= 110.0
+        for item in panel["series"]
+        for point in item["raw_curve"]["points"]
+    )
+    assert [
+        item["series_id"] for item in panel["quarantined_out_of_bounds_series"]
+    ] == [outlier_series_id]
+
+    quarantined_curve = panel["quarantined_out_of_bounds_series"][0]["raw_curve"]
+    quarantined_y_values = [
+        point["y"] for point in quarantined_curve["points"]
+    ]
+    assert min(quarantined_y_values) == 45.87
+    assert max(quarantined_y_values) == 125.95
+    assert 0.0 <= sum(quarantined_y_values) / len(quarantined_y_values) <= 110.0
+    assert "OUT_OF_PROFILE_Y_BOUNDS" in quarantined_curve["curve_sanity_flags"]
+
+    # The quarantined treatment series cannot contribute a contrast or shared
+    # control; only the in-profile control series remains in panel semantics.
+    assert panel["contrast_variables"] == {}
+    assert panel["shared_controls"]["reported_condition"]["value"] == "control"
+

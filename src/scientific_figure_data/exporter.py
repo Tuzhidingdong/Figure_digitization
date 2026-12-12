@@ -242,15 +242,13 @@ def _curve_sanity_flags(
             or max(x_values) > valid_x_range["max"]
         ):
             flags.append("OUT_OF_PROFILE_X_BOUNDS")
-    valid_range = _validated_expected_y_range(expected_y_range)
-    if valid_range and physical_points:
-        ordered_y = sorted(point[1] for point in physical_points)
-        midpoint = len(ordered_y) // 2
-        median_y = (
-            ordered_y[midpoint] if len(ordered_y) % 2
-            else (ordered_y[midpoint - 1] + ordered_y[midpoint]) / 2.0
-        )
-        if median_y < valid_range["min"] or median_y > valid_range["max"]:
+    valid_y_range = _validated_expected_y_range(expected_y_range)
+    if valid_y_range and physical_points:
+        y_values = [point[1] for point in physical_points]
+        if (
+            min(y_values) < valid_y_range["min"]
+            or max(y_values) > valid_y_range["max"]
+        ):
             flags.append("OUT_OF_PROFILE_Y_BOUNDS")
     return flags
 
@@ -1064,23 +1062,26 @@ def export_causal_ready_bundle(
             in item["conditions"]["rule_bound_conditions"].items()
         ]
         blocking_conflict_slots = set()
+        optional_conflict_slots = set()
         optional_categorical_conflict_slots = set()
         for slot_name, status in condition_pairs:
             if status != "CONFLICTING_EVIDENCE":
                 continue
             spec = slot_specs.get(slot_name, {})
             value_type = str(spec.get("value_type") or "").strip().lower()
-            if not bool(spec.get("required", True)) and value_type == "categorical":
-                optional_categorical_conflict_slots.add(slot_name)
+            if spec.get("required") is False:
+                optional_conflict_slots.add(slot_name)
+                if value_type == "categorical":
+                    optional_categorical_conflict_slots.add(slot_name)
             else:
-                # Required slots, numeric/range slots, and unknown slot types
-                # remain blocking even when explicitly marked optional.
+                # Required and unspecified slots retain strict fail-closed behavior.
                 blocking_conflict_slots.add(slot_name)
         has_conflict = bool(blocking_conflict_slots)
-        readiness_warnings = (
-            ["OPTIONAL_CATEGORICAL_MULTI_VALUE"]
-            if optional_categorical_conflict_slots else []
-        )
+        readiness_warnings = []
+        if optional_conflict_slots:
+            readiness_warnings.append("OPTIONAL_CONDITION_MULTI_VALUE")
+        if optional_categorical_conflict_slots:
+            readiness_warnings.append("OPTIONAL_CATEGORICAL_MULTI_VALUE")
         reported_condition_slot_count = sum(
             status == "REPORTED" for _, status in condition_pairs
         )
