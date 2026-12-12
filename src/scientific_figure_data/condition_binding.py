@@ -110,8 +110,8 @@ def _caption_numeric_unit_signatures(
     normalized_text = normalize_condition_text(text)
 
     for match in _NUMERIC_UNIT_CONDITION.finditer(normalized_text):
-        unit = re.sub(r"\s+", "", match.group("unit")).casefold().rstrip(".,;:")
-        if unit in {"and", "or", "at", "in", "for", "during", "with"}:
+        unit = re.sub(r"\s+", "", match.group("unit")).rstrip(".,;:")
+        if unit.casefold() in {"and", "or", "at", "in", "for", "during", "with"}:
             continue
         raw_value = match.group("value")
         if re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?", raw_value):
@@ -122,7 +122,8 @@ def _caption_numeric_unit_signatures(
             numeric_value = Decimal(raw_value).normalize().to_eng_string()
         except InvalidOperation:
             continue
-        signatures.add((numeric_value, unit))
+        value_key, unit_key = _normalized_value(numeric_value, unit)
+        signatures.add((value_key, re.sub(r"\s+", "", unit_key)))
 
     try:
         slots = _slot_items(condition_slots) if condition_slots is not None else []
@@ -450,12 +451,21 @@ def _match_span(match: re.Match[str], level: str) -> dict[str, Any]:
     }
 
 
+def _normalized_unit_key(unit: Any) -> str:
+    """Normalize unit spelling without erasing case-sensitive SI symbols."""
+    normalized = normalize_condition_text(unit).strip() if unit else ""
+    # Uppercase letters can distinguish a prefix or unit symbol (for example,
+    # m vs M, mM vs MM, or Pa vs pa). Keep the complete spelling whenever the
+    # source contains uppercase; all-lowercase spellings retain legacy folding.
+    return normalized if any(char.isupper() for char in normalized) else normalized.casefold()
+
+
 def _normalized_value(value: Any, unit: Any) -> tuple[str, str]:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         normalized_value = Decimal(str(value)).normalize().to_eng_string()
     else:
         normalized_value = normalize_condition_text(value).strip().casefold()
-    normalized_unit = normalize_condition_text(unit).strip().casefold() if unit else ""
+    normalized_unit = _normalized_unit_key(unit)
     return normalized_value, normalized_unit
 
 
@@ -578,12 +588,10 @@ def sentences_to_mask(
     ]
 
 
-def _extract_at_level(
-    slot_name: str, spec: Mapping[str, Any], text: str, level: str,
-) -> dict[str, Any] | None:
+def _slot_absent_spans(
+    spec: Mapping[str, Any], text: str, level: str,
+) -> list[dict[str, Any]]:
     absent_spans: list[dict[str, Any]] = []
-    value_matches: list[dict[str, Any]] = []
-
     for pattern_value in _as_patterns(spec.get("explicit_absent_patterns")):
         expression, pattern_options = _pattern_value(pattern_value)
         flags = re.IGNORECASE | re.MULTILINE
@@ -591,7 +599,13 @@ def _extract_at_level(
             flags &= ~re.IGNORECASE
         for match in re.finditer(expression, text, flags):
             absent_spans.append(_match_span(match, level))
+    return absent_spans
 
+
+def _slot_value_matches(
+    spec: Mapping[str, Any], text: str, level: str,
+) -> list[dict[str, Any]]:
+    value_matches: list[dict[str, Any]] = []
     pattern_values = (
         spec.get("regex") or spec.get("pattern") or spec.get("patterns")
         or spec.get("extraction_regexes")
@@ -613,6 +627,14 @@ def _extract_at_level(
                 if unit not in (None, "") else None,
                 "span": _match_span(match, level),
             })
+    return value_matches
+
+
+def _extract_at_level(
+    slot_name: str, spec: Mapping[str, Any], text: str, level: str,
+) -> dict[str, Any] | None:
+    absent_spans = _slot_absent_spans(spec, text, level)
+    value_matches = _slot_value_matches(spec, text, level)
 
     distinct_values = {
         _normalized_value(item["value"], item["unit"]) for item in value_matches
@@ -662,6 +684,57 @@ def _extract_at_level(
     return None
 
 
+def _corroborate_figure_conflict_with_panel(
+    slot_name: str,
+    spec: Mapping[str, Any],
+    figure_binding: Mapping[str, Any],
+    figure_text: str,
+    panel_text: str,
+) -> dict[str, Any]:
+    """Resolve a Figure conflict only on one exact Panel-value intersection."""
+    if _slot_absent_spans(spec, figure_text, "FIGURE"):
+        return dict(figure_binding)
+
+    figure_matches = _slot_value_matches(spec, figure_text, "FIGURE")
+    figure_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for item in figure_matches:
+        key = _normalized_value(item["value"], item["unit"])
+        figure_by_key.setdefault(key, []).append(item)
+    if len(figure_by_key) <= 1:
+        return dict(figure_binding)
+
+    if _slot_absent_spans(spec, panel_text, "PANEL"):
+        return dict(figure_binding)
+
+    panel_matches = _slot_value_matches(spec, panel_text, "PANEL")
+    panel_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for item in panel_matches:
+        key = _normalized_value(item["value"], item["unit"])
+        panel_by_key.setdefault(key, []).append(item)
+
+    corroborated = set(figure_by_key) & set(panel_by_key)
+    if len(corroborated) != 1:
+        return dict(figure_binding)
+
+    selected_key = next(iter(corroborated))
+    selected_figure_matches = figure_by_key[selected_key]
+    selected_panel_matches = panel_by_key[selected_key]
+    selected = selected_figure_matches[0]
+    return {
+        "slot": slot_name,
+        "status": "REPORTED",
+        "value": selected["value"],
+        "unit": selected["unit"],
+        "source_level": "FIGURE",
+        "source_span": selected["span"],
+        "evidence_spans": [item["span"] for item in selected_figure_matches],
+        "extraction_method": EXTRACTION_METHOD,
+        "corroborated_by": "PANEL",
+        "corroborating_evidence_spans": [
+            item["span"] for item in selected_panel_matches
+        ],
+    }
+
 def bind_conditions(
     slot_specs: Any,
     contexts: Mapping[str, Any],
@@ -697,11 +770,24 @@ def bind_conditions(
         active_levels = scope_levels[inheritance_scope]
 
         binding = None
-        # Inspect the narrowest context first. Once any evidence is present at a
-        # specific level (including explicit absence or conflict), broader text
-        # cannot overwrite it.
+        # Inspect the narrowest context first. A Figure-level multi-value
+        # conflict is the one exception: Panel-local matches may corroborate it,
+        # but only when their exact normalized intersection has one value.
         for level in reversed(active_levels):
             level_text = _context_text(contexts, level)
+            if level == "PANEL" and "FIGURE" in active_levels:
+                figure_text = _context_text(contexts, "FIGURE")
+                figure_extracted = _extract_at_level(
+                    slot_name, spec, figure_text, "FIGURE"
+                )
+                if (
+                    figure_extracted is not None
+                    and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
+                ):
+                    binding = _corroborate_figure_conflict_with_panel(
+                        slot_name, spec, figure_extracted, figure_text, level_text
+                    )
+                    break
             if level == "PAPER":
                 level_text = _paper_scoped_text(spec, level_text, contexts)
             extracted = _extract_at_level(slot_name, spec, level_text, level)
