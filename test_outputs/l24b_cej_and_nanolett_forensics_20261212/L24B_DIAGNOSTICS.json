@@ -1,0 +1,838 @@
+{
+ "schema_version": "1.0",
+ "task": "L24b - CEJ coverage regression (L23 vs L24) and Nano Letters P20_05 condition inheritance gap",
+ "source": {
+  "l23": {
+   "pr": 92,
+   "sha": "42d7ab4a68192f26315936f822adb5e373b98dc3"
+  },
+  "l24": {
+   "pr": 97,
+   "sha": "98162aa9115cd87ee8ce4abe218e0bc6c42a0a19"
+  }
+ },
+ "contains_images": false,
+ "contains_paper_text": false,
+ "item1_cej_p5_01": {
+  "runs": {
+   "L23": {
+    "figure_inventory_panel_segmentation": {
+     "status": "PROVISIONAL_PANELS_DETECTED",
+     "reason": "MULTIPLE_PLOT_FRAME_CANDIDATES",
+     "image_size": [
+      1337,
+      1080
+     ],
+     "panel_count": 7,
+     "panel_budget": 7,
+     "panel_budget_source": "CAPTION_PANEL_LABELS",
+     "caption_panel_labels": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "H"
+     ],
+     "panel_count_prior": {
+      "expected_panel_count": 7,
+      "candidate_complete_plot_frames": 1,
+      "observed_panel_count": 7,
+      "count_mismatch": false
+     }
+    },
+    "panel_layout_panels": [
+     {
+      "panel_id": "auto-frame-01",
+      "bbox": [
+       870,
+       22,
+       1288,
+       290
+      ],
+      "plot_box": [
+       106,
+       38,
+       368,
+       230
+      ],
+      "panel_label": "A",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       870,
+       22,
+       1288,
+       290
+      ]
+     },
+     {
+      "panel_id": "auto-frame-02",
+      "bbox": [
+       0,
+       16,
+       760,
+       364
+      ],
+      "plot_box": [
+       38,
+       50,
+       348,
+       298
+      ],
+      "panel_label": "B",
+      "profile_filter_status": "RETAINED_PROFILE_OCR_MATCH",
+      "status": "EXTRACTED_NEEDS_REVIEW",
+      "crop_bbox": [
+       0,
+       16,
+       760,
+       364
+      ]
+     },
+     {
+      "panel_id": "auto-frame-03",
+      "bbox": [
+       916,
+       276,
+       1337,
+       556
+      ],
+      "plot_box": [
+       106,
+       40,
+       380,
+       240
+      ],
+      "panel_label": "C",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       916,
+       276,
+       1337,
+       556
+      ]
+     },
+     {
+      "panel_id": "auto-frame-04",
+      "bbox": [
+       6,
+       370,
+       957,
+       594
+      ],
+      "plot_box": [
+       368,
+       32,
+       864,
+       192
+      ],
+      "panel_label": "D",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       6,
+       370,
+       957,
+       594
+      ]
+     },
+     {
+      "panel_id": "auto-frame-05",
+      "bbox": [
+       581,
+       462,
+       1330,
+       694
+      ],
+      "plot_box": [
+       45,
+       33,
+       329,
+       199
+      ],
+      "panel_label": "E",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       581,
+       462,
+       1330,
+       694
+      ]
+     },
+     {
+      "panel_id": "auto-frame-06",
+      "bbox": [
+       910,
+       753,
+       1337,
+       1040
+      ],
+      "plot_box": [
+       1,
+       41,
+       387,
+       246
+      ],
+      "panel_label": "F",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       910,
+       753,
+       1337,
+       1040
+      ]
+     },
+     {
+      "panel_id": "auto-frame-07",
+      "bbox": [
+       0,
+       849,
+       911,
+       1025
+      ],
+      "plot_box": [
+       122,
+       25,
+       910,
+       151
+      ],
+      "panel_label": "H",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       0,
+       849,
+       911,
+       1025
+      ]
+     }
+    ],
+    "profile_prefilter_audit": {
+     "status": "MATCHED",
+     "summary": {
+      "total_figures": 8,
+      "matched_figures": 1,
+      "skipped_figures": 7,
+      "total_panels": 0,
+      "matched_panels": 0,
+      "skipped_panels": 0
+     },
+     "matched_figures": [
+      {
+       "figure_id": "MAIN_FIG_P5_01",
+       "reason": "POSITIVE_PATTERN_MATCH",
+       "match_priority": "CAPTION_ONLY",
+       "matched_panel_ids": []
+      }
+     ]
+    },
+    "bundle_panels": [
+     {
+      "panel_id": "auto-frame-02",
+      "series_count": 6,
+      "reported_slots": 12,
+      "readiness": "READY_FOR_CAUSAL_REVIEW"
+     }
+    ]
+   },
+   "L24": {
+    "figure_inventory_panel_segmentation": {
+     "status": "PROVISIONAL_PANELS_DETECTED",
+     "reason": "MULTIPLE_PLOT_FRAME_CANDIDATES",
+     "image_size": [
+      1337,
+      1080
+     ],
+     "panel_count": 8,
+     "panel_budget": 8,
+     "panel_budget_source": "CAPTION_PANEL_LABEL_SPAN_UPPER_BOUND",
+     "caption_panel_labels": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "H"
+     ],
+     "panel_count_prior": {
+      "expected_panel_count": null,
+      "caption_panel_count_upper_bound": 8,
+      "candidate_complete_plot_frames": 1,
+      "observed_panel_count": 8,
+      "count_mismatch": false
+     }
+    },
+    "panel_layout_panels": [
+     {
+      "panel_id": "auto-frame-01",
+      "bbox": [
+       3,
+       4,
+       760,
+       366
+      ],
+      "plot_box": [
+       117,
+       52,
+       561,
+       310
+      ],
+      "panel_label": "A",
+      "profile_filter_status": "RETAINED_PROFILE_OCR_MATCH",
+      "status": "EXTRACTED_NEEDS_REVIEW",
+      "crop_bbox": [
+       3,
+       4,
+       760,
+       366
+      ]
+     },
+     {
+      "panel_id": "auto-frame-02",
+      "bbox": [
+       870,
+       16,
+       1239,
+       316
+      ],
+      "plot_box": [
+       106,
+       44,
+       326,
+       264
+      ],
+      "panel_label": "B",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       870,
+       16,
+       1239,
+       316
+      ]
+     },
+     {
+      "panel_id": "auto-frame-03",
+      "bbox": [
+       916,
+       280,
+       1337,
+       554
+      ],
+      "plot_box": [
+       106,
+       36,
+       380,
+       236
+      ],
+      "panel_label": "C",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       916,
+       280,
+       1337,
+       554
+      ]
+     },
+     {
+      "panel_id": "auto-frame-04",
+      "bbox": [
+       6,
+       370,
+       957,
+       594
+      ],
+      "plot_box": [
+       368,
+       32,
+       864,
+       192
+      ],
+      "panel_label": "D",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       6,
+       370,
+       957,
+       594
+      ]
+     },
+     {
+      "panel_id": "auto-frame-05",
+      "bbox": [
+       581,
+       462,
+       995,
+       694
+      ],
+      "plot_box": [
+       45,
+       33,
+       329,
+       199
+      ],
+      "panel_label": "E",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       581,
+       462,
+       995,
+       694
+      ]
+     },
+     {
+      "panel_id": "auto-frame-06",
+      "bbox": [
+       1006,
+       516,
+       1337,
+       780
+      ],
+      "plot_box": [
+       40,
+       38,
+       290,
+       226
+      ],
+      "panel_label": "F",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       1006,
+       516,
+       1337,
+       780
+      ]
+     },
+     {
+      "panel_id": "auto-frame-07",
+      "bbox": [
+       910,
+       753,
+       1337,
+       1040
+      ],
+      "plot_box": [
+       1,
+       41,
+       387,
+       246
+      ],
+      "panel_label": "H",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       910,
+       753,
+       1337,
+       1040
+      ]
+     },
+     {
+      "panel_id": "auto-frame-08",
+      "bbox": [
+       0,
+       849,
+       911,
+       1025
+      ],
+      "plot_box": [
+       122,
+       25,
+       910,
+       151
+      ],
+      "panel_label": "auto-frame-08",
+      "profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "status": "SKIPPED_NON_TARGET_SIBLING_PANEL",
+      "crop_bbox": [
+       0,
+       849,
+       911,
+       1025
+      ]
+     }
+    ],
+    "profile_prefilter_audit": {
+     "status": "MATCHED",
+     "summary": {
+      "total_figures": 8,
+      "matched_figures": 1,
+      "skipped_figures": 7,
+      "total_panels": 0,
+      "matched_panels": 0,
+      "skipped_panels": 0
+     },
+     "matched_figures": [
+      {
+       "figure_id": "MAIN_FIG_P5_01",
+       "reason": "POSITIVE_PATTERN_MATCH",
+       "match_priority": "CAPTION_ONLY",
+       "matched_panel_ids": []
+      }
+     ]
+    },
+    "bundle_panels": [
+     {
+      "panel_id": "auto-frame-01",
+      "series_count": 3,
+      "reported_slots": 6,
+      "readiness": "READY_FOR_CAUSAL_REVIEW"
+     }
+    ]
+   }
+  },
+  "retained_series_pixel_ranges": {
+   "L23": {
+    "panel_id": "auto-frame-02",
+    "rows": 673,
+    "pixel_x": [
+     86.0,
+     755.0
+    ],
+    "pixel_y": [
+     53.0,
+     238.0
+    ]
+   },
+   "L24": {
+    "panel_id": "auto-frame-01",
+    "rows": 18,
+    "pixel_x": [
+     295.0,
+     403.0
+    ],
+    "pixel_y": [
+     239.0,
+     248.0
+    ]
+   }
+  },
+  "conclusion": {
+   "profile_prefilter_filtered_panel": false,
+   "prefilter_matched_panel_ids": {
+    "L23": [],
+    "L24": []
+   },
+   "t51_changed_segmentation": true,
+   "panel_count": {
+    "L23": 7,
+    "L24": 8
+   },
+   "panel_budget_source": {
+    "L23": "CAPTION_PANEL_LABELS",
+    "L24": "CAPTION_PANEL_LABEL_SPAN_UPPER_BOUND"
+   },
+   "ce_panel_id": {
+    "L23": "auto-frame-02",
+    "L24": "auto-frame-01"
+   },
+   "ce_panel_bbox": {
+    "L23": [
+     0,
+     16,
+     760,
+     364
+    ],
+    "L24": [
+     3,
+     4,
+     760,
+     366
+    ]
+   },
+   "ce_panel_plot_box": {
+    "L23": [
+     38,
+     50,
+     348,
+     298
+    ],
+    "L24": [
+     117,
+     52,
+     561,
+     310
+    ]
+   },
+   "retained_points": {
+    "L23": 673,
+    "L24": 18
+   }
+  }
+ },
+ "item2_nanolett_p20_05_conditions": {
+  "inheritance_scope": {
+   "cycle_count": "figure",
+   "current_density": "panel",
+   "areal_capacity": "panel",
+   "electrolyte_concentration": "paper",
+   "temperature": "paper",
+   "ambient_temperature_reported": "paper",
+   "voltage_window": "figure",
+   "cell_configuration": "figure",
+   "additive_concentration": "panel",
+   "series_condition": "series"
+  },
+  "panels": {
+   "MAIN_FIG_P20_05/auto-frame-01": {
+    "present": true,
+    "causal_readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+    "reasons": [
+     "NO_REPORTED_CONDITIONS"
+    ],
+    "reported_slots": 0,
+    "series_count": 5,
+    "shared_controls": {},
+    "slots": {
+     "areal_capacity": {
+      "inheritance_scope": "panel",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "current_density": {
+      "inheritance_scope": "panel",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "cell_configuration": {
+      "inheritance_scope": "figure",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "DMF/H2O",
+        "H2O/DMF",
+        "H2O/DMF.20",
+        "Zn//Cu",
+        "Zn//Zn"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "electrolyte_concentration": {
+      "inheritance_scope": "paper",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "0.5M"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "temperature": {
+      "inheritance_scope": "paper",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "-30 °C",
+        "40 °C"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     }
+    }
+   },
+   "MAIN_FIG_P20_05/auto-frame-04": {
+    "present": true,
+    "causal_readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+    "reasons": [
+     "NO_REPORTED_CONDITIONS"
+    ],
+    "reported_slots": 0,
+    "series_count": 3,
+    "shared_controls": {},
+    "slots": {
+     "areal_capacity": {
+      "inheritance_scope": "panel",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "current_density": {
+      "inheritance_scope": "panel",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "cell_configuration": {
+      "inheritance_scope": "figure",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "DMF/H2O",
+        "H2O/DMF",
+        "H2O/DMF.20",
+        "Zn//Cu",
+        "Zn//Zn"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "electrolyte_concentration": {
+      "inheritance_scope": "paper",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "0.5M"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "temperature": {
+      "inheritance_scope": "paper",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "-30 °C",
+        "40 °C"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     }
+    }
+   },
+   "SI_FIG_P12_04/1": {
+    "present": true,
+    "causal_readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "reasons": [
+     "CURVES_MISSING_OR_UNCALIBRATED"
+    ],
+    "reported_slots": 3,
+    "series_count": 1,
+    "shared_controls": {
+     "areal_capacity": {
+      "value": 1,
+      "unit": "mAh cm-2"
+     },
+     "cell_configuration": {
+      "value": "Zn//Cu",
+      "unit": null
+     },
+     "current_density": {
+      "value": 1,
+      "unit": "mA cm-2"
+     }
+    },
+    "slots": {
+     "areal_capacity": {
+      "inheritance_scope": "panel",
+      "bound_status": "REPORTED",
+      "bound_value": 1,
+      "bound_unit": "mAh cm-2",
+      "levels": {
+       "PAPER": [],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "current_density": {
+      "inheritance_scope": "panel",
+      "bound_status": "REPORTED",
+      "bound_value": 1,
+      "bound_unit": "mA cm-2",
+      "levels": {
+       "PAPER": [],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "cell_configuration": {
+      "inheritance_scope": "figure",
+      "bound_status": "REPORTED",
+      "bound_value": "Zn//Cu",
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "DMF/H2O",
+        "H2O/DMF",
+        "H2O/DMF.20",
+        "Zn//Cu",
+        "Zn//Zn"
+       ],
+       "FIGURE": [
+        "Zn//Cu"
+       ],
+       "PANEL": []
+      }
+     },
+     "electrolyte_concentration": {
+      "inheritance_scope": "paper",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "0.5M"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     },
+     "temperature": {
+      "inheritance_scope": "paper",
+      "bound_status": "NOT_REPORTED",
+      "bound_value": null,
+      "bound_unit": null,
+      "levels": {
+       "PAPER": [
+        "-30 °C",
+        "40 °C"
+       ],
+       "FIGURE": [],
+       "PANEL": []
+      }
+     }
+    }
+   }
+  }
+ }
+}
