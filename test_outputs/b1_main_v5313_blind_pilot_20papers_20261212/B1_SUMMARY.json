@@ -1,0 +1,557 @@
+{
+ "schema_version": "1.0",
+ "task": "B1 blind pilot: 20 new AZIB CE papers end-to-end on main V5.3.13",
+ "locked_branch": "main",
+ "locked_sha": "f96517114e1f549314058b4e29c0ec7a11130573",
+ "worktree": "b1_main_blind_pilot (detached)",
+ "corpus": "local preprocessed AZIB corpus (chem-literacy runs/preprocessed)",
+ "selection": {
+  "seed": 20261212,
+  "rule": "deterministic shuffle seed=20261212; first 20 papers whose main/SI analysis contains CE or Coulombic efficiency",
+  "papers": [
+   {
+    "anon_id": "B1-P01",
+    "pdf_sha256": "eed86bde280483f18eaab7e4b63aeec965967f4d48e11d84b207b5e18d6e2fbf",
+    "pdf_sha256_recorded": "eed86bde280483f18eaab7e4b63aeec965967f4d48e11d84b207b5e18d6e2fbf",
+    "pdf_sha256_match": true,
+    "page_count": 11
+   },
+   {
+    "anon_id": "B1-P02",
+    "pdf_sha256": "318515713534b4f4c87253fae2f59c1b8b3b79daae37a8721f2adfaa5b00eb21",
+    "pdf_sha256_recorded": "318515713534b4f4c87253fae2f59c1b8b3b79daae37a8721f2adfaa5b00eb21",
+    "pdf_sha256_match": true,
+    "page_count": 14
+   },
+   {
+    "anon_id": "B1-P03",
+    "pdf_sha256": "0f00a42712cbdef662da7022f24ada87050f4f9f7e53cefab5c94c0dfa8f5d11",
+    "pdf_sha256_recorded": "0f00a42712cbdef662da7022f24ada87050f4f9f7e53cefab5c94c0dfa8f5d11",
+    "pdf_sha256_match": true,
+    "page_count": 10
+   },
+   {
+    "anon_id": "B1-P04",
+    "pdf_sha256": "346ab7a31d72845818ac90d9b9b89b8b71be10d6c54f67cdd5e9999353165a0a",
+    "pdf_sha256_recorded": "346ab7a31d72845818ac90d9b9b89b8b71be10d6c54f67cdd5e9999353165a0a",
+    "pdf_sha256_match": true,
+    "page_count": 33
+   },
+   {
+    "anon_id": "B1-P05",
+    "pdf_sha256": "6fcc3740d90225f3a3bcf726bf1d08a8a476f1acad08819f7210bc3f14c34acb",
+    "pdf_sha256_recorded": "6fcc3740d90225f3a3bcf726bf1d08a8a476f1acad08819f7210bc3f14c34acb",
+    "pdf_sha256_match": true,
+    "page_count": 20
+   },
+   {
+    "anon_id": "B1-P06",
+    "pdf_sha256": "9f484eaf0b558fa2d014407209f01609eaa0778739be6f70963362102eb2e999",
+    "pdf_sha256_recorded": "9f484eaf0b558fa2d014407209f01609eaa0778739be6f70963362102eb2e999",
+    "pdf_sha256_match": true,
+    "page_count": 9
+   },
+   {
+    "anon_id": "B1-P07",
+    "pdf_sha256": "8ee7fb8355ad1d3f42dd8bb5d6c096f8831c2304db9edb0df02494077a889a01",
+    "pdf_sha256_recorded": "8ee7fb8355ad1d3f42dd8bb5d6c096f8831c2304db9edb0df02494077a889a01",
+    "pdf_sha256_match": true,
+    "page_count": 34
+   },
+   {
+    "anon_id": "B1-P08",
+    "pdf_sha256": "bf57c44227332fe84d332eebb14a163dc7c8d27943b1346212751a32b538abb4",
+    "pdf_sha256_recorded": "bf57c44227332fe84d332eebb14a163dc7c8d27943b1346212751a32b538abb4",
+    "pdf_sha256_match": true,
+    "page_count": 5
+   },
+   {
+    "anon_id": "B1-P09",
+    "pdf_sha256": "f9dd8af73866a4612c9d3ea7a4a36109986fd93370ba746b5eab6c46fbc3d1e2",
+    "pdf_sha256_recorded": "f9dd8af73866a4612c9d3ea7a4a36109986fd93370ba746b5eab6c46fbc3d1e2",
+    "pdf_sha256_match": true,
+    "page_count": 4
+   },
+   {
+    "anon_id": "B1-P10",
+    "pdf_sha256": "67aaebf5400bd22dd7b12c2958427d9d7f01de0c4e8e9bafc24dd97b9167709c",
+    "pdf_sha256_recorded": "67aaebf5400bd22dd7b12c2958427d9d7f01de0c4e8e9bafc24dd97b9167709c",
+    "pdf_sha256_match": true,
+    "page_count": 42
+   },
+   {
+    "anon_id": "B1-P11",
+    "pdf_sha256": "ccdf9d54c6ddb9280ba4f8a4aafda41eb5bc758ee2b8b0186887e0b46ce20b8a",
+    "pdf_sha256_recorded": "ccdf9d54c6ddb9280ba4f8a4aafda41eb5bc758ee2b8b0186887e0b46ce20b8a",
+    "pdf_sha256_match": true,
+    "page_count": 16
+   },
+   {
+    "anon_id": "B1-P12",
+    "pdf_sha256": "6ebef221c43342a5965de75445d37eb07b81fe32cd54214076e632748d67d306",
+    "pdf_sha256_recorded": "6ebef221c43342a5965de75445d37eb07b81fe32cd54214076e632748d67d306",
+    "pdf_sha256_match": true,
+    "page_count": 25
+   },
+   {
+    "anon_id": "B1-P13",
+    "pdf_sha256": "bf468e327b0de08cb88f692bf209400587a80c93eefadf4a6387d31274efef1c",
+    "pdf_sha256_recorded": "bf468e327b0de08cb88f692bf209400587a80c93eefadf4a6387d31274efef1c",
+    "pdf_sha256_match": true,
+    "page_count": 10
+   },
+   {
+    "anon_id": "B1-P14",
+    "pdf_sha256": "ea2697d225df68d725c177a1aadbef82a34203df9c60df8275eccad00a1dee9a",
+    "pdf_sha256_recorded": "ea2697d225df68d725c177a1aadbef82a34203df9c60df8275eccad00a1dee9a",
+    "pdf_sha256_match": true,
+    "page_count": 26
+   },
+   {
+    "anon_id": "B1-P15",
+    "pdf_sha256": "c098edb7c2126a682316749cb36ead4ce013098a128321c9a56385ba6b35751d",
+    "pdf_sha256_recorded": "c098edb7c2126a682316749cb36ead4ce013098a128321c9a56385ba6b35751d",
+    "pdf_sha256_match": true,
+    "page_count": 9
+   },
+   {
+    "anon_id": "B1-P16",
+    "pdf_sha256": "ecb960cb277eb0f6dec8917f5eba2a4e87975019ae8bc660a4f38abaf4427449",
+    "pdf_sha256_recorded": "ecb960cb277eb0f6dec8917f5eba2a4e87975019ae8bc660a4f38abaf4427449",
+    "pdf_sha256_match": true,
+    "page_count": 7
+   },
+   {
+    "anon_id": "B1-P17",
+    "pdf_sha256": "10cfb40afc82f8cbe641d727b85f8127db2b894f1765623ce1635f3467fa870a",
+    "pdf_sha256_recorded": "10cfb40afc82f8cbe641d727b85f8127db2b894f1765623ce1635f3467fa870a",
+    "pdf_sha256_match": true,
+    "page_count": 14
+   },
+   {
+    "anon_id": "B1-P18",
+    "pdf_sha256": "305d4c506fe53b286067cef894eb4be36f589a0dddf19ab4760a549d685b8c65",
+    "pdf_sha256_recorded": "305d4c506fe53b286067cef894eb4be36f589a0dddf19ab4760a549d685b8c65",
+    "pdf_sha256_match": true,
+    "page_count": 80
+   },
+   {
+    "anon_id": "B1-P19",
+    "pdf_sha256": "da65d31c1f52e374ba45f09a4e4a2ce39f2d04f7a4c4a5e4fd36ad26ee8b954b",
+    "pdf_sha256_recorded": "da65d31c1f52e374ba45f09a4e4a2ce39f2d04f7a4c4a5e4fd36ad26ee8b954b",
+    "pdf_sha256_match": true,
+    "page_count": 11
+   },
+   {
+    "anon_id": "B1-P20",
+    "pdf_sha256": "04dbbaccbaf34b2aa0f5fc423c05e89b74947571a394664158041c84cab054c1",
+    "pdf_sha256_recorded": "04dbbaccbaf34b2aa0f5fc423c05e89b74947571a394664158041c84cab054c1",
+    "pdf_sha256_match": true,
+    "page_count": 12
+   }
+  ],
+  "corpus_paper_count": 2403,
+  "excluded_prior_papers": 5,
+  "candidates_scanned": 23
+ },
+ "stability": {
+  "papers_total": 20,
+  "completed": 20,
+  "failed": 0,
+  "skipped": 0,
+  "elapsed_seconds": 333.8,
+  "average_seconds_per_paper": 16.7,
+  "peak_rss_mib": 663.7,
+  "exit_code": 0,
+  "resource_pressure_paused": false
+ },
+ "coverage": {
+  "papers_with_ce_candidate_figure": 4,
+  "papers_with_physical_series": 1,
+  "physical_panels": 2,
+  "physical_series": 13,
+  "physical_points": 531,
+  "flagged_series": 0,
+  "insufficient_lt5_series_blocked": 35
+ },
+ "conditions": {
+  "papers_ready": 1,
+  "panels_ready": 2,
+  "ready_panels_reported_ge_1": 2,
+  "fake_ready": 0,
+  "corroborated_by_panel": 0,
+  "slot_status_totals": {
+   "areal_capacity": {
+    "NOT_REPORTED": 23,
+    "REPORTED": 20,
+    "CONFLICTING_EVIDENCE": 16
+   },
+   "current_density": {
+    "NOT_REPORTED": 23,
+    "REPORTED": 20,
+    "CONFLICTING_EVIDENCE": 16
+   },
+   "cell_configuration": {
+    "NOT_REPORTED": 19,
+    "REPORTED": 37,
+    "CONFLICTING_EVIDENCE": 3
+   },
+   "electrolyte_concentration": {
+    "REPORTED": 10,
+    "CONFLICTING_EVIDENCE": 6,
+    "NOT_REPORTED": 43
+   },
+   "additive_concentration": {
+    "NOT_REPORTED": 55,
+    "REPORTED": 3,
+    "CONFLICTING_EVIDENCE": 1
+   }
+  }
+ },
+ "top_blockers": [
+  {
+   "reason": "NO_CE_CANDIDATE_FIGURE",
+   "count": 16
+  },
+  {
+   "reason": "CURVES_MISSING_OR_UNCALIBRATED",
+   "count": 13
+  },
+  {
+   "reason": "NO_REPORTED_CONDITIONS",
+   "count": 5
+  }
+ ],
+ "papers": [
+  {
+   "paper_id": "B1-P01",
+   "bundle": true,
+   "ce_candidate_figures": 2,
+   "panels": 2,
+   "series": 9,
+   "points": 553,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 7,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {
+    "CURVES_MISSING_OR_UNCALIBRATED": 2
+   }
+  },
+  {
+   "paper_id": "B1-P02",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P03",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P04",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P05",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P06",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P07",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P08",
+   "bundle": true,
+   "ce_candidate_figures": 1,
+   "panels": 1,
+   "series": 1,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {
+    "CURVES_MISSING_OR_UNCALIBRATED": 1
+   }
+  },
+  {
+   "paper_id": "B1-P09",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P10",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P11",
+   "bundle": true,
+   "ce_candidate_figures": 6,
+   "panels": 6,
+   "series": 6,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {
+    "CURVES_MISSING_OR_UNCALIBRATED": 6,
+    "NO_REPORTED_CONDITIONS": 3
+   }
+  },
+  {
+   "paper_id": "B1-P12",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P13",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P14",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P15",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P16",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P17",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P18",
+   "bundle": true,
+   "ce_candidate_figures": 3,
+   "panels": 6,
+   "series": 43,
+   "points": 2360,
+   "physical_series": 13,
+   "physical_points": 531,
+   "flagged_series": 0,
+   "insufficient_physical_points": 28,
+   "ready_panels": 2,
+   "ready_panels_reported_ge_1": true,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {
+    "CURVES_MISSING_OR_UNCALIBRATED": 4,
+    "NO_REPORTED_CONDITIONS": 2
+   }
+  },
+  {
+   "paper_id": "B1-P19",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  },
+  {
+   "paper_id": "B1-P20",
+   "bundle": true,
+   "ce_candidate_figures": 0,
+   "panels": 0,
+   "series": 0,
+   "points": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "flagged_series": 0,
+   "insufficient_physical_points": 0,
+   "ready_panels": 0,
+   "ready_panels_reported_ge_1": null,
+   "corroborated_by_panel": 0,
+   "blocking_reasons": {}
+  }
+ ]
+}
