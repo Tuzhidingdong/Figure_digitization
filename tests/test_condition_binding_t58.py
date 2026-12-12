@@ -100,6 +100,7 @@ def test_single_character_unit_case_is_preserved_and_reported_verbatim():
     assert reported["value"] == 2
     assert reported["unit"] == "m"
 
+
 def test_unique_panel_value_takes_precedence_over_figure_conflict():
     slot = {
         "name": "concentration",
