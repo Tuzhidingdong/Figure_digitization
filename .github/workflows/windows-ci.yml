@@ -1,5 +1,5 @@
 name: Windows CI
-# V5.3.10 RC integration: T47 equivalent dual-Y/profile-range calibration and T48 tiered failed-panel frame selection/NMS; five-job Windows and F04 acceptance.
+# V5.3.11 RC integration: T50 strict expected-Y extrema quarantine and T51 caption-range expansion / native multi-frame fallthrough; five-job Windows and F04 acceptance.
 # T48 test follow-up snapshot: 57498512428381189475.
 # CI re-trigger after Tier 2 test isolation correction.
 
@@ -57,8 +57,12 @@ on:
       - fix/v5.3.10-failed-panel-split-nms-and-open-frames-20261210
       - fix/v5.3.10-equiv-dual-y-and-profile-range-axis-20261210
       - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
+      - fix/v5.3.11-strict-expected-y-quarantine-20261210
+      - fix/v5.3.11-caption-range-and-multiframe-fallthrough-20261210
+      - feat/v5.3.11-rc-full-ce-clean-and-split-20261211
   pull_request:
     branches:
+      - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
       - feat/v5.3.9-rc-full-ce-coverage-20261210
       - feat/v5.3.8-rc-causal-ce-ready-20261210
       - feat/v5.3.7-rc-axis-geometry-and-rescue-20261209
@@ -138,6 +142,10 @@ jobs:
         run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/profiles.py src/scientific_figure_data/exporter.py tests/test_task_profiles.py tests/test_condition_binding.py
       - name: Run T43 expected-X profile and quarantine regressions
         run: python -m pytest -q tests/test_task_profiles.py tests/test_condition_binding.py
+      - name: Run T50 strict expected-Y bounds quarantine Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/exporter.py tests/test_condition_binding.py
+      - name: Run T50 strict expected-Y bounds quarantine regressions
+        run: python -m pytest -q tests/test_condition_binding.py
       - name: Run T44 fallback-only multi-subplot and short-frame regressions
         run: python -m pytest -q tests/test_t44_multisubplot_and_low_height_frames.py
       - name: Run T44 focused Ruff checks
@@ -156,8 +164,14 @@ jobs:
         run: python -m pytest -q tests/test_t48_failed_panel_split_nms.py
       - name: Run T48 focused Ruff checks
         run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/panel_segmentation.py tests/test_t48_failed_panel_split_nms.py
-      - name: Run P3 real-image regression after T48
-        run: python -m pytest -q tests/test_real_image_regressions.py -k p3
+      - name: Run T51 caption-range and multi-frame fallthrough regressions
+        run: python -m pytest -q tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run T51 focused Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/panel_segmentation.py tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run T51 panel segmentation guardrails and T48 regressions
+        run: python -m pytest -q tests/test_panel_segmentation_guardrails.py tests/test_t48_failed_panel_split_nms.py tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run complete real-image regression suite including P3
+        run: python -m pytest -q tests/test_real_image_regressions.py
       - name: Run focused V5.3.8 T38-T41 Ruff checks
         run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/exporter.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/plot_region.py src/scientific_figure_data/raster.py src/scientific_figure_data/panel_segmentation.py tests/test_axis_calibration_robustness.py tests/test_condition_binding.py tests/test_v53_causal_e2e.py tests/test_t40_raster_monotonic_order.py tests/test_t41_l200_and_strip_split.py
       - name: Run focused V5.3.8 T38-T40 regression tests

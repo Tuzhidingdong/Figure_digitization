@@ -1314,13 +1314,14 @@ def test_profile_y_range_flags_out_of_bounds_curve_and_blocks_readiness(tmp_path
     assert "CURVES_MISSING_OR_UNCALIBRATED" in panel["causal_readiness_reasons"]
 
 
-def _export_expected_x_bounds_panel(
+def _export_expected_profile_bounds_panel(
     tmp_path: Path,
     *,
     series_specs: list[dict],
     suffix: str,
+    contexts_by_series: dict | None = None,
 ) -> dict:
-    paper_id = f"paper-x-bounds-{suffix}"
+    paper_id = f"paper-profile-bounds-{suffix}"
     figure_id = "figure-1"
     panel_id = "panel-a"
     records = []
@@ -1369,7 +1370,7 @@ def _export_expected_x_bounds_panel(
                     "y_mapping_status": "CALIBRATED",
                 })
 
-    destination = tmp_path / f"causal-x-bounds-{suffix}"
+    destination = tmp_path / f"causal-profile-bounds-{suffix}"
     destination.mkdir(parents=True)
     (destination / "profile_prefilter_audit.json").write_text(
         json.dumps({"profile_id": "example_azib_ce"}), encoding="utf-8",
@@ -1380,10 +1381,11 @@ def _export_expected_x_bounds_panel(
         "inheritance_scope": "paper",
         "required": False,
     }]
-    contexts_by_series = {
-        spec["series_id"]: {"PAPER": "Condition: present"}
-        for spec in series_specs
-    }
+    if contexts_by_series is None:
+        contexts_by_series = {
+            spec["series_id"]: {"PAPER": "Condition: present"}
+            for spec in series_specs
+        }
     result = export_causal_ready_bundle(
         _FakeCatalog(records),
         tmp_path,
@@ -1397,7 +1399,7 @@ def _export_expected_x_bounds_panel(
 def test_profile_x_bounds_quarantine_fragments_without_blocking_a_valid_panel(
     tmp_path: Path,
 ):
-    panel = _export_expected_x_bounds_panel(
+    panel = _export_expected_profile_bounds_panel(
         tmp_path,
         suffix="mixed-ce-panel",
         series_specs=[
@@ -1441,7 +1443,7 @@ def test_profile_x_bounds_quarantine_fragments_without_blocking_a_valid_panel(
 def test_profile_x_bounds_quarantine_keeps_a_pure_negative_x_panel_not_ready(
     tmp_path: Path,
 ):
-    panel = _export_expected_x_bounds_panel(
+    panel = _export_expected_profile_bounds_panel(
         tmp_path,
         suffix="negative-only-panel",
         series_specs=[
@@ -1468,3 +1470,65 @@ def test_curve_sanity_flags_apply_expected_x_bounds_to_finite_physical_points():
         [{"x": -1.0, "y": 2.0}, {"x": 1.0, "y": 3.0}],
         expected_x_range={"min": 0.0, "max": 10.0},
     ) == ["OUT_OF_PROFILE_X_BOUNDS"]
+
+def test_profile_y_bounds_quarantine_peak_outlier_and_keep_valid_track(
+    tmp_path: Path,
+):
+    valid_series_id = "acsami-valid-track"
+    outlier_series_id = "acsami-high-peak"
+    valid_y_values = [
+        97.35, 97.6, 98.1, 98.5, 99.0, 99.4,
+        99.7, 100.0, 100.1, 100.15, 100.2, 100.21,
+    ]
+    panel = _export_expected_profile_bounds_panel(
+        tmp_path,
+        suffix="mixed-acsami-panel",
+        series_specs=[
+            {
+                "series_id": valid_series_id,
+                "label": "In-profile track",
+                "points": [
+                    (float(index), y_value)
+                    for index, y_value in enumerate(valid_y_values)
+                ],
+            },
+            {
+                "series_id": outlier_series_id,
+                "label": "Peak outside profile",
+                # Its median (85.91) is inside [0, 110]; only strict extrema
+                # detect the out-of-profile peak.
+                "points": [(0.0, 45.87), (1.0, 125.95)],
+            },
+        ],
+        contexts_by_series={
+            valid_series_id: {"PAPER": "Condition: control"},
+            outlier_series_id: {"PAPER": "Condition: treatment"},
+        },
+    )
+
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert panel["series_count"] == 1
+    assert [item["series_id"] for item in panel["series"]] == [valid_series_id]
+    assert all(
+        0.0 <= point["y"] <= 110.0
+        for item in panel["series"]
+        for point in item["raw_curve"]["points"]
+    )
+    assert [
+        item["series_id"] for item in panel["quarantined_out_of_bounds_series"]
+    ] == [outlier_series_id]
+
+    quarantined_curve = panel["quarantined_out_of_bounds_series"][0]["raw_curve"]
+    quarantined_y_values = [
+        point["y"] for point in quarantined_curve["points"]
+    ]
+    assert min(quarantined_y_values) == 45.87
+    assert max(quarantined_y_values) == 125.95
+    assert 0.0 <= sum(quarantined_y_values) / len(quarantined_y_values) <= 110.0
+    assert "OUT_OF_PROFILE_Y_BOUNDS" in quarantined_curve["curve_sanity_flags"]
+
+    # The quarantined treatment series cannot contribute a contrast or shared
+    # control; only the in-profile control series remains in panel semantics.
+    assert panel["contrast_variables"] == {}
+    assert panel["shared_controls"]["reported_condition"]["value"] == "control"
+
