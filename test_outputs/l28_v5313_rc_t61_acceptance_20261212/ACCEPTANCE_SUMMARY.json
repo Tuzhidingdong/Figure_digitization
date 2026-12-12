@@ -1,0 +1,86 @@
+{
+ "schema_version": "1.0",
+ "task": "L28 V5.3.13 RC + T61 (PR #104) final acceptance on 5 real AZIB CE papers",
+ "pr": 104,
+ "locked_head_sha": "1815139251837e8b88b3168c394d85390a4655c7",
+ "sha_gate": "PASS",
+ "worktree": "pr104_l28_v5313_acceptance_20261212 (detached)",
+ "run": {
+  "accepted_run": "standard_deep_temp_run_02",
+  "first_run_note": "run_01 processed 1 paper: unexamined_due_to_resource_pressure=4, selection_scan_complete=false",
+  "papers_seen": 5,
+  "eligible_papers": 5,
+  "completed_with_review": 5,
+  "failed": 0,
+  "skipped_papers": 0,
+  "selection_scan_complete": true,
+  "exit_code": 0,
+  "elapsed_seconds": 446.384,
+  "peak_rss_mib": 553.8,
+  "output_root_path_length": 129,
+  "algorithm_implementation_fingerprint": "9b9832445278584066c6516834489e7a48d6f699fb204752a52a903239947852",
+  "profile_config_fingerprint": "cdffa09d4d3346b795d96b8c27201fcc5338adda452f69172b6cac6370b1415b",
+  "pdf_sha256_l7_match": "5/5"
+ },
+ "l27_vs_l28": {
+  "retained_panels": {"l27": 15, "l28": 15},
+  "series": {"l27": 60, "l28": 60},
+  "points": {"l27": 3773, "l28": 3773},
+  "physical_series": {"l27": 18, "l28": 18},
+  "flagged_physical_series": {"l27": 0, "l28": 0},
+  "ready_panels": {"l27": 5, "l28": 6},
+  "ready_papers_of_5": {"l27": 4, "l28": 5},
+  "panels_with_calibrated_curves": {"l27": 6, "l28": 6},
+  "reported_rows": {"l27": 108, "l28": 122},
+  "conflicting_rows": {"l27": 53, "l28": 41}
+ },
+ "acsami_frame02": {
+  "paper_id": "10.1021_acsami.4c15737",
+  "panel_id": "auto-frame-02",
+  "readiness": "READY_FOR_CAUSAL_REVIEW",
+  "readiness_reasons": [],
+  "reported_condition_slot_count": 12,
+  "slots": {
+   "areal_capacity": {"status": "REPORTED", "value": 1, "unit": "mAh cm-2", "source_level": "FIGURE", "corroborated_by": "PANEL", "acceptance": "PASS"},
+   "current_density": {"status": "REPORTED", "value": 5, "unit": "mA cm-2", "source_level": "FIGURE", "corroborated_by": "PANEL", "acceptance": "FAIL_RED_LINE"},
+   "cell_configuration": {"status": "CONFLICTING_EVIDENCE", "value": null, "unit": null, "source_level": "FIGURE", "corroborated_by": null},
+   "electrolyte_concentration": {"status": "CONFLICTING_EVIDENCE", "value": null, "unit": null, "source_level": "PAPER", "corroborated_by": null, "acceptance": "PASS_NO_0.1M_POLLUTION"},
+   "additive_concentration": {"status": "NOT_REPORTED", "value": null, "unit": null, "source_level": null}
+  },
+  "current_density_failure_detail": "PANEL_OCR contains 10 mA cm2 (unit key 'mA cm2') and 5 mA cm-2 (unit key 'mA cm-2'); FIGURE has 10 mA cm-2, so the 10 entries do not intersect and only 5 is unique"
+ },
+ "t59_purity": {
+  "ready_panel_count": 6,
+  "min_reported_condition_slot_count": 3,
+  "all_ready_have_reported_ge_1": true,
+  "fake_ready_present": false,
+  "cc_two_point_markers_flagged": 2,
+  "cc_auto01_ready": true,
+  "cc_auto01_main_track_points": 113,
+  "cc_additive_concentration": "12.5 mM PANEL"
+ },
+ "no_regression": {
+  "cej_auto_frame_02": {"points": 674, "physical_series": 5},
+  "nanolett_ready_panels": 2,
+  "aenm_auto_frame_05_ready": true,
+  "aenm_electrolyte": {"value": 2, "unit": "m"},
+  "long_path_exit_code": 0
+ },
+ "overall_result": "CONDITIONAL_GO_ONE_RED_LINE_FAILURE",
+ "main_merge_assessment": {
+  "acceptance_target_met": "6/15 READY, 5/5 papers, zero fake READY",
+  "red_line_failure": "current_density resolved to 5 mA cm-2 instead of staying CONFLICTING_EVIDENCE",
+  "fix": "canonicalize unit keys (mA cm2 == mA cm-2) before the PANEL/FIGURE intersection",
+  "verdict": "CONDITIONAL_GO"
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "ready_panels": ["AZIB-CE-01/auto-frame-05", "AZIB-CE-02/auto-frame-02", "AZIB-CE-03/auto-frame-01", "AZIB-CE-03/auto-frame-04", "AZIB-CE-04/auto-frame-02", "AZIB-CE-05/auto-01"],
+  "contains_pdf_or_full_text": false
+ },
+ "integrity": {
+  "original_workspace_head": "991601c9cdac82dc379fa574aa6158ce4f90b0b5",
+  "original_workspace_tracked_clean": true,
+  "stash_sha": "9b2bbb894c34c3727be98f39f91783b13b8959d0"
+ }
+}
