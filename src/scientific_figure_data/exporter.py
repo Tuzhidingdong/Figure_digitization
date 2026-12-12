@@ -1085,7 +1085,11 @@ def export_causal_ready_bundle(
         reported_condition_slot_count = sum(
             status == "REPORTED" for _, status in condition_pairs
         )
+        optional_multi_value_slot_count = len(optional_conflict_slots)
         has_reported_conditions = reported_condition_slot_count > 0
+        has_condition_evidence = (
+            has_reported_conditions or optional_multi_value_slot_count > 0
+        )
         has_unresolved_required = any(
             slot_name in required_slots
             and status not in {"REPORTED", "EXPLICIT_ABSENT"}
@@ -1094,7 +1098,7 @@ def export_causal_ready_bundle(
         readiness_reasons = []
         if has_conflict:
             readiness_reasons.append("CONFLICTING_CONDITION_EVIDENCE")
-        if not has_reported_conditions:
+        if reported_condition_slot_count == 0 and optional_multi_value_slot_count == 0:
             readiness_reasons.append("NO_REPORTED_CONDITIONS")
         if has_unresolved_required:
             readiness_reasons.append("REQUIRED_CONDITION_NOT_REPORTED")
@@ -1122,7 +1126,7 @@ def export_causal_ready_bundle(
             "causal_readiness": (
                 "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
                 "NOT_READY_UNRESOLVED_CONDITIONS"
-                if has_conflict or has_unresolved_required or not has_reported_conditions else
+                if has_conflict or has_unresolved_required or not has_condition_evidence else
                 "NOT_READY_UNCALIBRATED_CURVES"
             ),
             "causal_readiness_reasons": readiness_reasons,

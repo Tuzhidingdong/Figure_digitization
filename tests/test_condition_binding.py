@@ -380,6 +380,67 @@ def test_optional_numeric_conflict_warns_without_blocking_causal_readiness(tmp_p
     assert "CONFLICTING_CONDITION_EVIDENCE" not in panel["causal_readiness_reasons"]
 
 
+def test_optional_multi_value_only_slot_counts_as_condition_evidence(
+    tmp_path: Path,
+):
+    slots = [
+        {
+            "name": "optional_metric",
+            "regex": r"Optional metric:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": False,
+        },
+    ]
+    panel = _export_readiness_test_panel(
+        tmp_path,
+        panel_text="Optional metric: 1.0. Optional metric: 2.0.",
+        condition_slots=slots,
+        suffix="optional-multivalue-only-evidence",
+    )
+
+    condition = panel["series"][0]["conditions"]["rule_bound_conditions"][
+        "optional_metric"
+    ]
+    assert condition["status"] == "CONFLICTING_EVIDENCE"
+    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["reported_condition_slot_count"] == 0
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
+    assert "NO_REPORTED_CONDITIONS" not in panel["causal_readiness_reasons"]
+
+
+def test_all_not_reported_condition_slots_still_fail_closed(tmp_path: Path):
+    slots = [
+        {
+            "name": "required_metric",
+            "regex": r"Required metric:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": True,
+        },
+        {
+            "name": "optional_metric",
+            "regex": r"Optional metric:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": False,
+        },
+    ]
+    panel = _export_readiness_test_panel(
+        tmp_path,
+        panel_text="No condition values are reported.",
+        condition_slots=slots,
+        suffix="all-condition-slots-not-reported",
+    )
+
+    conditions = panel["series"][0]["conditions"]["rule_bound_conditions"]
+    assert all(
+        condition["status"] == "NOT_REPORTED"
+        for condition in conditions.values()
+    )
+    assert panel["reported_condition_slot_count"] == 0
+    assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
+    assert "NO_REPORTED_CONDITIONS" in panel["causal_readiness_reasons"]
+
+
 def test_required_and_unspecified_numeric_conflicts_remain_fail_closed(tmp_path: Path):
     cases = [
         (
