@@ -257,9 +257,9 @@ def _export_readiness_test_panel(
             ],
         )
         writer.writeheader()
-        for point_index, (x_value, y_value) in enumerate(
-            ((0.0, 94.69), (1.0, 97.22))
-        ):
+        for point_index in range(5):
+            x_value = float(point_index)
+            y_value = 94.69 + point_index * 1.1
             writer.writerow({
                 "series_id": series_id,
                 "point_index": point_index,
@@ -329,7 +329,7 @@ def test_optional_categorical_conflict_warns_without_blocking_causal_readiness(
         "series-readiness-optional-categorical-conflict"
     ]
     assert optional_category_unresolved == conditions["optional_category"]
-    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["series"][0]["raw_curve"]["point_count"] == 5
     assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
     assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
     assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
@@ -373,7 +373,7 @@ def test_optional_numeric_conflict_warns_without_blocking_causal_readiness(tmp_p
         "series-readiness-optional-numeric-conflict"
     ]
     assert optional_numeric_unresolved == conditions["optional_numeric"]
-    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["series"][0]["raw_curve"]["point_count"] == 5
     assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
     assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
     assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
@@ -402,11 +402,11 @@ def test_optional_multi_value_only_slot_counts_as_condition_evidence(
         "optional_metric"
     ]
     assert condition["status"] == "CONFLICTING_EVIDENCE"
-    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["series"][0]["raw_curve"]["point_count"] == 5
     assert panel["reported_condition_slot_count"] == 0
-    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
     assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
-    assert "NO_REPORTED_CONDITIONS" not in panel["causal_readiness_reasons"]
+    assert "NO_REPORTED_CONDITIONS" in panel["causal_readiness_reasons"]
 
 
 def test_all_not_reported_condition_slots_still_fail_closed(tmp_path: Path):
@@ -598,7 +598,7 @@ def test_four_series_export_shared_controls_contrasts_and_original_curve_referen
         )
         writer.writeheader()
         for index in range(1, 5):
-            for point_index in range(2):
+            for point_index in range(5):
                 writer.writerow({
                     "series_id": f"series-{index}",
                     "point_index": point_index,
@@ -626,7 +626,7 @@ def test_four_series_export_shared_controls_contrasts_and_original_curve_referen
     bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
     assert result["panel_count"] == 1
     assert result["series_count"] == 4
-    assert result["point_count"] == 8
+    assert result["point_count"] == 20
     assert bundle["llm_vlm_dependency"] is False
 
     panel = bundle["panels"][0]
@@ -658,7 +658,7 @@ def test_four_series_export_shared_controls_contrasts_and_original_curve_referen
     ]["status"] == "EXPLICIT_ABSENT"
     curve = first_series["raw_curve"]
     assert curve["status"] == "AVAILABLE"
-    assert curve["point_count"] == 2
+    assert curve["point_count"] == 5
     assert curve["points"][0]["x"] == 0
     assert curve["points"][0]["y"] == 1
     assert curve["points"][0]["pixel_xy"] == [10, 99]

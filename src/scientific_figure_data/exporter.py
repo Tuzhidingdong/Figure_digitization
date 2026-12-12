@@ -12,6 +12,8 @@ from .hashing import atomic_write_json
 from .storage import Catalog
 from .semantics import domain_semantic_warnings, standardize_measurement_value
 
+MIN_CAUSAL_SERIES_POINTS = 5
+
 FIELDS = [
     "paper_id", "input_fingerprint", "series_id", "measurement_id", "figure_id", "panel_id",
     "technique", "domain", "series_label", "point_index",
@@ -149,6 +151,23 @@ def _optional_int(value: Any) -> int | None:
     if number is None or not number.is_integer():
         return None
     return int(number)
+
+
+def _calibrated_physical_point_count(points: Any) -> int:
+    """Count finite numeric x/y pairs; labels and pixel-only points are not physical data."""
+    count = 0
+    for point in points or []:
+        if not isinstance(point, dict):
+            continue
+        x_value, y_value = point.get("x"), point.get("y")
+        if (
+            not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+            or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+        ):
+            continue
+        if math.isfinite(float(x_value)) and math.isfinite(float(y_value)):
+            count += 1
+    return count
 
 
 def _validated_expected_range(value: Any) -> dict[str, float] | None:
@@ -958,6 +977,19 @@ def export_causal_ready_bundle(
             else:
                 in_bounds_panel_series.append(item)
         panel_series = in_bounds_panel_series
+        for item in panel_series:
+            curve = item.get("raw_curve") or {}
+            points = curve.get("points") or []
+            if (
+                curve.get("status") == "AVAILABLE"
+                and _calibrated_physical_point_count(points) < MIN_CAUSAL_SERIES_POINTS
+            ):
+                flags = list(curve.get("curve_sanity_flags") or [])
+                if "INSUFFICIENT_PHYSICAL_POINTS" not in flags:
+                    flags.append("INSUFFICIENT_PHYSICAL_POINTS")
+                curve["curve_sanity_flags"] = flags
+                item["raw_curve"] = curve
+
         slot_names = sorted({
             slot for item in panel_series for slot in item["_bound_conditions"]
         })
@@ -1034,9 +1066,12 @@ def export_causal_ready_bundle(
             points = curve.get("points") or []
             if curve.get("status") != "AVAILABLE" or not points:
                 return False
+            if _calibrated_physical_point_count(points) < MIN_CAUSAL_SERIES_POINTS:
+                return False
             if {
                 "Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY",
                 "OUT_OF_PROFILE_X_BOUNDS", "OUT_OF_PROFILE_Y_BOUNDS",
+                "INSUFFICIENT_PHYSICAL_POINTS",
             }.intersection(curve.get("curve_sanity_flags") or []):
                 return False
             for point in points:
@@ -1098,7 +1133,7 @@ def export_causal_ready_bundle(
         readiness_reasons = []
         if has_conflict:
             readiness_reasons.append("CONFLICTING_CONDITION_EVIDENCE")
-        if reported_condition_slot_count == 0 and optional_multi_value_slot_count == 0:
+        if reported_condition_slot_count == 0:
             readiness_reasons.append("NO_REPORTED_CONDITIONS")
         if has_unresolved_required:
             readiness_reasons.append("REQUIRED_CONDITION_NOT_REPORTED")
@@ -1126,7 +1161,10 @@ def export_causal_ready_bundle(
             "causal_readiness": (
                 "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
                 "NOT_READY_UNRESOLVED_CONDITIONS"
-                if has_conflict or has_unresolved_required or not has_condition_evidence else
+                if (
+                    has_conflict or has_unresolved_required
+                    or reported_condition_slot_count == 0 or not has_condition_evidence
+                ) else
                 "NOT_READY_UNCALIBRATED_CURVES"
             ),
             "causal_readiness_reasons": readiness_reasons,

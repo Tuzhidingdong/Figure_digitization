@@ -66,6 +66,7 @@ on:
       - fix/v5.3.12-dense-caption-labels-budget-20261212
       - fix/v5.3.12-paper-scope-electrolyte-binding-20261212
       - feat/v5.3.12-rc-full-ce-ready-5of5-20261212
+      - feat/v5.3.13-rc-purity-and-corroboration-20261212
   pull_request:
     branches:
       - feat/v5.3.11-rc-final-ce-coverage-20261212
@@ -98,6 +99,8 @@ on:
       - release/v5.3.4-merge-to-main-20261209
       - fix/v5.3.5-ce-profile-semantics-and-slots-20261209
       - fix/v5.3.5-scope-ceiling-and-sanity-guards-20261209
+      - feat/v5.3.12-rc-full-ce-ready-5of5-20261212
+      - feat/v5.3.13-rc-purity-and-corroboration-20261212
   workflow_dispatch:
 jobs:
   test:
