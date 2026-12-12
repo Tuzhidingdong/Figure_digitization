@@ -691,9 +691,9 @@ def _corroborate_figure_conflict_with_panel(
     spec: Mapping[str, Any],
     figure_binding: Mapping[str, Any],
     figure_text: str,
-    panel_text: str,
+    corroboration_text: str,
 ) -> dict[str, Any]:
-    """Resolve a Figure conflict only on one exact Panel-value intersection."""
+    """Resolve a Figure conflict only on one exact Panel-context intersection."""
     if _slot_absent_spans(spec, figure_text, "FIGURE"):
         return dict(figure_binding)
 
@@ -705,10 +705,10 @@ def _corroborate_figure_conflict_with_panel(
     if len(figure_by_key) <= 1:
         return dict(figure_binding)
 
-    if _slot_absent_spans(spec, panel_text, "PANEL"):
+    if _slot_absent_spans(spec, corroboration_text, "PANEL"):
         return dict(figure_binding)
 
-    panel_matches = _slot_value_matches(spec, panel_text, "PANEL")
+    panel_matches = _slot_value_matches(spec, corroboration_text, "PANEL")
     panel_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for item in panel_matches:
         key = _normalized_value(item["value"], item["unit"])
@@ -736,6 +736,19 @@ def _corroborate_figure_conflict_with_panel(
             item["span"] for item in selected_panel_matches
         ],
     }
+
+
+def _panel_corroboration_text(contexts: Mapping[str, Any]) -> str:
+    """Combine caption/axis Panel text with OCR used only as corroboration."""
+    parts = []
+    for value in (
+        _context_text(contexts, "PANEL"),
+        contexts.get("PANEL_OCR", ""),
+    ):
+        text = str(value or "").strip()
+        if text:
+            parts.append(text)
+    return "\n".join(parts)
 
 
 def bind_conditions(
@@ -795,17 +808,18 @@ def bind_conditions(
                             figure_extracted is not None
                             and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
                         ):
+                            corroboration_text = _panel_corroboration_text(contexts)
                             binding = _corroborate_figure_conflict_with_panel(
                                 slot_name, spec, figure_extracted,
-                                figure_text, level_text,
+                                figure_text, corroboration_text,
                             )
                         else:
                             binding = panel_extracted
                     else:
                         binding = panel_extracted
                     break
-                # No Panel match: continue to FIGURE. If it conflicts, the
-                # empty Panel candidate set cannot corroborate any Figure value.
+                # No PANEL match: continue to FIGURE. PANEL_OCR remains
+                # corroboration-only and is considered only for a Figure conflict.
                 continue
 
             if level == "PAPER":
@@ -817,9 +831,9 @@ def bind_conditions(
                     and extracted["status"] == "CONFLICTING_EVIDENCE"
                     and "PANEL" in active_levels
                 ):
-                    panel_text = _context_text(contexts, "PANEL")
+                    corroboration_text = _panel_corroboration_text(contexts)
                     binding = _corroborate_figure_conflict_with_panel(
-                        slot_name, spec, extracted, level_text, panel_text
+                        slot_name, spec, extracted, level_text, corroboration_text
                     )
                 else:
                     binding = extracted
