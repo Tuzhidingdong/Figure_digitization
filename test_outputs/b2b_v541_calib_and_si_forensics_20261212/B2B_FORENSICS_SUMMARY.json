@@ -1,0 +1,432 @@
+{
+ "schema_version": "1.0",
+ "task": "B2b V5.4.1 X-axis calibration and SI zero-point forensics",
+ "source": {
+  "branch": "feat/v5.4.0-t63-target-figure-recall-20261212",
+  "sha": "9fdd089089cf08efbed353a8246bcd021b6a6fd0",
+  "rerun": "read-only reuse of B2 outputs plus in-memory single-panel diagnosis"
+ },
+ "goal1_x_axis": {
+  "B1-P01": {
+   "x_calibration": "UNRESOLVED (null on all 9 series)",
+   "y_calibration": "CALIBRATED_NUMERIC on 7 series",
+   "plot_box_pixels": [
+    68,
+    26,
+    656,
+    157
+   ],
+   "actual_left_subplot_bottom_spine_y": 110,
+   "x_tick_row_y": 125,
+   "x_band": [
+    128.18,
+    185.82
+   ],
+   "x_tick_row_gap_px": 3.18,
+   "x_tick_row_tokens": [
+    {
+     "text": "0",
+     "x": 112.5,
+     "y": 124.5
+    },
+    {
+     "text": "100",
+     "x": 182.0,
+     "y": 125.0
+    },
+    {
+     "text": "200",
+     "x": 250.5,
+     "y": 124.5
+    },
+    {
+     "text": "300",
+     "x": 319.0,
+     "y": 125.0
+    },
+    {
+     "text": "400",
+     "x": 388.0,
+     "y": 124.5
+    }
+   ],
+   "numeric_tokens_in_x_band": [
+    {
+     "text": "0.6",
+     "x": 94.2,
+     "y": 156.0,
+     "confidence": 0.99999
+    },
+    {
+     "text": "0.4",
+     "x": 525.0,
+     "y": 173.0,
+     "confidence": 0.9999
+    }
+   ],
+   "valid_ticks_after_filter": 0,
+   "failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+   "root_cause": "plot box bottom (157) is 47 px below the true X spine (110); band starts below the tick row",
+   "code": [
+    "axis_text.py:1067 margin_y",
+    "axis_text.py:1086 in_bottom_band",
+    "axis_text.py:934 _select_horizontal_tick_row",
+    "axis_text.py:908 _horizontal_row_aligned",
+    "axis_text.py:1172-1173 x_values cleared",
+    "axis_text.py:723-726 NO_ROBUST_LINEAR_CONSENSUS",
+    "calibration.py:9-12 fit_linear_axis needs 2 anchors"
+   ]
+  },
+  "B1-P17": {
+   "x_calibration": "UNRESOLVED (null on all 10 series)",
+   "y_calibration": "CALIBRATED_NUMERIC on 6 series",
+   "plot_box_pixels": [
+    170,
+    48,
+    1263,
+    287
+   ],
+   "actual_bottom_spine_y": 320,
+   "image_height": 335,
+   "x_band": [
+    234.42,
+    339.58
+   ],
+   "numeric_tokens_in_x_band": [
+    {
+     "text": "20",
+     "x": 85.0,
+     "y": 270.5,
+     "confidence": 0.99999
+    },
+    {
+     "text": "0.2",
+     "x": 871.0,
+     "y": 265.5,
+     "confidence": 0.99995
+    },
+    {
+     "text": "0.0",
+     "x": 871.0,
+     "y": 304.5,
+     "confidence": 0.99992
+    },
+    {
+     "text": "0",
+     "x": 91.5,
+     "y": 320.0,
+     "confidence": 0.99928
+    }
+   ],
+   "valid_ticks_after_filter": 0,
+   "failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+   "persisted_diagnostics": "input_count 0; shared origin kept 3/4, dropped Y-copy 0.0 at (871,305)",
+   "root_cause": "crop is truncated below the bottom spine (320 of 335 px); X labels are clipped",
+   "secondary_cause": "the X band only catches the right subplot Y labels at x=871, so no horizontal X row forms",
+   "code": [
+    "axis_text.py:1067 margin_y",
+    "axis_text.py:1086 in_bottom_band",
+    "axis_text.py:934 _select_horizontal_tick_row",
+    "axis_text.py:908 _horizontal_row_aligned",
+    "axis_text.py:1172-1173 x_values cleared",
+    "axis_text.py:723-726 NO_ROBUST_LINEAR_CONSENSUS"
+   ]
+  }
+ },
+ "goal2_si_zero_points": {
+  "papers": [
+   "B1-P08",
+   "B1-P09",
+   "B1-P11"
+  ],
+  "zero_point_panels": 9,
+  "panel_state": {
+   "ocr_status": "NOT_RUN / NO_SAVED_PANEL_IMAGE",
+   "trace_specification": "NEEDS_REVIEW / SOURCE_IMAGE_UNAVAILABLE",
+   "reason": "NO_SUPPORTED_TRACE_SPECIFICATION",
+   "plot_box": null
+  },
+  "shared_root_cause": "preprocessed package has no SI figure image asset, so no panel crop can be saved",
+  "asset_scan": {
+   "packages": 20,
+   "SI_figure_media_assets": 0,
+   "non_SI_figure_media_assets": 160
+  },
+  "upstream_check": "the preprocessed package itself has 0 figure assets for the 24 SI figures of B1-P08",
+  "code": [
+   "pipeline.py:3929 is_main_pdf_figure",
+   "pipeline.py:4105 panel_path from figure image_path",
+   "pipeline.py:4106 saved_crop = None",
+   "pipeline.py:4152-4157 PDF fallback only for MAIN figures",
+   "pipeline.py:4255-4259 NO_SAVED_PANEL_IMAGE",
+   "trace_spec.py:115-116 SOURCE_IMAGE_UNAVAILABLE",
+   "trajectory.py:1489-1491 empty tracks"
+  ],
+  "fix_direction": "link SI embedded images to figure IDs (page/bbox) or render SI figure bboxes from the SI PDF"
+ },
+ "goal3_B1-P15": {
+  "panels": [
+   {
+    "figure_id": "MAIN_FIG_P4_03",
+    "panel_id": "auto-frame-01",
+    "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+    "reasons": [
+     "NO_REPORTED_CONDITIONS"
+    ],
+    "reported_slots": 0,
+    "series": 8,
+    "slot_states": {
+     "additive_concentration": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "ambient_temperature_reported": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "areal_capacity": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "cell_configuration": {
+      "statuses": [
+       "CONFLICTING_EVIDENCE"
+      ],
+      "values": []
+     },
+     "current_density": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "cycle_count": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "electrolyte_concentration": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "series_condition": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "temperature": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "voltage_window": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     }
+    }
+   },
+   {
+    "figure_id": "MAIN_FIG_P4_03",
+    "panel_id": "auto-frame-02",
+    "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+    "reasons": [
+     "NO_REPORTED_CONDITIONS",
+     "CURVES_MISSING_OR_UNCALIBRATED"
+    ],
+    "reported_slots": 0,
+    "series": 2,
+    "slot_states": {
+     "additive_concentration": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "ambient_temperature_reported": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "areal_capacity": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "cell_configuration": {
+      "statuses": [
+       "CONFLICTING_EVIDENCE"
+      ],
+      "values": []
+     },
+     "current_density": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "cycle_count": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "electrolyte_concentration": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "series_condition": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "temperature": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "voltage_window": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     }
+    }
+   },
+   {
+    "figure_id": "SI_FIG_P12_15",
+    "panel_id": "1",
+    "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+    "reasons": [
+     "NO_REPORTED_CONDITIONS",
+     "CURVES_MISSING_OR_UNCALIBRATED"
+    ],
+    "reported_slots": 0,
+    "series": 1,
+    "slot_states": {
+     "additive_concentration": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "ambient_temperature_reported": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "areal_capacity": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "cell_configuration": {
+      "statuses": [
+       "CONFLICTING_EVIDENCE"
+      ],
+      "values": []
+     },
+     "current_density": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "cycle_count": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "electrolyte_concentration": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "series_condition": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "temperature": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     },
+     "voltage_window": {
+      "statuses": [
+       "NOT_REPORTED"
+      ],
+      "values": []
+     }
+    }
+   }
+  ],
+  "classification": "condition gap (NO_REPORTED_CONDITIONS), not calibration"
+ },
+ "v541_gap_classification": {
+  "B1-P01": {
+   "classification": "X_AXIS_UNCALIBRATED",
+   "series": 9,
+   "points": 553,
+   "x_calibrated": 0,
+   "y_calibrated": 7
+  },
+  "B1-P08": {
+   "classification": "ZERO_PIXEL_POINTS_PRE_AXIS",
+   "series": 1,
+   "points": 0,
+   "x_calibrated": 0,
+   "y_calibrated": 0
+  },
+  "B1-P09": {
+   "classification": "ZERO_PIXEL_POINTS_PRE_AXIS",
+   "series": 2,
+   "points": 0,
+   "x_calibrated": 0,
+   "y_calibrated": 0
+  },
+  "B1-P11": {
+   "classification": "ZERO_PIXEL_POINTS_PRE_AXIS",
+   "series": 6,
+   "points": 0,
+   "x_calibrated": 0,
+   "y_calibrated": 0
+  },
+  "B1-P17": {
+   "classification": "X_AXIS_UNCALIBRATED",
+   "series": 10,
+   "points": 1115,
+   "x_calibrated": 0,
+   "y_calibrated": 6
+  }
+ },
+ "v541_priority": [
+  "plot-box bottom alignment to the true X spine (B1-P01, B1-P17)",
+  "SI figure image sourcing (B1-P08, B1-P09, B1-P11)",
+  "condition binding for calibrated panels (B1-P15)"
+ ]
+}
