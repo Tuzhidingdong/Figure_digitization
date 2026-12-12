@@ -866,6 +866,137 @@ def _may_use_source_pdf_bbox_fallback(source_figure: dict, panel: dict) -> bool:
     return not source_figure.get("image_asset_status") or bool(panel.get("image_path"))
 
 
+
+
+def _resolve_si_pdf_path(
+    paper_dir: Path,
+    input_root: Path,
+    source_figure: dict,
+    snapshot: PaperSnapshot,
+    main_pdf_path: Path | None,
+) -> Path | None:
+    """Resolve only an SI PDF that belongs to the input package.
+
+    Explicit source-figure references take precedence, followed by indexed SI
+    artifacts and then the package's conventional supplementary/si folders.
+    Known MAIN PDF paths are excluded even when their integrity check failed.
+    """
+    root = input_root.resolve()
+    package = paper_dir.resolve()
+    main_paths: set[Path] = set()
+
+    def remember_main_path(value: Path | str | None) -> None:
+        if not value:
+            return
+        try:
+            candidate = Path(value).resolve()
+            candidate.relative_to(root)
+        except (OSError, TypeError, ValueError):
+            return
+        main_paths.add(candidate)
+
+    remember_main_path(main_pdf_path)
+    remember_main_path(snapshot.resolved_main_pdf)
+    for artifact in snapshot.artifacts:
+        if artifact.role != "main_pdf":
+            continue
+        raw_path = Path(artifact.path)
+        candidates = (
+            (raw_path,) if raw_path.is_absolute()
+            else (root / raw_path, package / raw_path)
+        )
+        for candidate in candidates:
+            remember_main_path(candidate)
+
+    def references(value: Any):
+        if isinstance(value, (str, Path)):
+            yield value
+        elif isinstance(value, dict):
+            for key in ("path", "pdf_path", "file_path", "relative_path", "source_path"):
+                nested = value.get(key)
+                if isinstance(nested, (str, Path)):
+                    yield nested
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                yield from references(item)
+
+    def accept(value: Any, *, relative_to_package: bool) -> Path | None:
+        if not isinstance(value, (str, Path)) or not str(value).strip():
+            return None
+        raw_path = Path(value).expanduser()
+        if raw_path.is_absolute():
+            candidates = (raw_path,)
+        elif relative_to_package:
+            candidates = (package / raw_path, root / raw_path)
+        else:
+            candidates = (root / raw_path, package / raw_path)
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve()
+                resolved.relative_to(root)
+            except (OSError, ValueError):
+                continue
+            if resolved.suffix.lower() != ".pdf" or not resolved.is_file():
+                continue
+            if resolved in main_paths:
+                continue
+            return resolved
+        return None
+
+    explicit_fields = (
+        "si_pdf_path",
+        "supplementary_pdf_path",
+        "supplement_pdf_path",
+        "source_pdf_path",
+        "source_document_pdf_path",
+        "document_pdf_path",
+        "pdf_path",
+        "pdf_file",
+        "source_pdf",
+        "supplementary_pdf",
+        "pdf",
+    )
+    for field in explicit_fields:
+        for value in references(source_figure.get(field)):
+            resolved = accept(value, relative_to_package=True)
+            if resolved is not None:
+                return resolved
+
+    for artifact in sorted(
+        (item for item in snapshot.artifacts if item.role == "si_pdf"),
+        key=lambda item: item.path.casefold(),
+    ):
+        resolved = accept(artifact.path, relative_to_package=False)
+        if resolved is not None:
+            return resolved
+
+    for relative_directory in (
+        "supplementary",
+        "si",
+        "preprocessed/supplementary",
+        "preprocessed/si",
+    ):
+        directory = (package / relative_directory).resolve()
+        try:
+            directory.relative_to(root)
+        except ValueError:
+            continue
+        if not directory.is_dir():
+            continue
+        candidates = sorted(
+            (
+                item for item in directory.rglob("*")
+                if item.is_file() and item.suffix.lower() == ".pdf"
+            ),
+            key=lambda item: item.as_posix().casefold(),
+        )
+        for candidate in candidates:
+            resolved = accept(candidate, relative_to_package=True)
+            if resolved is not None:
+                return resolved
+    return None
+
+
 def _safe_local_file(paper_dir: Path, value: str | None) -> Path | None:
     if not value:
         return None
@@ -3927,6 +4058,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         page_number = source_figure.get("page") or source_figure.get("page_number")
         source_doc_type = str(source_figure.get("doc_type") or "MAIN").strip().upper()
         is_main_pdf_figure = source_doc_type not in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
+        si_pdf_path = (
+            _resolve_si_pdf_path(
+                paper_dir, input_root, source_figure, snapshot, pdf_path,
+            )
+            if not is_main_pdf_figure else None
+        )
+        target_pdf_path = pdf_path if is_main_pdf_figure else si_pdf_path
         figure = {
             "figure_id": figure_id, "page": int(page_number) if page_number else None,
             "source_doc_type": source_doc_type,
@@ -4151,43 +4289,50 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         )
             if (
                 saved_crop is None
-                and pdf_path
+                and target_pdf_path
                 and figure["page"]
-                and is_main_pdf_figure
                 and _may_use_source_pdf_bbox_fallback(source_figure, panel)
                 and _within_paper_disk_budget(paper_output, temp_disk_limit_mb, context_index_bytes)
             ):
                 if backend is None:
                     backend = PdfiumBackend()
-                with backend.open(pdf_path) as doc:
-                    with doc.page(int(figure["page"])) as pdf_page:
-                        page_width, page_height = pdf_page.size
-                        safe_scale = _bounded_render_scale(
-                            render_scale, page_width, page_height,
-                            max_render_pixels, max_render_long_edge,
+                with backend.open(target_pdf_path) as doc:
+                    page_number_int = int(figure["page"])
+                    page_is_available = 1 <= page_number_int <= len(doc)
+                    if page_is_available:
+                        with doc.page(page_number_int) as pdf_page:
+                            page_width, page_height = pdf_page.size
+                            safe_scale = _bounded_render_scale(
+                                render_scale, page_width, page_height,
+                                max_render_pixels, max_render_long_edge,
+                            )
+                            safe_scale = max(0.25, safe_scale)
+                            rendered = pdf_page.render(scale=safe_scale)
+                            try:
+                                coords = _normalize_bbox(bbox, rendered.width, rendered.height)
+                                if coords:
+                                    crop = rendered.crop(coords)
+                                    saved_crop = paper_output / "evidence" / f"{figure_id}_{panel_id}.png"
+                                    saved_crop.parent.mkdir(parents=True, exist_ok=True)
+                                    crop.save(saved_crop, format="PNG")
+                                    crop.close()
+                                    crop_mapping = {
+                                        "crop_left_pdf": coords[0] / safe_scale,
+                                        "crop_top_pdf": page_height - coords[1] / safe_scale,
+                                        "crop_right_pdf": coords[2] / safe_scale,
+                                        "crop_bottom_pdf": page_height - coords[3] / safe_scale,
+                                        "render_scale": safe_scale,
+                                        "page_width_pdf": page_width,
+                                        "page_height_pdf": page_height,
+                                        "page_rotation_degrees": pdf_page.rotation_degrees,
+                                    }
+                            finally:
+                                rendered.close()
+                    elif not is_main_pdf_figure:
+                        snapshot.warnings.append(
+                            f"SI_PDF_PAGE_OUT_OF_RANGE:{figure_id}:{page_number_int}"
                         )
-                        safe_scale = max(0.25, safe_scale)
-                        rendered = pdf_page.render(scale=safe_scale)
-                        try:
-                            coords = _normalize_bbox(bbox, rendered.width, rendered.height)
-                            if coords:
-                                crop = rendered.crop(coords)
-                                saved_crop = paper_output / "evidence" / f"{figure_id}_{panel_id}.png"
-                                saved_crop.parent.mkdir(parents=True, exist_ok=True)
-                                crop.save(saved_crop, format="PNG")
-                                crop.close()
-                                crop_mapping = {
-                                    "crop_left_pdf": coords[0] / safe_scale,
-                                    "crop_top_pdf": page_height - coords[1] / safe_scale,
-                                    "crop_right_pdf": coords[2] / safe_scale,
-                                    "crop_bottom_pdf": page_height - coords[3] / safe_scale,
-                                    "render_scale": safe_scale,
-                                    "page_width_pdf": page_width,
-                                    "page_height_pdf": page_height,
-                                    "page_rotation_degrees": pdf_page.rotation_degrees,
-                                }
-                        finally:
-                            rendered.close()
+                        review_needed = True
             check_worker_memory()
             ocr_evidence = []
             ocr_status = {"status": "NOT_REQUESTED"}
