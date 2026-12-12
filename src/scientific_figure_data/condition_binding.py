@@ -516,12 +516,14 @@ def _paper_scoped_text(
     figure_pattern = _figure_reference_pattern(contexts)
 
     eligible = []
+    eligible_indices = set()
     figure_hits = []
-    anchor_hits = []
-    for start, end, sentence in sentences:
+    anchor_hit_indices = []
+    for index, (start, end, sentence) in enumerate(sentences):
         if _matches_any_pattern(sentence, exclude_patterns):
             continue
         eligible.append((start, end))
+        eligible_indices.add(index)
         has_figure_reference = bool(
             figure_pattern and figure_pattern.search(sentence)
         )
@@ -529,10 +531,25 @@ def _paper_scoped_text(
         if has_figure_reference:
             figure_hits.append((start, end))
         if has_anchor:
-            anchor_hits.append((start, end))
+            anchor_hit_indices.append(index)
 
     if anchor_patterns:
-        selected = set(anchor_hits)
+        # Paper text extraction can separate a numeric condition from its
+        # descriptive anchor into adjacent sentences. Retain one neighboring
+        # sentence on either side, but never re-admit a sentence excluded above.
+        selected_indices = {
+            candidate
+            for anchor_index in anchor_hit_indices
+            for candidate in range(
+                max(0, anchor_index - 1),
+                min(len(sentences), anchor_index + 2),
+            )
+            if candidate in eligible_indices
+        }
+        selected = {
+            (sentences[index][0], sentences[index][1])
+            for index in selected_indices
+        }
     elif figure_hits:
         selected = set(figure_hits)
     else:
