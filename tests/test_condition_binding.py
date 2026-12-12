@@ -1,5 +1,6 @@
 import csv
 import json
+import re
 import warnings
 from pathlib import Path
 
@@ -319,20 +320,24 @@ def test_optional_categorical_conflict_warns_without_blocking_causal_readiness(
     assert conditions["metric_a"]["status"] == "REPORTED"
     assert conditions["metric_b"]["status"] == "REPORTED"
     assert conditions["optional_category"]["status"] == "CONFLICTING_EVIDENCE"
-    assert len(conditions["optional_category"]["conflicting_evidence"]) == 2
-    assert panel["unresolved_variables"]["optional_category"]["by_series"][
+    assert conditions["optional_category"]["value"] is None
+    assert [item["text"] for item in conditions["optional_category"]["conflicting_evidence"]] == [
+        "Configuration: Zn||Cu",
+        "Configuration: Zn-P||Cu",
+    ]
+    optional_category_unresolved = panel["unresolved_variables"]["optional_category"]["by_series"][
         "series-readiness-optional-categorical-conflict"
-    ]["status"] == "CONFLICTING_EVIDENCE"
+    ]
+    assert optional_category_unresolved == conditions["optional_category"]
     assert panel["series"][0]["raw_curve"]["point_count"] == 2
     assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
     assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
-    assert panel["causal_readiness_warnings"] == [
-        "OPTIONAL_CATEGORICAL_MULTI_VALUE",
-    ]
+    assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
+    assert "OPTIONAL_CATEGORICAL_MULTI_VALUE" in panel["causal_readiness_warnings"]
     assert "CONFLICTING_CONDITION_EVIDENCE" not in panel["causal_readiness_reasons"]
 
 
-def test_optional_numeric_conflict_still_blocks_causal_readiness(tmp_path: Path):
+def test_optional_numeric_conflict_warns_without_blocking_causal_readiness(tmp_path: Path):
     slots = [
         {
             "name": "reported_metric",
@@ -359,10 +364,100 @@ def test_optional_numeric_conflict_still_blocks_causal_readiness(tmp_path: Path)
     conditions = panel["series"][0]["conditions"]["rule_bound_conditions"]
     assert conditions["reported_metric"]["status"] == "REPORTED"
     assert conditions["optional_numeric"]["status"] == "CONFLICTING_EVIDENCE"
-    assert "optional_numeric" in panel["unresolved_variables"]
-    assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
-    assert "CONFLICTING_CONDITION_EVIDENCE" in panel["causal_readiness_reasons"]
-    assert panel["causal_readiness_warnings"] == []
+    assert conditions["optional_numeric"]["value"] is None
+    assert [item["text"] for item in conditions["optional_numeric"]["conflicting_evidence"]] == [
+        "Optional metric: 1.0",
+        "Optional metric: 2.0",
+    ]
+    optional_numeric_unresolved = panel["unresolved_variables"]["optional_numeric"]["by_series"][
+        "series-readiness-optional-numeric-conflict"
+    ]
+    assert optional_numeric_unresolved == conditions["optional_numeric"]
+    assert panel["series"][0]["raw_curve"]["point_count"] == 2
+    assert panel["series"][0]["raw_curve"]["curve_sanity_flags"] == []
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert "OPTIONAL_CONDITION_MULTI_VALUE" in panel["causal_readiness_warnings"]
+    assert "CONFLICTING_CONDITION_EVIDENCE" not in panel["causal_readiness_reasons"]
+
+
+def test_required_and_unspecified_numeric_conflicts_remain_fail_closed(tmp_path: Path):
+    cases = [
+        (
+            "explicit-required",
+            {
+                "name": "required_metric",
+                "regex": r"Required metric:\s*(?P<value>\d+(?:\.\d+)?)",
+                "value_type": "number",
+                "required": True,
+            },
+            "Required metric",
+        ),
+        (
+            "default-required",
+            {
+                "name": "default_metric",
+                "regex": r"Default metric:\s*(?P<value>\d+(?:\.\d+)?)",
+                "value_type": "number",
+            },
+            "Default metric",
+        ),
+    ]
+    for suffix, slot, label in cases:
+        panel = _export_readiness_test_panel(
+            tmp_path,
+            panel_text=f"{label}: 1.0. {label}: 2.0.",
+            condition_slots=[slot],
+            suffix=suffix,
+        )
+        condition = panel["series"][0]["conditions"]["rule_bound_conditions"][slot["name"]]
+        assert condition["status"] == "CONFLICTING_EVIDENCE"
+        assert len(condition["conflicting_evidence"]) == 2
+        unresolved = panel["unresolved_variables"][slot["name"]]["by_series"][
+            f"series-readiness-{suffix}"
+        ]
+        assert unresolved == condition
+        assert panel["causal_readiness"] == "NOT_READY_UNRESOLVED_CONDITIONS"
+        assert "CONFLICTING_CONDITION_EVIDENCE" in panel["causal_readiness_reasons"]
+
+
+def test_azib_additive_concentration_keeps_mM_case_sensitive():
+    profile = load_task_profile("example_azib_ce")
+    additive_slot = next(
+        slot for slot in profile["condition_slots"]
+        if slot["slot_name"] == "additive_concentration"
+    )
+
+    for millimetre_text in ("1 mm", "12 mm"):
+        assert not any(
+            re.search(pattern, millimetre_text, re.IGNORECASE)
+            for pattern in additive_slot["unit_patterns"]
+        )
+        assert not any(
+            re.search(pattern, millimetre_text, re.IGNORECASE)
+            for pattern in additive_slot["extraction_regexes"]
+        )
+
+    assert any(
+        re.search(pattern, "12.5 mM", re.IGNORECASE)
+        for pattern in additive_slot["unit_patterns"]
+    )
+    assert any(
+        re.search(pattern, "12.5 mM", re.IGNORECASE)
+        for pattern in additive_slot["extraction_regexes"]
+    )
+    millimetre_only = bind_conditions(
+        [additive_slot], {"PANEL": "Thickness values were 1 mm and 12 mm."}
+    )["additive_concentration"]
+    assert millimetre_only["status"] == "NOT_REPORTED"
+
+    reported = bind_conditions(
+        [additive_slot], {"PANEL": "Additive concentration: 12.5 mM."}
+    )["additive_concentration"]
+    assert reported["status"] == "REPORTED"
+    assert reported["value"] == 12.5
+    assert reported["unit"] == "mM"
+
+
 
 def test_four_series_export_shared_controls_contrasts_and_original_curve_references(
     tmp_path: Path,
