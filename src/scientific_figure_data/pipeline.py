@@ -4050,6 +4050,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     backend = None
     native_evidence_by_page: dict[int, dict] = {}
     native_vector_frame_candidates_by_page: dict[int, list[list[float]]] = {}
+    si_pdf_hashes_by_figure: dict[str, dict[str, Any]] = {}
     panel_comparison_items: list[dict[str, Any]] = []
     for figure_index, source_figure in enumerate(figures_raw, 1):
         if not isinstance(source_figure, dict):
@@ -4065,13 +4066,27 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             if not is_main_pdf_figure else None
         )
         target_pdf_path = pdf_path if is_main_pdf_figure else si_pdf_path
+        target_pdf_sha256 = pdf_sha256 if is_main_pdf_figure else None
+        if not is_main_pdf_figure and si_pdf_path is not None:
+            try:
+                target_pdf_sha256 = sha256_file(si_pdf_path)
+            except OSError:
+                target_pdf_path = None
+                snapshot.warnings.append(f"SI_PDF_HASH_UNAVAILABLE:{figure_id}")
+                review_needed = True
+            else:
+                si_pdf_hashes_by_figure[figure_id] = {
+                    "path": si_pdf_path,
+                    "sha256": target_pdf_sha256,
+                }
         figure = {
             "figure_id": figure_id, "page": int(page_number) if page_number else None,
             "source_doc_type": source_doc_type,
             "source_asset_status": source_figure.get("image_asset_status"),
             "source_pdf_integrity_status": (
-                "CHANGED_AFTER_SNAPSHOT" if pdf_integrity_issue
-                else "HASH_VERIFIED" if pdf_path is not None else "NOT_AVAILABLE"
+                "CHANGED_AFTER_SNAPSHOT" if is_main_pdf_figure and pdf_integrity_issue
+                else "HASH_VERIFIED" if target_pdf_sha256 is not None
+                else "NOT_AVAILABLE"
             ),
             "source_image_asset_path": source_figure.get("image_path"),
             "source_image_asset_sha256": source_figure.get("image_asset_sha256"),
@@ -4435,7 +4450,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             extracted = _extract_panel(
                 saved_crop, snapshot.paper_id, figure_id, panel_id, panel, figure,
                 overrides, context, figure["page"],
-                native_summary, ocr_evidence, pdf_sha256, snapshot.input_fingerprint,
+                native_summary, ocr_evidence, target_pdf_sha256, snapshot.input_fingerprint,
                 native_file_path, crop_mapping, task_profile=task_profile,
                 ocr_enabled=bool(options.get("ocr")),
             )
@@ -4992,13 +5007,40 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             for source in snapshot.external_sources:
                 if source.get("sha256") == pdf_sha256:
                     source["status"] = "CHANGED_DURING_PROCESSING"
+            main_figure_ids = {
+                figure.get("figure_id") for figure in figures
+                if str(figure.get("source_doc_type") or "MAIN").upper()
+                not in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
+            }
             for figure in figures:
-                figure["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
+                if figure.get("figure_id") in main_figure_ids:
+                    figure["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
             for panel in panels:
-                panel["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
+                if panel.get("figure_id") in main_figure_ids:
+                    panel["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
             for record in series:
                 for evidence in record.evidence:
-                    evidence["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
+                    if evidence.get("figure_id") in main_figure_ids:
+                        evidence["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
+            review_needed = True
+
+    for figure_id, source_pdf in si_pdf_hashes_by_figure.items():
+        try:
+            final_si_hash = sha256_file(source_pdf["path"])
+        except OSError:
+            final_si_hash = None
+        if final_si_hash != source_pdf["sha256"]:
+            snapshot.warnings.append(f"SI_PDF_CHANGED_DURING_PROCESSING:{figure_id}")
+            for figure in figures:
+                if figure.get("figure_id") == figure_id:
+                    figure["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
+            for panel in panels:
+                if panel.get("figure_id") == figure_id:
+                    panel["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
+            for record in series:
+                for evidence in record.evidence:
+                    if evidence.get("figure_id") == figure_id:
+                        evidence["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
             review_needed = True
 
     if not figures:
