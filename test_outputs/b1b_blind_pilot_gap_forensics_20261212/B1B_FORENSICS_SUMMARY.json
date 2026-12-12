@@ -1,0 +1,532 @@
+{
+ "schema_version": "1.0",
+ "task": "B1b blind-pilot gap forensics (20 new AZIB CE papers)",
+ "source": {
+  "branch": "main",
+  "sha": "f96517114e1f549314058b4e29c0ec7a11130573"
+ },
+ "goal1_no_ce_figure": {
+  "total_papers": 16,
+  "counts": {
+   "A": 10,
+   "B": 6
+  },
+  "percentages": {
+   "A": 62.5,
+   "B": 37.5
+  },
+  "papers": [
+   {
+    "paper_id": "B1-P02",
+    "class": "A",
+    "figures": 30,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 5
+   },
+   {
+    "paper_id": "B1-P03",
+    "class": "A",
+    "figures": 0,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 0
+   },
+   {
+    "paper_id": "B1-P04",
+    "class": "B",
+    "figures": 6,
+    "empty_captions": 0,
+    "strong_ce_figures": 1,
+    "weak_ce_figures": 0
+   },
+   {
+    "paper_id": "B1-P05",
+    "class": "A",
+    "figures": 33,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 3
+   },
+   {
+    "paper_id": "B1-P06",
+    "class": "A",
+    "figures": 19,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 5
+   },
+   {
+    "paper_id": "B1-P07",
+    "class": "A",
+    "figures": 10,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 5
+   },
+   {
+    "paper_id": "B1-P09",
+    "class": "B",
+    "figures": 29,
+    "empty_captions": 0,
+    "strong_ce_figures": 2,
+    "weak_ce_figures": 2
+   },
+   {
+    "paper_id": "B1-P10",
+    "class": "A",
+    "figures": 8,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 1
+   },
+   {
+    "paper_id": "B1-P12",
+    "class": "A",
+    "figures": 7,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 0
+   },
+   {
+    "paper_id": "B1-P13",
+    "class": "A",
+    "figures": 8,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 3
+   },
+   {
+    "paper_id": "B1-P14",
+    "class": "A",
+    "figures": 4,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 0
+   },
+   {
+    "paper_id": "B1-P15",
+    "class": "B",
+    "figures": 26,
+    "empty_captions": 0,
+    "strong_ce_figures": 2,
+    "weak_ce_figures": 6
+   },
+   {
+    "paper_id": "B1-P16",
+    "class": "B",
+    "figures": 19,
+    "empty_captions": 0,
+    "strong_ce_figures": 2,
+    "weak_ce_figures": 2
+   },
+   {
+    "paper_id": "B1-P17",
+    "class": "B",
+    "figures": 6,
+    "empty_captions": 0,
+    "strong_ce_figures": 1,
+    "weak_ce_figures": 3
+   },
+   {
+    "paper_id": "B1-P19",
+    "class": "B",
+    "figures": 6,
+    "empty_captions": 0,
+    "strong_ce_figures": 1,
+    "weak_ce_figures": 0
+   },
+   {
+    "paper_id": "B1-P20",
+    "class": "A",
+    "figures": 4,
+    "empty_captions": 0,
+    "strong_ce_figures": 0,
+    "weak_ce_figures": 0
+   }
+  ],
+  "class_b_examples": [
+   {
+    "paper_id": "B1-P04",
+    "figure_id": "MAIN_FIG_P15_04",
+    "hints": [
+     "asymmetric"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": []
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "hints": [
+     "CE",
+     "asymmetric"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": []
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P13_15",
+    "hints": [
+     "CE",
+     "asymmetric"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": []
+   },
+   {
+    "paper_id": "B1-P15",
+    "figure_id": "MAIN_FIG_P4_03",
+    "hints": [
+     "CE",
+     "Zn//Cu"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": [
+     "SEM",
+     "SEM"
+    ]
+   },
+   {
+    "paper_id": "B1-P15",
+    "figure_id": "SI_FIG_P12_15",
+    "hints": [
+     "CE"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": []
+   },
+   {
+    "paper_id": "B1-P16",
+    "figure_id": "MAIN_FIG_P2_02",
+    "hints": [
+     "asymmetric"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": [
+     "SEM"
+    ]
+   },
+   {
+    "paper_id": "B1-P16",
+    "figure_id": "MAIN_FIG_P5_06",
+    "hints": [
+     "CE"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": []
+   },
+   {
+    "paper_id": "B1-P17",
+    "figure_id": "MAIN_FIG_P5_02",
+    "hints": [
+     "CE",
+     "Zn//Cu"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": [
+     "Rate capability",
+     "SEM"
+    ]
+   },
+   {
+    "paper_id": "B1-P19",
+    "figure_id": "MAIN_FIG_P8_05",
+    "hints": [
+     "CE",
+     "Zn||Cu"
+    ],
+    "profile_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "prefilter_reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "profile_matched_text": [
+     "Rate performance"
+    ]
+   }
+  ]
+ },
+ "goal2_zero_physical": {
+  "B1-P01": {
+   "paper_totals": {
+    "series": 9,
+    "series_with_points": 7,
+    "numeric_xy_series": 0,
+    "points": 553,
+    "x_calibrated": 0,
+    "y_calibrated": 7,
+    "both_calibrated": 0,
+    "ready_panels": 0
+   },
+   "panels": [
+    {
+     "panel_id": "auto-frame-01",
+     "figure_id": "MAIN_FIG_P5_03",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 8,
+     "series": 8,
+     "points": 553,
+     "x_calibrated": 0,
+     "y_calibrated": 7,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P14_07",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 4,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    }
+   ]
+  },
+  "B1-P08": {
+   "paper_totals": {
+    "series": 1,
+    "series_with_points": 0,
+    "numeric_xy_series": 0,
+    "points": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 0,
+    "both_calibrated": 0,
+    "ready_panels": 0
+   },
+   "panels": [
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P20_19",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 2,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    }
+   ]
+  },
+  "B1-P11": {
+   "paper_totals": {
+    "series": 6,
+    "series_with_points": 0,
+    "numeric_xy_series": 0,
+    "points": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 0,
+    "both_calibrated": 0,
+    "ready_panels": 0
+   },
+   "panels": [
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P13_12",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 3,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P16_15",
+     "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+     "reasons": [
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 0,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P18_17",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 3,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P19_18",
+     "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+     "reasons": [
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 0,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P21_20",
+     "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+     "reasons": [
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 0,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P28_27",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 2,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    }
+   ]
+  },
+  "B1-P18": {
+   "paper_totals": {
+    "series": 43,
+    "series_with_points": 36,
+    "numeric_xy_series": 13,
+    "points": 2360,
+    "x_calibrated": 16,
+    "y_calibrated": 15,
+    "both_calibrated": 8,
+    "ready_panels": 2
+   },
+   "panels": [
+    {
+     "panel_id": "auto-frame-01",
+     "figure_id": "MAIN_FIG_P10_04",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 30,
+     "series": 10,
+     "points": 1280,
+     "x_calibrated": 8,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "auto-frame-02",
+     "figure_id": "MAIN_FIG_P10_04",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "reasons": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 9,
+     "series": 9,
+     "points": 371,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "auto-frame-03",
+     "figure_id": "MAIN_FIG_P10_04",
+     "readiness": "READY_FOR_CAUSAL_REVIEW",
+     "reasons": [],
+     "reported_slots": 24,
+     "series": 8,
+     "points": 484,
+     "x_calibrated": 6,
+     "y_calibrated": 6,
+     "both_calibrated": 6
+    },
+    {
+     "panel_id": "auto-frame-05",
+     "figure_id": "MAIN_FIG_P10_04",
+     "readiness": "READY_FOR_CAUSAL_REVIEW",
+     "reasons": [],
+     "reported_slots": 7,
+     "series": 7,
+     "points": 47,
+     "x_calibrated": 2,
+     "y_calibrated": 2,
+     "both_calibrated": 2
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "figure_id": "MAIN_FIG_P66_48",
+     "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+     "reasons": [
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 0,
+     "series": 8,
+     "points": 178,
+     "x_calibrated": 0,
+     "y_calibrated": 7,
+     "both_calibrated": 0
+    },
+    {
+     "panel_id": "1",
+     "figure_id": "SI_FIG_P50_43",
+     "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+     "reasons": [
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "reported_slots": 0,
+     "series": 1,
+     "points": 0,
+     "x_calibrated": 0,
+     "y_calibrated": 0,
+     "both_calibrated": 0
+    }
+   ]
+  }
+ },
+ "conclusions": {
+  "no_ce_figure": "10/16 truly have no CE figure in captions; 6/16 have CE-ish captions missed by profile rules; 0 caption-corruption",
+  "class_b_rule": "require_caption_match=true plus caption_include_patterns at example_azib_ce.yaml:10-12; some captions also hit exclud...",
+  "b1_p01": "X axis never calibrated (0/9 series) while Y is calibrated on 7 series; 553 points but 0 numeric (x,y)",
+  "b1_p08_p11": "only SI whole-figure panels with 1 series and 0 points each - failure before axis calibration (no trace points)",
+  "b1_p18_missing_conditions": "2 panels with NO_REPORTED_CONDITIONS: SI_FIG_P50_43/1 (0 points) and P66_48/auto-frame-01 (Y-only, X missing)"
+ }
+}
