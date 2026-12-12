@@ -1205,6 +1205,178 @@ def extract_numeric_axis_anchors(
         spine_pixel=y1,
         expected_value_range=expected_x_range,
     )
+
+    # T65: preserve the calibrated narrow-band path exactly. Only when it
+    # yields no X anchors, and the caller did not explicitly override the
+    # legacy margin, retry with a wider upper edge and a three-anchor gate.
+    if (
+        not selected_x
+        and margin_fraction is None
+        and (
+            not x_values
+            or x_diagnostics.get("status") == "NO_ROBUST_LINEAR_CONSENSUS"
+        )
+    ):
+        fallback_upper = y1 - max(
+            min_margin_pixels, (y1 - y0) * 0.40
+        )
+        fallback_lower = y1 + margin_y
+        fallback_x_candidates = []
+        fallback_x_edge_tolerance = max(4.0, float(min_margin_pixels))
+
+        for row in ocr_rows:
+            confidence = float(row.get("confidence", 0.0) or 0.0)
+            text = str(row.get("text", "")).strip()
+            value = _parse_numeric(text)
+            center = _box_center(row.get("polygon"))
+            if center is None:
+                continue
+            cx, cy = center
+            if not (
+                x0 - fallback_x_edge_tolerance
+                <= cx
+                <= x1 + fallback_x_edge_tolerance
+                and fallback_upper <= cy <= fallback_lower
+            ):
+                continue
+
+            split_items = _split_horizontal_numeric_ocr_row(
+                text, row.get("polygon"), confidence,
+            )
+            if split_items:
+                for split_item in split_items:
+                    split_x = split_item["pixel_x"]
+                    if (
+                        x0 - fallback_x_edge_tolerance
+                        <= split_x
+                        <= x1 + fallback_x_edge_tolerance
+                    ):
+                        fallback_x_candidates.append({
+                            "pixel": split_x,
+                            "value": split_item["value"],
+                            "evidence": split_item,
+                        })
+            elif value is not None:
+                evidence = {
+                    "text": text,
+                    "value": value,
+                    "pixel_x": cx,
+                    "pixel_y": cy,
+                    "confidence": confidence,
+                    "polygon": row.get("polygon"),
+                }
+                fallback_x_candidates.append({
+                    "pixel": cx,
+                    "value": value,
+                    "evidence": evidence,
+                })
+
+        fallback_values = normalize(fallback_x_candidates)
+        fallback_values, fallback_duplicate_diagnostics = (
+            _disambiguate_duplicate_x_values(fallback_values, y_left_values)
+        )
+        fallback_values, fallback_rejected_rows = _select_horizontal_tick_row(
+            fallback_values,
+            plot_width=x1 - x0,
+            plot_height=y1 - y0,
+            min_confidence=min_confidence,
+        )
+        # Preserve the existing edge-candidate handoff: numeric items rejected
+        # as an X row remain eligible for the established Y-column validator.
+        for rejected in fallback_rejected_rows:
+            evidence = rejected.get("evidence") or {}
+            center_x = evidence.get("pixel_x", evidence.get("center_x_pdf"))
+            if center_x is None:
+                continue
+            y_candidate = dict(rejected)
+            y_pixel = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+            if y_pixel is None:
+                continue
+            y_candidate["pixel"] = float(y_pixel)
+            if x0 - margin_x <= float(center_x) <= x0 + margin_x:
+                y_left_values.append(y_candidate)
+            elif x1 - margin_x <= float(center_x) <= x1 + margin_x:
+                y_right_values.append(y_candidate)
+        y_left_values = normalize(y_left_values)
+        y_right_values = normalize(y_right_values)
+
+        fallback_row_aligned = _horizontal_row_aligned(
+            fallback_values,
+            plot_width=x1 - x0,
+            plot_height=y1 - y0,
+            min_confidence=min_confidence,
+        )
+        if not fallback_row_aligned:
+            fallback_values = []
+
+        fallback_selected, fallback_diagnostics = _robust_monotonic_subset(
+            fallback_values,
+            min_confidence=min_confidence,
+            axis_span_pixels=x1 - x0,
+            spine_pixel=y1,
+            expected_value_range=expected_x_range,
+        )
+        strictly_increasing = (
+            len(fallback_selected) >= 3
+            and all(
+                float(right["value"]) > float(left["value"])
+                for left, right in zip(
+                    fallback_selected, fallback_selected[1:]
+                )
+            )
+        )
+        robust_consensus = (
+            fallback_diagnostics.get("status")
+            == "ROBUST_LINEAR_CONSENSUS_SELECTED"
+        )
+        accepted = (
+            fallback_row_aligned
+            and robust_consensus
+            and len(fallback_selected) >= 3
+            and strictly_increasing
+        )
+        fallback_reason = None
+        if not fallback_row_aligned:
+            fallback_reason = "NO_HORIZONTAL_ROW_ALIGNMENT"
+        elif not robust_consensus:
+            fallback_reason = fallback_diagnostics.get(
+                "status", "NO_ROBUST_LINEAR_CONSENSUS"
+            )
+        elif len(fallback_selected) < 3:
+            fallback_reason = "FEWER_THAN_THREE_LINEAR_ANCHORS"
+        elif not strictly_increasing:
+            fallback_reason = "X_VALUES_NOT_STRICTLY_INCREASING"
+
+        if accepted:
+            selected_x = fallback_selected
+            x_values = fallback_values
+            x_row_aligned = True
+            x_duplicate_diagnostics = fallback_duplicate_diagnostics
+            x_diagnostics = {
+                **fallback_diagnostics,
+                "band_fallback": {
+                    "applied": True,
+                    "accepted": True,
+                    "upper_y": fallback_upper,
+                    "lower_y": fallback_lower,
+                    "selected_count": len(selected_x),
+                },
+            }
+        else:
+            x_diagnostics = {
+                **fallback_diagnostics,
+                "status": "NO_ROBUST_LINEAR_CONSENSUS",
+                "selected_count": 0,
+                "band_fallback": {
+                    "applied": True,
+                    "accepted": False,
+                    "upper_y": fallback_upper,
+                    "lower_y": fallback_lower,
+                    "candidate_count": len(fallback_values),
+                    "linear_consensus_count": len(fallback_selected),
+                    "reason": fallback_reason,
+                },
+            }
     selected_left, left_diagnostics = _robust_monotonic_subset(
         y_left,
         min_confidence=min_confidence,

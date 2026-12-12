@@ -8,6 +8,7 @@ on:
     branches:
       - fix/v5.3.11-optional-slot-multivalue-and-mm-case-20261211
       - main
+      - feat/v5.4.1-rc-si-fallback-and-xaxis-band-20261212
       - feat/v5.4.0-t63-target-figure-recall-20261212
       - feature/task-plan-v2.1
       - feat/p1-automatic-monotonic-digitization
