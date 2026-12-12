@@ -1275,12 +1275,31 @@ def extract_numeric_axis_anchors(
         fallback_values, fallback_duplicate_diagnostics = (
             _disambiguate_duplicate_x_values(fallback_values, y_left_values)
         )
-        fallback_values, _ = _select_horizontal_tick_row(
+        fallback_values, fallback_rejected_rows = _select_horizontal_tick_row(
             fallback_values,
             plot_width=x1 - x0,
             plot_height=y1 - y0,
             min_confidence=min_confidence,
         )
+        # Preserve the existing edge-candidate handoff: numeric items rejected
+        # as an X row remain eligible for the established Y-column validator.
+        for rejected in fallback_rejected_rows:
+            evidence = rejected.get("evidence") or {}
+            center_x = evidence.get("pixel_x", evidence.get("center_x_pdf"))
+            if center_x is None:
+                continue
+            y_candidate = dict(rejected)
+            y_pixel = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+            if y_pixel is None:
+                continue
+            y_candidate["pixel"] = float(y_pixel)
+            if x0 - margin_x <= float(center_x) <= x0 + margin_x:
+                y_left_values.append(y_candidate)
+            elif x1 - margin_x <= float(center_x) <= x1 + margin_x:
+                y_right_values.append(y_candidate)
+        y_left_values = normalize(y_left_values)
+        y_right_values = normalize(y_right_values)
+
         fallback_row_aligned = _horizontal_row_aligned(
             fallback_values,
             plot_width=x1 - x0,
