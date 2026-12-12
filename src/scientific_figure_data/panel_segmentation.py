@@ -65,10 +65,10 @@ def _caption_panel_label_metadata(
     caption_text: str,
     parsed_labels: list[str] | None,
 ) -> tuple[list[str], int | None, int | None]:
-    """Return normalized panel labels, an exact count, and a span upper bound.
+    """Return normalized labels plus an exact count or conservative span bound.
 
-    A contiguous label sequence is a precise count. Sparse endpoint labels are
-    only a range upper bound; two distant labels must never become an exact
+    Contiguous and sufficiently dense multi-label sequences are exact. Two
+    distant endpoint labels remain only a span upper bound, never an exact
     two-panel budget.
     """
     labels = {
@@ -93,6 +93,12 @@ def _caption_panel_label_metadata(
     if span == len(ordered):
         return ordered, len(ordered), len(ordered)
     if 2 <= span <= 12:
+        if len(ordered) == 2:
+            return ordered, None, span
+        if len(ordered) >= 3 and (
+            len(ordered) / span >= 0.70 or span - len(ordered) <= 2
+        ):
+            return ordered, len(ordered), len(ordered)
         return ordered, None, span
     return ordered, None, None
 
