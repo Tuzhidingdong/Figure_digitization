@@ -11,13 +11,14 @@ def _loading_slot(**extra):
     return slot
 
 
-def _bind(slot, figure_text, panel_text, paper_text=""):
+def _bind(slot, figure_text, panel_text, paper_text="", panel_ocr_text=""):
     return bind_conditions(
         [slot],
         {
             "PAPER": paper_text,
             "FIGURE": figure_text,
             "PANEL": panel_text,
+            "PANEL_OCR": panel_ocr_text,
             "SERIES": "",
         },
     )[slot["name"]]
@@ -133,3 +134,59 @@ def test_panel_conflict_can_be_resolved_by_one_figure_intersection():
     assert binding["source_level"] == "FIGURE"
     assert binding["corroborated_by"] == "PANEL"
 
+
+
+
+def test_panel_ocr_uniquely_corroborates_figure_conflict_when_panel_is_empty():
+    binding = _bind(
+        _loading_slot(),
+        "Figure 1 compares 1 mAh cm-2 with 10 mAh cm-2.",
+        "",
+        panel_ocr_text="1 mAh cm-2",
+    )
+
+    assert binding["status"] == "REPORTED"
+    assert binding["value"] == 1
+    assert binding["unit"] == "mAh cm-2"
+    assert binding["source_level"] == "FIGURE"
+    assert binding["corroborated_by"] == "PANEL"
+
+
+def test_panel_ocr_noise_never_binds_or_resolves_paper_conflict():
+    slot = {
+        "name": "concentration",
+        "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>M)",
+    }
+    binding = _bind(
+        slot,
+        "Figure 2 shows cycling performance without a concentration value.",
+        "",
+        paper_text="The electrolyte concentration was 2 M or 0.2 M.",
+        panel_ocr_text="0.1 M",
+    )
+
+    assert binding["status"] == "CONFLICTING_EVIDENCE"
+    assert binding["value"] is None
+    assert binding["unit"] is None
+    assert binding["source_level"] == "PAPER"
+
+
+def test_panel_ocr_intersection_with_two_figure_candidates_keeps_conflict():
+    slot = {
+        "name": "areal_loading",
+        "regex": (
+            r"(?P<value>\d+(?:\.\d+)?)"
+            r"(?=(?:\s*/\s*\d+(?:\.\d+)?)*"
+            r"\s*(?P<unit>mAh\s*cm-2))"
+        ),
+    }
+    binding = _bind(
+        slot,
+        "Figure 5 compares 5 mAh cm-2 with 10 mAh cm-2.",
+        "",
+        panel_ocr_text="2 / 5 / 10 mAh cm-2",
+    )
+
+    assert binding["status"] == "CONFLICTING_EVIDENCE"
+    assert binding["value"] is None
+    assert binding["source_level"] == "FIGURE"
