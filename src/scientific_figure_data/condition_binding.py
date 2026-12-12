@@ -471,6 +471,20 @@ def _normalized_value(value: Any, unit: Any) -> tuple[str, str]:
     return normalized_value, normalized_unit
 
 
+def _corroboration_key(value: Any, unit: Any) -> tuple[str, str]:
+    """Build a case-preserving key tolerant of common OCR unit typography loss."""
+    value_key, unit_key = _normalized_value(value, unit)
+    compact_unit = re.sub(r"[\\s·⋅/]+", "", unit_key)
+    # OCR may drop the minus sign in a trailing unit exponent (for example,
+    # cm-2 -> cm2). Remove only that letter-to-exponent separator.
+    compact_unit = re.sub(
+        r"(?<=[A-Za-zµμΩ°%])-(?=\\d+(?:$|[A-Za-zµμΩ°%]))",
+        "",
+        compact_unit,
+    )
+    return value_key, compact_unit
+
+
 def _sentence_spans(text: str) -> list[tuple[int, int]]:
     spans = []
     start = 0
@@ -700,7 +714,7 @@ def _corroborate_figure_conflict_with_panel(
     figure_matches = _slot_value_matches(spec, figure_text, "FIGURE")
     figure_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for item in figure_matches:
-        key = _normalized_value(item["value"], item["unit"])
+        key = _corroboration_key(item["value"], item["unit"])
         figure_by_key.setdefault(key, []).append(item)
     if len(figure_by_key) <= 1:
         return dict(figure_binding)
@@ -711,7 +725,7 @@ def _corroborate_figure_conflict_with_panel(
     panel_matches = _slot_value_matches(spec, corroboration_text, "PANEL")
     panel_by_key: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for item in panel_matches:
-        key = _normalized_value(item["value"], item["unit"])
+        key = _corroboration_key(item["value"], item["unit"])
         panel_by_key.setdefault(key, []).append(item)
 
     corroborated = set(figure_by_key) & set(panel_by_key)
