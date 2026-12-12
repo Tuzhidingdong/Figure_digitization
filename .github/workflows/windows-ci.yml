@@ -6,6 +6,7 @@ name: Windows CI
 on:
   push:
     branches:
+      - fix/v5.3.11-optional-slot-multivalue-and-mm-case-20261211
       - main
       - feature/task-plan-v2.1
       - feat/p1-automatic-monotonic-digitization
@@ -59,6 +60,7 @@ on:
       - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
   pull_request:
     branches:
+      - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
       - feat/v5.3.9-rc-full-ce-coverage-20261210
       - feat/v5.3.8-rc-causal-ce-ready-20261210
       - feat/v5.3.7-rc-axis-geometry-and-rescue-20261209
