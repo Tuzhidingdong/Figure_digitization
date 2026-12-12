@@ -606,7 +606,7 @@ def test_catalog_streaming_query_has_no_fixed_10000_series_limit(tmp_path: Path)
                  "NEEDS_REVIEW", "{}"),
             )
             catalog.con.execute(
-                "INSERT OR REPLACE INTO measurements VALUES(?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO measurements(measurement_id,paper_id,figure_id,technique,domain,metadata_json) VALUES(?,?,?,?,?,?)",
                 (f"m-{index}", snapshot.paper_id, "Figure1", "CV", "battery", "{}"),
             )
     rows = sum(1 for _ in catalog.iter_query_series({"paper_id": snapshot.paper_id}, batch_size=127))
@@ -947,7 +947,13 @@ def test_rapidocr_uses_cpu_single_thread_and_reuses_engine(monkeypatch, tmp_path
                 scores=(0.98,),
             )
 
+    from enum import Enum
+
+    class FakeEngineType(Enum):
+        ONNXRUNTIME = "onnxruntime"
+
     fake_module = types.ModuleType("rapidocr")
+    fake_module.EngineType = FakeEngineType
     fake_module.RapidOCR = FakeRapidOCR
     monkeypatch.setitem(sys.modules, "rapidocr", fake_module)
     ocr.reset_ocr_engine_for_tests()
@@ -965,6 +971,8 @@ def test_rapidocr_uses_cpu_single_thread_and_reuses_engine(monkeypatch, tmp_path
         assert FakeRapidOCR.parameters["EngineConfig.onnxruntime.intra_op_num_threads"] == 1
         assert FakeRapidOCR.parameters["EngineConfig.onnxruntime.inter_op_num_threads"] == 1
         assert FakeRapidOCR.parameters["EngineConfig.onnxruntime.use_cuda"] is False
+        for stage in ("Det", "Cls", "Rec"):
+            assert FakeRapidOCR.parameters[f"{stage}.engine_type"] is FakeEngineType.ONNXRUNTIME
     finally:
         ocr.reset_ocr_engine_for_tests()
 
@@ -1018,7 +1026,7 @@ def test_vector_path_candidates_reject_axes_and_keep_curve_order():
     assert list(selected[0].points_pdf) == curve_points
 
 
-def test_vector_path_candidates_route_bezier_and_ambiguous_candidates_to_review():
+def test_vector_path_candidates_sample_cubic_bezier_and_keep_ambiguous_candidates_for_review():
     from scientific_figure_data.vector_paths import choose_vector_paths
 
     points = [(10 + index * 10, 15 + index * 5) for index in range(8)]
@@ -1030,12 +1038,137 @@ def test_vector_path_candidates_route_bezier_and_ambiguous_candidates_to_review(
     assert result["status"] == "NEEDS_REVIEW"
     assert result["reason"] == "MULTIPLE_VECTOR_CANDIDATES"
 
-    bezier = _vector_path_object(3, points)
-    bezier["segments"][3]["type_name"] = "BEZIER_TO"
+    bezier = _vector_path_object(3, [(10, 50), (25, 90), (75, 90), (90, 50)])
+    bezier["segments"] = [
+        {"index": 0, "type_name": "MOVE_TO", "point_pdf": [10, 50]},
+        {"index": 1, "type_name": "BEZIER_TO", "point_pdf": [25, 90]},
+        {"index": 2, "type_name": "BEZIER_TO", "point_pdf": [75, 90]},
+        {"index": 3, "type_name": "BEZIER_TO", "point_pdf": [90, 50]},
+    ]
     native = {"objects": [bezier]}
     selected, result = choose_vector_paths(native, (0, 0, 100, 100))
-    assert not selected
-    assert result["reason"] == "NO_VECTOR_CANDIDATE"
+    assert result["status"] == "UNIQUE_LOW_AMBIGUITY_CANDIDATE"
+    assert len(selected) == 1
+    assert selected[0].point_provenance == "VECTOR_BEZIER_SAMPLED"
+    assert len(selected[0].points_pdf) > 8
+    assert selected[0].points_pdf[0] == (10.0, 50.0)
+    assert selected[0].points_pdf[-1] == (90.0, 50.0)
+
+
+def _compound_vector_path_object(
+    object_index, subpaths, *, color=(30, 90, 180, 255),
+    dash_pattern_pdf=(), stroke_width_pdf=0.8, fill_mode=0, closed=False,
+):
+    segments = []
+    for subpath_index, points in enumerate(subpaths):
+        for point_index, point in enumerate(points):
+            segments.append({
+                "index": len(segments),
+                "type_name": "MOVE_TO" if point_index == 0 else "LINE_TO",
+                "point_pdf": list(point),
+                "closes_subpath": bool(
+                    closed and subpath_index == len(subpaths) - 1
+                    and point_index == len(points) - 1
+                ),
+            })
+    return {
+        "object_index": object_index, "object_type": "PATH", "segments": segments,
+        "path_style": {
+            "stroke_rgba": list(color), "fill_rgba": None,
+            "stroke_width_pdf": stroke_width_pdf, "fill_mode": fill_mode,
+            "stroke_enabled": True, "dash_pattern_pdf": list(dash_pattern_pdf),
+            "dash_phase_pdf": 0.0,
+        },
+    }
+
+
+def test_compound_vector_subpaths_group_by_color_dash_and_width_and_reject_decorations():
+    from scientific_figure_data.vector_paths import (
+        group_vector_path_candidates, vector_path_candidates,
+    )
+
+    first = [(10 + index * 10, 12 + index * 2) for index in range(9)]
+    second = [(10 + index * 10, 32 + index * 2) for index in range(9)]
+    third = [(10 + index * 10, 55 + index * 2) for index in range(9)]
+    fourth = [(10 + index * 10, 75 + index * 2) for index in range(9)]
+    solid = _compound_vector_path_object(1, [first, second])
+    dashed = _compound_vector_path_object(
+        2, [third, fourth], dash_pattern_pdf=(4.0, 2.0)
+    )
+    filled = _compound_vector_path_object(
+        3, [[(10, 10), (90, 10), (90, 90), (10, 90)]],
+        fill_mode=1, closed=True,
+    )
+    grid = _compound_vector_path_object(
+        4, [[(0, 50), (15, 50.2), (30, 49.8), (45, 50.2),
+             (60, 49.8), (75, 50.2), (90, 49.8), (100, 50)]],
+    )
+    short_tick = _compound_vector_path_object(
+        5, [[(50, 8), (50, 14)]],
+    )
+    native = {"objects": [solid, dashed, filled, grid, short_tick]}
+    candidates = vector_path_candidates(native, (0, 0, 100, 100))
+
+    assert len(candidates) == 4
+    assert [(item.object_index, item.subpath_index) for item in candidates] == [
+        (1, 0), (1, 1), (2, 0), (2, 1),
+    ]
+    assert all(item.point_provenance == "VECTOR_POLYLINE_VERTEX" for item in candidates)
+
+    groups = group_vector_path_candidates(candidates)
+    assert len(groups) == 2
+    assert sorted(group["candidate_count"] for group in groups) == [2, 2]
+    assert {tuple(group["dash_pattern_pdf"]) for group in groups} == {(), (4.0, 2.0)}
+
+
+def _write_minimal_vector_pdf(path: Path, content_stream: bytes):
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+        b"/Resources << >> /Contents 4 0 R >>",
+        b"<< /Length " + str(len(content_stream)).encode("ascii") + b" >>\n"
+        b"stream\n" + content_stream + b"\nendstream",
+    ]
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for index, body in enumerate(objects, 1):
+        offsets.append(len(output))
+        output.extend(f"{index} 0 obj\n".encode("ascii"))
+        output.extend(body)
+        output.extend(b"\nendobj\n")
+    xref_offset = len(output)
+    output.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    output.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        output.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    output.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref_offset}\n%%EOF\n".encode("ascii")
+    )
+    path.write_bytes(output)
+
+
+def test_synthetic_pdf_cubic_bezier_is_extracted_as_sampled_native_vector(tmp_path: Path):
+    pytest.importorskip("pypdfium2")
+    from scientific_figure_data.pdf_backend import PdfiumBackend
+    from scientific_figure_data.vector_paths import vector_path_candidates
+
+    pdf_path = tmp_path / "cubic-bezier.pdf"
+    _write_minimal_vector_pdf(
+        pdf_path,
+        b"1 0 0 RG\n1 w\n10 50 m\n25 90 75 90 90 50 c\nS\n",
+    )
+    with PdfiumBackend().open(pdf_path) as document:
+        with document.page(1) as page:
+            native = page.inspect_native_objects()
+
+    candidates = vector_path_candidates(native, (0, 0, 100, 100))
+    assert len(candidates) == 1, native
+    assert candidates[0].point_provenance == "VECTOR_BEZIER_SAMPLED"
+    assert len(candidates[0].points_pdf) > 8
+    assert candidates[0].points_pdf[0] == pytest.approx((10, 50), abs=0.2)
+    assert candidates[0].points_pdf[-1] == pytest.approx((90, 50), abs=0.2)
 
 
 def test_pdf_vector_path_is_mapped_into_crop_pixels_and_calibrated_in_original_order(tmp_path: Path):
@@ -1091,6 +1224,14 @@ def test_pdf_vector_path_is_mapped_into_crop_pixels_and_calibrated_in_original_o
     assert [point.pixel_x for point in record.points] == [point[0] for point in mapped]
     assert record.points[0].x == pytest.approx(-1.0)
     assert record.points[-1].x == pytest.approx(1.0)
+    vector_specification = record.metadata["trace_specification"]
+    assert vector_specification["status"] == "READY"
+    assert vector_specification["specification"]["specification_type"] == (
+        "NATIVE_VECTOR_PATH_GEOMETRY"
+    )
+    assert vector_specification["specification"]["numeric_mapping_status"] == (
+        "CALIBRATED_NUMERIC"
+    )
     assert record.evidence[0]["source_pdf_sha256"] == "a" * 64
 
 
@@ -1215,6 +1356,17 @@ def test_unresolved_dual_axis_keeps_vector_geometry_and_calibrated_x(tmp_path: P
     assert all(point.x is not None for point in record.points)
     assert all(point.y is None for point in record.points)
     assert all(point.pixel_y is not None for point in record.points)
+    vector_specification = record.metadata["trace_specification"]
+    assert vector_specification["status"] == "READY"
+    assert vector_specification["specification"]["specification_type"] == (
+        "NATIVE_VECTOR_PATH_GEOMETRY"
+    )
+    assert vector_specification["specification"]["coordinate_system"] == (
+        "PDF_PAGE_POINTS"
+    )
+    assert vector_specification["specification"]["numeric_mapping_status"] == (
+        "PARTIALLY_CALIBRATED"
+    )
 
 
 def test_native_pdf_text_tick_anchors_are_mapped_without_ocr():
@@ -1438,6 +1590,23 @@ def test_chart_classifier_uses_explicit_technique_and_axis_semantics():
     assert ambiguous["chart_family"] == "UNCLASSIFIED"
     assert ambiguous["status"] == "NEEDS_REVIEW"
 
+    # Page-level text and incidental words in a caption must not route SEM/body
+    # text into the CV curve extractor.
+    sem = classify_chart_family(
+        None, None, None, "SEM images of zinc deposition",
+        "Potential was applied during electrochemical plating",
+    )
+    assert sem["chart_family"] == "UNCLASSIFIED"
+    body_reference = classify_chart_family(
+        None, None, None,
+        "Figure 5d, the cell can operate at a potential for 250 cycles",
+    )
+    assert body_reference["chart_family"] == "UNCLASSIFIED"
+
+    axis_cv = classify_chart_family(None, "Potential (V)", "Current density (A g-1)")
+    assert axis_cv["technique"] == "CV"
+    assert axis_cv["status"] == "PROVISIONAL_AXIS_SEMANTIC_CLASSIFICATION"
+
 
 def test_plot_region_detector_finds_unique_rectangular_frame_and_rejects_borderless_image(tmp_path: Path):
     from PIL import Image, ImageDraw
@@ -1456,6 +1625,37 @@ def test_plot_region_detector_finds_unique_rectangular_frame_and_rejects_borderl
     Image.new("RGB", (300, 200), "white").save(blank_path)
     blank = detect_plot_box(blank_path)
     assert blank["status"] == "NEEDS_REVIEW"
+
+
+def test_plot_frame_scan_downsamples_before_rgb_conversion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.plot_region import detect_plot_box_candidates
+
+    # 5.72 MP grayscale source: conversion must occur only after the bounded
+    # analysis resize, rather than allocating a full-size RGB copy first.
+    image = Image.new("L", (2600, 2200), 255)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((180, 160, 2420, 2040), outline=0, width=8)
+    image_path = tmp_path / "large-grayscale-plot.png"
+    image.save(image_path)
+
+    original_convert = Image.Image.convert
+    converted_sizes: list[tuple[int, int]] = []
+
+    def record_conversion(self, *args, **kwargs):
+        converted_sizes.append(self.size)
+        return original_convert(self, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "convert", record_conversion)
+    result = detect_plot_box_candidates(image_path)
+
+    assert result["analysis_scale"] < 1.0
+    analysis_width, analysis_height = result["analysis_image_size"]
+    assert analysis_width * analysis_height <= 5_000_000
+    assert converted_sizes
+    assert all(width * height <= 5_000_000 for width, height in converted_sizes)
 
 
 def test_single_trace_color_detection_rejects_multicolor_plot(tmp_path: Path):
@@ -1523,7 +1723,7 @@ def test_pipeline_auto_detects_simple_single_color_time_series_without_override(
     )
     assert len(records) == 1
     record = records[0]
-    assert record.extraction_method == "raster_color_column_median"
+    assert record.extraction_method == "raster_color_connected_path"
     assert record.extraction_status == "EXTRACTED_PROVISIONAL"
     assert len(record.points) >= 150
     assert record.metadata["plot_detection"]["status"] == "PROVISIONAL_PLOT_BOX"
@@ -1564,7 +1764,9 @@ def test_pipeline_routes_multicolor_raster_curves_to_review_without_guessing(tmp
         EmptyContext(), None,
     )[0]
     assert not record.points
-    assert record.extraction_status == "NEEDS_REVIEW"
+    assert record.extraction_status == "GEOMETRY_ONLY_NEEDS_REVIEW"
+    assert record.review_state == "NEEDS_REVIEW"
+    assert record.qc_status == "PROVISIONAL_UNCALIBRATED"
     assert record.metadata["color_detection"]["reason"] == "MULTIPLE_CHROMATIC_FAMILIES"
 
 
@@ -1661,10 +1863,11 @@ def test_process_paper_pdf_crop_transform_uses_current_page_rotation_and_vector_
             "Figure1__a" / "panel_series.csv").is_file()
 
 
-def test_same_color_multiple_bands_are_rejected_by_raster_tracer(tmp_path: Path):
+def test_same_color_disconnected_paths_are_kept_as_separate_series(tmp_path: Path):
     from PIL import Image, ImageDraw
-    from scientific_figure_data.calibration import fit_linear_axis
-    from scientific_figure_data.raster import trace_monotonic_color
+    from scientific_figure_data.raster import (
+        detect_monotonic_color_branches, trace_monotonic_color,
+    )
 
     image = Image.new("RGB", (120, 70), "white")
     draw = ImageDraw.Draw(image)
@@ -1672,14 +1875,402 @@ def test_same_color_multiple_bands_are_rejected_by_raster_tracer(tmp_path: Path)
     draw.line((5, 48, 115, 48), fill=(200, 30, 40), width=2)
     image_path = tmp_path / "same-color-two-curves.png"
     image.save(image_path)
-    x_cal = fit_linear_axis("x", [{"pixel": 0, "value": 0}, {"pixel": 120, "value": 12}], "s")
-    y_cal = fit_linear_axis("y", [{"pixel": 60, "value": 0}, {"pixel": 0, "value": 6}], "V")
-    points, qc = trace_monotonic_color(
-        str(image_path), (200, 30, 40), 5, x_cal, y_cal, plot_box=(0, 0, 120, 70)
+
+    detected = detect_monotonic_color_branches(
+        str(image_path), (200, 30, 40), 5, plot_box=(0, 0, 120, 70)
     )
-    assert points == []
+    assert detected["status"] == "MULTIPLE_MONOTONIC_COLOR_BRANCHES", detected
+    assert detected["branch_count"] == 2, detected
+    for branch_index, expected_y in enumerate((15, 48)):
+        points, qc = trace_monotonic_color(
+            str(image_path), (200, 30, 40), 5, None, None,
+            plot_box=(0, 0, 120, 70), branch_index=branch_index, branch_count=2,
+        )
+        assert qc["status"] == "EXTRACTED_PROVISIONAL", qc
+        assert len(points) >= 100
+        assert all(abs(point.pixel_y - expected_y) <= 1 for point in points)
+        assert all(
+            right.pixel_x >= left.pixel_x - 1
+            for left, right in zip(points, points[1:])
+        )
+
+
+def test_2d_path_tracer_preserves_vertical_time_series_segments_and_rejects_annotations(
+    tmp_path: Path,
+):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.raster import (
+        detect_monotonic_color_branches, trace_monotonic_color,
+    )
+
+    color = (210, 25, 35)
+    image = Image.new("RGB", (190, 110), "white")
+    draw = ImageDraw.Draw(image)
+    waveform = [
+        (10, 25), (42, 25), (42, 76), (76, 76), (76, 25),
+        (110, 25), (110, 76), (144, 76), (144, 25), (180, 25),
+    ]
+    draw.line(waveform, fill=color, width=3)
+    # A closed callout box and short dashed annotation marks share the curve hue.
+    draw.rectangle((82, 8, 126, 18), outline=color, width=2)
+    for x in range(84, 124, 8):
+        draw.line((x, 4, min(x + 3, 124), 4), fill=color, width=2)
+    image_path = tmp_path / "waveform-with-callout.png"
+    image.save(image_path)
+
+    detected = detect_monotonic_color_branches(
+        str(image_path), color, 6, plot_box=(4, 2, 186, 84)
+    )
+    assert detected["status"] == "SINGLE_MONOTONIC_COLOR_BAND", detected
+    assert detected["branch_count"] == 1, detected
+    assert len(detected.get("excluded_partial_branches", [])) == 1, detected
+    excluded = detected["excluded_partial_branches"][0]
+    # QC stores the full rejected connected component, not only the rectangle
+    # primitive: the upper dashed marks are part of this component's bbox.
+    assert excluded["bbox"] == [82, 4, 127, 19], excluded
+    # The full exclusion evidence lives in excluded_partial_branches.
+    # rejected_components also contains a deliberately compact review summary;
+    # do not require that summary to duplicate the full path_qc payload.
+    assert excluded.get("source_qc_rejection_reason") == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    ), excluded
+    assert excluded.get("source_path_qc_reason") == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    ), excluded
+    assert excluded["path_qc"]["reason"] == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    ), excluded
+    junction = excluded["path_qc"]["ambiguous_junction_clusters"][0]
+    assert junction["reason"] == "UNSUPPORTED_JUNCTION_PORT_COUNT", excluded
+    assert junction["junction_pixels"] == 33, excluded
+    assert junction["port_count"] == 7, excluded
+    assert len(junction["ports"]) == 7, excluded
+
+    # rejected_components exposes a compact summary of the same exclusion.
+    # Validate its public summary fields independently from the full evidence.
+    excluded_summary = next(
+        item for item in detected["rejected_components"]
+        if item.get("rejection_reason")
+        == "PARTIAL_BRANCH_EXCLUDED_WHEN_UNIQUE_COMPLETE_PATH_EXISTS"
+    )
+    assert excluded_summary["bbox"] == excluded["bbox"], excluded_summary
+    assert excluded_summary.get("source_qc_rejection_reason") == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    ), excluded_summary
+    assert excluded_summary.get("source_path_qc_reason") == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    ), excluded_summary
+    assert excluded_summary.get("classification") == (
+        "UNRESOLVED_COMPACT_COMPONENT_RETAINED_IN_REVIEW_QC"
+    ), excluded_summary
+    points, qc = trace_monotonic_color(
+        str(image_path), color, 6, None, None, plot_box=(4, 2, 186, 84)
+    )
+    assert qc["status"] == "EXTRACTED_PROVISIONAL", qc
+    assert len(points) > 150
+    assert min(point.pixel_y for point in points) <= 26
+    assert max(point.pixel_y for point in points) >= 75
+    assert any(
+        max(point.pixel_x for point in points[index:index + 16])
+        - min(point.pixel_x for point in points[index:index + 16]) <= 1
+        and max(point.pixel_y for point in points[index:index + 16])
+        - min(point.pixel_y for point in points[index:index + 16]) >= 10
+        for index in range(max(0, len(points) - 15))
+    )
+    assert not any(8 <= point.pixel_y <= 18 for point in points)
+    assert len(qc.get("excluded_partial_branches", [])) == 1, qc
+    # Trace QC carries the same full evidence object and component extent.
+    trace_excluded = qc["excluded_partial_branches"][0]
+    assert trace_excluded["bbox"] == [82, 4, 127, 19], qc
+    assert trace_excluded["path_qc"]["reason"] == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    ), qc
+    trace_junction = trace_excluded["path_qc"]["ambiguous_junction_clusters"][0]
+    assert trace_junction["reason"] == "UNSUPPORTED_JUNCTION_PORT_COUNT", qc
+    assert trace_junction["port_count"] == 7, qc
+
+
+
+
+
+def test_compact_rejected_component_uses_top_level_reason_when_nested_qc_differs():
+    from scientific_figure_data.raster import _compact_rejected_review_candidates
+
+    selected_group = [{
+        "bbox": [11, 25, 179, 77],
+        "pixel_count": 366,
+        "path_kind": "FULL_X_SPAN_PATH",
+        "path_qc": {"status": "PATHS_EXTRACTED"},
+    }]
+    # Match the observed real failing candidate: 288 source pixels is more
+    # than 30% of the thin waveform's 366 pixels, while its bbox is compact
+    # and spatially separate.
+    rejected = [{
+        "bbox": [82, 4, 127, 19],
+        "pixel_count": 288,
+        "rejection_reason": "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW",
+        "path_qc": {
+            "status": "NEEDS_REVIEW",
+            "reason": "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW",
+            "ambiguous_junction_clusters": [{
+                "reason": "UNSUPPORTED_JUNCTION_PORT_COUNT",
+                "port_count": 7,
+            }],
+        },
+    }]
+
+    excluded = _compact_rejected_review_candidates(rejected, selected_group)
+    assert len(excluded) == 1, excluded
+    assert excluded[0]["rejection_reason"] == (
+        "PARTIAL_BRANCH_EXCLUDED_WHEN_UNIQUE_COMPLETE_PATH_EXISTS"
+    )
+    assert excluded[0]["source_qc_rejection_reason"] == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    )
+    assert excluded[0]["source_path_qc_reason"] == (
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+    )
+    assert excluded[0]["path_qc"]["ambiguous_junction_clusters"][0]["reason"] == (
+        "UNSUPPORTED_JUNCTION_PORT_COUNT"
+    )
+    assert excluded[0]["classification"] == (
+        "UNRESOLVED_COMPACT_COMPONENT_RETAINED_IN_REVIEW_QC"
+    )
+    assert excluded[0]["decision_basis"]["candidate_component_pixel_count"] == 288
+    assert excluded[0]["decision_basis"]["selected_path_pixel_count"] == 366
+    assert excluded[0]["decision_basis"]["pixel_count_ratio_used_for_selection"] is False
+
+
+def test_full_span_partial_qc_branch_is_not_auto_excluded():
+    from scientific_figure_data.raster import _select_unique_full_span_group
+
+    complete = [{
+        "source_component_index": 1,
+        "path_kind": "FULL_X_SPAN_PATH",
+        "path_qc": {"status": "PATHS_EXTRACTED"},
+    }]
+    long_review_branch = [{
+        "source_component_index": 2,
+        "path_kind": "FULL_X_SPAN_PATH",
+        "path_qc": {
+            "status": "PARTIAL_PATHS_NEEDS_REVIEW",
+            "reason": "UNPAIRED_JUNCTION_PORTS_RETAINED",
+        },
+    }]
+    selected, excluded = _select_unique_full_span_group(
+        [complete, long_review_branch]
+    )
+    assert len(selected) == 2
+    assert excluded == []
+
+
+def test_compact_ring_is_not_retained_as_a_local_2d_trace_fragment(tmp_path: Path):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.raster import trace_monotonic_color
+
+    color = (130, 56, 131)
+    image = Image.new("RGB", (335, 180), "white")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((120, 60, 135, 75), outline=color, width=2)
+    image_path = tmp_path / "compact-ring-glyph.png"
+    image.save(image_path)
+
+    points, qc = trace_monotonic_color(
+        str(image_path), color, 6, None, None, plot_box=(0, 0, 335, 180)
+    )
+    assert points == [], qc
+    assert qc["status"] == "NEEDS_REVIEW", qc
+    detection = qc.get("component_detection", {})
+    rejected = detection.get("rejected_components", [])
+    assert any(
+        item.get("rejection_reason") == "COMPONENT_X_SPAN_TOO_SHORT"
+        for item in rejected
+    ), qc
+
+
+def test_2d_path_tracer_retains_long_vertical_segments_as_partial_geometry(tmp_path: Path):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.raster import trace_monotonic_color
+
+    color = (210, 25, 35)
+    image = Image.new("RGB", (120, 110), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((60, 10, 60, 100), fill=color, width=3)
+    image_path = tmp_path / "long-vertical-fragment.png"
+    image.save(image_path)
+
+    points, qc = trace_monotonic_color(
+        str(image_path), color, 6, None, None, plot_box=(0, 0, 120, 110)
+    )
+    assert len(points) >= 80, qc
+    assert qc["status"] == "EXTRACTED_PROVISIONAL_NEEDS_REVIEW", qc
+    assert qc["qc_status"] == "NEEDS_REVIEW_PARTIAL_PATH", qc
+    assert qc["review_required"] is True
+    assert qc["path_segment_count"] == 1
+    segment = qc["path_segments"][0]
+    assert segment["path_kind"] == "LOCAL_VERTICAL_FRAGMENT_NEEDS_REVIEW"
+    assert segment["point_count"] == len(points)
+    assert max(point.pixel_y for point in points) - min(
+        point.pixel_y for point in points
+    ) >= 80
+
+
+
+def test_reconstruction_keeps_explicit_path_segment_breaks(tmp_path: Path):
+    from types import SimpleNamespace
+    from PIL import Image
+    from scientific_figure_data.reconstruction import render_series_artifacts
+
+    source = tmp_path / "source.png"
+    Image.new("RGB", (64, 64), "white").save(source)
+    points = [
+        SimpleNamespace(point_index=0, pixel_x=10.0, pixel_y=10.0, x=None, y=None),
+        SimpleNamespace(point_index=1, pixel_x=20.0, pixel_y=10.0, x=None, y=None),
+        SimpleNamespace(point_index=2, pixel_x=40.0, pixel_y=40.0, x=None, y=None),
+        SimpleNamespace(point_index=3, pixel_x=50.0, pixel_y=40.0, x=None, y=None),
+    ]
+    series = SimpleNamespace(
+        series_id="two-local-fragments",
+        points=points,
+        metadata={
+            "raster_qc": {
+                "path_segments": [
+                    {"segment_index": 0, "start_point_index": 0, "end_point_index": 1},
+                    {"segment_index": 1, "start_point_index": 2, "end_point_index": 3},
+                ]
+            }
+        },
+        evidence=[],
+        x_label=None,
+        y_label=None,
+        x_unit=None,
+        y_unit=None,
+        label=None,
+    )
+    result = render_series_artifacts(series, source, tmp_path / "rendered")
+    assert result["status"] == "GEOMETRY_ONLY_OVERLAY", result
+    with Image.open(tmp_path / "rendered" / "two-local-fragments_overlay.png") as overlay:
+        assert overlay.convert("RGB").getpixel((30, 25)) == (255, 255, 255)
+
+
+def test_panel_series_csv_preserves_path_segment_indices(tmp_path: Path):
+    import csv
+    from types import SimpleNamespace
+    from scientific_figure_data.storage import append_panel_series_csv
+
+    points = [
+        SimpleNamespace(
+            point_index=index,
+            x=None,
+            y=None,
+            pixel_x=float(x),
+            pixel_y=float(y),
+            y_err_low=None,
+            y_err_high=None,
+            err_type="UNKNOWN",
+        )
+        for index, (x, y) in enumerate(((10, 10), (20, 10), (40, 40), (50, 40)))
+    ]
+    series = SimpleNamespace(
+        series_id="two-local-fragments",
+        points=points,
+        y_axis_side="UNASSIGNED",
+        metadata={
+            "raster_qc": {
+                "path_segments": [
+                    {"segment_index": 0, "start_point_index": 0, "end_point_index": 1},
+                    {"segment_index": 1, "start_point_index": 2, "end_point_index": 3},
+                ]
+            }
+        },
+    )
+    csv_path = append_panel_series_csv(tmp_path, "Figure1", "a", [series])
+    with csv_path.open("r", newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    assert [row["path_segment_index"] for row in rows] == ["0", "0", "1", "1"]
+
+
+def test_2d_path_tracer_separates_same_color_crossing_into_two_paths(tmp_path: Path):
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.raster import (
+        detect_monotonic_color_branches, trace_monotonic_color,
+    )
+
+    color = (205, 25, 35)
+    image = Image.new("RGB", (120, 90), "white")
+    draw = ImageDraw.Draw(image)
+    draw.line((8, 12, 110, 76), fill=color, width=3)
+    draw.line((8, 76, 110, 12), fill=color, width=3)
+    image_path = tmp_path / "crossing-same-color-paths.png"
+    image.save(image_path)
+
+    detected = detect_monotonic_color_branches(
+        str(image_path), color, 6, plot_box=(2, 2, 116, 86)
+    )
+    assert detected["status"] == "MULTIPLE_MONOTONIC_COLOR_BRANCHES", detected
+    assert detected["branch_count"] == 2, detected
+    slopes = []
+    for branch_index in range(2):
+        points, qc = trace_monotonic_color(
+            str(image_path), color, 6, None, None,
+            plot_box=(2, 2, 116, 86), branch_index=branch_index, branch_count=2,
+        )
+        assert qc["status"] == "EXTRACTED_PROVISIONAL", qc
+        assert len(points) >= 80
+        assert all(
+            right.pixel_x >= left.pixel_x - 1
+            for left, right in zip(points, points[1:])
+        )
+        slopes.append(points[-1].pixel_y - points[0].pixel_y)
+    assert slopes[0] * slopes[1] < 0, slopes
+
+
+def test_2d_path_tracer_rejects_unsupported_five_way_junction(tmp_path: Path):
+    from math import cos, pi, sin
+    from PIL import Image, ImageDraw
+    from scientific_figure_data.raster import trace_monotonic_color
+
+    color = (205, 25, 35)
+    image = Image.new("RGB", (140, 140), "white")
+    draw = ImageDraw.Draw(image)
+    center = (70, 70)
+    for index in range(5):
+        angle = -pi / 2 + index * (2 * pi / 5)
+        endpoint = (
+            int(round(center[0] + 58 * cos(angle))),
+            int(round(center[1] + 58 * sin(angle))),
+        )
+        draw.line((center, endpoint), fill=color, width=3)
+    draw.ellipse(
+        (center[0] - 6, center[1] - 6, center[0] + 6, center[1] + 6),
+        fill=color,
+    )
+    image_path = tmp_path / "unsupported-five-way-junction.png"
+    image.save(image_path)
+
+    points, qc = trace_monotonic_color(
+        str(image_path), color, 6, None, None, plot_box=(2, 2, 138, 138)
+    )
+    assert points == [], qc
     assert qc["status"] == "NEEDS_REVIEW"
-    assert qc["reason"] == "MULTIPLE_SAME_COLOR_BANDS"
+    assert qc["reason"] in {
+        "NO_CONTINUOUS_PATH_COMPONENTS",
+        "MULTIPLE_DISCONNECTED_PATHS_REQUIRE_SEPARATE_SERIES",
+        "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW",
+    }
+    # The tracer may expose either rejected-component QC or unresolved branch
+    # summaries, but it must never return guessed bridges as ordered points.
+    rejected = qc.get("component_detection", {}).get("rejected_components", [])
+    branches = qc.get("branches", [])
+    assert rejected or len(branches) >= 2, qc
+    if rejected:
+        assert any(
+            item.get("path_qc", {}).get("reason")
+            == "UNSUPPORTED_JUNCTION_REQUIRES_COMPONENT_REVIEW"
+            or item.get("rejection_reason")
+            == "AMBIGUOUS_JUNCTION_CONTINUATION"
+            for item in rejected
+        ), rejected
 
 
 def test_cli_resume_processes_first_time_then_skips_unchanged_and_reprocesses_changed(
@@ -1997,7 +2588,7 @@ def test_hybrid_pipeline_falls_back_to_unique_raster_when_vector_candidates_are_
         {"crop_left_pdf": 0, "crop_top_pdf": 100, "render_scale": 1,
          "page_rotation_degrees": 0},
     )[0]
-    assert record.extraction_method == "raster_color_column_median"
+    assert record.extraction_method == "raster_color_connected_path"
     assert record.metadata["vector_fallback"] == "UNIQUE_RASTER_COLOR_FAMILY_AVAILABLE"
     assert record.metadata["vector_selection"]["reason"] == "MULTIPLE_VECTOR_CANDIDATES"
     assert len(record.points) > 0
@@ -2351,7 +2942,7 @@ def test_run_report_distinguishes_selected_cached_and_filtered_papers(tmp_path: 
     assert report["skipped_by_selection"] == 3
     assert report["skipped_cached_unchanged"] == 0
     assert report["skipped_papers"] == 3
-    assert report["algorithm_version"] == "0.1.0"
+    assert report["algorithm_version"] == "2.1.0"
     assert len(report["algorithm_implementation_fingerprint"]) == 64
     assert len(report["profile_config_fingerprint"]) == 64
     assert len(report["qc_threshold_fingerprint"]) == 64
@@ -2449,6 +3040,10 @@ def test_root_paper_job_and_artifact_ids_match(tmp_path: Path):
     assert report["sfd_temp_bytes_before_cleanup"] >= 0
     assert report["sfd_temp_cleanup_succeeded"] is True
     assert report["sfd_worker_temp_isolation_verified"] is True
+    assert report["worker_log_directory"]
+    assert Path(report["worker_log_directory"]).is_dir()
+    assert report["worker_shutdown"]
+    assert all(item["status"] == "WORKERS_REAPED" for item in report["worker_shutdown"])
     assert not (output_root / report["sfd_temp_directory_relative"]).exists()
     paper_root = output_root / "papers" / "root-paper"
     assert (paper_root / "paper_manifest.json").is_file()
@@ -2581,6 +3176,8 @@ def test_series_qc_report_keeps_independent_provisional_dimensions():
     assert report["assessment_mode"] == "INDEPENDENT_DIMENSIONS_NO_AGGREGATE_SCORE"
     assert report["axes"]["x"]["status"] == "CALIBRATION_EVIDENCE_PRESENT"
     assert report["axes"]["y"]["status"] == "RELATIVE_SIGNAL"
+    assert report["calibration_state"] == "X_NUMERIC_Y_RELATIVE_SIGNAL"
+    assert report["components"]["axis_calibration"] == "X_NUMERIC_Y_RELATIVE_SIGNAL"
     assert report["trace_metrics"]["x_direction_changes"] == 1
     assert report["trace_metrics"]["path_constraint"] == "ORDERED_NON_MONOTONIC_ALLOWED"
     assert report["components"]["subject_link"] == "ASSIGNED_WITH_EVIDENCE"
@@ -2588,6 +3185,38 @@ def test_series_qc_report_keeps_independent_provisional_dimensions():
     assert report["components"]["legend_association"] == "EVIDENCE_ATTACHED"
     assert report["aggregate_score"] is None
     assert report["scientific_acceptance"] == "NOT_ASSESSED_WITHOUT_ANNOTATED_REAL_PAPER_BENCHMARK"
+
+
+
+def test_qc_distinguishes_numeric_axis_calibration_from_uncalibrated_thresholds():
+    from scientific_figure_data.qc import build_series_qc_report
+
+    series = make_series("numeric-qc", "numeric-measurement", "electrolyte")
+    series.metadata = {
+        "x_calibration": {
+            "status": "CALIBRATED_NUMERIC",
+            "anchors": [{"pixel": 0, "value": 0}, {"pixel": 100, "value": 1}],
+            "rmse": 0.0, "unit": "V",
+        },
+        "y_calibration": {
+            "status": "CALIBRATED_NUMERIC",
+            "anchors": [{"pixel": 100, "value": -1}, {"pixel": 0, "value": 1}],
+            "rmse": 0.0, "unit": "A/g",
+        },
+    }
+    report = build_series_qc_report(series, {}, {
+        "status": "PROVISIONAL_UNCALIBRATED",
+        "minimum_calibration_anchors": 2,
+        "minimum_trace_points": 2,
+        "minimum_trace_pixel_fraction": 0.0,
+    })
+
+    assert report["axes"]["x"]["status"] == "CALIBRATION_EVIDENCE_PRESENT"
+    assert report["axes"]["y"]["status"] == "CALIBRATION_EVIDENCE_PRESENT"
+    assert report["calibration_state"] == "BOTH_AXES_NUMERICALLY_CALIBRATED"
+    assert report["components"]["axis_calibration"] == "BOTH_AXES_NUMERICALLY_CALIBRATED"
+    # Axis calibration is not equivalent to benchmark-calibrated scientific QC.
+    assert report["status"] == "PROVISIONAL_UNCALIBRATED"
 
 
 def test_pipeline_persists_qc_dimensions_for_extracted_series(tmp_path: Path):
@@ -3144,3 +3773,175 @@ def test_scheduler_retries_broken_process_pool_submission_a_finite_number_of_tim
     assert report["retried_papers"] == 1
     assert report["permanently_failed_papers"] == 1
     ledger.close()
+
+
+def test_bounded_executor_shutdown_reaps_only_its_own_workers():
+    from scientific_figure_data.scheduler import _shutdown_executor_bounded
+
+    class FakeProcess:
+        def __init__(self, pid: int, terminate_exits: bool, kill_exits: bool):
+            self.pid = pid
+            self.exitcode = None
+            self.alive = True
+            self.terminate_exits = terminate_exits
+            self.kill_exits = kill_exits
+            self.terminate_calls = 0
+            self.kill_calls = 0
+
+        def join(self, timeout=None):
+            return None
+
+        def is_alive(self):
+            return self.alive
+
+        def terminate(self):
+            self.terminate_calls += 1
+            if self.terminate_exits:
+                self.alive = False
+                self.exitcode = -15
+
+        def kill(self):
+            self.kill_calls += 1
+            if self.kill_exits:
+                self.alive = False
+                self.exitcode = -9
+
+    class FakeExecutor:
+        def __init__(self, processes):
+            self._processes = {item.pid: item for item in processes}
+            self.shutdown_arguments = None
+
+        def shutdown(self, wait=True, cancel_futures=False):
+            self.shutdown_arguments = (wait, cancel_futures)
+            self._processes[111].alive = False
+            self._processes[111].exitcode = 0
+
+    graceful = FakeProcess(111, terminate_exits=False, kill_exits=False)
+    stubborn = FakeProcess(222, terminate_exits=False, kill_exits=True)
+    executor = FakeExecutor([graceful, stubborn])
+
+    report = _shutdown_executor_bounded(executor, grace_seconds=0)
+
+    assert executor.shutdown_arguments == (False, True)
+    assert report["status"] == "WORKERS_REAPED"
+    by_pid = {item["pid"]: item for item in report["workers"]}
+    assert by_pid[111]["action"] == "EXITED_GRACEFULLY"
+    assert by_pid[222]["action"] == "KILL_SENT"
+    assert graceful.terminate_calls == 0
+    assert graceful.kill_calls == 0
+    assert stubborn.kill_calls == 1
+    assert all(not item["still_alive"] for item in report["workers"])
+
+
+
+def _parent_exit_probe_worker(pid_file: str):
+    import os
+    import time
+    from pathlib import Path
+
+    Path(pid_file).write_text(str(os.getpid()), encoding="utf-8")
+    time.sleep(12)
+
+
+def _parent_exit_probe_pool_owner(root: str):
+    import os
+    import time
+    from concurrent.futures import ProcessPoolExecutor
+    from pathlib import Path
+    from scientific_figure_data.scheduler import _worker_initializer
+
+    root_path = Path(root)
+    temp_directory = root_path / "worker-temp"
+    log_directory = root_path / "worker-logs"
+    temp_directory.mkdir(parents=True, exist_ok=True)
+    log_directory.mkdir(parents=True, exist_ok=True)
+    pid_file = root_path / "worker.pid"
+    executor = ProcessPoolExecutor(
+        max_workers=1,
+        initializer=_worker_initializer,
+        initargs=(str(temp_directory), str(log_directory)),
+    )
+    executor.submit(_parent_exit_probe_worker, str(pid_file))
+    deadline = time.monotonic() + 12
+    while not pid_file.is_file() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if not pid_file.is_file():
+        os._exit(7)
+    # Simulate the precise failure mode: the executor owner vanishes while
+    # a worker is still inside a long-running task and without normal shutdown.
+    os._exit(0)
+
+
+def test_worker_exits_when_its_scheduler_parent_disappears(tmp_path: Path):
+    import multiprocessing
+    import os
+    import time
+
+    context = multiprocessing.get_context("spawn")
+    owner = context.Process(
+        target=_parent_exit_probe_pool_owner,
+        args=(str(tmp_path),),
+    )
+    owner.start()
+    owner.join(timeout=18)
+    if owner.is_alive():
+        owner.terminate()
+        owner.join(timeout=3)
+        raise AssertionError("test pool owner failed to exit within the bounded window")
+    assert owner.exitcode == 0, f"test pool owner exited with {owner.exitcode}"
+
+    pid_file = tmp_path / "worker.pid"
+    assert pid_file.is_file(), "worker did not report its PID before parent exit"
+    worker_pid = int(pid_file.read_text(encoding="utf-8").strip())
+
+    def is_process_alive(pid: int) -> bool:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            open_process = kernel32.OpenProcess
+            open_process.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            open_process.restype = wintypes.HANDLE
+            get_exit_code = kernel32.GetExitCodeProcess
+            get_exit_code.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+            get_exit_code.restype = wintypes.BOOL
+            close_handle = kernel32.CloseHandle
+            close_handle.argtypes = [wintypes.HANDLE]
+            close_handle.restype = wintypes.BOOL
+
+            handle = open_process(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+            if not handle:
+                error = ctypes.get_last_error()
+                if error in {87, 1168}:  # ERROR_INVALID_PARAMETER / ERROR_NOT_FOUND
+                    return False
+                raise OSError(error, f"OpenProcess failed for PID {pid}")
+            try:
+                exit_code = wintypes.DWORD()
+                if not get_exit_code(handle, ctypes.byref(exit_code)):
+                    raise ctypes.WinError(ctypes.get_last_error())
+                return exit_code.value == 259  # STILL_ACTIVE
+            finally:
+                close_handle(handle)
+
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        if not is_process_alive(worker_pid):
+            break
+        time.sleep(0.1)
+    else:
+        raise AssertionError(
+            f"orphan worker PID {worker_pid} remained alive after its parent exited"
+        )
+    assert not is_process_alive(worker_pid), (
+        f"orphan worker PID {worker_pid} remained alive after its parent exited"
+    )
+

@@ -1,12 +1,12 @@
 # STATUS — Figure_digitization
 
-Updated: 2026-11-20 (Asia/Singapore)
+Updated: 2026-11-23 (Asia/Singapore)
 
 ## Baseline and governance
 
 - Downstream repository: [Tuzhidingdong/Figure_digitization](https://github.com/Tuzhidingdong/Figure_digitization). It remains independent of the read-only upstream `Tuzhidingdong/chem-literature`.
 - Frozen plan: `TASK_PLAN_v1.4.1.md`; SHA256/blob SHA recorded by GitHub fetch: `80b02880a1485e1d8f6ad6ccaeac723ea2597ef3`. The plan is unchanged.
-- Development changes are committed to `main`. No Release/tag or production-readiness claim has been made.
+- Current validation work is on `feat/real-image-regression-diagnostics` and open draft PR #22; this branch is not yet merged to `main`. No Release/tag or production-readiness claim has been made.
 - Default execution remains one spawned CPU worker, zero LLM tokens, no GPU requirement, and no paid-model fallback.
 
 ## Current milestone
@@ -69,10 +69,20 @@ These are software-engineering results. They do not establish scientific point a
 - **AC-101:** P2 heatmap, advanced LC-MS/MS and specialized image reconstruction.
 - **Release boundary:** AC-06, AC-16, AC-36, AC-68, AC-70, AC-94 and AC-102 remain release-gated.
 
+
+## 2026-11-22 — Figure-local classification and explicit calibration reporting
+
+- Restricted automatic CV classification to explicit technique wording or a paired panel-local potential/voltage X-axis plus current Y-axis. Removed generic single-word triggers such as `potential` and `current density`; page-level native text is no longer used as chart-family routing evidence because it can contain unrelated body discussion and cross-references. Weak/ambiguous evidence remains `UNCLASSIFIED` / `NEEDS_REVIEW`.
+- Added regression cases for SEM captions accompanied by unrelated page text, body sentences mentioning potential, and valid paired CV axis labels.
+- Added an explicit `calibration_state` and matching QC component that distinguish both numeric axes calibrated, partial calibration, X numeric/Y relative signal, and unresolved numeric calibration. The overall `PROVISIONAL_UNCALIBRATED` status intentionally remains unchanged until QC thresholds are benchmark-calibrated against annotated real papers; axis calibration alone is not scientific acceptance.
+- Documented the existing per-series `plot_box` override in `docs/INPUT_CONTRACT.md`, including coordinate system, normalized/pixel forms, bounds, and the distinction between reviewer-supplied geometry and scientific acceptance.
+- Added QC regression coverage proving that two numerically calibrated axes can coexist with provisional scientific QC status.
+- This branch has not yet been run through GitHub Actions or local Windows synchronization. Awaiting CI and local Agent verification; no Release/tag is authorized.
+
 ## Tests and evidence
 
 - Test files: `tests/test_core.py`, `tests/test_upstream_compat.py`, `tests/test_temp_disk_monitor.py`, `tests/test_dependency_audit.py`.
-- Current source count: **117 test functions / 121 pytest cases** (two parametrized functions contribute four additional cases).
+- Current source count before this branch: **117 test functions / 121 pytest cases** (two parametrized functions contribute four additional cases).
 - Latest source/test HEAD `f597d01f4e14c728d09394c04875ca70164d169a`: [Windows CI #44747871501](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/44747871501), all test jobs passed on Python 3.11, 3.12 and 3.13; compileall, Ruff and Windows harness parse check passed.
 - CI validates Python 3.11, 3.12, 3.13 on hosted Windows; it is not a substitute for the target-PC measurement or scientific benchmark.
 
@@ -152,13 +162,22 @@ After the previous status sync, the following software-level gaps were addressed
 
 These changes are code-complete in the current branch. Their final Windows CI result must be checked against the matching current HEAD before this follow-up is called regression-accepted. Real-paper scientific accuracy, target-PC resource measurement and manual browser review remain external acceptance items.
 
+## 2026-11-23 follow-up — real upstream-package integration and bounded image scan
+
+- The P3_02 end-to-end regression now enters through the Chem-Literature 1.1 package layout (`01_preprocessing/evidence_index.json`) rather than the simplified standalone `figure_inventory.json` path. It uses only the already committed real-image fixture and archived OCR JSON; it checks that the OCR fixture SHA256 matches the exact image bytes.
+- The integration fixture verifies the external MAIN-PDF reference hash contract, upstream package-version detection, source-asset provenance, and that every file in the input package plus the referenced external PDF remains byte-identical after downstream processing. It also confirms that absolute external PDF paths are not serialized into the snapshot.
+- Important boundary: the external PDF in this test is a minimal synthetic signature/hash fixture. This validates the upstream reference/integrity contract only; it is not a real-PDF backend test and does not replace the planned 3–5 user-approved PDF comparison.
+- The P3_02 pipeline assertions retain the scientific safety boundary: dual-Y-axis curve geometry can be persisted while the side remains `UNASSIGNED`; no candidate y-value is written as a final numeric value without a supported assignment.
+- Plot-frame candidate scanning now downsamples to at most 5,000,000 analysis pixels before RGB conversion, avoiding an additional full-resolution RGB conversion buffer for large grayscale/RGBA/CMYK inputs. A regression test checks that conversion is performed only on the bounded analysis image. This bounds the analysis image, not every decoder/native-library allocation.
+- Matching Windows CI [#45173075740](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/45173075740) passed the upstream-package integration on Python 3.11, 3.12 and 3.13. Latest code/performance run [#45173235199](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/45173235199) passed the same matrix and RapidOCR 3.10.0 compatibility check.
+
 ## Latest verification
 
 - AC-30 classification revision is implemented: manual family selection requires reviewer evidence; technique/axis-label edits trigger deterministic reclassification; history, panel summaries, SQLite, bundle hashes and rollback are covered. CI [#44744604564](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/44744604564) passed on Python 3.11, 3.12 and 3.13. Human browser acceptance remains local.
 - AC-36 dependency inventory generation is automated. The Windows/Python 3.12 workflow installs all declared extras and uploads a CycloneDX 1.6 SBOM, resolved-package snapshot and package metadata report. Latest matching run: [#44747870960](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/44747870960); artifact ID `14634007008`.
 - AC-60 export schema 1.2 supports explicitly requested per-axis dimensional conversions. Only exact pairs in the deterministic factor table are converted; originals are preserved; unresolved axes remain empty and produce warnings; reference-electrode conversions remain separate. P1 scalar-observation ingestion is not included.
-- Latest source/test commit: `f597d01f4e14c728d09394c04875ca70164d169a`. Matching Windows CI [#44747871501](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/44747871501) passed test jobs on Python 3.11, 3.12 and 3.13, plus compileall, Ruff and the Windows harness syntax check.
-- Current test source count: **117 test functions / 121 pytest cases** (two parametrized functions add four cases).
+- Latest source/test commit: `501fa2c924f1bfedbd12aefff21359db8d3758e7`. Matching Windows CI [#45173235199](https://github.com/Tuzhidingdong/Figure_digitization/actions/runs/45173235199) passed the Python 3.11, 3.12 and 3.13 test jobs and RapidOCR 3.10.0 compatibility check.
+- Current test source count on this branch: **151 test functions across seven Python test modules**; parametrized functions expand the collected pytest case count.
 - Frozen Task Plan blob SHA: `80b02880a1485e1d8f6ad6ccaeac723ea2597ef3`; unchanged. The upstream repository remains untouched. No Release/tag was created.
 
 ## Current blockers / next acceptance actions
@@ -179,3 +198,68 @@ GitHub regression success establishes software behavior for the tested fixtures 
 - No model/LLM call by default; zero LLM tokens remains the default. Never auto-fallback to paid models.
 - Do not claim scientific accuracy, calibrated QC, production readiness or Release from synthetic CI alone.
 - Preserve raw evidence and route ambiguity to `NEEDS_REVIEW`; never invent values, identities, units or comparison semantics.
+
+## Phase 1 automatic monotonic digitization (development PR)
+
+- Added a conservative raster panel-geometry splitter for figures without upstream panel boundaries.
+- Added OCR-positioned axis-label parsing and a guarded TraceSpecification for single-colour, X-monotonic raster curves.
+- Removed the UNCLASSIFIED semantic label as a blanket blocker for visual colour-candidate detection; recognized CV/EIS/non-monotonic families remain excluded from the monotonic tracer.
+- Added explicit source-image pixel crop mappings, retaining upstream media-asset bbox/page/extraction metadata without guessing PDF coordinate transforms.
+- Added independent reconstruction, source-pixel overlay and all-panel comparison-sheet output.
+- Scope is intentionally limited. Actual paper-image performance and Windows CI are pending; this entry does not claim scientific accuracy, general multi-panel understanding, CV/EIS, scatter or bar extraction.
+
+
+## V2.1 development branch (Draft PR #23)
+
+- Approved development baseline: dedicated branch `feature/task-plan-v2.1`, created from tested Phase 1 commit `4495a4a5d945ff7fcacc427e0f0dfd6a16c12f4c`. The base branch `fix/qc-evidence-object-contract` has since advanced by one commit; this development branch deliberately preserves the exact tested baseline.
+- Draft PR: https://github.com/Tuzhidingdong/Figure_digitization/pull/23. Do not merge until the full V2.1 plan and validation are complete and reviewed.
+- Added a pinned Chem-Literature 1.1.0 adapter using the actual `research_corpus_paired.csv` handoff, explicit upstream working-directory path resolution, authoritative `evidence_index.json.paper_id`, and SHA256 checks for MAIN PDF and media assets.
+- Added deterministic text-first sample registry Pass 1, a single OCR/series-label visual enrichment Pass 2, targeted cached-context backfill, exact-alias-only series links, atomic condition parsing, measurement candidates, and conservative cross-validation.
+- Added canonical V2.1 semantic artifacts and SQLite tables for subject entities/aliases, synthesis processes/steps, scoped conditions, measurements, series links, evidence and cross-validation. Added typed semantic model dataclasses and process-DAG cycle validation.
+- Added stacked-spectrum scale metadata. Explicit offset-stacked series force `baseline_comparable=false`; missing scale evidence remains `UNKNOWN`.
+- SQLite is configured for WAL, `synchronous=NORMAL`, and a 10-second busy timeout. The schema migration is additive and preserves existing catalog tables.
+- Added `docs/UPSTREAM_CONTRACT.md`, `schemas/v2.1_semantic_contract.schema.json`, and focused tests for upstream package validation, condition parsing, Pass 1/Pass 2 behavior, DAG cycles, schema contracts and catalog persistence.
+- CI has not yet validated the latest semantic/storage commits. Do not treat the earlier Phase 1 CI result or the earlier pre-semantic V2.1 CI run as validation of the current head.
+
+## V2.1 implementation completion candidate
+
+- Algorithm and snapshot adapter versions are now `2.1.0`.
+- Semantic outputs now include `caption_semantics.json`, `sample_registry.json`, `synthesis_processes.json`, `experiments.json`, `unresolved_conditions.json`, and `cross_validation.json`; the bundle hashes all of them.
+- Unresolved quantity candidates are retained with `condition_scope=UNRESOLVED`; they are not attached to synthesis or measurement records. Exact alias matches are the only resolved series-to-sample links.
+- Clause-level evidence is persisted in `evidence_items`; process and measurement evidence is retained with source path/line/snippet. Series associations expose synthesis steps, measurement links, cross-validation and unresolved paper conditions.
+- Shared synthesis process nodes are deduplicated across sample steps. Ordered process dependencies are checked for cycles before artifacts are published.
+- The export schema now carries scale type, baseline comparability, offset/normalization provenance, synthesis process context, measurement links, cross-validation and unresolved conditions.
+- Stacked-spectrum detection uses conservative pixel-band separation and shared X-domain overlap. Arbitrary-relative and offset-stacked curves are explicitly non-comparable in raw inter-series Y/peak-height terms.
+- Runtime controls and bounded retry policies are implemented and documented in `docs/RUNTIME_CONTRACT.md`.
+- Gold Benchmark API/CLI, fixed metric thresholds, minimum coverage gate, blind held-out split and regression tests are implemented. No gold labels have been fabricated; accuracy acceptance remains `NOT_EVALUATED` until the minimum benchmark corpus is supplied.
+- Latest feature-branch head at this status update: `4372b6fe6ef7fe6e280704320e8203b28a842851`. The most recent full CI run was against an earlier intermediate commit and exposed compatibility issues that have since been corrected; the current head still requires the planned full CI run. No final Windows user acceptance is claimed.
+
+## V2.1 validation result
+
+- Latest validated feature-branch head: `3f8a3f068fd64a6cfe4e63c5b6f96aea6bdfaf97`.
+- Windows CI run `45557059720`: **success** for Python 3.11, 3.12 and 3.13; RapidOCR Python 3.10 compatibility job also **success**.
+- All three Python jobs passed `python -m compileall -q src tests`, Ruff `E4,E7,E9,F821`, and the full `pytest -q` suite. No pytest failures or ProcessPoolExecutor thread-shutdown warnings remained.
+- The first CI candidate exposed two Gold Benchmark coverage-gate test expectation issues and ProcessPoolExecutor shutdown warnings. Those were corrected; the final run above passed.
+- This is GitHub-hosted Windows CI evidence only. It does not replace the user's/local-Agent acceptance against the actual Chem-Literature corpus and Windows working environment.
+- Gold Benchmark accuracy remains `NOT_EVALUATED` because no human-labeled gold corpus or independent curve ground truth has been supplied. The evaluator refuses to lower coverage floors or pass empty outputs.
+- PR #23 remains Draft and unmerged. No changes were made to `main`, PR #22, `TASK_PLAN_v1.4.1.md`, or the upstream Chem-Literature repository.
+
+
+## 2026-11-25 — F04-P01 achromatic multi-series development
+
+- Local Skill acceptance evidence was synchronized from the user's Windows Agent run: F04-P01 red S01 335 pixels/1 segment provisional; red S02 152 pixels/2 segments provisional-needs-review; achromatic S03/S04 0 points because no achromatic tracer existed. Only one curve was reasonably complete; this is a real-image failure, not a passing multi-series acceptance.
+- The user-confirmed run used the local `scientific-figure-data-skill` via programmatic CV only; no Agent multimodal image interpretation was used.
+- Opened isolated development branch `feat/p1-achromatic-multiseries-raster` from the exact PR #23 head `7e8f98928461d27d6db681ff98acbfea8a395f51`. PR #23 remains Draft/unmerged; main, PR #22, the older P1/P2 stacks, the frozen Task Plan, and upstream Chem-Literature are unchanged.
+- Added a neutral chroma/luminance candidate-pool detector, a separate achromatic mask path, conservative multi-path inventory, and reciprocal-unique geometric grouping of dashed fragments. Original dashes remain separate segments; the tracker inserts zero bridge pixels.
+- Added a review gate for long near-horizontal achromatic paths that may be interior grid lines. This flag is not proof of a gridline and does not automatically discard the pixels.
+- Added synthetic tests for neutral solid + dashed curves, gridline-like review routing, and no-neutral-pixel refusal. Windows CI and real F04-P01 rerun are pending; no scientific accuracy or production-support claim is made.
+
+
+## 2026-11-25 — crossing-occlusion diagnosis and conservative fragment association
+
+- Windows CI's mixed-panel integration test produced four records rather than the expected three. Per-series geometry diagnostics identified the extra record: one red curve was split into two disjoint full-span raster components where a gray curve overwrote its pixels at the intersection. The Pipeline had incorrectly promoted the two red fragments to two independent series.
+- Added optional geometry-based association for full-span components when X-ranges are sequential with a short gap and reciprocal endpoint/tangent continuity is unique. The two source paths remain separate segments; no bridge pixels or interpolated samples are inserted.
+- A combined multi-segment trace is always review-required. Ambiguous crossings and overlapping same-colour paths remain unresolved.
+- The fragment matcher now uses a sorted X-window index instead of comparing every pair, and fails closed with explicit NEEDS_REVIEW diagnostics when fragment or pair limits are exceeded.
+- Added focused crossing-occlusion tests and strengthened the mixed red/gray solid/dashed Pipeline integration test to require 3 series, with the red crossing curve stored as 2 review-required source segments and the gray dashed curve preserved as 12 separate source segments.
+- Synthetic validation and latest Windows CI rerun are pending; real F04-P01 local Skill acceptance remains pending and no production-support claim is made.

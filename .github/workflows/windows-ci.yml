@@ -1,12 +1,107 @@
 name: Windows CI
+# V5.3.12 RC integration: T55 optional multi-value evidence, T56 exact dense-caption panel budgets, and T57 PAPER-scope electrolyte concentration binding; retain five-job Windows and F04 acceptance.
+# T48 test follow-up snapshot: 57498512428381189475.
+# CI re-trigger after Tier 2 test isolation correction.
 
 on:
   push:
-    branches: [main]
+    branches:
+      - fix/v5.3.11-optional-slot-multivalue-and-mm-case-20261211
+      - main
+      - feature/task-plan-v2.1
+      - feat/p1-automatic-monotonic-digitization
+      - fix/p1-rapidocr-310-compatibility
+      - feat/p1-multicolor-dual-y-axis
+      - feat/p1-pixel-geometry-color-families
+      - feat/real-image-regression-diagnostics
+      - fix/v5-dash-association-status-integration-20261130
+      - fix/v5-status-fail-closed-20261130
+      - feat/v5-inplot-legend-mask-20261207
+      - feat/v5-gray-split-and-association-20261207
+      - feat/v5.2-corpus-ready-integration-20261207
+      - fix/v5.2-achromatic-core-luminance-20261208
+      - feat/v5.3-generic-marker-extractor-20261208
+      - feat/v5.3-causal-engine-integration-20261208
+      - feat/v5.3.1-rc-causal-and-perf-20261208
+      - fix/v5.3.2-axis-calibration-and-plotbox-20261208
+      - fix/v5.3.2-maxpath-nfkc-and-profile-regex-20261208
+      - feat/v5.3.2-true-4level-condition-binding-20261208
+      - feat/v5.3.2-ce-ready-integration-20261208
+      - feat/v5.3.3-rc-multitrack-ce-20261208
+      - fix/v5.3.4-causal-readiness-and-units-20261209
+      - release/v5.3.4-main-candidate-20261209
+      - release/v5.3.4-merge-to-main-20261209
+      - fix/v5.3.5-ce-profile-semantics-and-slots-20261209
+      - fix/v5.3.5-scope-ceiling-and-sanity-guards-20261209
+      - feat/v5.3.5-panel-ocr-filter-and-strip-rescue-20261209
+      - fix/v5.3.5-axis-consensus-and-frame-line-guard-20261209
+      - feat/v5.3.5-rc-clean-ce-20261209
+      - fix/v5.3.6-subclause-panel-binding-and-xstrip-20261209
+      - docs/v5.3.1-skill-and-consolidation-plan-20261208
+      - feat/v5.3.3-wire-v5-multitrack-pipeline-20261208
+      - fix/v5.3.3-dominant-frame-and-origin-zero-20261208
+      - fix/v5.3.3-panel-filter-and-condition-recall-20261208
+      - fix/v5.3.6-x-axis-ticks-and-target-bounds-20261209
+      - feat/v5.3.6-rc-ce-calibration-20261209
+      - fix/v5.3.7-strip-white-padding-and-axis-inner-gutter-20261209
+      - fix/v5.3.7-panel-crop-margin-and-full-axis-box-20261209
+      - feat/v5.3.7-rc-axis-geometry-and-rescue-20261209
+      - fix/v5.3.8-margin-decouple-and-categorical-readiness-20261210
+      - fix/v5.3.8-continuous-axis-box-and-strip-tiling-20261210
+      - fix/v5.3.8-raster-monotonic-x-order-20261210
+      - fix/v5.3.8-l200-fallback-and-strip-panel-split-20261210
+      - feat/v5.3.8-rc-causal-ce-ready-20261210
+      - fix/v5.3.9-expected-x-bounds-quarantine-20261210
+      - fix/v5.3.9-surgical-subplot-split-and-l200-20261210
+      - fix/v5.3.9-spine-scale-disambiguation-and-ocr-subclause-20261210
+      - feat/v5.3.9-rc-full-ce-coverage-20261210
+      - fix/v5.3.10-failed-panel-split-nms-and-open-frames-20261210
+      - fix/v5.3.10-equiv-dual-y-and-profile-range-axis-20261210
+      - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
+      - fix/v5.3.11-strict-expected-y-quarantine-20261210
+      - fix/v5.3.11-caption-range-and-multiframe-fallthrough-20261210
+      - feat/v5.3.11-rc-full-ce-clean-and-split-20261211
+      - feat/v5.3.11-rc-final-ce-coverage-20261212
+      - fix/v5.3.12-optional-evidence-satisfies-reported-check-20261212
+      - fix/v5.3.12-dense-caption-labels-budget-20261212
+      - fix/v5.3.12-paper-scope-electrolyte-binding-20261212
+      - feat/v5.3.12-rc-full-ce-ready-5of5-20261212
+      - feat/v5.3.13-rc-purity-and-corroboration-20261212
   pull_request:
-    branches: [main]
+    branches:
+      - feat/v5.3.11-rc-final-ce-coverage-20261212
+      - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
+      - feat/v5.3.9-rc-full-ce-coverage-20261210
+      - feat/v5.3.8-rc-causal-ce-ready-20261210
+      - feat/v5.3.7-rc-axis-geometry-and-rescue-20261209
+      - feat/v5.3.6-rc-ce-calibration-20261209
+      - feat/v5.3.5-rc-clean-ce-20261209
+      - main
+      - baseline/v2.1-phase1
+      - fix/p0-classification-qc-contract
+      - fix/qc-evidence-object-contract
+      - feat/p1-automatic-monotonic-digitization
+      - fix/p1-rapidocr-310-compatibility
+      - feat/p1-multicolor-dual-y-axis
+      - feat/p1-pixel-geometry-color-families
+      - feat/real-image-regression-diagnostics
+      - feature/task-plan-v2.1
+      - feat/trajectory-reconstruction-v5-20261127
+      - fix/v5-status-fail-closed-20261130
+      - feat/v5-inplot-legend-mask-20261207
+      - feat/v5.2-corpus-ready-integration-20261207
+      - fix/v5.2-achromatic-core-luminance-20261208
+      - feat/v5.3-causal-engine-integration-20261208
+      - feat/v5.3.1-rc-causal-and-perf-20261208
+      - feat/v5.3.2-ce-ready-integration-20261208
+      - feat/v5.3.3-rc-multitrack-ce-20261208
+      - fix/v5.3.4-causal-readiness-and-units-20261209
+      - release/v5.3.4-merge-to-main-20261209
+      - fix/v5.3.5-ce-profile-semantics-and-slots-20261209
+      - fix/v5.3.5-scope-ceiling-and-sanity-guards-20261209
+      - feat/v5.3.12-rc-full-ce-ready-5of5-20261212
+      - feat/v5.3.13-rc-purity-and-corroboration-20261212
   workflow_dispatch:
-
 jobs:
   test:
     runs-on: windows-latest
@@ -33,5 +128,135 @@ jobs:
           [void][scriptblock]::Create($source)
       - name: Check imports and undefined names
         run: ruff check --select E4,E7,E9,F821 src tests
-      - name: Run tests
+      - name: Run focused trajectory Ruff checks
+        shell: pwsh
+        run: |
+          ruff check src/scientific_figure_data/trajectory.py src/scientific_figure_data/legend_mask.py tests/test_trajectory_reconstruction.py tests/test_legend_mask.py scripts/validate_v5_f04_real_image.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ruff check src/scientific_figure_data/trajectory_association.py tests/test_trajectory_association.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run focused V5.2 panel and vector Ruff checks
+        shell: pwsh
+        run: |
+          ruff check tests/test_panel_segmentation_guardrails.py src/scientific_figure_data/vector_paths.py src/scientific_figure_data/panel_segmentation.py src/scientific_figure_data/chart_classifier.py src/scientific_figure_data/context_index.py src/scientific_figure_data/trace_spec.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run focused marker extractor Ruff checks
+        run: ruff check src/scientific_figure_data/marker_extractor.py tests/test_marker_extractor.py
+      - name: Run focused V5.3 Ruff checks using project import/error rules
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/profiles.py src/scientific_figure_data/condition_binding.py src/scientific_figure_data/marker_extractor.py src/scientific_figure_data/exporter.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/scheduler.py src/scientific_figure_data/cli.py tests/test_task_profiles.py tests/test_condition_binding.py tests/test_marker_extractor.py tests/test_v53_causal_e2e.py
+      - name: Run plot-region equivalence and 2400x1800 performance regressions
+        run: python -m pytest -q -s tests/test_plot_region_performance.py tests/test_panel_segmentation_guardrails.py
+      - name: Run T41 luminance fallback and short-strip panel regressions
+        run: python -m pytest -q tests/test_t41_l200_and_strip_split.py
+      - name: Run T43 expected-X bounds and quarantine Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/profiles.py src/scientific_figure_data/exporter.py tests/test_task_profiles.py tests/test_condition_binding.py
+      - name: Run T43 expected-X profile and quarantine regressions
+        run: python -m pytest -q tests/test_task_profiles.py tests/test_condition_binding.py
+      - name: Run T50 strict expected-Y bounds quarantine Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/exporter.py tests/test_condition_binding.py
+      - name: Run T50 strict expected-Y bounds quarantine regressions
+        run: python -m pytest -q tests/test_condition_binding.py
+      - name: Run T57 PAPER-scope binding Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/condition_binding.py tests/test_t57_paper_scope_binding.py
+      - name: Run T57 PAPER-scope binding and temperature-exclusion regressions
+        run: python -m pytest -q tests/test_t57_paper_scope_binding.py tests/test_condition_binding.py
+
+      - name: Run T53 optional-slot and mM case-sensitivity Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/exporter.py tests/test_condition_binding.py
+      - name: Run T53/T55 optional-slot, multi-value, and fail-closed regressions
+        run: python -m pytest -q tests/test_condition_binding.py -k "optional_categorical_conflict or optional_numeric_conflict or optional_multi_value_only_slot or all_not_reported_condition_slots or required_and_unspecified_numeric_conflicts or azib_additive_concentration"
+      - name: Run T55 optional-evidence exporter Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/exporter.py tests/test_condition_binding.py
+      - name: Run T55 optional multi-value and all-NOT_REPORTED fail-closed regressions
+        run: python -m pytest -q tests/test_condition_binding.py -k "optional_multi_value_only_slot or all_not_reported_condition_slots"
+
+      - name: Run T44 fallback-only multi-subplot and short-frame regressions
+        run: python -m pytest -q tests/test_t44_multisubplot_and_low_height_frames.py
+      - name: Run T44 focused Ruff checks
+        run: |
+          ruff check --select E4,E7,E9,F821 src/scientific_figure_data/plot_region.py
+          ruff check src/scientific_figure_data/panel_segmentation.py tests/test_t44_multisubplot_and_low_height_frames.py
+      - name: Run T45 geometric-spine and OCR-subclause regressions
+        run: python -m pytest -q tests/test_t45_multiscale_axis_and_subclause.py
+      - name: Run T45 focused Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/condition_binding.py src/scientific_figure_data/pipeline.py tests/test_t45_multiscale_axis_and_subclause.py
+      - name: Run T47 profile-range and dual-Y regressions
+        run: python -m pytest -q tests/test_t47_dual_y_and_profile_range_axis.py
+      - name: Run T47 focused Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/pipeline.py tests/test_t47_dual_y_and_profile_range_axis.py
+      - name: Run T48 tiered failed-panel NMS regressions
+        run: python -m pytest -q tests/test_t48_failed_panel_split_nms.py
+      - name: Run T48 focused Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/panel_segmentation.py tests/test_t48_failed_panel_split_nms.py
+      - name: Run T51 caption-range and multi-frame fallthrough regressions
+        run: python -m pytest -q tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run T51 focused Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/panel_segmentation.py tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run T56 dense-label budget and sparse-endpoint Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/panel_segmentation.py tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run T56 dense-label, A-H expansion, and A/H sparse fallback regressions
+        run: python -m pytest -q tests/test_t51_caption_range_and_multiframe_fallthrough.py -k "dense_noncontiguous_caption_labels or caption_letter_ranges_expand_to_eight_panel_budget or sparse_caption_labels"
+
+      - name: Run T51 panel segmentation guardrails and T48 regressions
+        run: python -m pytest -q tests/test_panel_segmentation_guardrails.py tests/test_t48_failed_panel_split_nms.py tests/test_t51_caption_range_and_multiframe_fallthrough.py
+      - name: Run complete real-image regression suite including P3
+        run: python -m pytest -q tests/test_real_image_regressions.py
+      - name: Run focused V5.3.8 T38-T41 Ruff checks
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/exporter.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/plot_region.py src/scientific_figure_data/raster.py src/scientific_figure_data/panel_segmentation.py tests/test_axis_calibration_robustness.py tests/test_condition_binding.py tests/test_v53_causal_e2e.py tests/test_t40_raster_monotonic_order.py tests/test_t41_l200_and_strip_split.py
+      - name: Run focused V5.3.8 T38-T40 regression tests
+        run: python -m pytest -q tests/test_axis_calibration_robustness.py tests/test_condition_binding.py tests/test_v53_causal_e2e.py tests/test_plot_region_performance.py tests/test_panel_segmentation_guardrails.py tests/test_t40_raster_monotonic_order.py
+
+      - name: Run robust axis-calibration and plot-box regressions
+        run: python -m pytest -q tests/test_axis_calibration_robustness.py
+
+      - name: Run focused reconstruction and legend-mask tests
+        run: python -m pytest -q tests/test_trajectory_reconstruction.py tests/test_legend_mask.py
+      - name: Run focused fragment association tests
+        run: python -m pytest -q tests/test_trajectory_association.py
+      - name: Run focused marker extractor tests
+        run: python -m pytest -q tests/test_marker_extractor.py
+      - name: Run focused V5.3.2 Ruff checks for axis and causal integration files
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/axis_text.py src/scientific_figure_data/plot_region.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/exporter.py src/scientific_figure_data/profiles.py src/scientific_figure_data/condition_binding.py src/scientific_figure_data/scheduler.py tests/test_axis_calibration_robustness.py tests/test_task_profiles.py tests/test_condition_binding.py tests/test_v53_causal_e2e.py
+      - name: Run focused V5.3.2 axis and causal integration regressions
+        run: python -m pytest -q tests/test_axis_calibration_robustness.py tests/test_task_profiles.py tests/test_condition_binding.py tests/test_v53_causal_e2e.py
+      - name: Run full test suite
         run: python -m pytest -q
+
+  rapidocr-310-compatibility:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the exact supported OCR dependency
+        run: python -m pip install -e ".[dev,images,ocr]" "rapidocr==3.10.0"
+      - name: Validate RapidOCR 3.10.0 enum configuration
+        run: python -m pytest -q tests/test_ocr_rapidocr.py
+
+
+  v5-f04-real-image-acceptance:
+    runs-on: windows-latest
+    steps:
+      - name: Check out implementation
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install image validation dependencies
+        run: python -m pip install -e ".[dev,images,ocr]"
+      - name: Run exact F04-P01 source-image validation
+        run: python scripts/validate_v5_f04_real_image.py --out test_outputs/v5_f04_real_image_validation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Upload complete real-image evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5-f04-real-image-validation
+          path: test_outputs/v5_f04_real_image_validation/
+          if-no-files-found: warn

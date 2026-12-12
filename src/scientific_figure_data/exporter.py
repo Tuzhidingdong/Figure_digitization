@@ -12,6 +12,8 @@ from .hashing import atomic_write_json
 from .storage import Catalog
 from .semantics import domain_semantic_warnings, standardize_measurement_value
 
+MIN_CAUSAL_SERIES_POINTS = 5
+
 FIELDS = [
     "paper_id", "input_fingerprint", "series_id", "measurement_id", "figure_id", "panel_id",
     "technique", "domain", "series_label", "point_index",
@@ -20,9 +22,12 @@ FIELDS = [
     "x_value_standardized", "y_value_standardized", "x_unit_standardized", "y_unit_standardized",
     "standardization_method_id", "standardization_evidence_id",
     "standardization_status", "x_standardization_status", "y_standardization_status",
-    "y_axis_side",
+    "y_axis_side", "scale_type", "baseline_comparable", "offset_value",
+    "normalization_provenance_json",
     "pixel_x", "pixel_y", "y_err_low", "y_err_high", "err_type",
     "subject_entity_ids_json", "subject_links_json", "conditions_json",
+    "synthesis_processes_json", "measurement_links_json", "cross_validation_json",
+    "unresolved_conditions_json",
     "compatibility_status", "compatibility_warnings_json",
     "qc_status", "review_state", "extraction_status",
     "source_manifest", "source_digitization",
@@ -62,7 +67,40 @@ def _normalized_associations(associations: dict) -> dict:
             "value": _decode_json(item.get("value_json"), {}),
             "evidence": _decode_json(item.get("evidence_json"), {}),
         })
-    return {"subject_links": subjects, "conditions": conditions}
+    processes = []
+    for item in associations.get("synthesis_processes", []):
+        process = dict(item)
+        process["evidence"] = _decode_json(process.get("evidence_json"), [])
+        process["conditions"] = [
+            {
+                **dict(condition),
+                "value": _decode_json(condition.get("value_json"), {}),
+                "evidence": _decode_json(condition.get("evidence_json"), []),
+            }
+            for condition in process.get("conditions", [])
+        ]
+        processes.append(process)
+    measurement_links = [
+        {
+            **dict(item),
+            "evidence": _decode_json(item.get("evidence_json"), []),
+        }
+        for item in associations.get("measurement_links", [])
+    ]
+    unresolved_conditions = [
+        {
+            **dict(item),
+            "value": _decode_json(item.get("value_json"), {}),
+            "evidence": _decode_json(item.get("evidence_json"), []),
+        }
+        for item in associations.get("unresolved_paper_conditions", [])
+    ]
+    return {
+        "subject_links": subjects, "conditions": conditions,
+        "synthesis_processes": processes, "measurement_links": measurement_links,
+        "cross_validation": associations.get("cross_validation"),
+        "unresolved_paper_conditions": unresolved_conditions,
+    }
 
 
 def _series_compatibility_warnings(record: dict, associations: dict, metadata: dict) -> list[str]:
@@ -113,6 +151,125 @@ def _optional_int(value: Any) -> int | None:
     if number is None or not number.is_integer():
         return None
     return int(number)
+
+
+def _calibrated_physical_point_count(points: Any) -> int:
+    """Count finite numeric x/y pairs; labels and pixel-only points are not physical data."""
+    count = 0
+    for point in points or []:
+        if not isinstance(point, dict):
+            continue
+        x_value, y_value = point.get("x"), point.get("y")
+        if (
+            not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+            or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+        ):
+            continue
+        if math.isfinite(float(x_value)) and math.isfinite(float(y_value)):
+            count += 1
+    return count
+
+
+def _validated_expected_range(value: Any) -> dict[str, float] | None:
+    if not isinstance(value, dict):
+        return None
+    minimum, maximum = value.get("min"), value.get("max")
+    if (
+        not isinstance(minimum, (int, float)) or isinstance(minimum, bool)
+        or not isinstance(maximum, (int, float)) or isinstance(maximum, bool)
+    ):
+        return None
+    minimum, maximum = float(minimum), float(maximum)
+    if not math.isfinite(minimum) or not math.isfinite(maximum) or minimum >= maximum:
+        return None
+    return {"min": minimum, "max": maximum}
+
+
+def _validated_expected_y_range(value: Any) -> dict[str, float] | None:
+    return _validated_expected_range(value)
+
+
+def _validated_expected_x_range(value: Any) -> dict[str, float] | None:
+    return _validated_expected_range(value)
+
+
+def _load_profile_expected_range(
+    destination: Path, axis: str,
+) -> dict[str, float] | None:
+    """Resolve one optional physical-coordinate range from the profile audit."""
+    try:
+        audit = json.loads(
+            (destination / "profile_prefilter_audit.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return None
+    profile_id = audit.get("profile_id") if isinstance(audit, dict) else None
+    if not isinstance(profile_id, str) or not profile_id.strip():
+        return None
+    try:
+        from .profiles import load_task_profile
+        profile = load_task_profile(profile_id)
+    except (FileNotFoundError, KeyError, ValueError, RuntimeError):
+        return None
+    selection = profile.get("target_selection")
+    value = selection.get(f"expected_{axis}_range") if isinstance(selection, dict) else None
+    return _validated_expected_range(value)
+
+
+def _load_profile_expected_y_range(destination: Path) -> dict[str, float] | None:
+    return _load_profile_expected_range(destination, "y")
+
+
+def _load_profile_expected_x_range(destination: Path) -> dict[str, float] | None:
+    return _load_profile_expected_range(destination, "x")
+
+def _curve_sanity_flags(
+    points: Any, expected_y_range: Any = None, expected_x_range: Any = None,
+) -> list[str]:
+    """Flag degenerate geometry using only finite physical x/y coordinates."""
+    raw_points = list(points or [])
+    physical_points = []
+    for point in raw_points:
+        if not isinstance(point, dict):
+            continue
+        x_value, y_value = point.get("x"), point.get("y")
+        if (
+            not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+            or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+        ):
+            continue
+        x_numeric, y_numeric = float(x_value), float(y_value)
+        if math.isfinite(x_numeric) and math.isfinite(y_numeric):
+            physical_points.append((x_numeric, y_numeric))
+
+    flags = []
+    if len(raw_points) < 2:
+        flags.append("SINGLE_POINT_ONLY")
+    if len(physical_points) >= 2:
+        x_values = [point[0] for point in physical_points]
+        if max(x_values) - min(x_values) <= 1e-9:
+            flags.append("X_CONSTANT")
+    if len(physical_points) >= 10:
+        y_values = [point[1] for point in physical_points]
+        if max(y_values) - min(y_values) <= 1e-9:
+            flags.append("Y_CONSTANT")
+    valid_x_range = _validated_expected_x_range(expected_x_range)
+    if valid_x_range and physical_points:
+        x_values = [point[0] for point in physical_points]
+        if (
+            min(x_values) < valid_x_range["min"]
+            or max(x_values) > valid_x_range["max"]
+        ):
+            flags.append("OUT_OF_PROFILE_X_BOUNDS")
+    valid_y_range = _validated_expected_y_range(expected_y_range)
+    if valid_y_range and physical_points:
+        y_values = [point[1] for point in physical_points]
+        if (
+            min(y_values) < valid_y_range["min"]
+            or max(y_values) > valid_y_range["max"]
+        ):
+            flags.append("OUT_OF_PROFILE_Y_BOUNDS")
+    return flags
 
 
 def _standardize_axis(value: float | None, source_unit: Any, target_unit: Any) -> dict[str, Any]:
@@ -253,6 +410,10 @@ def _make_row(record: dict, point: dict, associations: dict) -> dict[str, Any]:
         "x_standardization_status": x_standardized["standardization_status"],
         "y_standardization_status": y_standardized["standardization_status"],
         "y_axis_side": record["y_axis_side"],
+        "scale_type": record.get("scale_type", "UNKNOWN"),
+        "baseline_comparable": record.get("baseline_comparable"),
+        "offset_value": _optional_float(record.get("offset_value")),
+        "normalization_provenance_json": record.get("normalization_provenance_json"),
         "pixel_x": pixel_x,
         "pixel_y": pixel_y,
         "y_err_low": y_err_low,
@@ -264,6 +425,19 @@ def _make_row(record: dict, point: dict, associations: dict) -> dict[str, Any]:
         ),
         "conditions_json": json.dumps(
             associations.get("conditions", []), ensure_ascii=False, sort_keys=True
+        ),
+        "synthesis_processes_json": json.dumps(
+            associations.get("synthesis_processes", []), ensure_ascii=False, sort_keys=True
+        ),
+        "measurement_links_json": json.dumps(
+            associations.get("measurement_links", []), ensure_ascii=False, sort_keys=True
+        ),
+        "cross_validation_json": json.dumps(
+            associations.get("cross_validation"), ensure_ascii=False, sort_keys=True
+        ),
+        "unresolved_conditions_json": json.dumps(
+            associations.get("unresolved_paper_conditions", []),
+            ensure_ascii=False, sort_keys=True,
         ),
         "compatibility_status": "NOT_HARMONIZED",
         "compatibility_warnings_json": json.dumps(warnings, ensure_ascii=False),
@@ -362,6 +536,12 @@ def export_dataset(catalog: Catalog, output_root: Path, destination: Path,
                         "standardization_method_id": None,
                         "standardization_evidence_id": None,
                         "y_axis_side": record.get("y_axis_side"),
+                        "scale_type": record.get("scale_type", "UNKNOWN"),
+                        "baseline_comparable": record.get("baseline_comparable"),
+                        "offset_value": record.get("offset_value"),
+                        "normalization_provenance": _decode_json(
+                            record.get("normalization_provenance_json"), None
+                        ),
                         "subject_links": associations["subject_links"],
                         "conditions": associations["conditions"],
                         "series_metadata": series_metadata,
@@ -459,3 +639,705 @@ def export_dataset(catalog: Catalog, output_root: Path, destination: Path,
     }
     atomic_write_json(destination / "export_manifest.json", manifest)
     return manifest
+
+
+def _causal_contexts_for_series(
+    record: dict, metadata: dict, contexts_by_series: dict[str, dict] | None,
+) -> dict[str, str]:
+    supplied = {}
+    if isinstance(contexts_by_series, dict):
+        candidate = contexts_by_series.get(str(record.get("series_id")))
+        if isinstance(candidate, dict):
+            supplied = candidate
+    embedded = metadata.get("condition_contexts")
+    if isinstance(embedded, dict):
+        supplied = {**embedded, **supplied}
+
+    panel_parts = [
+        metadata.get("panel_caption"),
+        metadata.get("panel_context"),
+        metadata.get("axis_text"),
+        metadata.get("x_axis_label"),
+        metadata.get("y_axis_label"),
+    ]
+    defaults = {
+        "PAPER": metadata.get("paper_context") or metadata.get("paper_text") or "",
+        "FIGURE": metadata.get("figure_caption") or metadata.get("figure_context") or "",
+        "PANEL": "\n".join(str(value) for value in panel_parts if value),
+        "SERIES": (
+            metadata.get("series_context") or metadata.get("legend_label")
+            or record.get("label") or ""
+        ),
+    }
+    result = {}
+    for level, default in defaults.items():
+        value = supplied.get(level, supplied.get(level.lower(), default))
+        if isinstance(value, (list, tuple)):
+            result[level] = "\n".join(str(part) for part in value if part is not None)
+        else:
+            result[level] = str(value or "")
+    figure_id = supplied.get(
+        "FIGURE_ID", supplied.get("figure_id", metadata.get("figure_id") or record.get("figure_id") or "")
+    )
+    result["FIGURE_ID"] = str(figure_id or "")
+    panel_ocr = supplied.get(
+        "PANEL_OCR",
+        supplied.get(
+            "panel_ocr",
+            (metadata.get("profile_ocr_evidence") or {}).get("normalized_text")
+            if isinstance(metadata.get("profile_ocr_evidence"), dict) else "",
+        ),
+    )
+    result["PANEL_OCR"] = str(panel_ocr or "")
+    return result
+
+
+def _causal_condition_identity(condition: dict) -> str:
+    return json.dumps(
+        {
+            "status": condition.get("status"),
+            "value": condition.get("value"),
+            "unit": condition.get("unit"),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def _causal_csv_value(value: Any) -> Any:
+    if value in (None, ""):
+        return None
+    number = _optional_float(value)
+    return number if number is not None else value
+
+
+def _read_causal_curve(
+    output_root: Path, record: dict,
+) -> tuple[list[dict], str | None, str]:
+    paper_id = str(record["paper_id"])
+    figure_id = str(record["figure_id"])
+    panel_id = str(record["panel_id"])
+    series_id = str(record["series_id"])
+    points_path = (
+        output_root / "papers" / paper_id / "series"
+        / f"{figure_id}__{panel_id}" / "panel_series.csv"
+    )
+    relative_path = points_path.relative_to(output_root).as_posix()
+    if not points_path.is_file():
+        return [], relative_path, "CANONICAL_POINTS_FILE_MISSING"
+
+    points = []
+    with points_path.open("r", newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            if row.get("series_id") != series_id:
+                continue
+            x_numeric = _optional_float(row.get("x_value"))
+            x_label = row.get("x_label") or None
+            x_value = x_numeric if x_numeric is not None else x_label
+            points.append({
+                "point_index": _optional_int(row.get("point_index")),
+                "x": x_value,
+                "y": _optional_float(row.get("y_value")),
+                "x_raw": row.get("x_value") or None,
+                "x_label_raw": x_label,
+                "y_raw": row.get("y_value") or None,
+                "pixel_x": _optional_float(row.get("pixel_x")),
+                "pixel_y": _optional_float(row.get("pixel_y")),
+                "pixel_xy": [
+                    _optional_float(row.get("pixel_x")),
+                    _optional_float(row.get("pixel_y")),
+                ],
+                "path_segment_index": _optional_int(row.get("path_segment_index")),
+                "y_axis_side": row.get("y_axis_side") or None,
+                "y_mapping_status": row.get("y_mapping_status") or None,
+                "source_reference": {
+                    "file": relative_path,
+                    "csv_row": reader.line_num,
+                },
+            })
+    status = "AVAILABLE" if points else "NO_EXTRACTED_TRACE"
+    return points, relative_path, status
+
+
+def export_causal_ready_bundle(
+    catalog: Catalog,
+    output_root: Path,
+    destination: Path,
+    filters: dict | None = None,
+    condition_slots: list[dict] | dict | None = None,
+    contexts_by_series: dict[str, dict] | None = None,
+    include_review_required: bool = True,
+    series_batch_size: int = 250,
+) -> dict:
+    """Export raw curves, condition bindings, and deterministic within-panel groups.
+
+    Condition text is supplied through contexts_by_series or the series metadata
+    condition_contexts object. The rule engine uses only caller-supplied slot
+    specifications; it contains no discipline-specific vocabulary.
+    """
+    import hashlib
+
+    from .condition_binding import bind_conditions
+
+    selected_filters = dict(filters or {})
+    if not include_review_required:
+        selected_filters["review_state"] = "REVIEWED_ACCEPTED"
+    destination.mkdir(parents=True, exist_ok=True)
+
+    # Slot specifications are caller-supplied configuration. Unspecified slots
+    # stay conservative (required); optional categorical conflicts are retained
+    # as warnings, while all other conflicts remain fail-closed.
+    slot_specs: dict[str, dict] = {}
+    if isinstance(condition_slots, dict):
+        for name, spec in condition_slots.items():
+            slot_specs[str(name)] = dict(spec) if isinstance(spec, dict) else {"regex": spec}
+    elif isinstance(condition_slots, (list, tuple)):
+        for spec in condition_slots:
+            if not isinstance(spec, dict):
+                continue
+            name = (
+                spec.get("slot_name") or spec.get("name")
+                or spec.get("slot") or spec.get("id")
+            )
+            if name:
+                slot_specs[str(name)] = spec
+
+    panels = []
+    series_count = 0
+    point_count = 0
+    missing_curve_count = 0
+
+    def panel_key(row):
+        return (row["paper_id"], row["figure_id"], row["panel_id"])
+
+    series_iterator = catalog.iter_query_series(
+        selected_filters, batch_size=series_batch_size
+    )
+    marker_candidates_by_panel = _load_marker_candidates_by_panel(
+        destination, selected_filters
+    )
+    profile_expected_y_range = _load_profile_expected_y_range(destination)
+    profile_expected_x_range = _load_profile_expected_x_range(destination)
+
+    def append_marker_candidates(key, panel_series):
+        nonlocal series_count, point_count, missing_curve_count
+        if not include_review_required:
+            return
+        for candidate in marker_candidates_by_panel.pop(key, []):
+            candidate_id = str(candidate.get("candidate_id") or "marker-candidate")
+            marker_series_id = f"marker:{candidate_id}"
+            paper_id, figure_id, panel_id = key
+            marker_label = (
+                candidate.get("label") or candidate.get("source_series_id") or candidate_id
+            )
+            axis_calibration = candidate.get("axis_calibration")
+            axis_calibration = axis_calibration if isinstance(axis_calibration, dict) else {}
+            candidate_trace = candidate.get("trace_provenance")
+            candidate_trace = candidate_trace if isinstance(candidate_trace, dict) else {}
+            candidate_metadata = {
+                "candidate_id": candidate_id,
+                "candidate_type": candidate.get("candidate_type"),
+                "source_image": candidate.get("source_image"),
+                "axis_calibration": axis_calibration,
+                "condition_contexts": (
+                    candidate.get("condition_contexts")
+                    if isinstance(candidate.get("condition_contexts"), dict) else {}
+                ),
+                "trace_provenance": candidate_trace,
+                "legend_exclusion": candidate.get("legend_exclusion", {}),
+                "diagnostics": candidate.get("diagnostics", {}),
+                "audit_image": candidate.get("audit_image"),
+            }
+            marker_record = {
+                "paper_id": paper_id,
+                "figure_id": figure_id,
+                "panel_id": panel_id,
+                "series_id": marker_series_id,
+                "label": marker_label,
+                "extraction_method": candidate.get("extraction_method"),
+                "extraction_status": candidate.get("extraction_status"),
+            }
+            contexts = _causal_contexts_for_series(
+                marker_record, candidate_metadata, contexts_by_series
+            )
+            bound_conditions = bind_conditions(condition_slots or [], contexts)
+            marker_points = []
+            source_image = candidate.get("source_image")
+            source_file = f"papers/{paper_id}/{source_image}" if source_image else None
+            for point_index, point in enumerate(candidate.get("points") or []):
+                if not isinstance(point, dict):
+                    continue
+                pixel_x = _optional_float(point.get("pixel_x"))
+                pixel_y = _optional_float(point.get("pixel_y"))
+                physical_x = _map_marker_axis_value(axis_calibration.get("x"), pixel_x)
+                physical_y = _map_marker_axis_value(axis_calibration.get("y"), pixel_y)
+                point_provenance = (
+                    point.get("point_provenance")
+                    or candidate_trace.get("point_provenance")
+                    or "DIRECT_MARKER_CENTROID"
+                )
+                marker_points.append({
+                    "point_index": (
+                        _optional_int(point.get("point_index"))
+                        if point.get("point_index") is not None else point_index
+                    ),
+                    "x": physical_x,
+                    "y": physical_y,
+                    "x_raw": str(physical_x) if physical_x is not None else None,
+                    "y_raw": str(physical_y) if physical_y is not None else None,
+                    "x_unit": (
+                        axis_calibration.get("x", {}).get("unit")
+                        if isinstance(axis_calibration.get("x"), dict) else None
+                    ),
+                    "y_unit": (
+                        axis_calibration.get("y", {}).get("unit")
+                        if isinstance(axis_calibration.get("y"), dict) else None
+                    ),
+                    "pixel_x": pixel_x,
+                    "pixel_y": pixel_y,
+                    "pixel_xy": [pixel_x, pixel_y],
+                    "point_provenance": point_provenance,
+                    "source_reference": {
+                        "file": source_file,
+                        "candidate_id": candidate_id,
+                    },
+                })
+            point_count += len(marker_points)
+            if not marker_points:
+                missing_curve_count += 1
+            series_count += 1
+            provenance = (
+                candidate_trace.get("point_provenance")
+                or candidate.get("provenance")
+                or (
+                    "DENSE_OVERLAP_UNCERTAIN"
+                    if candidate.get("candidate_type") == "UNRESOLVED_RASTER_MARKER_REGION"
+                    else "DIRECT_MARKER_CENTROID"
+                )
+            )
+            panel_series.append({
+                "series_id": marker_series_id,
+                "data_object": {
+                    "series_id": marker_series_id,
+                    "measurement_id": None,
+                    "object_name": marker_label,
+                    "series_label": marker_label,
+                    "technique": None,
+                    "domain": None,
+                    "object_type": candidate.get("candidate_type"),
+                    "subject_links": [],
+                    "measurement_links": [],
+                },
+                "conditions": {
+                    "rule_bound_conditions": bound_conditions,
+                    "linked_experiment_conditions": [],
+                    "linked_unresolved_paper_conditions": [],
+                    "linked_synthesis_processes": [],
+                },
+                "raw_curve": {
+                    "status": "AVAILABLE" if marker_points else "NO_EXTRACTED_TRACE",
+                    "source_file": source_file,
+                    "points": marker_points,
+                    "point_count": len(marker_points),
+                    "curve_sanity_flags": _curve_sanity_flags(marker_points, profile_expected_y_range, profile_expected_x_range),
+                    "point_semantics": (
+                        "Direct marker-centroid coordinates; physical values are populated "
+                        "only when the corresponding numeric axis calibration is valid."
+                    ),
+                },
+                "trace_provenance": {
+                    "extraction_method": candidate.get("extraction_method"),
+                    "extraction_status": candidate.get("extraction_status"),
+                    "point_provenance": provenance,
+                    "qc_status": "PROVISIONAL_MARKER_CANDIDATE",
+                    "review_state": "NEEDS_REVIEW",
+                    "y_axis_side": None,
+                    "metadata": candidate_metadata,
+                    "source_digitization": f"papers/{paper_id}/digitization.json",
+                },
+                "_bound_conditions": bound_conditions,
+            })
+
+    def append_panel(key, panel_series):
+        paper_id, figure_id, panel_id = key
+        group_key = json.dumps(
+            [str(paper_id), str(figure_id), str(panel_id)],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        group_digest = hashlib.sha256(group_key.encode("utf-8")).hexdigest()[:20]
+        panel_contrast_group_id = f"pcg-{group_digest}"
+        quarantined_out_of_bounds_series = []
+        in_bounds_panel_series = []
+        out_of_bounds_flags = {
+            "OUT_OF_PROFILE_X_BOUNDS",
+            "OUT_OF_PROFILE_Y_BOUNDS",
+        }
+        for item in panel_series:
+            curve = item.get("raw_curve") or {}
+            flags = set(curve.get("curve_sanity_flags") or [])
+            if flags.intersection(out_of_bounds_flags):
+                # Keep every source/provenance field while excluding private
+                # exporter state from the serialized audit record.
+                item.pop("_bound_conditions", None)
+                quarantined_out_of_bounds_series.append(item)
+            else:
+                in_bounds_panel_series.append(item)
+        panel_series = in_bounds_panel_series
+        for item in panel_series:
+            curve = item.get("raw_curve") or {}
+            points = curve.get("points") or []
+            if (
+                curve.get("status") == "AVAILABLE"
+                and _calibrated_physical_point_count(points) < MIN_CAUSAL_SERIES_POINTS
+            ):
+                flags = list(curve.get("curve_sanity_flags") or [])
+                if "INSUFFICIENT_PHYSICAL_POINTS" not in flags:
+                    flags.append("INSUFFICIENT_PHYSICAL_POINTS")
+                curve["curve_sanity_flags"] = flags
+                item["raw_curve"] = curve
+
+        slot_names = sorted({
+            slot for item in panel_series for slot in item["_bound_conditions"]
+        })
+        shared_controls = {}
+        contrast_variables = {}
+        unresolved_variables = {}
+        for slot_name in slot_names:
+            by_series = {
+                item["series_id"]: item["_bound_conditions"][slot_name]
+                for item in panel_series
+            }
+            conditions = list(by_series.values())
+            statuses = {item.get("status") for item in conditions}
+            identities = {_causal_condition_identity(item) for item in conditions}
+            fully_known = statuses.issubset({"REPORTED", "EXPLICIT_ABSENT"})
+            if fully_known and len(identities) == 1:
+                shared_controls[slot_name] = conditions[0]
+            elif fully_known and len(identities) > 1:
+                contrast_variables[slot_name] = {
+                    "comparison_status": "CONFIRMED_DIFFERENCE",
+                    "by_series": by_series,
+                }
+            else:
+                unresolved_variables[slot_name] = {
+                    "comparison_status": "INCOMPLETE_OR_CONFLICTING_EVIDENCE",
+                    "by_series": by_series,
+                }
+
+        # A distinct object or OCR legend identity is itself a valid SERIES-level
+        # contrast, even when every configured numeric condition is shared.
+        object_identity_by_series = {}
+        normalized_object_identities = set()
+        for item in panel_series:
+            data_object = item.get("data_object")
+            data_object = data_object if isinstance(data_object, dict) else {}
+            trace_provenance = item.get("trace_provenance")
+            trace_provenance = trace_provenance if isinstance(trace_provenance, dict) else {}
+            metadata = trace_provenance.get("metadata")
+            metadata = metadata if isinstance(metadata, dict) else {}
+            identity = None
+            identity_source = None
+            for candidate, source in (
+                (metadata.get("legend_label"), "trace_provenance.metadata.legend_label"),
+                (metadata.get("series_context"), "trace_provenance.metadata.series_context"),
+                (data_object.get("object_name"), "data_object.object_name"),
+                (data_object.get("series_label"), "data_object.series_label"),
+            ):
+                if candidate not in (None, "") and str(candidate).strip():
+                    identity = str(candidate).strip()
+                    identity_source = source
+                    break
+            if identity is None:
+                continue
+            series_id = str(item.get("series_id") or "")
+            object_identity_by_series[series_id] = {
+                "value": identity,
+                "source": identity_source,
+                "source_level": "SERIES",
+            }
+            normalized_object_identities.add(" ".join(identity.split()).casefold())
+        if len(normalized_object_identities) > 1:
+            contrast_variables["data_object_identity"] = {
+                "comparison_status": "CONFIRMED_DIFFERENCE",
+                "source_level": "SERIES",
+                "by_series": object_identity_by_series,
+            }
+
+        for item in panel_series:
+            item["panel_contrast_group_id"] = panel_contrast_group_id
+            item.pop("_bound_conditions", None)
+
+        def has_calibrated_points(item):
+            curve = item.get("raw_curve") or {}
+            points = curve.get("points") or []
+            if curve.get("status") != "AVAILABLE" or not points:
+                return False
+            if _calibrated_physical_point_count(points) < MIN_CAUSAL_SERIES_POINTS:
+                return False
+            if {
+                "Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY",
+                "OUT_OF_PROFILE_X_BOUNDS", "OUT_OF_PROFILE_Y_BOUNDS",
+                "INSUFFICIENT_PHYSICAL_POINTS",
+            }.intersection(curve.get("curve_sanity_flags") or []):
+                return False
+            for point in points:
+                x_value, y_value = point.get("x"), point.get("y")
+                if (
+                    not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+                    or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+                ):
+                    return False
+            return True
+
+        has_calibrated_curve_points = bool(panel_series) and any(
+            has_calibrated_points(item) for item in panel_series
+        )
+        required_slots = {
+            name for name, spec in slot_specs.items()
+            if bool(spec.get("required", True))
+        }
+        condition_pairs = [
+            (slot_name, condition.get("status"))
+            for item in panel_series
+            for slot_name, condition
+            in item["conditions"]["rule_bound_conditions"].items()
+        ]
+        blocking_conflict_slots = set()
+        optional_conflict_slots = set()
+        optional_categorical_conflict_slots = set()
+        for slot_name, status in condition_pairs:
+            if status != "CONFLICTING_EVIDENCE":
+                continue
+            spec = slot_specs.get(slot_name, {})
+            value_type = str(spec.get("value_type") or "").strip().lower()
+            if spec.get("required") is False:
+                optional_conflict_slots.add(slot_name)
+                if value_type == "categorical":
+                    optional_categorical_conflict_slots.add(slot_name)
+            else:
+                # Required and unspecified slots retain strict fail-closed behavior.
+                blocking_conflict_slots.add(slot_name)
+        has_conflict = bool(blocking_conflict_slots)
+        readiness_warnings = []
+        if optional_conflict_slots:
+            readiness_warnings.append("OPTIONAL_CONDITION_MULTI_VALUE")
+        if optional_categorical_conflict_slots:
+            readiness_warnings.append("OPTIONAL_CATEGORICAL_MULTI_VALUE")
+        reported_condition_slot_count = sum(
+            status == "REPORTED" for _, status in condition_pairs
+        )
+        optional_multi_value_slot_count = len(optional_conflict_slots)
+        has_reported_conditions = reported_condition_slot_count > 0
+        has_condition_evidence = (
+            has_reported_conditions or optional_multi_value_slot_count > 0
+        )
+        has_unresolved_required = any(
+            slot_name in required_slots
+            and status not in {"REPORTED", "EXPLICIT_ABSENT"}
+            for slot_name, status in condition_pairs
+        )
+        readiness_reasons = []
+        if has_conflict:
+            readiness_reasons.append("CONFLICTING_CONDITION_EVIDENCE")
+        if reported_condition_slot_count == 0:
+            readiness_reasons.append("NO_REPORTED_CONDITIONS")
+        if has_unresolved_required:
+            readiness_reasons.append("REQUIRED_CONDITION_NOT_REPORTED")
+        if any(
+            "OUT_OF_PROFILE_Y_BOUNDS" in (
+                item.get("raw_curve", {}).get("curve_sanity_flags") or []
+            )
+            for item in panel_series
+        ):
+            readiness_reasons.append("CURVES_OUT_OF_PROFILE_Y_BOUNDS")
+        if not has_calibrated_curve_points:
+            readiness_reasons.append("CURVES_MISSING_OR_UNCALIBRATED")
+        panels.append({
+            "panel_contrast_group_id": panel_contrast_group_id,
+            "paper_id": paper_id,
+            "figure_id": figure_id,
+            "panel_id": panel_id,
+            "series_count": len(panel_series),
+            "quarantined_out_of_bounds_series": quarantined_out_of_bounds_series,
+            "reported_condition_slot_count": reported_condition_slot_count,
+            "shared_controls": shared_controls,
+            "contrast_variables": contrast_variables,
+            "unresolved_variables": unresolved_variables,
+            "causal_readiness_warnings": readiness_warnings,
+            "causal_readiness": (
+                "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
+                "NOT_READY_UNRESOLVED_CONDITIONS"
+                if (
+                    has_conflict or has_unresolved_required
+                    or reported_condition_slot_count == 0 or not has_condition_evidence
+                ) else
+                "NOT_READY_UNCALIBRATED_CURVES"
+            ),
+            "causal_readiness_reasons": readiness_reasons,
+            "series": panel_series,
+        })
+
+    for key, grouped_records in groupby(series_iterator, key=panel_key):
+        panel_series = []
+        for record in list(grouped_records):
+            series_count += 1
+            series_id = str(record["series_id"])
+            metadata = _decode_json(record.get("metadata_json"), {})
+            metadata = metadata if isinstance(metadata, dict) else {}
+            metadata_trace_provenance = metadata.get("trace_provenance")
+            metadata_extraction_method = (
+                metadata_trace_provenance.get("extraction_method")
+                if isinstance(metadata_trace_provenance, dict) else None
+            )
+            if not metadata_extraction_method:
+                metadata_raster_qc = metadata.get("raster_qc")
+                if isinstance(metadata_raster_qc, dict):
+                    metadata_extraction_method = metadata_raster_qc.get("method")
+            extraction_method = (
+                record.get("extraction_method") or metadata_extraction_method
+            )
+            associations = _normalized_associations(catalog.series_associations(series_id))
+            contexts = _causal_contexts_for_series(record, metadata, contexts_by_series)
+            bound_conditions = bind_conditions(condition_slots or [], contexts)
+            points, source_file, curve_status = _read_causal_curve(output_root, record)
+            point_count += len(points)
+            if curve_status != "AVAILABLE":
+                missing_curve_count += 1
+            data_object = {
+                "series_id": series_id,
+                "measurement_id": record.get("measurement_id"),
+                "object_name": record.get("label"),
+                "series_label": record.get("label"),
+                "technique": record.get("technique"),
+                "domain": record.get("domain"),
+                "subject_links": associations["subject_links"],
+                "measurement_links": associations["measurement_links"],
+            }
+            panel_series.append({
+                "series_id": series_id,
+                "data_object": data_object,
+                "conditions": {
+                    "rule_bound_conditions": bound_conditions,
+                    "linked_experiment_conditions": associations["conditions"],
+                    "linked_unresolved_paper_conditions": associations["unresolved_paper_conditions"],
+                    "linked_synthesis_processes": associations["synthesis_processes"],
+                },
+                "raw_curve": {
+                    "status": curve_status,
+                    "source_file": source_file,
+                    "points": points,
+                    "point_count": len(points),
+                    "curve_sanity_flags": _curve_sanity_flags(points, profile_expected_y_range, profile_expected_x_range),
+                    "point_semantics": (
+                        "Original reconstructed x/y values; no interpolation, "
+                        "smoothing, normalization, or derived metrics."
+                    ),
+                },
+                "trace_provenance": {
+                    "extraction_method": extraction_method,
+                    "extraction_status": record.get("extraction_status"),
+                    "qc_status": record.get("qc_status"),
+                    "review_state": record.get("review_state"),
+                    "y_axis_side": record.get("y_axis_side"),
+                    "metadata": metadata,
+                    "source_digitization": f"papers/{record['paper_id']}/digitization.json",
+                },
+                "_bound_conditions": bound_conditions,
+            })
+        append_marker_candidates(key, panel_series)
+        append_panel(key, panel_series)
+
+    # Also retain panels where marker candidates are the only extracted series.
+    for marker_only_key in sorted(marker_candidates_by_panel):
+        marker_only_series = []
+        append_marker_candidates(marker_only_key, marker_only_series)
+        if marker_only_series:
+            append_panel(marker_only_key, marker_only_series)
+
+    bundle = {
+        "schema_version": "1.0",
+        "bundle_type": "CAUSAL_READY_FIGURE_DATA",
+        "extraction_method": "DETERMINISTIC_RULES_ONLY",
+        "llm_vlm_dependency": False,
+        "condition_binding_levels": ["PAPER", "FIGURE", "PANEL", "SERIES"],
+        "condition_status_contract": [
+            "REPORTED", "EXPLICIT_ABSENT", "NOT_REPORTED",
+            "CONFLICTING_EVIDENCE",
+        ],
+        "curve_status_contract": [
+            "AVAILABLE", "NO_EXTRACTED_TRACE", "CANONICAL_POINTS_FILE_MISSING",
+        ],
+        "raw_curve_policy": (
+            "Preserve original canonical point values and pixel coordinates. "
+            "No derived metrics, interpolation, smoothing, or curve normalization."
+        ),
+        "filters": selected_filters,
+        "panel_count": len(panels),
+        "series_count": series_count,
+        "point_count": point_count,
+        "missing_curve_count": missing_curve_count,
+        "panels": panels,
+    }
+    bundle_path = destination / "causal_ready_bundle.json"
+    atomic_write_json(bundle_path, bundle)
+    return {
+        "bundle": bundle,
+        "bundle_path": str(bundle_path),
+        "panel_count": len(panels),
+        "series_count": series_count,
+        "point_count": point_count,
+        "missing_curve_count": missing_curve_count,
+    }
+
+
+def _load_marker_candidates_by_panel(
+    destination: Path, filters: dict,
+) -> dict[tuple[str, str, str], list[dict]]:
+    """Read marker candidates persisted by the profile-enabled extraction pipeline."""
+    try:
+        digitization = json.loads(
+            (destination / "digitization.json").read_text(encoding="utf-8")
+        )
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(digitization, dict):
+        return {}
+    extra = digitization.get("extra")
+    candidates = extra.get("marker_series_candidates") if isinstance(extra, dict) else None
+    if not isinstance(candidates, list):
+        return {}
+    selected_paper = filters.get("paper_id")
+    grouped: dict[tuple[str, str, str], list[dict]] = {}
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        paper_id = str(candidate.get("paper_id") or selected_paper or "")
+        figure_id = str(candidate.get("figure_id") or "")
+        panel_id = str(candidate.get("panel_id") or "")
+        if not paper_id or not figure_id or not panel_id:
+            continue
+        if selected_paper is not None and paper_id != str(selected_paper):
+            continue
+        if candidate.get("candidate_type") not in {
+            "RASTER_MARKER_SERIES", "UNRESOLVED_RASTER_MARKER_REGION",
+        }:
+            continue
+        grouped.setdefault((paper_id, figure_id, panel_id), []).append(candidate)
+    return grouped
+
+
+def _map_marker_axis_value(calibration: Any, pixel_value: Any) -> float | None:
+    """Map a marker centroid only when a numeric calibration is explicitly valid."""
+    if not isinstance(calibration, dict) or pixel_value is None:
+        return None
+    if calibration.get("status") != "CALIBRATED_NUMERIC":
+        return None
+    try:
+        value = float(calibration["slope"]) * float(pixel_value) + float(calibration["intercept"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return round(value, 12) if math.isfinite(value) else None
+

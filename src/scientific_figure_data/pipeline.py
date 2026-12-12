@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
+import tempfile
 from dataclasses import asdict
 from pathlib import Path
 from datetime import datetime, timezone
@@ -10,23 +12,559 @@ from typing import Any
 
 from .adapter import locate_pdf, snapshot_paper
 from .calibration import calibration_to_dict, fit_linear_axis, map_pixel
-from .axis_text import extract_native_numeric_axis_anchors, extract_numeric_axis_anchors
+from .axis_text import (extract_axis_labels, extract_native_numeric_axis_anchors,
+                        extract_numeric_axis_anchors, split_axis_label_unit)
 from .chart_classifier import classify_chart_family
 from .context_index import PaperContextIndex
 from .entities import SubjectEntity, link_series_to_subject
+from .semantic_extraction import build_semantic_package, build_semantic_pass1
 from .errors import OptionalDependencyError
 from .hashing import atomic_write_json, sha256_file, sha256_json
 from .models import AxisCalibration, JobState, PaperSnapshot, SeriesPoint, SeriesRecord, safe_id, namespaced_id
 from .pdf_backend import PdfiumBackend
-from .raster import map_explicit_polyline, trace_monotonic_color
-from .profiles import profile_registry_fingerprint
-from .plot_region import detect_plot_box, detect_single_trace_color
+from .raster import (map_explicit_polyline, trace_monotonic_color,
+                     detect_monotonic_color_branches)
+from .profiles import (
+    match_panel_ocr_evidence, match_target_figure, profile_registry_fingerprint,
+)
+from .condition_binding import (
+    _panel_label_token, extract_panel_caption_clause,
+    extract_profile_matched_caption_clauses, normalize_condition_text,
+)
+from .plot_region import (
+    detect_plot_box, extend_truncated_plot_box_right,
+    detect_single_trace_color, detect_chromatic_color_families,
+    detect_achromatic_trace_family, detect_colored_y_axis_spines,
+    estimate_ocr_text_ink_color,
+)
+from .panel_segmentation import detect_panel_regions
+from .trace_spec import (
+    generate_trace_specification, generate_vector_geometry_trace_specification,
+)
+from .reconstruction import render_series_artifacts, build_panel_comparison_sheet
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
 
 
-ALGORITHM_VERSION = "0.1.0"
+def _run_axis_margin_strip_ocr(
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    axes: list[str],
+    *,
+    ocr_runner=None,
+    upscale: float = 3.0,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """OCR deficient plot-edge strips and map tiled OCR polygons to panel pixels."""
+    if not 2.0 <= float(upscale) <= 3.0:
+        raise ValueError("Axis margin OCR upscale must be between 2x and 3x")
+    from PIL import Image, ImageOps
+
+    with Image.open(image_path) as source:
+        width, height = source.size
+    x0, y0, x1, y1 = [int(round(float(value))) for value in plot_box_pixels]
+    if x1 <= x0 or y1 <= y0:
+        return [], {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_BOX", "strips": []}
+    plot_width, plot_height = x1 - x0, y1 - y0
+    horizontal_pad = max(8, int(round(plot_width * 0.22)))
+    x_axis_vertical_pad = max(14, int(round(plot_height * 0.30)))
+    inner_x = max(4, int(round(plot_width * 0.035)))
+    inner_y = max(4, int(round(plot_height * 0.035)))
+    x_axis_inner_y = max(8, int(round(plot_height * 0.08)))
+    requested = {str(axis).lower() for axis in axes if str(axis).lower() in {"x", "y"}}
+    strip_specs = []
+    if "y" in requested:
+        y_inner_right = min(
+            width, x0 + max(12, int(round(plot_width * 0.36)))
+        )
+        strip_specs.append((
+            "y",
+            (max(0, x0 - horizontal_pad), max(0, y0 - inner_y),
+             y_inner_right, min(height, y1 + inner_y)),
+        ))
+    if "x" in requested:
+        strip_specs.append((
+            "x",
+            (max(0, x0 - horizontal_pad), max(0, y1 - x_axis_inner_y),
+             min(width, max(x1 + inner_x, width)),
+             min(height, y1 + x_axis_vertical_pad)),
+        ))
+
+    if ocr_runner is None:
+        from .ocr import run_ocr
+        ocr_runner = run_ocr
+
+    def _tile_bounds(bounds):
+        left, top, right, bottom = bounds
+        strip_width = right - left
+        strip_height = bottom - top
+        aspect_ratio = strip_width / float(max(1, strip_height))
+        if aspect_ratio <= 4.0:
+            return [bounds]
+        tile_count = min(3, max(2, int(math.ceil(aspect_ratio / 3.5))))
+        tile_width = min(
+            strip_width,
+            int(math.ceil(
+                strip_width / (tile_count - 0.15 * (tile_count - 1))
+            )),
+        )
+        max_start = max(0, strip_width - tile_width)
+        starts = [
+            int(round(index * max_start / float(tile_count - 1)))
+            for index in range(tile_count)
+        ]
+        return [
+            (left + start, top, left + min(strip_width, start + tile_width), bottom)
+            for start in starts
+        ]
+
+    def _polygon_bounds(polygon):
+        xs = [float(point[0]) for point in polygon]
+        ys = [float(point[1]) for point in polygon]
+        return min(xs), min(ys), max(xs), max(ys)
+
+    def _same_ocr_record(first, second):
+        first_text = " ".join(str(first.get("text", "")).casefold().split())
+        second_text = " ".join(str(second.get("text", "")).casefold().split())
+        if not first_text or first_text != second_text:
+            return False
+        first_box = _polygon_bounds(first["polygon"])
+        second_box = _polygon_bounds(second["polygon"])
+        ix0 = max(first_box[0], second_box[0])
+        iy0 = max(first_box[1], second_box[1])
+        ix1 = min(first_box[2], second_box[2])
+        iy1 = min(first_box[3], second_box[3])
+        intersection = max(0.0, ix1 - ix0) * max(0.0, iy1 - iy0)
+        first_area = max(0.0, first_box[2] - first_box[0]) * max(
+            0.0, first_box[3] - first_box[1]
+        )
+        second_area = max(0.0, second_box[2] - second_box[0]) * max(
+            0.0, second_box[3] - second_box[1]
+        )
+        union = first_area + second_area - intersection
+        if union > 0 and intersection / union >= 0.50:
+            return True
+        first_center = (
+            (first_box[0] + first_box[2]) / 2.0,
+            (first_box[1] + first_box[3]) / 2.0,
+        )
+        second_center = (
+            (second_box[0] + second_box[2]) / 2.0,
+            (second_box[1] + second_box[3]) / 2.0,
+        )
+        center_distance = math.hypot(
+            first_center[0] - second_center[0],
+            first_center[1] - second_center[1],
+        )
+        width_similarity = abs(
+            (first_box[2] - first_box[0]) - (second_box[2] - second_box[0])
+        )
+        height_similarity = abs(
+            (first_box[3] - first_box[1]) - (second_box[3] - second_box[1])
+        )
+        return (
+            center_distance <= 2.0
+            and width_similarity <= 3.0
+            and height_similarity <= 3.0
+        )
+
+    def _confidence(row):
+        try:
+            return float(row.get("confidence", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+
+    mapped_rows: list[dict[str, Any]] = []
+    strip_diagnostics: list[dict[str, Any]] = []
+    with tempfile.TemporaryDirectory(prefix="sfd-axis-margin-") as temp_root:
+        for axis, bounds in strip_specs:
+            left, top, right, bottom = bounds
+            if right - left < 2 or bottom - top < 2:
+                strip_diagnostics.append({
+                    "axis": axis, "status": "SKIPPED_INVALID_STRIP",
+                    "bbox_pixels": list(bounds), "record_count": 0,
+                })
+                continue
+
+            tiles = _tile_bounds(bounds)
+            tile_diagnostics = []
+            strip_rows: list[dict[str, Any]] = []
+            successful_tiles = 0
+            failed_tiles = 0
+            duplicate_count = 0
+            with Image.open(image_path) as original:
+                for tile_index, tile in enumerate(tiles, 1):
+                    tile_left, tile_top = tile[0], tile[1]
+                    tile_path = Path(temp_root) / f"{axis}-tile-{tile_index:02d}.png"
+                    with original.crop(tile) as cropped:
+                        grayscale = ImageOps.grayscale(cropped)
+                        padded = ImageOps.expand(grayscale, border=20, fill=255)
+                        scaled = padded.resize(
+                            (max(1, int(round(padded.width * upscale))),
+                             max(1, int(round(padded.height * upscale)))),
+                            resample=Image.Resampling.LANCZOS,
+                        )
+                        scaled.save(tile_path, format="PNG")
+                        scaled_size = list(scaled.size)
+                        source_tile_size = list(cropped.size)
+                        scaled.close()
+                        padded.close()
+                        grayscale.close()
+
+                    tile_record_count = 0
+                    try:
+                        rows = ocr_runner(tile_path) or []
+                    except Exception as exc:
+                        failed_tiles += 1
+                        tile_diagnostics.append({
+                            "tile_index": tile_index,
+                            "bbox_pixels": list(tile),
+                            "status": "OCR_FAILED",
+                            "upscale": float(upscale),
+                            "white_padding_pixels": 20,
+                            "source_size": source_tile_size,
+                            "scaled_size": scaled_size,
+                            "error_type": type(exc).__name__,
+                            "message": str(exc)[:300],
+                            "record_count": 0,
+                        })
+                        continue
+
+                    successful_tiles += 1
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            continue
+                        polygon = row.get("polygon")
+                        if not isinstance(polygon, (list, tuple)) or len(polygon) < 2:
+                            continue
+                        mapped_polygon = []
+                        for point in polygon:
+                            if not isinstance(point, (list, tuple)) or len(point) < 2:
+                                continue
+                            try:
+                                mapped_polygon.append([
+                                    tile_left + (float(point[0]) - 20.0 * upscale) / upscale,
+                                    tile_top + (float(point[1]) - 20.0 * upscale) / upscale,
+                                ])
+                            except (TypeError, ValueError, OverflowError):
+                                continue
+                        if len(mapped_polygon) < 2:
+                            continue
+                        localized = dict(row)
+                        localized["polygon"] = mapped_polygon
+                        localized["axis_margin_strip"] = axis
+                        localized["axis_margin_strip_bbox_pixels"] = list(bounds)
+                        localized["axis_margin_strip_tile_bbox_pixels"] = list(tile)
+                        duplicate_index = next((
+                            index for index, previous in enumerate(strip_rows)
+                            if _same_ocr_record(previous, localized)
+                        ), None)
+                        if duplicate_index is not None:
+                            duplicate_count += 1
+                            previous = strip_rows[duplicate_index]
+                            if _confidence(localized) > _confidence(previous):
+                                strip_rows[duplicate_index] = localized
+                        else:
+                            strip_rows.append(localized)
+                            tile_record_count += 1
+                    tile_diagnostics.append({
+                        "tile_index": tile_index,
+                        "bbox_pixels": list(tile),
+                        "status": "OCR_COMPLETED",
+                        "upscale": float(upscale),
+                        "white_padding_pixels": 20,
+                        "source_size": source_tile_size,
+                        "scaled_size": scaled_size,
+                        "record_count": tile_record_count,
+                    })
+
+            mapped_rows.extend(strip_rows)
+            strip_status = (
+                "OCR_FAILED" if successful_tiles == 0 and failed_tiles
+                else "OCR_COMPLETED_WITH_ERRORS" if failed_tiles
+                else "OCR_COMPLETED"
+            )
+            strip_diagnostics.append({
+                "axis": axis,
+                "status": strip_status,
+                "bbox_pixels": list(bounds),
+                "upscale": float(upscale),
+                "white_padding_pixels": 20,
+                "record_count": len(strip_rows),
+                "tile_count": len(tiles),
+                "tiling": "HORIZONTAL_OVERLAP" if len(tiles) > 1 else "NONE",
+                "overlap_fraction": 0.15 if len(tiles) > 1 else 0.0,
+                "duplicate_record_count": duplicate_count,
+                "tiles": tile_diagnostics,
+            })
+    return mapped_rows, {
+        "status": "APPLIED" if strip_specs else "NOT_APPLIED",
+        "upscale": float(upscale),
+        "requested_axes": sorted(requested),
+        "rescued_ocr_record_count": len(mapped_rows),
+        "strips": strip_diagnostics,
+    }
+
+def _merge_ocr_evidence_rows(
+    original_rows: list[dict[str, Any]] | None,
+    rescued_rows: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Merge OCR rows without duplicating the same text at the same pixel."""
+    import unicodedata
+
+    merged = [dict(row) for row in (original_rows or []) if isinstance(row, dict)]
+    for row in rescued_rows or []:
+        if not isinstance(row, dict):
+            continue
+        polygon = row.get("polygon") or []
+        try:
+            center = (
+                sum(float(point[0]) for point in polygon) / len(polygon),
+                sum(float(point[1]) for point in polygon) / len(polygon),
+            )
+        except (TypeError, ValueError, IndexError, ZeroDivisionError):
+            center = (None, None)
+        normalized_text = unicodedata.normalize(
+            "NFKC", str(row.get("text") or row.get("txt") or "")
+        ).strip().casefold()
+        duplicate = False
+        for existing in merged:
+            existing_polygon = existing.get("polygon") or []
+            try:
+                existing_center = (
+                    sum(float(point[0]) for point in existing_polygon) / len(existing_polygon),
+                    sum(float(point[1]) for point in existing_polygon) / len(existing_polygon),
+                )
+            except (TypeError, ValueError, IndexError, ZeroDivisionError):
+                existing_center = (None, None)
+            existing_text = unicodedata.normalize(
+                "NFKC", str(existing.get("text") or existing.get("txt") or "")
+            ).strip().casefold()
+            if (
+                normalized_text == existing_text
+                and center[0] is not None and existing_center[0] is not None
+                and abs(center[0] - existing_center[0]) <= 3.0
+                and abs(center[1] - existing_center[1]) <= 3.0
+            ):
+                duplicate = True
+                break
+        if not duplicate:
+            merged.append(dict(row))
+    return merged
+
+
+def _filter_profile_sibling_panels(
+    panels: list[dict[str, Any]],
+    series: list[SeriesRecord],
+    marker_series_candidates: list[dict[str, Any]],
+    panel_comparison_items: list[dict[str, Any]],
+    paper_output: Path,
+) -> list[dict[str, Any]]:
+    """Skip OCR-negative siblings only after one same-figure positive match."""
+    by_figure: dict[str, list[dict[str, Any]]] = {}
+    for panel in panels:
+        if isinstance(panel, dict):
+            by_figure.setdefault(str(panel.get("figure_id") or ""), []).append(panel)
+
+    skipped_keys: set[tuple[str, str]] = set()
+    diagnostics: list[dict[str, Any]] = []
+    for figure_id, figure_panels in by_figure.items():
+        if len(figure_panels) < 2:
+            continue
+        positive_panels = [
+            panel for panel in figure_panels
+            if isinstance(panel.get("profile_ocr_evidence"), dict)
+            and panel["profile_ocr_evidence"].get("positive_match")
+        ]
+        if not positive_panels:
+            diagnostics.append({
+                "figure_id": figure_id,
+                "status": "PRESERVED_NO_POSITIVE_OCR_MATCH",
+                "panel_count": len(figure_panels),
+                "skipped_panel_ids": [],
+            })
+            continue
+
+        matched_labels = {
+            str(label).strip().upper()
+            for panel in figure_panels
+            for label in (panel.get("matched_panel_labels") or [])
+            if label not in (None, "")
+        }
+        positive_ids = {str(panel.get("panel_id") or "") for panel in positive_panels}
+        skipped_ids = []
+        for panel in figure_panels:
+            panel_id = str(panel.get("panel_id") or "")
+            label = str(panel.get("panel_label") or "").strip().upper()
+            if panel_id in positive_ids or (label and label in matched_labels):
+                panel["profile_filter_status"] = "RETAINED_PROFILE_OCR_MATCH"
+                continue
+            panel["status"] = "SKIPPED_NON_TARGET_SIBLING_PANEL"
+            panel["profile_filter_status"] = "SKIPPED_NON_TARGET_SIBLING_PANEL"
+            panel["profile_filter_diagnostic"] = {
+                "reason": "SAME_FIGURE_HAS_POSITIVE_OCR_MATCH_AND_PANEL_HAS_NO_POSITIVE_OR_LABEL_MATCH",
+                "positive_panel_ids": sorted(positive_ids),
+                "matched_panel_labels": sorted(matched_labels),
+            }
+            skipped_keys.add((figure_id, panel_id))
+            skipped_ids.append(panel_id)
+        diagnostics.append({
+            "figure_id": figure_id,
+            "status": "APPLIED" if skipped_ids else "NO_SIBLING_REMOVED",
+            "panel_count": len(figure_panels),
+            "positive_panel_ids": sorted(positive_ids),
+            "matched_panel_labels": sorted(matched_labels),
+            "skipped_panel_ids": sorted(skipped_ids),
+        })
+
+    if skipped_keys:
+        series[:] = [
+            record for record in series
+            if (
+                str(getattr(record, "figure_id", "")),
+                str(getattr(record, "panel_id", "")),
+            ) not in skipped_keys
+        ]
+        marker_series_candidates[:] = [
+            candidate for candidate in marker_series_candidates
+            if (
+                str(candidate.get("figure_id") or ""),
+                str(candidate.get("panel_id") or ""),
+            ) not in skipped_keys
+        ]
+        panel_comparison_items[:] = [
+            item for item in panel_comparison_items
+            if (
+                str(item.get("figure_id") or ""),
+                str(item.get("panel_id") or ""),
+            ) not in skipped_keys
+        ]
+        for figure_id, panel_id in skipped_keys:
+            series_path = paper_output / "series" / f"{figure_id}__{panel_id}"
+            if series_path.exists():
+                shutil.rmtree(series_path)
+    return diagnostics
+
+
+
+def _resolve_profile_matched_panel_caption_clause(
+    figure_caption: Any,
+    panel_caption_clause: str,
+    panel_label: Any,
+    task_profile: dict | None,
+    panel_profile_ocr_match: dict | None,
+    panel_ocr_texts: Any = None,
+    condition_slots: Any = None,
+) -> tuple[str, str | None]:
+    """Resolve an unlabelled panel clause using profile rules and local OCR."""
+    if panel_caption_clause or _panel_label_token(panel_label) is not None:
+        return panel_caption_clause, None
+    if (
+        not isinstance(task_profile, dict)
+        or not isinstance(panel_profile_ocr_match, dict)
+        or panel_profile_ocr_match.get("positive_match") is not True
+    ):
+        return panel_caption_clause, None
+    selected_clause, provenance = extract_profile_matched_caption_clauses(
+        figure_caption,
+        task_profile.get("target_selection"),
+        panel_ocr_texts=panel_ocr_texts,
+        condition_slots=condition_slots,
+        return_provenance=True,
+    )
+    if not selected_clause:
+        return panel_caption_clause, None
+    return selected_clause, provenance
+
+
+def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
+    """Resolve an explicit subfigure label or the segmenter's caption-label order."""
+    for key in ("panel_label", "label", "letter"):
+        value = panel.get(key)
+        if value not in (None, ""):
+            return str(value)
+
+    segmentation = figure.get("panel_segmentation")
+    labels = (
+        segmentation.get("caption_panel_labels", [])
+        if isinstance(segmentation, dict) else []
+    )
+    if isinstance(labels, list) and 0 < panel_index <= len(labels):
+        value = labels[panel_index - 1]
+        if value not in (None, ""):
+            return str(value)
+    return str(panel.get("panel_id") or panel.get("id") or panel_index)
+
+
+def _attach_legend_ocr_context(
+    series_records: list[Any], legend_text_rows: Any,
+) -> None:
+    """Attach the best-matching in-plot legend OCR line to each series context."""
+    if not isinstance(legend_text_rows, list) or not series_records:
+        return
+
+    rows = []
+    for row in legend_text_rows:
+        if isinstance(row, dict):
+            value = normalize_condition_text(row.get("text", "")).strip()
+        else:
+            value = normalize_condition_text(row).strip()
+        if value and value.casefold() not in {item.casefold() for item in rows}:
+            rows.append(value)
+    if not rows:
+        return
+
+    def compact(value: Any) -> str:
+        return re.sub(r"\s+", " ", normalize_condition_text(value)).strip().casefold()
+
+    for index, record in enumerate(series_records):
+        metadata = getattr(record, "metadata", None)
+        if not isinstance(metadata, dict):
+            metadata = {}
+        contexts = metadata.get("condition_contexts")
+        if not isinstance(contexts, dict):
+            contexts = {}
+
+        aliases = [
+            metadata.get("legend_label"),
+            metadata.get("series_context"),
+            getattr(record, "label", None),
+        ]
+        normalized_aliases = [compact(value) for value in aliases if compact(value)]
+        matched = [
+            row for row in rows
+            if any(
+                alias == compact(row)
+                or (len(alias) >= 3 and (alias in compact(row) or compact(row) in alias))
+                for alias in normalized_aliases
+            )
+        ]
+        if not matched and len(rows) == len(series_records):
+            matched = [rows[index]]
+        elif not matched and len(series_records) == 1:
+            matched = rows
+
+        fragments = [
+            contexts.get("SERIES", ""),
+            getattr(record, "label", ""),
+            *matched,
+        ]
+        selected = []
+        seen = set()
+        for fragment in fragments:
+            value = normalize_condition_text(fragment).strip()
+            key = value.casefold()
+            if value and key not in seen:
+                seen.add(key)
+                selected.append(value)
+        if selected:
+            contexts["SERIES"] = "\n".join(selected)
+            metadata["condition_contexts"] = contexts
+            metadata["legend_ocr_text_rows"] = matched
+            record.metadata = metadata
+
+
+ALGORITHM_VERSION = "2.1.0"
 
 
 _ALGORITHM_SOURCE_FILES = (
@@ -34,7 +572,9 @@ _ALGORITHM_SOURCE_FILES = (
     "pdf_backend.py", "vector_paths.py", "plot_region.py", "chart_classifier.py",
     "axis_text.py", "raster.py", "calibration.py", "semantics.py",
     "entities.py", "context_index.py", "storage.py", "profiles.py",
-    "qc.py", "hashing.py", "ocr.py",
+    "qc.py", "hashing.py", "ocr.py", "panel_segmentation.py", "trace_spec.py",
+    "reconstruction.py", "semantic_extraction.py", "marker_extractor.py",
+    "condition_binding.py", "exporter.py",
 )
 _ALGORITHM_FINGERPRINT_CACHE: str | None = None
 
@@ -49,6 +589,14 @@ def algorithm_implementation_fingerprint() -> str:
             path = package_root / name
             if path.is_file():
                 files.append((name, sha256_file(path)))
+        repository_root = package_root.parents[1]
+        for relative_path in (
+            Path("schemas/v2.1_semantic_contract.schema.json"),
+            Path("schemas/gold_benchmark_manifest.schema.json"),
+        ):
+            path = repository_root / relative_path
+            if path.is_file():
+                files.append((relative_path.as_posix(), sha256_file(path)))
         _ALGORITHM_FINGERPRINT_CACHE = sha256_json(files)
     return _ALGORITHM_FINGERPRINT_CACHE
 
@@ -64,7 +612,10 @@ def processing_stage_state(
     profile_fingerprint = profile_registry_fingerprint()
     relevant_options = {
         "render_scale": float(options.get("render_scale", 1.5)),
-        "max_render_pixels": int(options.get("max_render_pixels", 12_000_000)),
+        "max_render_pixels": int(options.get("max_render_pixels", 10_240_000)),
+        "max_render_long_edge": int(options.get("max_render_long_edge", 3200)),
+        "memory_soft_limit_mb": int(options.get("memory_soft_limit_mb", 1434)),
+        "memory_hard_limit_mb": int(options.get("memory_hard_limit_mb", 1843)),
         "temp_disk_limit_mb": int(options.get("temp_disk_limit_mb", 2048)),
         "context_memory_budget": int(options.get("context_memory_budget", 500_000)),
         "ocr": bool(options.get("ocr", False)),
@@ -231,6 +782,13 @@ def _inventory(paper_dir: Path, snapshot: PaperSnapshot) -> tuple[list[dict], Pa
                     asset = selected["asset"]
                     status = selected["status"]
                     figure["image_asset_status"] = status
+                    figure["media_asset_metadata"] = {
+                        key: asset.get(key) for key in (
+                            "asset_id", "bbox", "page_number", "extraction_method",
+                            "coordinate_space", "bbox_coordinate_space", "page_rotation_degrees",
+                            "page_width_pdf", "page_height_pdf", "source_pdf_sha256",
+                        ) if asset.get(key) is not None
+                    }
                     if status == "VERIFIED" and asset.get("relative_path") and not figure.get("image_path"):
                         figure["image_path"] = asset["relative_path"]
                         figure["image_asset_sha256"] = asset.get("sha256")
@@ -335,6 +893,32 @@ def _normalize_bbox(bbox: Any, width: int, height: int) -> tuple[int, int, int, 
     return coords
 
 
+
+def _source_image_crop_mapping(
+    source_path: Path, bbox: Any, crop_path: Path,
+) -> dict | None:
+    """Record an image-pixel crop transform without pretending it is a PDF mapping."""
+    try:
+        from PIL import Image
+        with Image.open(source_path) as image:
+            coords = _normalize_bbox(bbox, image.width, image.height)
+            if not coords:
+                return None
+            x0, y0, x1, y1 = coords
+            return {
+                "coordinate_space": "SOURCE_IMAGE_PIXELS",
+                "source_image_sha256": sha256_file(source_path),
+                "source_image_size": [image.width, image.height],
+                "crop_bbox_source_pixels": list(coords),
+                "crop_width_pixels": x1 - x0,
+                "crop_height_pixels": y1 - y0,
+                "crop_image_path": crop_path.name,
+                "render_scale": 1.0,
+            }
+    except (OSError, ImportError):
+        return None
+
+
 def _validated_normalized_bbox(value: Any) -> list[float] | None:
     if not isinstance(value, (list, tuple)) or len(value) != 4:
         return None
@@ -378,6 +962,171 @@ def _figure_panels(figure: dict) -> list[dict]:
         "segmentation_provenance": "SINGLE_PANEL_FALLBACK",
         "segmentation_status": "WHOLE_FIGURE_NOT_SEGMENTED",
     }]
+
+
+
+def _native_vector_frame_candidates(native_payload: dict) -> list[list[float]]:
+    """Extract only simple, closed, axis-aligned native PDF rectangles."""
+    candidates = []
+    objects = native_payload.get("objects") if isinstance(native_payload, dict) else None
+    if not isinstance(objects, list):
+        return candidates
+    for item in objects:
+        if not isinstance(item, dict) or item.get("object_type") != "PATH":
+            continue
+        if item.get("segments_truncated"):
+            continue
+        style = item.get("path_style") or {}
+        if style.get("stroke_enabled") is not True or style.get("fill_mode") != 0:
+            continue
+        segments = item.get("segments")
+        if not isinstance(segments, list) or not 4 <= len(segments) <= 5:
+            continue
+        points = []
+        closed = False
+        valid = True
+        for index, segment in enumerate(segments):
+            if not isinstance(segment, dict):
+                valid = False
+                break
+            expected = "MOVE_TO" if index == 0 else "LINE_TO"
+            if segment.get("type_name") != expected:
+                valid = False
+                break
+            point = segment.get("point_pdf")
+            if not isinstance(point, (list, tuple)) or len(point) != 2:
+                valid = False
+                break
+            try:
+                coordinates = (float(point[0]), float(point[1]))
+            except (TypeError, ValueError, OverflowError):
+                valid = False
+                break
+            if not all(math.isfinite(value) for value in coordinates):
+                valid = False
+                break
+            points.append(coordinates)
+            if segment.get("closes_subpath"):
+                if index != len(segments) - 1:
+                    valid = False
+                    break
+                closed = True
+        if not valid or not closed:
+            continue
+        if len(points) == 5 and math.dist(points[-1], points[0]) <= 0.05:
+            points.pop()
+        if len(points) != 4:
+            continue
+        x_values = sorted({round(point[0], 3) for point in points})
+        y_values = sorted({round(point[1], 3) for point in points})
+        if len(x_values) != 2 or len(y_values) != 2:
+            continue
+        min_x, max_x = x_values
+        min_y, max_y = y_values
+        expected_corners = {
+            (min_x, min_y), (min_x, max_y),
+            (max_x, min_y), (max_x, max_y),
+        }
+        if set((round(x, 3), round(y, 3)) for x, y in points) != expected_corners:
+            continue
+        tolerance = max(0.05, max(max_x - min_x, max_y - min_y) * 1e-5)
+        edges = list(zip(points, points[1:] + points[:1]))
+        if not all(
+            abs(first[0] - second[0]) <= tolerance
+            or abs(first[1] - second[1]) <= tolerance
+            for first, second in edges
+        ):
+            continue
+        if max_x - min_x < 8.0 or max_y - min_y < 8.0:
+            continue
+        candidates.append([min_x, min_y, max_x, max_y])
+    return candidates
+
+
+def _native_vector_frame_boxes_for_image(
+    native_frame_candidates: list[list[float]],
+    source_figure: dict,
+    image_path: Path,
+) -> list[list[int]]:
+    """Map native PDF frame rectangles only when crop coordinates are explicit."""
+    metadata = source_figure.get("media_asset_metadata")
+    if not isinstance(metadata, dict):
+        metadata = source_figure
+    coordinate_space = (
+        metadata.get("bbox_coordinate_space") or metadata.get("coordinate_space")
+    )
+    if coordinate_space != "PDF_PAGE_POINTS":
+        return []
+    try:
+        rotation = float(metadata.get("page_rotation_degrees", 0) or 0) % 360.0
+    except (TypeError, ValueError, OverflowError):
+        return []
+    if rotation != 0.0:
+        return []
+    crop = metadata.get("bbox")
+    if not isinstance(crop, (list, tuple)) or len(crop) != 4:
+        return []
+    try:
+        crop_x0, crop_y0, crop_x1, crop_y1 = [float(value) for value in crop]
+    except (TypeError, ValueError, OverflowError):
+        return []
+    crop_width, crop_height = crop_x1 - crop_x0, crop_y1 - crop_y0
+    if (
+        not all(math.isfinite(value) for value in (crop_x0, crop_y0, crop_x1, crop_y1))
+        or crop_width <= 0
+        or crop_height <= 0
+    ):
+        return []
+    try:
+        from PIL import Image
+        with Image.open(image_path) as image:
+            image_width, image_height = image.size
+    except (ImportError, OSError):
+        return []
+    if image_width <= 0 or image_height <= 0:
+        return []
+
+    mapped = []
+    for candidate in native_frame_candidates:
+        if not isinstance(candidate, (list, tuple)) or len(candidate) != 4:
+            continue
+        try:
+            x0, y0, x1, y1 = [float(value) for value in candidate]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not all(math.isfinite(value) for value in (x0, y0, x1, y1)):
+            continue
+        if x1 <= x0 or y1 <= y0:
+            continue
+        overlap_width = max(0.0, min(x1, crop_x1) - max(x0, crop_x0))
+        overlap_height = max(0.0, min(y1, crop_y1) - max(y0, crop_y0))
+        if overlap_width * overlap_height < (x1 - x0) * (y1 - y0) * 0.95:
+            continue
+        pixel_box = [
+            int(round((max(x0, crop_x0) - crop_x0) / crop_width * image_width)),
+            int(round((crop_y1 - min(y1, crop_y1)) / crop_height * image_height)),
+            int(round((min(x1, crop_x1) - crop_x0) / crop_width * image_width)),
+            int(round((crop_y1 - max(y0, crop_y0)) / crop_height * image_height)),
+        ]
+        px0, py0, px1, py1 = pixel_box
+        box_width, box_height = px1 - px0, py1 - py0
+        if box_width <= 0 or box_height <= 0:
+            continue
+        width_fraction = box_width / float(image_width)
+        height_fraction = box_height / float(image_height)
+        area_fraction = width_fraction * height_fraction
+        aspect_ratio = width_fraction / max(height_fraction, 1e-9)
+        if (
+            width_fraction < 0.18
+            or height_fraction < 0.15
+            or area_fraction < 0.045
+            or area_fraction >= 0.92
+            or not 0.35 <= aspect_ratio <= 5.0
+        ):
+            continue
+        mapped.append(pixel_box)
+    unique_boxes = sorted({tuple(box) for box in mapped})
+    return [list(box) for box in unique_boxes]
 
 
 def _load_overrides(paper_dir: Path, output_root: Path, paper_id: str) -> dict:
@@ -457,16 +1206,116 @@ def _cached_result(paper_root: Path, snapshot: PaperSnapshot, locked: bool = Fal
     }
 
 
-def _check_memory_budget(memory_limit_mb: int):
-    if memory_limit_mb <= 0:
-        return
+def _check_memory_budget(soft_limit_mb: int, hard_limit_mb: int) -> dict[str, Any]:
+    """Observe RSS, collect best-effort at the soft threshold, and enforce the hard stop."""
     try:
         import psutil
-        rss = psutil.Process().memory_info().rss
-        if rss > memory_limit_mb * 1024 * 1024:
-            raise MemoryError(f"Worker RSS {rss // (1024 * 1024)} MiB exceeds configured budget {memory_limit_mb} MiB")
     except ImportError:
-        return
+        return {"status": "PSUTIL_UNAVAILABLE", "rss_bytes": None, "soft_limit_exceeded": False}
+    process = psutil.Process()
+    rss_before = process.memory_info().rss
+    soft_limit_triggered = bool(
+        soft_limit_mb > 0 and rss_before > soft_limit_mb * 1024 * 1024
+    )
+    collected = 0
+    if soft_limit_triggered:
+        import gc
+        collected = gc.collect()
+    rss_after = process.memory_info().rss
+    if hard_limit_mb > 0 and rss_after > hard_limit_mb * 1024 * 1024:
+        raise MemoryError(
+            f"Worker RSS {rss_after // (1024 * 1024)} MiB exceeds hard limit {hard_limit_mb} MiB"
+        )
+    return {
+        "status": "SOFT_LIMIT_TRIGGERED" if soft_limit_triggered else "WITHIN_SOFT_LIMIT",
+        "rss_before_gc_bytes": rss_before,
+        "rss_bytes": rss_after,
+        "soft_limit_triggered": soft_limit_triggered,
+        "soft_limit_exceeded_after_gc": bool(
+            soft_limit_mb > 0 and rss_after > soft_limit_mb * 1024 * 1024
+        ),
+        "soft_limit_exceeded": soft_limit_triggered,
+        "soft_limit_mb": soft_limit_mb,
+        "hard_limit_mb": hard_limit_mb,
+        "gc_collected": collected,
+    }
+
+
+def _bounded_render_scale(
+    render_scale: float, page_width: float, page_height: float,
+    max_render_pixels: int, max_render_long_edge: int,
+) -> float:
+    if render_scale <= 0 or page_width <= 0 or page_height <= 0:
+        raise ValueError("Render scale and page dimensions must be positive")
+    if max_render_pixels <= 0 or max_render_long_edge <= 0:
+        raise ValueError("Render pixel and long-edge limits must be positive")
+    return min(
+        render_scale,
+        (max_render_pixels / max(1.0, page_width * page_height)) ** 0.5,
+        max_render_long_edge / max(1.0, page_width, page_height),
+    )
+
+
+def _detect_offset_stacked_spectra(
+    series_records: list[Any], plot_box_pixels: tuple[int, int, int, int] | None,
+) -> dict[str, Any]:
+    """Conservatively detect vertically separated, X-overlapping relative spectra."""
+    if not plot_box_pixels or len(series_records) < 2:
+        return {"detected": False, "reason": "INSUFFICIENT_SERIES_OR_PLOT_GEOMETRY"}
+    plot_height = max(1.0, float(plot_box_pixels[3] - plot_box_pixels[1]))
+    traces = []
+    for record in series_records:
+        points = getattr(record, "points", [])
+        xs = [
+            float(point.pixel_x) for point in points
+            if getattr(point, "pixel_x", None) is not None
+        ]
+        ys = [
+            float(point.pixel_y) for point in points
+            if getattr(point, "pixel_y", None) is not None
+        ]
+        if len(xs) < 3 or len(ys) < 3:
+            return {"detected": False, "reason": "INSUFFICIENT_PIXEL_TRACE_POINTS"}
+        traces.append({
+            "series_id": getattr(record, "series_id", None),
+            "x_min": min(xs), "x_max": max(xs),
+            "y_min": min(ys), "y_max": max(ys),
+            "y_median": sorted(ys)[len(ys) // 2],
+        })
+    traces.sort(key=lambda item: item["y_median"])
+    minimum_gap = max(3.0, plot_height * 0.04)
+    pair_checks = []
+    for upper, lower in zip(traces, traces[1:]):
+        if upper["y_max"] < lower["y_min"]:
+            gap = lower["y_min"] - upper["y_max"]
+        elif lower["y_max"] < upper["y_min"]:
+            gap = upper["y_min"] - lower["y_max"]
+        else:
+            gap = 0.0
+        overlap = max(0.0, min(upper["x_max"], lower["x_max"]) - max(
+            upper["x_min"], lower["x_min"]
+        ))
+        smaller_width = max(1.0, min(
+            upper["x_max"] - upper["x_min"], lower["x_max"] - lower["x_min"]
+        ))
+        overlap_ratio = overlap / smaller_width
+        pair_checks.append({
+            "series_ids": [upper["series_id"], lower["series_id"]],
+            "vertical_gap_pixels": gap,
+            "x_overlap_ratio": overlap_ratio,
+            "passes": gap >= minimum_gap and overlap_ratio >= 0.80,
+        })
+    detected = bool(pair_checks) and all(item["passes"] for item in pair_checks)
+    return {
+        "detected": detected,
+        "reason": "DISJOINT_VERTICAL_BANDS_WITH_SHARED_X_DOMAIN"
+        if detected else "STACKING_NOT_PROVEN",
+        "method": "relative_spectrum_disjoint_pixel_bands_v1",
+        "minimum_vertical_gap_pixels": minimum_gap,
+        "minimum_x_overlap_ratio": 0.80,
+        "traces": traces,
+        "pair_checks": pair_checks,
+    }
 
 
 def _plot_box_pixels(image_path: Path | None, plot_box: Any) -> tuple[int, int, int, int] | None:
@@ -485,7 +1334,13 @@ def _plot_box_to_pdf(
     plot_box_pixels: tuple[int, int, int, int] | None,
     crop_mapping: dict | None,
 ) -> tuple[float, float, float, float] | None:
-    if not plot_box_pixels or not crop_mapping or crop_mapping.get("page_rotation_degrees", 0) != 0:
+    if not plot_box_pixels or not crop_mapping:
+        return None
+    if crop_mapping.get("coordinate_space", "PDF_PAGE_POINTS") != "PDF_PAGE_POINTS":
+        return None
+    if crop_mapping.get("page_rotation_degrees", 0) != 0:
+        return None
+    if not all(key in crop_mapping for key in ("crop_left_pdf", "crop_top_pdf", "render_scale")):
         return None
     scale = float(crop_mapping.get("render_scale", 0))
     if scale <= 0:
@@ -540,6 +1395,825 @@ def _attach_standardization_request(record: SeriesRecord, definition: dict) -> N
         record.metadata = {}
     record.metadata["standardization"] = request
 
+
+
+def _expand_plot_box_from_ocr_x_ticks(
+    ocr_rows: list[dict] | None,
+    plot_box: tuple[int, int, int, int] | None,
+    image_path: Path,
+) -> tuple[tuple[int, int, int, int] | None, dict]:
+    """Expand a partial plot frame only when OCR supplies a monotonic X-tick row."""
+    if not plot_box or not isinstance(ocr_rows, list) or len(ocr_rows) < 4:
+        return plot_box, {"status": "NOT_APPLIED", "reason": "INSUFFICIENT_OCR_OR_PLOT_GEOMETRY"}
+    try:
+        x0, y0, x1, y1 = [int(round(float(value))) for value in plot_box]
+        from PIL import Image
+        with Image.open(image_path) as source:
+            image_width, image_height = source.size
+    except (ImportError, OSError, TypeError, ValueError, OverflowError):
+        return plot_box, {"status": "NOT_APPLIED", "reason": "IMAGE_OR_PLOT_GEOMETRY_UNAVAILABLE"}
+    if x1 <= x0 or y1 <= y0 or image_width <= 0 or image_height <= 0:
+        return plot_box, {"status": "NOT_APPLIED", "reason": "INVALID_PLOT_GEOMETRY"}
+
+    vertical_margin = max(20.0, (y1 - y0) * 0.22)
+    numeric_pattern = re.compile(
+        r"^[+\-−]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$"
+    )
+    candidates = []
+    for row in ocr_rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            confidence = float(row.get("confidence", 0.0) or 0.0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        text = str(row.get("text", "")).strip().replace("−", "-").replace("–", "-")
+        compact = text.replace(" ", "").replace(",", "")
+        if confidence < 0.90 or not numeric_pattern.fullmatch(compact):
+            continue
+        try:
+            value = float(compact)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if not math.isfinite(value):
+            continue
+        polygon = row.get("polygon")
+        if not isinstance(polygon, (list, tuple)) or len(polygon) < 4:
+            continue
+        try:
+            points = [
+                (float(point[0]), float(point[1]))
+                for point in polygon
+                if isinstance(point, (list, tuple)) and len(point) >= 2
+            ]
+        except (TypeError, ValueError, OverflowError, IndexError):
+            continue
+        if len(points) < 4 or not all(
+            math.isfinite(coordinate)
+            for point in points for coordinate in point
+        ):
+            continue
+        center_x = sum(point[0] for point in points) / len(points)
+        center_y = sum(point[1] for point in points) / len(points)
+        if not (y1 < center_y <= y1 + vertical_margin):
+            continue
+        if not (0 <= center_x < image_width):
+            continue
+        candidates.append({
+            "text": text,
+            "value": value,
+            "center_x": center_x,
+            "center_y": center_y,
+            "confidence": confidence,
+        })
+
+    # Group labels by their common OCR baseline. A single monotonic row with at
+    # least four distinct ticks is stronger evidence than arbitrary nearby text.
+    candidates.sort(key=lambda item: (item["center_y"], item["center_x"]))
+    clusters = []
+    for item in candidates:
+        cluster = next(
+            (
+                value for value in clusters
+                if abs(
+                    item["center_y"]
+                    - sum(row["center_y"] for row in value) / len(value)
+                ) <= max(9.0, (y1 - y0) * 0.035)
+            ),
+            None,
+        )
+        if cluster is None:
+            clusters.append([item])
+        else:
+            cluster.append(item)
+
+    qualifying = []
+    for cluster in clusters:
+        by_x = {}
+        for item in cluster:
+            key = round(item["center_x"], 1)
+            existing = by_x.get(key)
+            if existing is None or item["confidence"] > existing["confidence"]:
+                by_x[key] = item
+        ordered = sorted(by_x.values(), key=lambda item: item["center_x"])
+        if len(ordered) < 4:
+            continue
+        values = [item["value"] for item in ordered]
+        differences = [right - left for left, right in zip(values, values[1:])]
+        nonzero = [value for value in differences if abs(value) > 1e-9]
+        if not nonzero:
+            continue
+        direction = 1 if nonzero[0] > 0 else -1
+        if not all(direction * value > 0 for value in differences):
+            continue
+        pixels = [item["center_x"] for item in ordered]
+        spacings = [right - left for left, right in zip(pixels, pixels[1:])]
+        positive_spacings = [value for value in spacings if value > 1.0]
+        if not positive_spacings:
+            continue
+        spacing = sorted(positive_spacings)[len(positive_spacings) // 2]
+        tick_span = pixels[-1] - pixels[0]
+        overlap = max(0.0, min(x1, pixels[-1]) - max(x0, pixels[0]))
+        if (
+            tick_span < (x1 - x0) * 1.25
+            or overlap < (x1 - x0) * 0.30
+        ):
+            continue
+        candidate_x0 = max(0, int(round(pixels[0] - spacing * 0.25)))
+        candidate_x1 = min(
+            image_width, int(round(pixels[-1] + spacing * 0.25))
+        )
+        if candidate_x1 <= candidate_x0:
+            continue
+        qualifying.append({
+            "rows": ordered,
+            "spacing": spacing,
+            "bbox": [candidate_x0, y0, candidate_x1, y1],
+        })
+
+    if not qualifying:
+        return (
+            (x0, y0, x1, y1),
+            {"status": "NOT_APPLIED", "reason": "NO_MONOTONIC_OCR_X_TICK_ROW"},
+        )
+    selected = max(
+        qualifying,
+        key=lambda item: (
+            len(item["rows"]),
+            item["rows"][-1]["center_x"] - item["rows"][0]["center_x"],
+        ),
+    )
+    expanded = selected["bbox"]
+    if expanded[2] - expanded[0] <= (x1 - x0) * 1.25:
+        return (
+            (x0, y0, x1, y1),
+            {"status": "NOT_APPLIED", "reason": "OCR_TICK_ROW_DOES_NOT_EXTEND_PLOT_BOX"},
+        )
+    return (
+        tuple(expanded),
+        {
+            "status": "APPLIED",
+            "source": "MONOTONIC_OCR_X_TICK_ROW",
+            "original_plot_box_pixels": [x0, y0, x1, y1],
+            "expanded_plot_box_pixels": expanded,
+            "tick_labels": [
+                {"text": item["text"], "value": item["value"], "pixel_x": item["center_x"]}
+                for item in selected["rows"]
+            ],
+            "tick_count": len(selected["rows"]),
+        },
+    )
+
+
+_V5_MULTITRACK_METHOD = "V5_GLOBAL_MULTITRACK_RASTER"
+_NON_MONOTONIC_TRACE_FAMILIES = {
+    "CV", "EIS", "NON_MONOTONIC", "NON_MONOTONIC_CURVE",
+}
+
+
+def _profile_allows_continuous_trace(task_profile: dict | None) -> bool:
+    """V5 multi-track fallback is opt-in through an explicit Task Profile."""
+    if not isinstance(task_profile, dict):
+        return False
+    morphology = task_profile.get("chart_morphology")
+    if not isinstance(morphology, dict):
+        return False
+    return bool(morphology.get("continuous_line") or morphology.get("marker_line"))
+
+
+def _expected_range_pair(value: Any) -> tuple[float, float] | None:
+    """Validate a profile-provided numeric interval without domain assumptions."""
+    if isinstance(value, dict):
+        value = (value.get("min"), value.get("max"))
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
+    try:
+        lower, upper = float(value[0]), float(value[1])
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(lower) or not math.isfinite(upper) or upper <= lower:
+        return None
+    return lower, upper
+
+
+def _task_profile_expected_axis_ranges(
+    task_profile: dict | None,
+) -> tuple[tuple[float, float] | None, tuple[float, float] | None]:
+    target_selection = (
+        task_profile.get("target_selection")
+        if isinstance(task_profile, dict) else None
+    )
+    if not isinstance(target_selection, dict):
+        return None, None
+    return (
+        _expected_range_pair(target_selection.get("expected_x_range")),
+        _expected_range_pair(target_selection.get("expected_y_range")),
+    )
+
+
+def _equivalent_dual_y_axis_side(
+    y_axis_calibrations: dict[str, AxisCalibration],
+    plot_box_pixels: tuple[float, float, float, float] | list[float] | None,
+) -> str | None:
+    """Return LEFT only when both calibrated Y mappings are numerically equivalent."""
+    left = y_axis_calibrations.get("LEFT")
+    right = y_axis_calibrations.get("RIGHT")
+    if (
+        left is None or right is None
+        or left.status != "CALIBRATED_NUMERIC"
+        or right.status != "CALIBRATED_NUMERIC"
+    ):
+        return None
+    try:
+        left_slope, right_slope = float(left.slope), float(right.slope)
+        left_intercept, right_intercept = float(left.intercept), float(right.intercept)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not all(math.isfinite(value) for value in (
+        left_slope, right_slope, left_intercept, right_intercept
+    )):
+        return None
+    if left_slope == 0 or right_slope == 0 or (left_slope > 0) != (right_slope > 0):
+        return None
+    relative_slope_difference = (
+        abs(left_slope - right_slope)
+        / max(abs(left_slope), abs(right_slope))
+    )
+    if relative_slope_difference > 0.03:
+        return None
+
+    pixel_endpoints = None
+    if isinstance(plot_box_pixels, (list, tuple)) and len(plot_box_pixels) == 4:
+        try:
+            y0, y1 = float(plot_box_pixels[1]), float(plot_box_pixels[3])
+            if math.isfinite(y0) and math.isfinite(y1) and y1 > y0:
+                pixel_endpoints = (y0, y1)
+        except (TypeError, ValueError, OverflowError):
+            pixel_endpoints = None
+    if pixel_endpoints is None:
+        def anchor_pixels(calibration):
+            values = []
+            for anchor in calibration.anchors:
+                raw = getattr(anchor, "pixel", None)
+                if raw is None and isinstance(anchor, dict):
+                    raw = anchor.get("pixel")
+                try:
+                    value = float(raw)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if math.isfinite(value):
+                    values.append(value)
+            return values
+
+        left_pixels, right_pixels = anchor_pixels(left), anchor_pixels(right)
+        if not left_pixels or not right_pixels:
+            return None
+        low = max(min(left_pixels), min(right_pixels))
+        high = min(max(left_pixels), max(right_pixels))
+        if high <= low:
+            return None
+        pixel_endpoints = (low, high)
+
+    left_values = tuple(map_pixel(left, pixel) for pixel in pixel_endpoints)
+    right_values = tuple(map_pixel(right, pixel) for pixel in pixel_endpoints)
+    left_span = abs(left_values[1] - left_values[0])
+    right_span = abs(right_values[1] - right_values[0])
+    physical_span = min(left_span, right_span)
+    if not math.isfinite(physical_span) or physical_span <= 0:
+        return None
+    if any(
+        abs(left_value - right_value) > physical_span * 0.03
+        for left_value, right_value in zip(left_values, right_values)
+    ):
+        return None
+    return "LEFT"
+
+
+def _valid_calibration_dict(value: Any) -> dict | None:
+    if not isinstance(value, dict) or value.get("status") != "CALIBRATED_NUMERIC":
+        return None
+    for key in ("slope", "intercept"):
+        if (
+            not isinstance(value.get(key), (int, float))
+            or isinstance(value.get(key), bool)
+        ):
+            return None
+    return value
+
+
+def _panel_axis_calibration(
+    records: list[SeriesRecord], axis: str,
+) -> tuple[dict | None, str | None, list[str]]:
+    """Return a panel calibration only when every record agrees on one mapping."""
+    candidates: dict[str, dict] = {}
+    candidate_sides: dict[str, set[str]] = {}
+    available_sides: list[str] = []
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        values: list[tuple[dict, str | None]] = []
+        calibration = _valid_calibration_dict(metadata.get(f"{axis}_calibration"))
+        if calibration is not None:
+            values.append((calibration, record.y_axis_side if axis == "y" else None))
+        if axis == "y":
+            side_calibrations = metadata.get("y_axis_calibrations")
+            if isinstance(side_calibrations, dict):
+                for side, side_value in side_calibrations.items():
+                    side_name = str(side).upper()
+                    if side_name not in available_sides:
+                        available_sides.append(side_name)
+                    side_calibration = _valid_calibration_dict(side_value)
+                    if side_calibration is not None:
+                        values.append((side_calibration, side_name))
+        for calibration, side in values:
+            key = json.dumps(calibration, sort_keys=True, ensure_ascii=False)
+            candidates.setdefault(key, calibration)
+            if side:
+                candidate_sides.setdefault(key, set()).add(str(side).upper())
+    if len(candidates) != 1:
+        return None, None, sorted(available_sides)
+    key, calibration = next(iter(candidates.items()))
+    selected_side = None
+    if axis == "y":
+        known_sides = {
+            side for side in candidate_sides.get(key, set()) if side in {"LEFT", "RIGHT"}
+        }
+        if len(known_sides) == 1:
+            selected_side = next(iter(known_sides))
+    return calibration, selected_side, sorted(available_sides)
+
+
+def _map_calibrated_pixel(calibration: dict | None, pixel: int) -> float | None:
+    if calibration is None:
+        return None
+    return (
+        float(calibration["slope"]) * float(pixel)
+        + float(calibration["intercept"])
+    )
+
+
+def _legend_entries_with_swatch_color(
+    image_path: Path, legend_exclusion: dict,
+) -> list[dict]:
+    """Pair accepted in-plot legend text with the colour of its adjacent swatch."""
+    candidates = (
+        legend_exclusion.get("candidates")
+        if isinstance(legend_exclusion, dict) else None
+    )
+    accepted = [
+        item for item in (candidates or [])
+        if isinstance(item, dict) and item.get("accepted")
+        and isinstance(item.get("text"), str) and item["text"].strip()
+    ]
+    if not accepted:
+        return []
+    try:
+        import numpy as np
+        from PIL import Image
+
+        with Image.open(image_path) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except (ImportError, OSError, ValueError):
+        return [
+            {"text": item["text"], "box": item.get("box"), "color_rgb": None}
+            for item in accepted
+        ]
+    entries = []
+    for item in accepted:
+        swatch = item.get("swatch") if isinstance(item.get("swatch"), dict) else {}
+        box = swatch.get("box")
+        color_rgb = None
+        if isinstance(box, (list, tuple)) and len(box) == 4:
+            try:
+                bx0, by0, bx1, by1 = (int(round(float(value))) for value in box)
+            except (TypeError, ValueError, OverflowError):
+                bx0 = by0 = bx1 = by1 = 0
+            bx0, by0 = max(0, bx0), max(0, by0)
+            bx1, by1 = min(rgb.shape[1], bx1), min(rgb.shape[0], by1)
+            if bx1 > bx0 and by1 > by0:
+                region = rgb[by0:by1, bx0:bx1].reshape(-1, 3).astype(np.float32)
+                distance = np.sqrt(((region - 255.0) ** 2).mean(axis=1))
+                ink = region[distance >= 18.0]
+                if len(ink):
+                    color_rgb = [
+                        int(round(value)) for value in np.median(ink, axis=0)
+                    ]
+        entries.append({
+            "text": item["text"], "box": item.get("box"),
+            "color_rgb": color_rgb,
+        })
+    return entries
+
+
+def _match_legend_entry(track: dict, entries: list[dict]) -> dict | None:
+    """Match a track to legend text by swatch colour, never by guessing a name."""
+    if not entries:
+        return None
+    track_rgb = track.get("median_source_rgb")
+    if isinstance(track_rgb, (list, tuple)) and len(track_rgb) == 3:
+        scored = []
+        for index, entry in enumerate(entries):
+            entry_rgb = entry.get("color_rgb")
+            if not isinstance(entry_rgb, (list, tuple)) or len(entry_rgb) != 3:
+                continue
+            distance = math.sqrt(sum(
+                (float(track_rgb[channel]) - float(entry_rgb[channel])) ** 2
+                for channel in range(3)
+            ))
+            scored.append((distance, index))
+        if scored:
+            distance, index = min(scored)
+            if distance <= 96.0:
+                return entries[index]
+    if len(entries) == 1:
+        return entries[0]
+    return None
+
+
+def _panel_needs_v5_multitrack(records: list[SeriesRecord]) -> bool:
+    """Detect panels whose monochrome trace stage produced no usable curve."""
+    if not records or any(record.points for record in records):
+        return False
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        classification = metadata.get("chart_family_classification")
+        family = (
+            str(classification.get("chart_family", "")).upper()
+            if isinstance(classification, dict) else ""
+        )
+        if family in _NON_MONOTONIC_TRACE_FAMILIES:
+            return False
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        if record.extraction_method == "PLOT_REGION_GEOMETRY_ONLY":
+            return True
+        detections = [metadata.get("color_detection")]
+        trace_specification = metadata.get("trace_specification")
+        if isinstance(trace_specification, dict):
+            detections.append(
+                trace_specification.get("automatic_color_family_detection")
+            )
+            specification = trace_specification.get("specification")
+            if (
+                isinstance(specification, dict)
+                and specification.get("color_family_status")
+                == "MULTIPLE_CHROMATIC_FAMILIES"
+            ):
+                return True
+        for detection in detections:
+            if not isinstance(detection, dict):
+                continue
+            if (
+                detection.get("status") == "MULTIPLE_CHROMATIC_FAMILIES"
+                or detection.get("reason") == "MULTIPLE_CHROMATIC_FAMILIES"
+            ):
+                return True
+            inventory = detection.get("candidate_inventory")
+            if isinstance(inventory, dict):
+                chromatic = inventory.get("chromatic_detection")
+                if (
+                    isinstance(chromatic, dict)
+                    and chromatic.get("status") == "MULTIPLE_CHROMATIC_FAMILIES"
+                ):
+                    return True
+    return False
+
+
+def _v5_multitrack_series_records(
+    *,
+    image_path: Path,
+    plot_box_pixels: tuple[int, int, int, int],
+    paper_id: str,
+    figure_id: str,
+    panel_id: str,
+    panel: dict,
+    figure: dict,
+    records: list[SeriesRecord],
+    ocr_evidence: list[dict] | None,
+    evidence: dict,
+    classification: dict | None = None,
+) -> list[SeriesRecord]:
+    """Convert V5 global multi-track hypotheses into review-only series records.
+
+    Every point is an original integer raster column node. Tracks are never
+    interpolated, extended, or promoted to accepted status here.
+    """
+    from .trajectory import detect_monotonic_raster_trajectories
+
+    try:
+        multitrack = detect_monotonic_raster_trajectories(
+            image_path,
+            tuple(int(value) for value in plot_box_pixels),
+            legend_ocr_rows=ocr_evidence or None,
+        )
+    except OptionalDependencyError:
+        return []
+    except (OSError, TypeError, ValueError):
+        return []
+    tracks = [
+        track for track in (multitrack.get("tracks") or [])
+        if isinstance(track, dict)
+        and (
+            track.get("status") == "CANDIDATE_REVIEW"
+            or (
+                track.get("status") == "UNRESOLVED_FRAGMENT_PATH"
+                and track.get("point_records")
+            )
+        )
+    ]
+    if not tracks:
+        return []
+
+    x_calibration, _, _ = _panel_axis_calibration(records, "x")
+    y_calibration, y_axis_side, y_axis_sides = _panel_axis_calibration(
+        records, "y"
+    )
+    legend_exclusion = (
+        multitrack.get("legend_exclusion")
+        if isinstance(multitrack.get("legend_exclusion"), dict) else {}
+    )
+    legend_entries = _legend_entries_with_swatch_color(
+        image_path, legend_exclusion
+    )
+    positional_legend: dict[str, dict] = {}
+    if len(legend_entries) == len(tracks):
+        def track_center_y(track: dict) -> float:
+            ys = [
+                float(point["pixel_y"])
+                for point in track.get("point_records", [])
+                if isinstance(point, dict) and point.get("pixel_y") is not None
+            ]
+            return sum(ys) / len(ys) if ys else 0.0
+
+        def entry_center_y(entry: dict) -> float:
+            box = entry.get("box")
+            if isinstance(box, (list, tuple)) and len(box) == 4:
+                return (float(box[1]) + float(box[3])) / 2.0
+            return 0.0
+
+        positional_legend = {
+            str(track.get("track_id")): entry
+            for track, entry in zip(
+                sorted(tracks, key=track_center_y),
+                sorted(legend_entries, key=entry_center_y),
+            )
+        }
+    legend_summary = {
+        "status": legend_exclusion.get("status"),
+        "reason": legend_exclusion.get("reason"),
+        "exclusion_boxes": legend_exclusion.get("legend_exclusion_boxes", []),
+        "ocr_text_rows": legend_exclusion.get("ocr_text_rows", []),
+        "pixels_removed_total": legend_exclusion.get("pixels_removed_total", 0),
+    }
+    y_axis_calibrations: dict[str, dict] = {}
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        side_calibrations = metadata.get("y_axis_calibrations")
+        if not isinstance(side_calibrations, dict):
+            continue
+        for side, side_value in side_calibrations.items():
+            valid = _valid_calibration_dict(side_value)
+            if valid is not None and side not in y_axis_calibrations:
+                y_axis_calibrations[side] = valid
+    series_axis_assignment = {
+        "status": (
+            "ASSIGNED"
+            if y_calibration is not None and y_axis_side in {"LEFT", "RIGHT"}
+            else "UNRESOLVED"
+        ),
+        "selected_side": y_axis_side,
+        "available_sides": y_axis_sides,
+        "reason": (
+            None if y_calibration is not None
+            else "PANEL_Y_AXIS_MAPPING_AMBIGUOUS_OR_UNAVAILABLE"
+        ),
+    }
+
+    base = records[0] if records else None
+    trigger_evidence = []
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        color_detection = metadata.get("color_detection")
+        trigger_evidence.append({
+            "extraction_method": record.extraction_method,
+            "color_detection_status": (
+                color_detection.get("status")
+                if isinstance(color_detection, dict) else None
+            ),
+            "color_detection_reason": (
+                color_detection.get("reason")
+                if isinstance(color_detection, dict) else None
+            ),
+        })
+    axis_metadata_sources = [
+        record.metadata for record in records
+        if isinstance(record.metadata, dict)
+    ]
+    axis_text_evidence = next(
+        (
+            metadata.get("axis_text_evidence")
+            for metadata in axis_metadata_sources
+            if metadata.get("axis_text_evidence") is not None
+        ),
+        None,
+    )
+    rescue_diagnostic_candidates = [
+        (
+            int(metadata.get("axis_margin_strip_ocr_rescue_new_tick_count", 0) or 0),
+            metadata.get("axis_margin_strip_ocr_rescue_diagnostics"),
+        )
+        for metadata in axis_metadata_sources
+        if isinstance(
+            metadata.get("axis_margin_strip_ocr_rescue_diagnostics"), dict
+        )
+    ]
+    axis_margin_rescue_diagnostics = (
+        max(rescue_diagnostic_candidates, key=lambda item: item[0])[1]
+        if rescue_diagnostic_candidates else {
+            "status": "NOT_AVAILABLE",
+            "attempted_axes": [],
+            "new_tick_count": 0,
+        }
+    )
+    axis_margin_rescue_new_tick_count = max(
+        (
+            int(metadata.get("axis_margin_strip_ocr_rescue_new_tick_count", 0) or 0)
+            for metadata in axis_metadata_sources
+        ),
+        default=0,
+    )
+    axis_margin_rescue = any(
+        bool(metadata.get("axis_margin_strip_ocr_rescue"))
+        for metadata in axis_metadata_sources
+    )
+
+    produced: list[SeriesRecord] = []
+    for track in tracks:
+        track_id = str(track.get("track_id") or f"TR{len(produced) + 1:02d}")
+        track_status = str(track.get("status"))
+        point_records = [
+            point for point in track.get("point_records", [])
+            if isinstance(point, dict)
+        ]
+        points: list[SeriesPoint] = []
+        for point in point_records:
+            try:
+                pixel_x = int(point["pixel_x"])
+                pixel_y = int(point["pixel_y"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            points.append(SeriesPoint(
+                point_index=len(points),
+                x=_map_calibrated_pixel(x_calibration, pixel_x),
+                y=_map_calibrated_pixel(y_calibration, pixel_y),
+                pixel_x=float(pixel_x),
+                pixel_y=float(pixel_y),
+            ))
+        if not points:
+            continue
+
+        legend_entry = (
+            _match_legend_entry(track, legend_entries)
+            or positional_legend.get(track_id)
+        )
+        legend_text = legend_entry["text"] if legend_entry else None
+        series_id = namespaced_id(
+            paper_id, f"{figure_id}_{panel_id}_v5_{track_id}"
+        )
+        is_candidate = track_status == "CANDIDATE_REVIEW"
+        path_segments = []
+        cursor = 0
+        track_segments = (
+            track.get("segments") if isinstance(track.get("segments"), list) else []
+        )
+        for segment_index, segment in enumerate(track_segments):
+            if not isinstance(segment, list) or not segment:
+                continue
+            path_segments.append({
+                "segment_index": segment_index,
+                "start_point_index": cursor,
+                "end_point_index": cursor + len(segment) - 1,
+                "point_count": len(segment),
+                "path_kind": "V5_GLOBAL_MULTITRACK_SEGMENT",
+            })
+            cursor += len(segment)
+
+        track_context = {
+            "track_id": track_id,
+            "track_status": track_status,
+            "review_reason": track.get("review_reason"),
+            "median_source_rgb": track.get("median_source_rgb"),
+            "x_range": track.get("x_range"),
+            "y_range": track.get("y_range"),
+            "point_count": len(points),
+            "line_style_candidate": track.get("line_style_candidate"),
+            "fragment_association": track.get("fragment_association"),
+            "generated_pixels": 0,
+            "interpolated_pixels": 0,
+            "source_pixel_policy": track.get("source_pixel_policy"),
+            "multitrack_status": multitrack.get("status"),
+            "multitrack_method": multitrack.get("method"),
+            "legend_text": legend_text,
+            "trigger_evidence": trigger_evidence,
+        }
+        metadata: dict[str, Any] = {
+            "v5_multitrack": track_context,
+            "plot_box_pixels": [int(value) for value in plot_box_pixels],
+            "axis_text_evidence": axis_text_evidence,
+            "axis_margin_strip_ocr_rescue": axis_margin_rescue,
+            "axis_margin_strip_ocr_rescue_new_tick_count": (
+                axis_margin_rescue_new_tick_count
+            ),
+            "axis_margin_strip_ocr_rescue_diagnostics": (
+                dict(axis_margin_rescue_diagnostics)
+            ),
+            "x_calibration": x_calibration,
+            "y_calibration": y_calibration,
+            "y_axis_calibrations": y_axis_calibrations,
+            "series_axis_assignment": series_axis_assignment,
+            "legend_exclusion": legend_summary,
+            "legend_label": legend_text,
+            "series_context": legend_text,
+            # Only legend text enters the condition-matching context. Colour and
+            # position stay structured in v5_multitrack so regex slot binding
+            # cannot mistake them for measured condition values.
+            "condition_contexts": {
+                "SERIES": "\n".join(
+                    part for part in (
+                        legend_text,
+                        f"[{_V5_MULTITRACK_METHOD} {track_id}]",
+                    ) if part
+                ),
+            },
+            "color_detection": {
+                "status": "V5_MULTITRACK_TRACK_COLOR",
+                "color_rgb": track.get("median_source_rgb"),
+                "source": "GLOBAL_MULTITRACK_PATH_MEDIAN_RGB",
+            },
+            "chart_family_classification": classification or {},
+            "raster_qc": {
+                "status": (
+                    "EXTRACTED_PROVISIONAL_NEEDS_REVIEW" if is_candidate
+                    else "UNRESOLVED_FRAGMENT_PATH"
+                ),
+                "method": _V5_MULTITRACK_METHOD,
+                "path_segments": path_segments,
+                "review_required": True,
+                "qc_status": (
+                    "PROVISIONAL_UNCALIBRATED" if is_candidate
+                    else "NEEDS_REVIEW_PARTIAL_PATH"
+                ),
+                "source_pixel_integrity": {
+                    "generated_pixels": 0,
+                    "interpolated_pixels": 0,
+                },
+            },
+            "trace_provenance": {
+                "extraction_method": _V5_MULTITRACK_METHOD,
+                "point_provenance": "ORIGINAL_RASTER_COLUMN_NODE",
+                "generated_pixels": 0,
+                "interpolated_pixels": 0,
+            },
+        }
+        if (
+            base is not None and isinstance(base.metadata, dict)
+            and isinstance(base.metadata.get("standardization"), dict)
+        ):
+            metadata["standardization"] = base.metadata["standardization"]
+        produced.append(SeriesRecord(
+            series_id=series_id,
+            paper_id=paper_id,
+            figure_id=figure_id,
+            panel_id=panel_id,
+            technique=(base.technique if base else None)
+            or panel.get("technique") or figure.get("technique"),
+            domain=(base.domain if base else None)
+            or panel.get("domain") or figure.get("domain"),
+            label=legend_text,
+            x_label=base.x_label if base else None,
+            y_label=base.y_label if base else None,
+            x_unit=base.x_unit if base else None,
+            y_unit=base.y_unit if base else None,
+            measurement_id=namespaced_id(
+                paper_id, f"measurement:{series_id}"
+            ),
+            y_axis_side=y_axis_side or "UNASSIGNED",
+            extraction_method=_V5_MULTITRACK_METHOD,
+            extraction_status=(
+                "EXTRACTED_PROVISIONAL_NEEDS_REVIEW" if is_candidate
+                else "UNRESOLVED_FRAGMENT_PATH"
+            ),
+            qc_status=(
+                "PROVISIONAL_UNCALIBRATED" if is_candidate
+                else "NEEDS_REVIEW_PARTIAL_PATH"
+            ),
+            review_state="NEEDS_REVIEW",
+            points=points,
+            evidence=[evidence],
+            metadata=metadata,
+        ))
+    return produced
+
+
 def _extract_panel(
     image_path: Path | None, paper_id: str, figure_id: str, panel_id: str,
     panel: dict, figure: dict, overrides: dict, context: PaperContextIndex,
@@ -547,8 +2221,13 @@ def _extract_panel(
     ocr_evidence: list[dict] | None = None,
     source_pdf_sha256: str | None = None, input_fingerprint: str | None = None,
     native_page_path: Path | None = None, crop_mapping: dict | None = None,
+    task_profile: dict | None = None, ocr_enabled: bool = False,
 ) -> list[SeriesRecord]:
+    expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
+        task_profile
+    )
     definitions = _series_overrides(overrides, figure_id, panel_id)
+    generated_default_definition = not definitions
     native_text_preview = str((native_page_evidence or {}).get("native_text_preview", ""))
     base_technique = panel.get("technique") or figure.get("technique")
     if not definitions:
@@ -557,6 +2236,186 @@ def _extract_panel(
             "technique": base_technique,
             "domain": panel.get("domain") or figure.get("domain"),
         }]
+
+    # Expand only an unconfigured default record, and only when chart semantics
+    # and plot geometry support ordered-X connected 2-D raster paths. Explicit series definitions
+    # are never replaced or reinterpreted by this visual candidate pass.
+    if (
+        generated_default_definition and image_path and len(definitions) == 1
+        and not definitions[0].get("color_rgb")
+        and not definitions[0].get("pixel_points")
+    ):
+        base_definition = definitions[0]
+        pre_plot_box = base_definition.get("plot_box") or panel.get("plot_box")
+        pre_plot_detection = None
+        if not pre_plot_box:
+            try:
+                pre_plot_detection = detect_plot_box(image_path)
+                if pre_plot_detection.get("status") == "PROVISIONAL_PLOT_BOX":
+                    pre_plot_box = pre_plot_detection.get("pixel_bbox")
+            except OptionalDependencyError:
+                pre_plot_detection = {"status": "UNAVAILABLE"}
+        pre_plot_box_pixels = _plot_box_pixels(image_path, pre_plot_box) if pre_plot_box else None
+        if pre_plot_box_pixels:
+            continuation_diagnostics = {}
+            pre_plot_box_pixels = extend_truncated_plot_box_right(
+                image_path, tuple(pre_plot_box_pixels),
+                diagnostics=continuation_diagnostics,
+            )
+            if continuation_diagnostics:
+                pre_plot_detection = dict(pre_plot_detection or {
+                    "status": "UPSTREAM_PANEL_GEOMETRY",
+                })
+                pre_plot_detection["pixel_bbox"] = list(pre_plot_box_pixels)
+                plot_diagnostics = dict(pre_plot_detection.get("diagnostics") or {})
+                plot_diagnostics.update(continuation_diagnostics)
+                pre_plot_detection["diagnostics"] = plot_diagnostics
+        pre_plot_box_pixels, pre_ocr_tick_extent = _expand_plot_box_from_ocr_x_ticks(
+            ocr_evidence, pre_plot_box_pixels, image_path
+        )
+        pre_axis_labels = {}
+        if ocr_evidence and pre_plot_box_pixels:
+            try:
+                pre_axis_labels = extract_axis_labels(ocr_evidence, tuple(pre_plot_box_pixels))
+            except (TypeError, ValueError):
+                pre_axis_labels = {}
+        pre_x_label = (
+            base_definition.get("x_label") or panel.get("x_label")
+            or pre_axis_labels.get("x_label")
+        )
+        pre_classification = classify_chart_family(
+            base_definition.get("technique") or panel.get("technique") or figure.get("technique"),
+            pre_x_label,
+            base_definition.get("y_label") or panel.get("y_label"),
+            figure.get("caption"),
+            native_text_preview,
+        )
+        pre_family = str(
+            base_definition.get("data_family")
+            or pre_classification.get("chart_family")
+            or "UNCLASSIFIED"
+        ).upper()
+        from .trace_spec import is_supported_monotonic_x_label
+        ordered_x_supported = (
+            is_supported_monotonic_x_label(pre_x_label)
+            or pre_family in {"TIME_SERIES", "SPECTRUM"}
+        )
+        if (
+            pre_plot_box_pixels and ordered_x_supported
+            and pre_family not in {"CV", "EIS", "NON_MONOTONIC", "NON_MONOTONIC_CURVE"}
+        ):
+            chromatic_detection = detect_chromatic_color_families(
+                image_path, tuple(pre_plot_box_pixels)
+            )
+            achromatic_detection = detect_achromatic_trace_family(
+                image_path, tuple(pre_plot_box_pixels)
+            )
+            candidates = []
+            if (
+                chromatic_detection.get("status") in {
+                    "UNIQUE_CHROMATIC_FAMILY", "MULTIPLE_CHROMATIC_FAMILIES",
+                }
+                and not chromatic_detection.get("truncated", False)
+            ):
+                candidates.extend({
+                    **candidate, "family_type": "CHROMATIC",
+                } for candidate in chromatic_detection.get("families", []))
+            chromatic_family_count = int(
+                chromatic_detection.get("family_count", len(chromatic_detection.get("families", [])))
+            )
+            achromatic_routing_allowed = chromatic_family_count <= 1
+            if (
+                achromatic_detection.get("status") == "UNIQUE_ACHROMATIC_FAMILY"
+                and achromatic_routing_allowed
+            ):
+                candidates.extend({
+                    **candidate, "family_type": "ACHROMATIC",
+                } for candidate in achromatic_detection.get("families", []))
+            candidate_inventory = {
+                "status": (
+                    "NO_TRACE_FAMILY_CANDIDATES" if not candidates else
+                    "UNIQUE_TRACE_FAMILY_CANDIDATE" if len(candidates) == 1 else
+                    "MULTIPLE_TRACE_FAMILY_CANDIDATES"
+                ),
+                "candidate_count": len(candidates),
+                "families": candidates,
+                "chromatic_detection": chromatic_detection,
+                "achromatic_detection": achromatic_detection,
+                "achromatic_routing": {
+                    "status": (
+                        "ROUTED" if achromatic_routing_allowed
+                        else "NOT_ROUTED_MULTIPLE_CHROMATIC_FAMILIES_NEEDS_REVIEW"
+                    ),
+                    "chromatic_family_count": chromatic_family_count,
+                },
+                "acceptance_note": (
+                    "Candidates require independent connected-path and review validation"
+                ),
+            }
+            if candidates:
+                expanded = []
+                base_id = str(
+                    base_definition.get("series_id")
+                    or f"{figure_id}_{panel_id}_unassigned"
+                )
+                multiple_families = len(candidates) >= 2
+                for color_index, candidate in enumerate(candidates, 1):
+                    is_achromatic = candidate.get("family_type") == "ACHROMATIC"
+                    branch_detection = detect_monotonic_color_branches(
+                        str(image_path),
+                        tuple(int(value) for value in candidate["color_rgb"]),
+                        int(candidate.get("color_tolerance", 24)),
+                        plot_box=tuple(pre_plot_box_pixels),
+                        color_match=candidate.get("color_match"),
+                        preserve_partial_fragments=is_achromatic,
+                        associate_full_span_fragments=(
+                            achromatic_routing_allowed
+                            and achromatic_detection.get("status") == "UNIQUE_ACHROMATIC_FAMILY"
+                        ),
+                    )
+                    branch_count = (
+                        int(branch_detection.get("branch_count", 1))
+                        if branch_detection.get("status") == "MULTIPLE_MONOTONIC_COLOR_BRANCHES"
+                        else 1
+                    )
+                    for branch_index in range(branch_count):
+                        definition = dict(base_definition)
+                        family_id = (
+                            f"{base_id}_auto_{candidate['family_type'].lower()}_{color_index:02d}"
+                            if multiple_families else base_id
+                        )
+                        if multiple_families or branch_count > 1:
+                            definition["series_id"] = (
+                                f"{family_id}_branch_{branch_index + 1:02d}"
+                                if branch_count > 1 else family_id
+                            )
+                        definition["color_rgb"] = list(candidate["color_rgb"])
+                        definition["_auto_color_candidate"] = dict(candidate)
+                        definition["_auto_color_detection"] = (
+                            chromatic_detection if not is_achromatic
+                            else achromatic_detection
+                        )
+                        definition["_auto_candidate_inventory"] = candidate_inventory
+                        definition["_auto_preserve_partial_fragments"] = is_achromatic
+                        definition["_auto_associate_full_span_fragments"] = (
+                            achromatic_routing_allowed
+                            and achromatic_detection.get("status") == "UNIQUE_ACHROMATIC_FAMILY"
+                        )
+                        definition["_auto_plot_box_pixels"] = list(pre_plot_box_pixels)
+                        auto_plot_detection = dict(pre_plot_detection or {})
+                        if pre_ocr_tick_extent.get("status") == "APPLIED":
+                            auto_plot_detection["ocr_tick_extent_adjustment"] = (
+                                pre_ocr_tick_extent
+                            )
+                        definition["_auto_plot_detection"] = auto_plot_detection
+                        definition["_auto_trace_branch_detection"] = branch_detection
+                        if branch_count > 1:
+                            definition["_auto_trace_branch_index"] = branch_index
+                            definition["_auto_trace_branch_count"] = branch_count
+                        expanded.append(definition)
+                if expanded:
+                    definitions = expanded
+
     evidence = {
         "figure_id": figure_id, "panel_id": panel_id, "source_page": pdf_page,
         "source_image_asset_status": figure.get("source_asset_status"),
@@ -574,6 +2433,7 @@ def _extract_panel(
         "ocr_evidence": ocr_evidence or [],
     }
     results: list[SeriesRecord] = []
+    resolved_plot_box_pixels: tuple[int, int, int, int] | None = None
     for index, definition in enumerate(definitions, 1):
         local_series_id = str(definition.get("series_id") or f"{figure_id}_{panel_id}_series{index}")
         series_id = namespaced_id(paper_id, local_series_id)
@@ -661,8 +2521,12 @@ def _extract_panel(
         family = explicit_family or str(classification.get("chart_family", "UNCLASSIFIED")).upper()
         record.metadata["chart_family_classification"] = classification
 
-        plot_box = definition.get("plot_box")
-        plot_detection = None
+        plot_box = (
+            definition.get("plot_box")
+            or definition.get("_auto_plot_box_pixels")
+            or panel.get("plot_box")
+        )
+        plot_detection = definition.get("_auto_plot_detection")
         if not plot_box and image_path:
             try:
                 plot_detection = detect_plot_box(image_path)
@@ -671,6 +2535,22 @@ def _extract_panel(
             except OptionalDependencyError:
                 plot_detection = {"status": "UNAVAILABLE", "reason": "OPTIONAL_IMAGE_DEPENDENCY_MISSING"}
         plot_box_pixels = _plot_box_pixels(image_path, plot_box)
+        if plot_box_pixels and image_path:
+            continuation_diagnostics = {}
+            plot_box_pixels = extend_truncated_plot_box_right(
+                image_path, tuple(plot_box_pixels),
+                diagnostics=continuation_diagnostics,
+            )
+            if continuation_diagnostics:
+                plot_detection = dict(plot_detection or {
+                    "status": "UPSTREAM_PANEL_GEOMETRY",
+                })
+                plot_detection["pixel_bbox"] = list(plot_box_pixels)
+                plot_diagnostics = dict(plot_detection.get("diagnostics") or {})
+                plot_diagnostics.update(continuation_diagnostics)
+                plot_detection["diagnostics"] = plot_diagnostics
+        if resolved_plot_box_pixels is None and plot_box_pixels is not None:
+            resolved_plot_box_pixels = tuple(int(value) for value in plot_box_pixels)
         if (plot_box_pixels is None and image_path is None
                 and isinstance(plot_box, (list, tuple)) and len(plot_box) == 4):
             try:
@@ -682,6 +2562,56 @@ def _extract_panel(
         if plot_box and image_path and plot_box_pixels is None:
             plot_detection = {"status": "NEEDS_REVIEW", "reason": "INVALID_MANUAL_PLOT_BOX"}
 
+
+        axis_label_evidence = {
+            "status": "NOT_RUN",
+            "reason": "OCR_EVIDENCE_OR_PLOT_REGION_UNAVAILABLE",
+        }
+        x_axis_label_text = definition.get("x_label") or panel.get("x_label")
+        y_axis_label_text = definition.get("y_label") or panel.get("y_label")
+        if ocr_evidence and plot_box_pixels:
+            try:
+                axis_label_evidence = extract_axis_labels(ocr_evidence, tuple(plot_box_pixels))
+            except (TypeError, ValueError):
+                axis_label_evidence = {"status": "NEEDS_REVIEW", "reason": "AXIS_LABEL_PARSE_ERROR"}
+            ocr_x_label = axis_label_evidence.get("x_label")
+            if not x_axis_label_text and ocr_x_label:
+                x_axis_label_text = ocr_x_label
+                parsed_label, parsed_unit = split_axis_label_unit(ocr_x_label)
+                record.x_label = parsed_label
+                if not record.x_unit:
+                    record.x_unit = parsed_unit
+            requested_y_side = str(
+                definition.get("y_axis_side") or panel.get("y_axis_side") or "UNASSIGNED"
+            ).upper()
+            left_y_label = axis_label_evidence.get("y_left_label")
+            right_y_label = axis_label_evidence.get("y_right_label")
+            selected_y_label = (
+                right_y_label if requested_y_side == "RIGHT" else
+                left_y_label if requested_y_side == "LEFT" else
+                left_y_label if left_y_label and not right_y_label else
+                right_y_label if right_y_label and not left_y_label else None
+            )
+            if not y_axis_label_text and selected_y_label:
+                y_axis_label_text = selected_y_label
+                parsed_label, parsed_unit = split_axis_label_unit(selected_y_label)
+                record.y_label = parsed_label
+                if not record.y_unit:
+                    record.y_unit = parsed_unit
+            if requested_y_side == "UNASSIGNED" and selected_y_label:
+                record.y_axis_side = "RIGHT" if selected_y_label == right_y_label else "LEFT"
+
+        classification = classify_chart_family(
+            definition.get("technique") or panel.get("technique") or figure.get("technique"),
+            x_axis_label_text, y_axis_label_text, figure.get("caption"), native_text_preview,
+        )
+        if not record.technique and classification.get("technique"):
+            record.technique = classification["technique"]
+        explicit_family = str(definition.get("data_family", "")).upper()
+        family = explicit_family or str(classification.get("chart_family", "UNCLASSIFIED")).upper()
+        record.metadata["chart_family_classification"] = classification
+        record.metadata["axis_label_evidence"] = axis_label_evidence
+
         plot_bbox_pdf = definition.get("plot_bbox_pdf")
         if plot_bbox_pdf is None:
             plot_bbox_pdf = _plot_box_to_pdf(plot_box_pixels, crop_mapping)
@@ -692,57 +2622,115 @@ def _extract_panel(
         native_payload = None
         x_axis_anchors = definition.get("x_axis_anchors", [])
         y_axis_anchors = definition.get("y_axis_anchors", [])
+        explicit_y_side = definition.get("y_axis_side") or panel.get("y_axis_side")
+        automatic_color_candidate = isinstance(
+            definition.get("_auto_color_candidate"), dict
+        )
+        requested_y_side = str(
+            explicit_y_side
+            or (record.y_axis_side if not automatic_color_candidate else "UNASSIGNED")
+            or "UNASSIGNED"
+        ).upper()
+        if requested_y_side not in {"LEFT", "RIGHT"}:
+            requested_y_side = "UNASSIGNED"
+        # An OCR axis title identifies a panel axis, not necessarily the Y axis
+        # used by every automatically discovered color family. For dual-axis
+        # plots, leave each automatic family unassigned until color evidence is
+        # evaluated against both calibrated sides.
+        if automatic_color_candidate and explicit_y_side is None:
+            record.y_axis_side = "UNASSIGNED"
+        y_axis_anchors_by_side = {"LEFT": [], "RIGHT": []}
+        if len(y_axis_anchors) >= 2 and requested_y_side in y_axis_anchors_by_side:
+            y_axis_anchors_by_side[requested_y_side] = list(y_axis_anchors)
+        x_anchor_source = "MANUAL_OVERRIDE" if x_axis_anchors else None
+        y_anchor_source = "MANUAL_OVERRIDE" if y_axis_anchors else None
         explicit_relative_signal = str(definition.get("y_signal_mode", "")).upper() in {
             "ARBITRARY_RELATIVE", "SERIES_RELATIVE_SIGNAL"
         }
         relative_signal = explicit_relative_signal or (
             family == "SPECTRUM" and len(y_axis_anchors) < 2
+            and not any(len(values) >= 2 for values in y_axis_anchors_by_side.values())
         )
 
         if (native_page_path and native_page_path.is_file() and plot_bbox_pdf and crop_mapping
+                and crop_mapping.get("coordinate_space", "PDF_PAGE_POINTS") == "PDF_PAGE_POINTS"
                 and crop_mapping.get("page_rotation_degrees", 0) == 0):
             try:
                 native_payload = _json_file(native_page_path)
                 native_axis_evidence = extract_native_numeric_axis_anchors(
-                    native_payload, tuple(float(value) for value in plot_bbox_pdf), crop_mapping
+                    native_payload,
+                    tuple(float(value) for value in plot_bbox_pdf),
+                    crop_mapping,
+                    expected_x_range=expected_x_range,
+                    expected_y_range=expected_y_range,
                 )
             except (OSError, KeyError, TypeError, ValueError):
                 native_axis_evidence = None
 
         def use_y_axis_candidates(axis_candidates):
             nonlocal y_axis_anchors
-            if explicit_relative_signal or len(y_axis_anchors) >= 2 or not axis_candidates:
+            if explicit_relative_signal or not axis_candidates:
                 return
-            requested_side = str(definition.get("y_axis_side") or "UNASSIGNED").upper()
-            left_anchors = axis_candidates["y_left_anchors"]
-            right_anchors = axis_candidates["y_right_anchors"]
-            if requested_side == "LEFT" and len(left_anchors) >= 2:
-                y_axis_anchors = left_anchors
-            elif requested_side == "RIGHT" and len(right_anchors) >= 2:
-                y_axis_anchors = right_anchors
-            elif len(left_anchors) >= 2 and len(right_anchors) < 2:
-                y_axis_anchors = left_anchors
-                record.y_axis_side = "LEFT"
-            elif len(right_anchors) >= 2 and len(left_anchors) < 2:
-                y_axis_anchors = right_anchors
-                record.y_axis_side = "RIGHT"
+            for side, key in (("LEFT", "y_left_anchors"), ("RIGHT", "y_right_anchors")):
+                values = axis_candidates.get(key, [])
+                if len(values) >= 2 and len(y_axis_anchors_by_side[side]) < 2:
+                    y_axis_anchors_by_side[side] = list(values)
+
+            available = [
+                side for side, values in y_axis_anchors_by_side.items()
+                if len(values) >= 2
+            ]
+            if len(y_axis_anchors) >= 2 and requested_y_side == "UNASSIGNED":
+                return
+            if requested_y_side in {"LEFT", "RIGHT"}:
+                if len(y_axis_anchors_by_side[requested_y_side]) >= 2:
+                    y_axis_anchors = y_axis_anchors_by_side[requested_y_side]
+                    record.y_axis_side = requested_y_side
+                else:
+                    y_axis_anchors = []
+            elif len(available) == 1:
+                selected_side = available[0]
+                y_axis_anchors = y_axis_anchors_by_side[selected_side]
+                record.y_axis_side = selected_side
+            elif len(available) == 2:
+                y_axis_anchors = []
+                record.y_axis_side = "UNASSIGNED"
 
         if native_axis_evidence:
             if len(x_axis_anchors) < 2 and len(native_axis_evidence["x_anchors"]) >= 2:
                 x_axis_anchors = native_axis_evidence["x_anchors"]
+                x_anchor_source = "PDF_NATIVE_TEXT"
+            previous_y_state = tuple(len(values) for values in y_axis_anchors_by_side.values())
             use_y_axis_candidates(native_axis_evidence)
+            current_y_state = tuple(len(values) for values in y_axis_anchors_by_side.values())
+            if current_y_state != previous_y_state or len(y_axis_anchors) >= 2:
+                y_anchor_source = "PDF_NATIVE_TEXT"
         if not explicit_relative_signal and family == "SPECTRUM":
-            relative_signal = len(y_axis_anchors) < 2
+            relative_signal = len(y_axis_anchors) < 2 and not any(
+                len(values) >= 2 for values in y_axis_anchors_by_side.values()
+            )
 
         if ocr_evidence and plot_box_pixels and (
             len(x_axis_anchors) < 2 or (not explicit_relative_signal and len(y_axis_anchors) < 2)
         ):
-            ocr_axis_evidence = extract_numeric_axis_anchors(ocr_evidence, tuple(plot_box_pixels))
+            ocr_axis_evidence = extract_numeric_axis_anchors(
+                ocr_evidence,
+                tuple(plot_box_pixels),
+                expected_x_range=expected_x_range,
+                expected_y_range=expected_y_range,
+            )
             if len(x_axis_anchors) < 2 and len(ocr_axis_evidence["x_anchors"]) >= 2:
                 x_axis_anchors = ocr_axis_evidence["x_anchors"]
+                x_anchor_source = "OCR"
+            previous_y_state = tuple(len(values) for values in y_axis_anchors_by_side.values())
             use_y_axis_candidates(ocr_axis_evidence)
+            current_y_state = tuple(len(values) for values in y_axis_anchors_by_side.values())
+            if current_y_state != previous_y_state or len(y_axis_anchors) >= 2:
+                y_anchor_source = "OCR"
             if not explicit_relative_signal and family == "SPECTRUM":
-                relative_signal = len(y_axis_anchors) < 2
+                relative_signal = len(y_axis_anchors) < 2 and not any(
+                    len(values) >= 2 for values in y_axis_anchors_by_side.values()
+                )
 
         if native_axis_evidence or ocr_axis_evidence:
             axis_text_evidence = {
@@ -760,39 +2748,588 @@ def _extract_panel(
         x_cal = None
         y_cal = None
         calibration_errors = {}
+        y_axis_side_resolution = None
+        axis_margin_rescue_info = {
+            "axis_margin_strip_ocr_rescue": False,
+            "attempted_axes": [],
+            "new_tick_count": 0,
+            "new_ticks_by_axis": {"x": 0, "y": 0},
+            "status": "NOT_NEEDED",
+        }
         try:
             x_cal = fit_linear_axis("x", x_axis_anchors, definition.get("x_unit"))
         except (ValueError, TypeError) as exc:
             calibration_errors["x"] = f"{type(exc).__name__}: {exc}"
 
+        y_axis_calibrations = {}
         if relative_signal:
             try:
                 if not plot_box_pixels:
                     raise ValueError("Relative signal requires a resolved plot box and panel image")
                 _, by0, _, by1 = plot_box_pixels
                 y_cal = AxisCalibration(
-                    "y", None, -1.0 / (by1 - by0), by1 / (by1 - by0), [], 0.0,
-                    status="SERIES_RELATIVE_SIGNAL",
+                    "y", None, -1.0 / (by1 - by0), by1 / (by1 - by0), [],
+                    0.0, status="SERIES_RELATIVE_SIGNAL",
                 )
             except (ValueError, TypeError, ImportError) as exc:
                 calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
         else:
-            try:
-                y_cal = fit_linear_axis("y", y_axis_anchors, definition.get("y_unit"))
-            except (ValueError, TypeError) as exc:
-                calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
+            for side, anchors in y_axis_anchors_by_side.items():
+                if len(anchors) < 2:
+                    continue
+                try:
+                    y_axis_calibrations[side] = fit_linear_axis(
+                        "y", anchors, definition.get("y_unit")
+                    )
+                except (ValueError, TypeError) as exc:
+                    calibration_errors[f"y_{side.lower()}"] = f"{type(exc).__name__}: {exc}"
 
+            y_cal = None
+            if len(y_axis_anchors) >= 2:
+                try:
+                    y_cal = fit_linear_axis("y", y_axis_anchors, definition.get("y_unit"))
+                except (ValueError, TypeError) as exc:
+                    calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
+            elif requested_y_side in {"LEFT", "RIGHT"}:
+                y_cal = y_axis_calibrations.get(requested_y_side)
+                if y_cal is None:
+                    calibration_errors["y"] = f"REQUESTED_{requested_y_side}_Y_AXIS_NOT_CALIBRATED"
+            elif len(y_axis_calibrations) == 1:
+                selected_side, y_cal = next(iter(y_axis_calibrations.items()))
+                record.y_axis_side = selected_side
+            elif len(y_axis_calibrations) > 1:
+                equivalent_side = _equivalent_dual_y_axis_side(
+                    y_axis_calibrations, plot_box_pixels
+                )
+                if equivalent_side == "LEFT":
+                    y_cal = y_axis_calibrations[equivalent_side]
+                    y_axis_anchors = y_axis_anchors_by_side[equivalent_side]
+                    record.y_axis_side = equivalent_side
+                    y_axis_side_resolution = (
+                        "EQUIVALENT_DUAL_Y_COLLAPSED_TO_LEFT"
+                    )
+                    calibration_errors.pop("y", None)
+                else:
+                    calibration_errors["y"] = (
+                        "AMBIGUOUS_DUAL_Y_AXIS_SERIES_ASSOCIATION"
+                    )
+            else:
+                try:
+                    y_cal = fit_linear_axis("y", y_axis_anchors, definition.get("y_unit"))
+                except (ValueError, TypeError) as exc:
+                    calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
+
+
+
+        # Retry only axes that failed numeric calibration. This is a narrow
+        # plot-edge pass, not another full-panel OCR invocation.
+        deficient_axes = []
+        if x_cal is None:
+            deficient_axes.append("x")
+        if y_cal is None and not relative_signal and not explicit_relative_signal:
+            deficient_axes.append("y")
+        if ocr_enabled and image_path is not None and plot_box_pixels and deficient_axes:
+            axis_margin_rescue_info = {
+                "axis_margin_strip_ocr_rescue": True,
+                "attempted_axes": list(deficient_axes),
+                "new_tick_count": 0,
+                "new_ticks_by_axis": {"x": 0, "y": 0},
+                "status": "ATTEMPTED",
+            }
+            try:
+                rescued_rows, strip_diagnostics = _run_axis_margin_strip_ocr(
+                    image_path, tuple(plot_box_pixels), deficient_axes,
+                )
+                merged_ocr_rows = _merge_ocr_evidence_rows(ocr_evidence, rescued_rows)
+                rescue_axis_evidence = extract_numeric_axis_anchors(
+                    merged_ocr_rows,
+                    tuple(plot_box_pixels),
+                    expected_x_range=expected_x_range,
+                    expected_y_range=expected_y_range,
+                )
+                base_x_anchors = list(x_axis_anchors or [])
+                base_y_anchors = [
+                    anchor for anchors in y_axis_anchors_by_side.values()
+                    for anchor in anchors
+                ]
+                base_y_anchors.extend(list(y_axis_anchors or []))
+
+                def _new_anchor_count(candidates, previous):
+                    return sum(
+                        1 for candidate in candidates
+                        if not any(
+                            abs(float(candidate.get("pixel", 0.0)) - float(old.get("pixel", 0.0))) <= 2.0
+                            and abs(float(candidate.get("value", 0.0)) - float(old.get("value", 0.0))) <= 1e-6
+                            for old in previous
+                        )
+                    )
+
+                if "x" in deficient_axes:
+                    rescue_x = rescue_axis_evidence.get("x_anchors", [])
+                    axis_margin_rescue_info["new_ticks_by_axis"]["x"] = (
+                        _new_anchor_count(rescue_x, base_x_anchors)
+                    )
+                    if len(rescue_x) >= 2:
+                        x_axis_anchors = rescue_x
+                        try:
+                            x_cal = fit_linear_axis(
+                                "x", x_axis_anchors, definition.get("x_unit")
+                            )
+                            calibration_errors.pop("x", None)
+                            x_anchor_source = "OCR_AXIS_MARGIN_STRIP"
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors["x"] = f"{type(exc).__name__}: {exc}"
+
+                if "y" in deficient_axes:
+                    rescue_y = (
+                        list(rescue_axis_evidence.get("y_left_anchors", []))
+                        + list(rescue_axis_evidence.get("y_right_anchors", []))
+                    )
+                    axis_margin_rescue_info["new_ticks_by_axis"]["y"] = (
+                        _new_anchor_count(rescue_y, base_y_anchors)
+                    )
+                    use_y_axis_candidates(rescue_axis_evidence)
+                    y_axis_calibrations = {}
+                    for side, anchors in y_axis_anchors_by_side.items():
+                        if len(anchors) < 2:
+                            continue
+                        try:
+                            y_axis_calibrations[side] = fit_linear_axis(
+                                "y", anchors, definition.get("y_unit")
+                            )
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors[f"y_{side.lower()}"] = (
+                                f"{type(exc).__name__}: {exc}"
+                            )
+                    y_cal = None
+                    if len(y_axis_anchors) >= 2:
+                        try:
+                            y_cal = fit_linear_axis(
+                                "y", y_axis_anchors, definition.get("y_unit")
+                            )
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
+                    elif requested_y_side in {"LEFT", "RIGHT"}:
+                        y_cal = y_axis_calibrations.get(requested_y_side)
+                        if y_cal is None:
+                            calibration_errors["y"] = (
+                                f"REQUESTED_{requested_y_side}_Y_AXIS_NOT_CALIBRATED"
+                            )
+                    elif len(y_axis_calibrations) == 1:
+                        selected_side, y_cal = next(iter(y_axis_calibrations.items()))
+                        record.y_axis_side = selected_side
+                        y_axis_anchors = y_axis_anchors_by_side[selected_side]
+                    elif len(y_axis_calibrations) > 1:
+                        equivalent_side = _equivalent_dual_y_axis_side(
+                            y_axis_calibrations, plot_box_pixels
+                        )
+                        if equivalent_side == "LEFT":
+                            y_cal = y_axis_calibrations[equivalent_side]
+                            y_axis_anchors = y_axis_anchors_by_side[equivalent_side]
+                            record.y_axis_side = equivalent_side
+                            y_axis_side_resolution = (
+                                "EQUIVALENT_DUAL_Y_COLLAPSED_TO_LEFT"
+                            )
+                            calibration_errors.pop("y", None)
+                        else:
+                            calibration_errors["y"] = (
+                                "AMBIGUOUS_DUAL_Y_AXIS_SERIES_ASSOCIATION"
+                            )
+                    if y_cal is not None:
+                        y_anchor_source = "OCR_AXIS_MARGIN_STRIP"
+                        calibration_errors.pop("y", None)
+
+                axis_margin_rescue_info["new_tick_count"] = sum(
+                    axis_margin_rescue_info["new_ticks_by_axis"].values()
+                )
+                axis_margin_rescue_info["strip_ocr_record_count"] = len(rescued_rows)
+                axis_margin_rescue_info["strip_diagnostics"] = strip_diagnostics
+                axis_margin_rescue_info["status"] = (
+                    "CALIBRATION_RESCUED"
+                    if any(
+                        (axis == "x" and x_cal is not None)
+                        or (axis == "y" and y_cal is not None)
+                        for axis in deficient_axes
+                    ) else "NO_CALIBRATION_RESCUE"
+                )
+                if isinstance(ocr_evidence, list):
+                    ocr_evidence[:] = merged_ocr_rows
+                ocr_axis_evidence = rescue_axis_evidence
+                axis_text_evidence = {
+                    "native": native_axis_evidence,
+                    "ocr": ocr_axis_evidence,
+                    "source": "OCR_AXIS_MARGIN_STRIP",
+                    "provisional": True,
+                }
+            except Exception as exc:
+                axis_margin_rescue_info["status"] = "FAILED"
+                axis_margin_rescue_info["error_type"] = type(exc).__name__
+                axis_margin_rescue_info["message"] = str(exc)[:500]
+
+        series_axis_assignment = {
+            "status": (
+                "RELATIVE_SIGNAL" if relative_signal else
+                "ASSIGNED" if y_cal is not None and record.y_axis_side in {"LEFT", "RIGHT"} else
+                "AMBIGUOUS_DUAL_Y_AXIS" if len(y_axis_calibrations) > 1 else
+                "UNRESOLVED"
+            ),
+            "selected_side": record.y_axis_side if y_cal is not None else None,
+            "available_sides": list(y_axis_calibrations),
+            "reason": (
+                "SERIES_TO_Y_AXIS_MAPPING_REQUIRED"
+                if len(y_axis_calibrations) > 1 and y_cal is None else None
+            ),
+        }
         pixel_points = definition.get("pixel_points")
         color_rgb = definition.get("color_rgb")
         color_detection = None
+        if definition.get("_auto_color_candidate"):
+            candidate = definition["_auto_color_candidate"]
+            is_achromatic_candidate = candidate.get("family_type") == "ACHROMATIC"
+            color_detection = {
+                "status": (
+                    "UNIQUE_ACHROMATIC_FAMILY"
+                    if is_achromatic_candidate else "UNIQUE_CHROMATIC_FAMILY"
+                ),
+                "family_type": "ACHROMATIC" if is_achromatic_candidate else "CHROMATIC",
+                "color_rgb": list(candidate["color_rgb"]),
+                "color_tolerance": int(candidate.get("color_tolerance", 24)),
+                "color_match": candidate.get("color_match"),
+                "source": (
+                    "AUTOMATIC_ACHROMATIC_PIXEL_FAMILY_CANDIDATE"
+                    if is_achromatic_candidate else "AUTOMATIC_HUE_COLOR_FAMILY_CANDIDATE"
+                ),
+                "candidate_evidence": candidate,
+                "family_detection": definition.get("_auto_color_detection"),
+                "candidate_inventory": definition.get("_auto_candidate_inventory"),
+            }
         if (not color_rgb and image_path and plot_box_pixels
-                and family not in {"NON_MONOTONIC", "NON_MONOTONIC_CURVE", "CV", "EIS", "UNCLASSIFIED"}):
+                and family not in {"NON_MONOTONIC", "NON_MONOTONIC_CURVE", "CV", "EIS"}):
             try:
                 color_detection = detect_single_trace_color(image_path, plot_box_pixels)
                 if color_detection.get("status") == "UNIQUE_CHROMATIC_FAMILY":
                     color_rgb = color_detection["color_rgb"]
             except OptionalDependencyError:
                 color_detection = {"status": "UNAVAILABLE", "reason": "OPTIONAL_IMAGE_DEPENDENCY_MISSING"}
+        y_axis_text_color_association = {"status": "NOT_EVALUATED"}
+        trace_color_rgb = (
+            color_detection.get("color_rgb") if isinstance(color_detection, dict)
+            else color_rgb
+        )
+        if (
+            y_cal is None
+            and len(y_axis_calibrations) > 1
+            and image_path is not None
+            and isinstance(trace_color_rgb, (list, tuple))
+            and len(trace_color_rgb) == 3
+            and isinstance(axis_label_evidence, dict)
+            and isinstance(axis_label_evidence.get("candidates"), dict)
+        ):
+            axis_ocr_rows = ocr_axis_evidence if isinstance(ocr_axis_evidence, dict) else {}
+            side_matches = []
+            side_color_evidence = {}
+            try:
+                axis_spine_detection = detect_colored_y_axis_spines(
+                    image_path, tuple(plot_box_pixels)
+                )
+            except OptionalDependencyError:
+                axis_spine_detection = {
+                    "status": "UNAVAILABLE",
+                    "reason": "OPTIONAL_IMAGE_DEPENDENCY_MISSING",
+                    "sides": {},
+                }
+            curve_color_match = (
+                color_detection.get("color_match")
+                if isinstance(color_detection, dict) else None
+            )
+            curve_hue = (
+                float(curve_color_match["hue_center_degrees"])
+                if isinstance(curve_color_match, dict)
+                and curve_color_match.get("space") == "HSV_HUE_FAMILY"
+                and curve_color_match.get("hue_center_degrees") is not None
+                else None
+            )
+            for side, evidence_key, label_key in (
+                ("LEFT", "y_left_evidence", "y_left"),
+                ("RIGHT", "y_right_evidence", "y_right"),
+            ):
+                tick_ink = estimate_ocr_text_ink_color(
+                    image_path, axis_ocr_rows.get(evidence_key, [])
+                )
+                label_rows = (
+                    axis_label_evidence.get("candidates", {}).get(label_key, [])
+                    if isinstance(axis_label_evidence, dict) else []
+                )
+                title_ink = estimate_ocr_text_ink_color(
+                    image_path, label_rows[:1], minimum_colored_labels=1
+                ) if label_rows else {
+                    "status": "NO_AXIS_TITLE_COLOR_EVIDENCE",
+                    "colored_label_count": 0,
+                }
+                spine_evidence = (
+                    axis_spine_detection.get("sides", {}).get(side, {})
+                    if isinstance(axis_spine_detection, dict) else {}
+                )
+                spine_ink = {
+                    "status": (
+                        "CHROMATIC_TEXT_COLOR_DETECTED"
+                        if spine_evidence.get("status") == "CHROMATIC_Y_AXIS_SPINE_DETECTED"
+                        else spine_evidence.get("status", "NO_AXIS_SPINE_COLOR_EVIDENCE")
+                    ),
+                    "color_rgb": spine_evidence.get("color_rgb"),
+                    "hue_degrees": spine_evidence.get("hue_center_degrees"),
+                    "hue_purity": spine_evidence.get("hue_purity"),
+                    "vertical_row_coverage": spine_evidence.get("vertical_row_coverage"),
+                    "longest_vertical_run_fraction": spine_evidence.get(
+                        "longest_vertical_run_fraction"
+                    ),
+                    "chromatic_pixel_count": spine_evidence.get("chromatic_pixel_count", 0),
+                }
+                candidate_inks = []
+                for source_name, ink in (
+                    ("NUMERIC_TICK_LABELS", tick_ink),
+                    ("AXIS_TITLE", title_ink),
+                    ("AXIS_SPINE", spine_ink),
+                ):
+                    if (
+                        ink.get("status") == "CHROMATIC_TEXT_COLOR_DETECTED"
+                        and isinstance(ink.get("color_rgb"), (list, tuple))
+                        and len(ink["color_rgb"]) == 3
+                    ):
+                        candidate_inks.append({"source": source_name, **ink})
+
+                def ink_distance(ink):
+                    if curve_hue is not None and ink.get("hue_degrees") is not None:
+                        return abs(
+                            (float(ink["hue_degrees"]) - curve_hue + 180.0) % 360.0 - 180.0
+                        ), "HUE_DEGREES"
+                    return math.sqrt(sum(
+                        (float(trace_color_rgb[index]) - float(ink["color_rgb"][index])) ** 2
+                        for index in range(3)
+                    )), "RGB_DISTANCE"
+
+                distances = [
+                    (ink_distance(ink)[0], ink, ink_distance(ink)[1])
+                    for ink in candidate_inks
+                ]
+                conflicting_sources = (
+                    len(distances) > 1
+                    and any(
+                        abs(
+                            (float(first[1]["hue_degrees"]) -
+                             float(second[1]["hue_degrees"]) + 180.0) % 360.0 - 180.0
+                        ) > 16.0
+                        for index, first in enumerate(distances)
+                        for second in distances[index + 1:]
+                        if first[1].get("hue_degrees") is not None
+                        and second[1].get("hue_degrees") is not None
+                    )
+                )
+                matching = [
+                    item for item in distances
+                    if item[0] <= (14.0 if item[2] == "HUE_DEGREES" else 68.0)
+                ]
+                side_color_evidence[side] = {
+                    "tick_labels": tick_ink,
+                    "axis_title": title_ink,
+                    "axis_spine": spine_evidence,
+                    "candidate_inks": candidate_inks,
+                    "conflicting_color_sources": conflicting_sources,
+                }
+                if not conflicting_sources and matching:
+                    selected_ink = min(matching, key=lambda item: item[0])
+                    side_matches.append((
+                        side, selected_ink[0], selected_ink[1], selected_ink[2]
+                    ))
+
+            y_axis_text_color_association = {
+                "status": "MATCHED" if len(side_matches) == 1 else
+                          "AMBIGUOUS" if len(side_matches) > 1 else "NO_UNIQUE_MATCH",
+                "curve_color_rgb": [int(value) for value in trace_color_rgb],
+                "curve_hue_degrees": curve_hue,
+                "side_color_evidence": side_color_evidence,
+                "side_match_distances": {
+                    side: round(distance, 3)
+                    for side, distance, _, _ in side_matches
+                },
+                "axis_spine_detection": axis_spine_detection,
+                "matching_rule": "UNIQUE_CURVE_TO_CHROMATIC_Y_AXIS_TEXT_OR_SPINE_COLOR",
+            }
+            if len(side_matches) == 1:
+                selected_side, distance, selected_ink, distance_kind = side_matches[0]
+                y_cal = y_axis_calibrations[selected_side]
+                y_axis_anchors = y_axis_anchors_by_side[selected_side]
+                record.y_axis_side = selected_side
+                y_axis_text_color_association["status"] = "MATCHED"
+                y_axis_text_color_association["selected_side"] = selected_side
+                calibration_errors.pop("y", None)
+            elif not side_matches and automatic_color_candidate and len(y_axis_calibrations) == 2:
+                # Some dual-axis figures color only one Y axis. If exactly two
+                # independently detected hue families exist and exactly one
+                # family is uniquely tied to one chromatic axis, the other hue
+                # family may be assigned to the sole remaining axis by
+                # exclusion. This is recorded as provisional evidence, never
+                # treated as an explicit user-side assignment.
+                family_detection = (
+                    definition.get("_auto_color_detection")
+                    or (color_detection.get("family_detection")
+                        if isinstance(color_detection, dict) else None)
+                )
+                family_candidates = (
+                    family_detection.get("families", [])
+                    if isinstance(family_detection, dict) else []
+                )
+                if len(family_candidates) == 2 and curve_hue is not None:
+                    sibling_hues = [
+                        float(item["color_match"]["hue_center_degrees"])
+                        for item in family_candidates
+                        if isinstance(item.get("color_match"), dict)
+                        and item["color_match"].get("hue_center_degrees") is not None
+                        and abs(
+                            (float(item["color_match"]["hue_center_degrees"])
+                             - curve_hue + 180.0) % 360.0 - 180.0
+                        ) > 2.0
+                    ]
+                    if len(sibling_hues) == 1:
+                        sibling_matches = []
+                        for side, evidence in side_color_evidence.items():
+                            for ink in evidence.get("candidate_inks", []):
+                                ink_hue = ink.get("hue_degrees")
+                                if ink_hue is None:
+                                    continue
+                                distance = abs(
+                                    (float(ink_hue) - sibling_hues[0] + 180.0) % 360.0 - 180.0
+                                )
+                                if distance <= 14.0:
+                                    sibling_matches.append(side)
+                                    break
+                        sibling_sides = sorted(set(sibling_matches))
+                        if len(sibling_sides) == 1:
+                            sibling_side = sibling_sides[0]
+                            residual_side = next(
+                                side for side in ("LEFT", "RIGHT")
+                                if side != sibling_side
+                            )
+                            sibling_evidence = side_color_evidence.get(sibling_side, {})
+                            residual_evidence = side_color_evidence.get(residual_side, {})
+                            sibling_has_spine = (
+                                sibling_evidence.get("axis_spine", {}).get("status")
+                                == "CHROMATIC_Y_AXIS_SPINE_DETECTED"
+                            )
+                            residual_has_color = bool(
+                                residual_evidence.get("candidate_inks")
+                            )
+                            if (
+                                sibling_has_spine
+                                and not residual_has_color
+                                and not sibling_evidence.get("conflicting_color_sources")
+                                and not residual_evidence.get("conflicting_color_sources")
+                            ):
+                                y_cal = y_axis_calibrations[residual_side]
+                                y_axis_anchors = y_axis_anchors_by_side[residual_side]
+                                record.y_axis_side = residual_side
+                                y_axis_text_color_association = {
+                                    **y_axis_text_color_association,
+                                    "status": "ASSIGNED_BY_DUAL_AXIS_EXCLUSION",
+                                    "selected_side": residual_side,
+                                    "sibling_color_hue_degrees": sibling_hues[0],
+                                    "sibling_selected_side": sibling_side,
+                                    "assignment_basis": (
+                                        "TWO_HUE_FAMILIES_ONE_CHROMATIC_Y_AXIS_SPINE"
+                                    ),
+                                }
+                                calibration_errors.pop("y", None)
+            association_status = y_axis_text_color_association.get("status")
+            if association_status == "MATCHED":
+                selected_side = y_axis_text_color_association["selected_side"]
+                selected_match = next(
+                    item for item in side_matches if item[0] == selected_side
+                )
+                distance, selected_ink, distance_kind = selected_match[1:]
+                series_axis_assignment = {
+                    "status": "COLOR_MATCHED_TO_Y_AXIS_TEXT",
+                    "selected_side": selected_side,
+                    "available_sides": list(y_axis_calibrations),
+                    "reason": None,
+                    "evidence": {
+                        "curve_color_rgb": [int(value) for value in trace_color_rgb],
+                        "axis_color_evidence_rgb": selected_ink["color_rgb"],
+                        "axis_color_evidence_source": selected_ink["source"],
+                        # Preserve prior text-specific keys without
+                        # mislabelling an axis spine as text.
+                        "axis_text_color_rgb": (
+                            selected_ink["color_rgb"]
+                            if selected_ink["source"] != "AXIS_SPINE" else None
+                        ),
+                        "axis_text_evidence_source": (
+                            selected_ink["source"]
+                            if selected_ink["source"] != "AXIS_SPINE" else None
+                        ),
+                        "distance_kind": distance_kind,
+                        "color_distance": round(distance, 3),
+                    },
+                }
+            elif association_status == "ASSIGNED_BY_DUAL_AXIS_EXCLUSION":
+                series_axis_assignment = {
+                    "status": "ASSIGNED_BY_DUAL_AXIS_EXCLUSION",
+                    "selected_side": y_axis_text_color_association["selected_side"],
+                    "available_sides": list(y_axis_calibrations),
+                    "reason": None,
+                    "evidence": y_axis_text_color_association,
+                }
+            else:
+                series_axis_assignment = {
+                    "status": "AMBIGUOUS_DUAL_Y_AXIS",
+                    "selected_side": None,
+                    "available_sides": list(y_axis_calibrations),
+                    "reason": "SERIES_TO_Y_AXIS_MAPPING_REQUIRED",
+                    "evidence": y_axis_text_color_association,
+                }
+
+        plot_box_source = (
+            "AUTO_PLOT_FRAME" if plot_detection and plot_detection.get("status") == "PROVISIONAL_PLOT_BOX"
+            else "UPSTREAM_PANEL_GEOMETRY" if panel.get("plot_box") is not None
+            else "MANUAL_OVERRIDE" if definition.get("plot_box") is not None else "UNRESOLVED"
+        )
+        manual_monotonic_override = (
+            bool(definition.get("color_rgb"))
+            and not definition.get("_auto_color_candidate")
+            and isinstance(definition.get("x_axis_anchors"), list)
+            and len(definition.get("x_axis_anchors", [])) >= 2
+            and isinstance(definition.get("y_axis_anchors"), list)
+            and len(definition.get("y_axis_anchors", [])) >= 2
+        )
+        trace_specification = generate_trace_specification(
+            image_path, plot_box_pixels, color_detection, x_cal, y_cal, family,
+            record.x_label or x_axis_label_text,
+            allow_unlabelled_manual_override=manual_monotonic_override,
+            allow_geometry_only=True,
+        ) if image_path else {"status": "NEEDS_REVIEW", "reason": "SOURCE_IMAGE_UNAVAILABLE"}
+        if definition.get("_auto_color_candidate"):
+            trace_specification["automatic_color_family_candidate"] = definition["_auto_color_candidate"]
+            trace_specification["automatic_color_family_detection"] = definition.get("_auto_color_detection")
+        trace_specification["series_axis_assignment"] = series_axis_assignment
+        trace_specification["y_axis_text_color_association"] = y_axis_text_color_association
+        trace_specification["input_provenance"] = {
+            "plot_box": plot_box_source,
+            "x_axis_anchors": x_anchor_source or "UNRESOLVED",
+            "y_axis_anchors": y_anchor_source or "UNRESOLVED",
+            "color": "AUTOMATIC_COLOR_DETECTOR" if color_detection else "UNRESOLVED",
+            "ocr": "OCR_EVIDENCE_PRESENT" if ocr_evidence else "NO_OCR_EVIDENCE",
+        }
+        if any(value == "MANUAL_OVERRIDE" for value in trace_specification["input_provenance"].values()):
+            trace_specification["input_provenance"]["automation_status"] = "CONTAINS_MANUAL_OVERRIDE"
+        elif trace_specification.get("status") == "READY":
+            trace_specification["input_provenance"]["automation_status"] = (
+                "FULLY_AUTOMATIC" if (
+                    trace_specification["specification"].get("numeric_mapping_status")
+                    == "CALIBRATED_NUMERIC"
+                    and trace_specification["specification"].get("specification_type")
+                    != "PLOT_REGION_GEOMETRY_ONLY"
+                ) else "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+            )
+        else:
+            trace_specification["input_provenance"]["automation_status"] = "NOT_READY"
         vector_selection = None
         vector_requested = bool(vector_indices) or (
             bool(plot_bbox_pdf) and not pixel_points
@@ -807,52 +3344,126 @@ def _extract_panel(
                     [int(value) for value in vector_indices] if vector_indices else None,
                 )
                 if selected_paths and len(selected_paths) == 1:
+                    vector_candidate = selected_paths[0]
+                    if trace_specification.get("status") != "READY":
+                        trace_specification = generate_vector_geometry_trace_specification(
+                            tuple(float(value) for value in plot_bbox_pdf),
+                            vector_candidate,
+                            source_pdf_sha256=source_pdf_sha256,
+                            x_calibration=x_cal,
+                            y_calibration=y_cal,
+                        )
+                        has_manual_axis_override = any(
+                            value == "MANUAL_OVERRIDE"
+                            for value in (x_anchor_source, y_anchor_source)
+                        )
+                        numeric_mapping_status = trace_specification.get(
+                            "specification", {}
+                        ).get("numeric_mapping_status")
+                        if has_manual_axis_override:
+                            vector_automation_status = "CONTAINS_MANUAL_OVERRIDE"
+                        elif numeric_mapping_status == "CALIBRATED_NUMERIC":
+                            vector_automation_status = "FULLY_AUTOMATIC"
+                        else:
+                            vector_automation_status = "FULLY_AUTOMATIC_GEOMETRY_ONLY"
+                        trace_specification["input_provenance"] = {
+                            "native_vector": vector_candidate.point_provenance,
+                            "x_axis_anchors": x_anchor_source or "UNRESOLVED",
+                            "y_axis_anchors": y_anchor_source or "UNRESOLVED",
+                            "ocr": "OCR_EVIDENCE_PRESENT" if ocr_evidence else "NO_OCR_EVIDENCE",
+                            "automation_status": vector_automation_status,
+                        }
                     clean_points = pdf_points_to_crop_pixels(
-                        selected_paths[0].points_pdf,
+                        vector_candidate.points_pdf,
                         crop_left_pdf=float(crop_mapping["crop_left_pdf"]),
                         crop_top_pdf=float(crop_mapping["crop_top_pdf"]),
                         render_scale=float(crop_mapping["render_scale"]),
                     )
+                    geometry_only_trace = (
+                        trace_specification.get("specification", {}).get("specification_type")
+                        == "PLOT_REGION_GEOMETRY_ONLY"
+                    )
+                    if geometry_only_trace:
+                        record.y_axis_side = "UNASSIGNED"
+                        series_axis_assignment = {
+                            "status": "UNRESOLVED",
+                            "selected_side": None,
+                            "available_sides": list(y_axis_calibrations),
+                            "reason": "TRACE_IDENTITY_NOT_ESTABLISHED",
+                        }
                     record.points = [
                         SeriesPoint(
                             point_index=point_index,
-                            x=map_pixel(x_cal, point[0]) if x_cal else None,
-                            y=map_pixel(y_cal, point[1]) if y_cal else None,
+                            x=map_pixel(x_cal, point[0]) if x_cal and not geometry_only_trace else None,
+                            y=map_pixel(y_cal, point[1]) if y_cal and not geometry_only_trace else None,
                             pixel_x=float(point[0]), pixel_y=float(point[1]),
                         )
                         for point_index, point in enumerate(clean_points)
                     ]
-                    record.extraction_method = "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    record.extraction_method = (
+                        "PDFIUM_NATIVE_VECTOR_BEZIER_SAMPLED"
+                        if vector_candidate.point_provenance == "VECTOR_BEZIER_SAMPLED"
+                        else "PDFIUM_NATIVE_VECTOR_POLYLINE"
+                    )
                     record.extraction_status = (
-                        "EXTRACTED_PROVISIONAL" if x_cal and y_cal and len(record.points) >= 2
+                        "EXTRACTED_PROVISIONAL"
+                        if x_cal and y_cal and len(record.points) >= 2 and not geometry_only_trace
                         else "GEOMETRY_ONLY_NEEDS_REVIEW"
                     )
                     record.metadata = {
                         "path_order": "PRESERVED",
                         "data_family": family,
                         "chart_family_classification": classification,
-                        "vector_object_index": selected_paths[0].object_index,
-                        "vector_bbox_pdf": list(selected_paths[0].bbox_pdf),
-                        "vector_stroke_rgba": selected_paths[0].stroke_rgba,
-                        "vector_stroke_width_pdf": selected_paths[0].stroke_width_pdf,
+                        "vector_object_index": vector_candidate.object_index,
+                        "vector_subpath_index": vector_candidate.subpath_index,
+                        "vector_bbox_pdf": list(vector_candidate.bbox_pdf),
+                        "vector_point_provenance": vector_candidate.point_provenance,
+                        "vector_stroke_rgba": vector_candidate.stroke_rgba,
+                        "vector_stroke_width_pdf": vector_candidate.stroke_width_pdf,
+                        "vector_dash_pattern_pdf": (
+                            list(vector_candidate.dash_pattern_pdf)
+                            if vector_candidate.dash_pattern_pdf is not None else None
+                        ),
+                        "vector_dash_phase_pdf": vector_candidate.dash_phase_pdf,
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "color_detection": color_detection,
                         "axis_text_evidence": axis_text_evidence,
                         "crop_mapping": crop_mapping,
-                        "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
-                        "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                        "x_calibration": (
+                            calibration_to_dict(x_cal) if x_cal else None
+                        ),
+                        "y_calibration": (
+                            calibration_to_dict(y_cal) if y_cal else None
+                        ),
+                        "axis_calibration_evidence_available": {
+                            "x": x_cal is not None, "y": y_cal is not None,
+                        },
+                        "y_axis_calibrations": {
+                            side: calibration_to_dict(calibration)
+                            for side, calibration in y_axis_calibrations.items()
+                        },
+                        "series_axis_assignment": series_axis_assignment,
+                        "y_axis_text_color_association": y_axis_text_color_association,
                         "calibration_errors": calibration_errors,
                     }
                 else:
                     record.metadata = {
                         "reason": "VECTOR_PATH_CANDIDATES_REQUIRE_REVIEW",
                         "vector_selection": vector_selection,
+                        "trace_specification": trace_specification,
                         "plot_detection": plot_detection,
                         "data_family": family,
                         "chart_family_classification": classification,
                         "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
                         "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                        "y_axis_calibrations": {
+                            side: calibration_to_dict(calibration)
+                            for side, calibration in y_axis_calibrations.items()
+                        },
+                        "series_axis_assignment": series_axis_assignment,
+                        "y_axis_text_color_association": y_axis_text_color_association,
                         "calibration_errors": calibration_errors,
                     }
             except (OSError, KeyError, TypeError, ValueError) as exc:
@@ -887,6 +3498,8 @@ def _extract_panel(
             _attach_standardization_request(record, definition)
             results.append(record)
             continue
+        record.metadata.setdefault("trace_specification", trace_specification)
+        record.metadata.setdefault("axis_label_evidence", axis_label_evidence)
         if isinstance(pixel_points, list) and len(pixel_points) >= 2:
             clean_points = [(float(p[0]), float(p[1])) for p in pixel_points
                             if isinstance(p, (list, tuple)) and len(p) == 2]
@@ -910,20 +3523,60 @@ def _extract_panel(
                                "axis_text_evidence": axis_text_evidence,
                                "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
                                "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                        "y_axis_calibrations": {
+                            side: calibration_to_dict(calibration)
+                            for side, calibration in y_axis_calibrations.items()
+                        },
+                        "series_axis_assignment": series_axis_assignment,
+                        "y_axis_text_color_association": y_axis_text_color_association,
                                "calibration_errors": calibration_errors}
-        elif image_path and color_rgb and family not in {"CV", "EIS", "NON_MONOTONIC", "NON_MONOTONIC_CURVE"}:
+        elif (
+            image_path
+            and trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            != "PLOT_REGION_GEOMETRY_ONLY"
+        ):
+            specification = trace_specification["specification"]
+            branch_index = definition.get("_auto_trace_branch_index")
+            branch_count = definition.get("_auto_trace_branch_count")
             record.points, qc = trace_monotonic_color(
-                str(image_path), tuple(int(v) for v in color_rgb),
-                int(definition.get("color_tolerance", color_detection.get("color_tolerance", 24) if color_detection else 24)),
-                x_cal, y_cal, plot_box=plot_box_pixels,
+                str(image_path), tuple(int(v) for v in specification["color_rgb"]),
+                int(specification["color_tolerance"]),
+                x_cal, y_cal,
+                plot_box=tuple(specification["plot_box_pixels"]),
+                color_match=specification.get("color_match"),
+                branch_index=int(branch_index) if branch_index is not None else None,
+                branch_count=int(branch_count) if branch_count is not None else None,
+                preserve_partial_fragments=bool(
+                    definition.get("_auto_preserve_partial_fragments", False)
+                ),
+                associate_full_span_fragments=bool(
+                    definition.get("_auto_associate_full_span_fragments", False)
+                ),
             )
+            if definition.get("_auto_trace_branch_detection"):
+                qc["branch_detection"] = definition["_auto_trace_branch_detection"]
             record.extraction_method = qc.get("method", "RASTER_COLOR")
-            record.extraction_status = (
-                "EXTRACTED_PROVISIONAL" if record.points and x_cal and y_cal
-                else "GEOMETRY_ONLY_NEEDS_REVIEW" if record.points else "NEEDS_REVIEW"
-            )
+            if record.points and (
+                qc.get("review_required")
+                or qc.get("status") == "EXTRACTED_PROVISIONAL_NEEDS_REVIEW"
+            ):
+                record.extraction_status = "EXTRACTED_PROVISIONAL_NEEDS_REVIEW"
+                record.qc_status = qc.get("qc_status", "NEEDS_REVIEW_PARTIAL_PATH")
+                record.review_state = "NEEDS_REVIEW"
+            else:
+                record.extraction_status = (
+                    "EXTRACTED_PROVISIONAL" if record.points and x_cal and y_cal
+                    else "GEOMETRY_ONLY_NEEDS_REVIEW" if record.points else "NEEDS_REVIEW"
+                )
             record.metadata = {"x_calibration": calibration_to_dict(x_cal) if x_cal else None,
                                "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                        "y_axis_calibrations": {
+                            side: calibration_to_dict(calibration)
+                            for side, calibration in y_axis_calibrations.items()
+                        },
+                        "series_axis_assignment": series_axis_assignment,
+                        "y_axis_text_color_association": y_axis_text_color_association,
                                "calibration_errors": calibration_errors,
                                "raster_qc": qc, "axis_text_evidence": axis_text_evidence,
                                "vector_selection": vector_selection,
@@ -934,24 +3587,125 @@ def _extract_panel(
                                ),
                                "plot_detection": plot_detection, "color_detection": color_detection,
                                "chart_family_classification": classification,
+                               "axis_label_evidence": axis_label_evidence,
+                               "trace_specification": trace_specification,
+                               "crop_mapping": crop_mapping,
+                               "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
                                "y_signal_mode": "SERIES_RELATIVE_SIGNAL" if relative_signal else "CALIBRATED_NUMERIC"}
+        elif (
+            trace_specification.get("status") == "READY"
+            and trace_specification.get("specification", {}).get("specification_type")
+            == "PLOT_REGION_GEOMETRY_ONLY"
+        ):
+            record.extraction_method = "PLOT_REGION_GEOMETRY_ONLY"
+            record.extraction_status = "GEOMETRY_ONLY_NEEDS_REVIEW"
+            record.qc_status = "PROVISIONAL_UNCALIBRATED"
+            record.review_state = "NEEDS_REVIEW"
+            record.metadata = {
+                "reason": "GEOMETRY_ONLY_SPECIFICATION_NO_TRACE_IDENTITY",
+                "trace_specification": trace_specification,
+                "color_detection": color_detection,
+                "vector_selection": vector_selection,
+                "chart_family_classification": classification,
+                "plot_detection": plot_detection,
+                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
+                "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
+                "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                "y_axis_calibrations": {
+                    side: calibration_to_dict(calibration)
+                    for side, calibration in y_axis_calibrations.items()
+                },
+                "axis_calibration_evidence_available": {
+                    "x": x_cal is not None, "y": y_cal is not None,
+                },
+                "calibration_errors": calibration_errors,
+                "axis_label_evidence": axis_label_evidence,
+                "axis_calibration_status": {
+                    "x": "EVIDENCE_AVAILABLE_NOT_APPLIED" if x_cal else "UNRESOLVED",
+                    "y": "EVIDENCE_AVAILABLE_NOT_APPLIED" if y_cal else "UNRESOLVED",
+                },
+            }
         else:
             record.metadata = {
                 "reason": "NO_SUPPORTED_TRACE_SPECIFICATION",
-                "note": "Provide ordered pixel_points for non-monotonic paths or explicit color and calibrations for monotonic raster traces.",
+                "note": "Automatic tracing requires supported monotonic X-axis semantics, a resolved plot region, and a separable chromatic family. Numeric axis mapping is recorded separately and may remain unresolved.",
+                "trace_specification": trace_specification,
                 "data_family": family,
                 "plot_detection": plot_detection,
                 "color_detection": color_detection,
                 "chart_family_classification": classification,
+                "axis_label_evidence": axis_label_evidence,
+                "color_detection": color_detection,
+                "trace_specification": trace_specification,
+                "crop_mapping": crop_mapping,
+                "plot_box_pixels": list(plot_box_pixels) if plot_box_pixels else None,
                 "x_calibration": calibration_to_dict(x_cal) if x_cal else None,
                 "y_calibration": calibration_to_dict(y_cal) if y_cal else None,
+                        "y_axis_calibrations": {
+                            side: calibration_to_dict(calibration)
+                            for side, calibration in y_axis_calibrations.items()
+                        },
+                        "series_axis_assignment": series_axis_assignment,
+                        "y_axis_text_color_association": y_axis_text_color_association,
                 "calibration_errors": calibration_errors,
             }
+        if not isinstance(record.metadata, dict):
+            record.metadata = {}
+        if y_axis_side_resolution:
+            record.metadata["y_axis_side_resolution"] = y_axis_side_resolution
+        record.metadata["axis_margin_strip_ocr_rescue"] = bool(
+            axis_margin_rescue_info.get("axis_margin_strip_ocr_rescue")
+        )
+        record.metadata["axis_margin_strip_ocr_rescue_new_tick_count"] = int(
+            axis_margin_rescue_info.get("new_tick_count", 0)
+        )
+        record.metadata["axis_margin_strip_ocr_rescue_diagnostics"] = axis_margin_rescue_info
         if record.points:
-            record.qc_status = "PROVISIONAL_UNCALIBRATED"
-            record.review_state = "NEEDS_REVIEW"
+            raster_qc = record.metadata.get("raster_qc", {})
+            if (
+                raster_qc.get("review_required")
+                or raster_qc.get("status") == "EXTRACTED_PROVISIONAL_NEEDS_REVIEW"
+            ):
+                # Never downgrade an explicitly partial raster trace to a
+                # successful/provisional-unreviewed state in the pipeline tail.
+                record.extraction_status = "EXTRACTED_PROVISIONAL_NEEDS_REVIEW"
+                record.qc_status = raster_qc.get(
+                    "qc_status", "NEEDS_REVIEW_PARTIAL_PATH"
+                )
+                record.review_state = "NEEDS_REVIEW"
+            else:
+                record.qc_status = "PROVISIONAL_UNCALIBRATED"
+                record.review_state = "NEEDS_REVIEW"
         _attach_standardization_request(record, definition)
         results.append(record)
+
+    if (
+        image_path is not None
+        and resolved_plot_box_pixels is not None
+        and _profile_allows_continuous_trace(task_profile)
+        and _panel_needs_v5_multitrack(results)
+    ):
+        multitrack_records = _v5_multitrack_series_records(
+            image_path=image_path,
+            plot_box_pixels=resolved_plot_box_pixels,
+            paper_id=paper_id,
+            figure_id=figure_id,
+            panel_id=panel_id,
+            panel=panel,
+            figure=figure,
+            records=results,
+            ocr_evidence=ocr_evidence,
+            evidence=evidence,
+            classification=(
+                results[0].metadata.get("chart_family_classification")
+                if results and isinstance(results[0].metadata, dict) else None
+            ),
+        )
+        if multitrack_records:
+            # Geometry-only placeholders carry no curve identity or points; the
+            # V5 hypotheses supersede them. Original track statuses are kept on
+            # every produced record and remain review-only.
+            results = multitrack_records
     return results
 
 
@@ -1093,17 +3847,42 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             if partial_path.exists():
                 shutil.rmtree(partial_path)
 
-    memory_limit_mb = int(options.get("memory_limit_mb", 2048))
+    memory_soft_limit_mb = int(options.get("memory_soft_limit_mb", 1434))
+    memory_hard_limit_mb = int(options.get("memory_hard_limit_mb", 1843))
+    memory_observations = []
+    def check_worker_memory():
+        observation = _check_memory_budget(memory_soft_limit_mb, memory_hard_limit_mb)
+        memory_observations.append(observation)
+        return observation
     render_scale = float(options.get("render_scale", 1.5))
-    max_render_pixels = int(options.get("max_render_pixels", 12_000_000))
+    max_render_pixels = int(options.get("max_render_pixels", 10_240_000))
+    max_render_long_edge = int(options.get("max_render_long_edge", 3200))
     temp_disk_limit_mb = int(options.get("temp_disk_limit_mb", 2048))
-    _check_memory_budget(memory_limit_mb)
+    check_worker_memory()
     context = PaperContextIndex.build(
         paper_dir, paper_output / "context",
         memory_budget_bytes=int(options.get("context_memory_budget", 500_000)),
     )
+    task_profile = options.get("task_profile")
+    paper_condition_text = ""
+    if isinstance(task_profile, dict):
+        paper_condition_text = "\n".join(
+            str(row.get("value") or row.get("snippet") or "")
+            for row in context.search("statement", limit=1000)
+            if isinstance(row, dict) and (row.get("value") or row.get("snippet"))
+        )[:24000]
     context_index_bytes = _directory_size(paper_output / "context")
     figures_raw, inventory_path = _inventory(paper_dir, snapshot)
+    semantic_figures_for_pass1 = [
+        {
+            "figure_id": safe_id(str(item.get("figure_id") or item.get("id") or f"Figure{index}")),
+            "caption": item.get("caption") or item.get("title"),
+        }
+        for index, item in enumerate(figures_raw, 1) if isinstance(item, dict)
+    ]
+    semantic_pass1 = build_semantic_pass1(
+        snapshot.paper_id, semantic_figures_for_pass1, context,
+    )
     pdf_expected = "main_pdf" not in snapshot.missing_roles
     pdf_path = locate_pdf(paper_dir, input_root, snapshot)
     pdf_integrity_issue = pdf_path is None and pdf_expected
@@ -1134,9 +3913,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     figures: list[dict] = []
     panels: list[dict] = []
     series: list[SeriesRecord] = []
+    marker_series_candidates: list[dict[str, Any]] = []
+    marker_extraction_diagnostics: list[dict[str, Any]] = []
     review_needed = pdf_integrity_issue or "main_pdf" in snapshot.missing_roles
     backend = None
     native_evidence_by_page: dict[int, dict] = {}
+    native_vector_frame_candidates_by_page: dict[int, list[list[float]]] = {}
+    panel_comparison_items: list[dict[str, Any]] = []
     for figure_index, source_figure in enumerate(figures_raw, 1):
         if not isinstance(source_figure, dict):
             continue
@@ -1155,6 +3938,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             "source_image_asset_path": source_figure.get("image_path"),
             "source_image_asset_sha256": source_figure.get("image_asset_sha256"),
             "source_image_asset_id": source_figure.get("image_asset_id"),
+            "source_media_asset_metadata": source_figure.get("media_asset_metadata"),
             "source_bbox": source_figure.get("bbox") or source_figure.get("bounding_box"),
             "source_bbox_role": (
                 "UPSTREAM_EVIDENCE_INDEX_BBOX_UNRESOLVED"
@@ -1197,12 +3981,120 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "path_segment_count": native_payload.get("path_segment_count", 0),
                         "native_text_preview": native_payload.get("native_text", "")[:3000],
                     }
+                    native_vector_frame_candidates_by_page[page_number_int] = (
+                        _native_vector_frame_candidates(native_payload)
+                    )
                 except Exception as exc:
+                    native_vector_frame_candidates_by_page[page_number_int] = []
                     native_evidence_by_page[page_number_int] = {
                         "status": "NATIVE_EVIDENCE_UNAVAILABLE",
                         "error": f"{type(exc).__name__}: {exc}",
                     }
-        for panel_index, source_panel in enumerate(_figure_panels(source_figure), 1):
+        figure_profile_match = {}
+        if isinstance(task_profile, dict):
+            figure_profile_match = match_target_figure(
+                figure.get("caption") or "", {}, task_profile,
+            )
+        profile_matched_panel_labels = {
+            str(value).strip().upper()
+            for value in figure_profile_match.get("matched_panel_labels", [])
+            if value not in (None, "")
+        }
+        panel_sources = _figure_panels(source_figure)
+        figure_layout_ocr_evidence: list[dict] = []
+        if (
+            len(panel_sources) == 1
+            and panel_sources[0].get("segmentation_provenance") == "SINGLE_PANEL_FALLBACK"
+            and source_figure.get("image_path")
+        ):
+            figure_image = _safe_local_file(paper_dir, str(source_figure.get("image_path")))
+            if figure_image is not None:
+                try:
+                    # OCR boxes are useful layout evidence: axis titles, ticks and
+                    # subfigure labels can otherwise bridge otherwise empty
+                    # inter-panel whitespace in geometric projections. Reuse
+                    # this one full-figure OCR pass for each resulting crop.
+                    if options.get("ocr"):
+                        try:
+                            from .ocr import run_ocr
+                            figure_layout_ocr_evidence = run_ocr(figure_image)
+                        except Exception as ocr_exc:
+                            snapshot.warnings.append(
+                                f"OCR_LAYOUT_PROBE_FAILED:{figure_id}:{type(ocr_exc).__name__}"
+                            )
+                    # Always inspect the complete figure for multiple panel frames
+                    # before accepting any one large rectangle as the only plot.
+                    native_frame_candidates = (
+                        native_vector_frame_candidates_by_page.get(
+                            int(figure["page"]), []
+                        )
+                        if figure.get("page") and is_main_pdf_figure else []
+                    )
+                    vector_frame_boxes = _native_vector_frame_boxes_for_image(
+                        native_frame_candidates, source_figure, figure_image
+                    )
+                    segmentation = detect_panel_regions(
+                        figure_image,
+                        ocr_rows=figure_layout_ocr_evidence or None,
+                        caption=figure.get("caption"),
+                        vector_frame_boxes=vector_frame_boxes or None,
+                    )
+                    figure["panel_segmentation"] = segmentation
+                    if segmentation.get("status") == "REJECTED_BODY_TEXT_REGION":
+                        body_text_diagnostic = (
+                            segmentation.get("body_text_rejection_diagnostic") or {}
+                        )
+                        figure["panel_processing_status"] = (
+                            "SKIPPED_REJECTED_BODY_TEXT_REGION"
+                        )
+                        figure["panel_processing_diagnostic"] = {
+                            "status": "REJECTED_BODY_TEXT_REGION",
+                            "reason": body_text_diagnostic.get("reason")
+                            or "HIGH_TEXT_LINE_COVERAGE_WITHOUT_FIGURE_OR_DRAWING_ANCHOR",
+                            "evidence": body_text_diagnostic,
+                        }
+                        snapshot.warnings.append(
+                            f"FIGURE_SKIPPED_BODY_TEXT_REGION:{figure_id}:"
+                            f"{body_text_diagnostic.get('reason', 'BODY_TEXT_GATE_REJECTED')}"
+                        )
+                        continue
+                    if segmentation.get("status") == "PROVISIONAL_PANELS_DETECTED":
+                        panel_sources = segmentation["panels"]
+                    elif segmentation.get("status") == "SINGLE_PLOT_FRAME_DETECTED":
+                        frame_box = segmentation.get("plot_frame_bbox_pixels")
+                        if isinstance(frame_box, list) and len(frame_box) == 4:
+                            panel_sources = [{
+                                "panel_id": "auto-single-frame",
+                                "plot_box": frame_box,
+                                "segmentation_provenance": "AUTO_SINGLE_PLOT_FRAME_CANDIDATE",
+                                "segmentation_status": "SINGLE_PLOT_FRAME_RETAINED",
+                            }]
+                            figure["panel_segmentation"] = {
+                                "status": "SINGLE_PANEL_FRAME_RETAINED",
+                                "reason": "ONE_SUPPORTED_PLOT_FRAME",
+                                "plot_frame_detection": segmentation.get("plot_frame_detection"),
+                                "plot_frame_bbox_pixels": frame_box,
+                            }
+                    else:
+                        whole_plot = detect_plot_box(figure_image)
+                        if whole_plot.get("status") == "PROVISIONAL_PLOT_BOX":
+                            panel_sources = [{
+                                "panel_id": "auto-whole-frame",
+                                "plot_box": whole_plot.get("pixel_bbox"),
+                                "segmentation_provenance": "AUTO_SINGLE_PLOT_FRAME_FALLBACK",
+                                "segmentation_status": "SINGLE_PLOT_FRAME_RETAINED",
+                            }]
+                            figure["panel_segmentation"] = {
+                                "status": "SINGLE_PANEL_FRAME_RETAINED",
+                                "reason": "ONE_PLOT_FRAME_FALLBACK_AFTER_MULTI_PANEL_SCAN",
+                                "plot_detection": whole_plot,
+                                "multi_panel_detection": segmentation,
+                            }
+                except OptionalDependencyError as exc:
+                    figure["panel_segmentation"] = {
+                        "status": "UNAVAILABLE", "reason": str(exc),
+                    }
+        for panel_index, source_panel in enumerate(panel_sources, 1):
             panel = dict(source_panel)
             panel_id = safe_id(str(panel.get("panel_id") or panel.get("id") or panel.get("label") or panel_index))
             panel["panel_id"] = panel_id
@@ -1213,10 +4105,16 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             panel_path = _safe_local_file(paper_dir, panel.get("image_path") or source_figure.get("image_path"))
             saved_crop = None
             crop_mapping = None
-            if panel_path and not panel_specific_image and bbox:
+            auto_panel_bbox = panel.get("segmentation_provenance") in {
+                "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+                "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+            }
+            if panel_path and bbox and (not panel_specific_image or auto_panel_bbox):
                 if _within_paper_disk_budget(paper_output, temp_disk_limit_mb, context_index_bytes):
                     saved_crop = _crop_local_image(
                         panel_path, bbox, paper_output / "evidence" / f"{figure_id}_{panel_id}.png")
+                    if saved_crop is not None:
+                        crop_mapping = _source_image_crop_mapping(panel_path, bbox, saved_crop)
             elif panel_path:
                 try:
                     source_image_bytes = int(panel_path.stat().st_size)
@@ -1236,6 +4134,16 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         panel_path, evidence_image,
                         expected_sha256=figure.get("source_image_asset_sha256"),
                     )
+                    if saved_crop is not None:
+                        try:
+                            from PIL import Image
+                            with Image.open(panel_path) as source_image:
+                                identity_bbox = (0, 0, source_image.width, source_image.height)
+                            crop_mapping = _source_image_crop_mapping(
+                                panel_path, identity_bbox, saved_crop
+                            )
+                        except (OSError, ImportError):
+                            crop_mapping = None
                     if saved_crop is None:
                         figure["source_asset_status"] = "COPY_FAILED_OR_HASH_CHANGED_AFTER_INVENTORY"
                         source_figure["image_asset_status"] = (
@@ -1254,7 +4162,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 with backend.open(pdf_path) as doc:
                     with doc.page(int(figure["page"])) as pdf_page:
                         page_width, page_height = pdf_page.size
-                        safe_scale = min(render_scale, (max_render_pixels / max(1, page_width * page_height)) ** 0.5)
+                        safe_scale = _bounded_render_scale(
+                            render_scale, page_width, page_height,
+                            max_render_pixels, max_render_long_edge,
+                        )
                         safe_scale = max(0.25, safe_scale)
                         rendered = pdf_page.render(scale=safe_scale)
                         try:
@@ -1277,11 +4188,75 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 }
                         finally:
                             rendered.close()
-            _check_memory_budget(memory_limit_mb)
+            check_worker_memory()
             ocr_evidence = []
-            if options.get("ocr") and saved_crop:
-                from .ocr import run_ocr
-                ocr_evidence = run_ocr(saved_crop)
+            ocr_status = {"status": "NOT_REQUESTED"}
+            if options.get("ocr"):
+                if (
+                    saved_crop
+                    and figure_layout_ocr_evidence
+                    and auto_panel_bbox
+                    and isinstance(bbox, (list, tuple))
+                    and len(bbox) == 4
+                ):
+                    # Localize full-figure OCR polygons into the saved panel crop.
+                    # The crop is an unscaled pixel slice of the source image.
+                    x0, y0, x1, y1 = [float(value) for value in bbox]
+                    for row in figure_layout_ocr_evidence:
+                        if not isinstance(row, dict):
+                            continue
+                        polygon = row.get("polygon")
+                        if not isinstance(polygon, list) or len(polygon) < 4:
+                            continue
+                        try:
+                            points = [
+                                [float(point[0]), float(point[1])]
+                                for point in polygon
+                                if isinstance(point, (list, tuple)) and len(point) >= 2
+                            ]
+                            if len(points) < 4:
+                                continue
+                            center_x = sum(point[0] for point in points) / len(points)
+                            center_y = sum(point[1] for point in points) / len(points)
+                        except (TypeError, ValueError, OverflowError, IndexError):
+                            continue
+                        if x0 <= center_x < x1 and y0 <= center_y < y1:
+                            localized = dict(row)
+                            localized["polygon"] = [
+                                [point[0] - x0, point[1] - y0]
+                                for point in points
+                            ]
+                            ocr_evidence.append(localized)
+                    ocr_status = {
+                        "status": "FIGURE_OCR_REUSED" if ocr_evidence else "FIGURE_OCR_EMPTY_FOR_PANEL",
+                        "record_count": len(ocr_evidence),
+                        "source": "FULL_FIGURE_OCR",
+                    }
+                if saved_crop and not ocr_evidence:
+                    try:
+                        from .ocr import run_ocr
+                        ocr_evidence = run_ocr(saved_crop)
+                        ocr_status = {
+                            "status": "SUCCEEDED" if ocr_evidence else "SUCCEEDED_EMPTY",
+                            "record_count": len(ocr_evidence),
+                            "source": "PANEL_CROP_OCR",
+                        }
+                    except Exception as exc:
+                        error_message = str(exc).strip() or "No error message supplied."
+                        ocr_status = {
+                            "status": "FAILED",
+                            "error_type": type(exc).__name__,
+                            "message": error_message[:500],
+                        }
+                        snapshot.warnings.append(
+                            f"OCR_FAILED:{figure_id}/{panel_id}:{type(exc).__name__}"
+                        )
+                        review_needed = True
+                elif not saved_crop:
+                    ocr_status = {
+                        "status": "NOT_RUN",
+                        "reason": "NO_SAVED_PANEL_IMAGE",
+                    }
             native_summary = (
                 native_evidence_by_page.get(int(figure["page"]))
                 if figure["page"] and is_main_pdf_figure else None
@@ -1290,12 +4265,292 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 paper_output / native_summary["artifact"]
                 if native_summary and native_summary.get("artifact") else None
             )
+            panel_label = _panel_caption_label(panel, panel_index, figure)
+            panel_profile_ocr_match = None
+            if (
+                isinstance(task_profile, dict)
+                and len(panel_sources) > 1
+                and options.get("ocr")
+            ):
+                panel_profile_ocr_match = match_panel_ocr_evidence(
+                    [
+                        row.get("text") or row.get("txt") or row.get("label") or ""
+                        for row in ocr_evidence if isinstance(row, dict)
+                    ],
+                    task_profile,
+                )
+            panel_matched_labels = sorted(
+                profile_matched_panel_labels
+                | {
+                    str(value).strip().upper()
+                    for value in panel.get("matched_panel_labels", [])
+                    if value not in (None, "")
+                }
+            )
             extracted = _extract_panel(
                 saved_crop, snapshot.paper_id, figure_id, panel_id, panel, figure,
                 overrides, context, figure["page"],
                 native_summary, ocr_evidence, pdf_sha256, snapshot.input_fingerprint,
-                native_file_path, crop_mapping,
+                native_file_path, crop_mapping, task_profile=task_profile,
+                ocr_enabled=bool(options.get("ocr")),
             )
+            figure_caption = str(
+                source_figure.get("caption") or source_figure.get("title") or ""
+            )
+            panel_caption_clause = extract_panel_caption_clause(
+                figure_caption, panel_label
+            )
+            panel_ocr_texts = [
+                row.get("text") or row.get("txt") or row.get("label") or ""
+                for row in ocr_evidence if isinstance(row, dict)
+            ]
+            panel_caption_clause, panel_caption_clause_provenance = (
+                _resolve_profile_matched_panel_caption_clause(
+                    figure_caption, panel_caption_clause, panel_label,
+                    task_profile, panel_profile_ocr_match,
+                    panel_ocr_texts=panel_ocr_texts,
+                    condition_slots=(
+                        task_profile.get("condition_slots")
+                        if isinstance(task_profile, dict) else None
+                    ),
+                )
+            )
+            for item in extracted:
+                item.metadata["ocr_status"] = ocr_status
+                if panel_profile_ocr_match is not None:
+                    item.metadata["profile_ocr_evidence"] = panel_profile_ocr_match
+                item.metadata["panel_caption_clause"] = panel_caption_clause
+                item.metadata["panel_caption_clause_provenance"] = (
+                    panel_caption_clause_provenance
+                )
+                item.metadata["matched_panel_labels"] = panel_matched_labels
+                item.metadata["panel_label"] = panel_label
+                if isinstance(task_profile, dict):
+                    panel_clause_context = (
+                        f"{panel_caption_clause_provenance}: {panel_caption_clause}"
+                        if panel_caption_clause_provenance else panel_caption_clause
+                    )
+                    panel_axis_text = [
+                        panel.get("caption") or panel.get("title"),
+                        panel_clause_context,
+                        panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
+                        panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
+                    ]
+                    item.metadata["condition_contexts"] = {
+                        "PAPER": paper_condition_text,
+                        "FIGURE": figure_caption,
+                        "PANEL": "\n".join(
+                            str(value) for value in panel_axis_text if value
+                        ),
+                        "PANEL_OCR": str((panel_profile_ocr_match or {}).get("normalized_text") or ""),
+                        "SERIES": str(
+                            item.metadata.get("legend_label")
+                            or item.metadata.get("series_context")
+                            or item.label or ""
+                        ),
+                        "FIGURE_ID": str(figure_id),
+                    }
+
+            legend_context_result = None
+            if saved_crop is not None and isinstance(task_profile, dict):
+                context_plot_box = None
+                for extracted_item in extracted:
+                    candidate_box = extracted_item.metadata.get("plot_box_pixels")
+                    if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                        context_plot_box = tuple(
+                            int(round(float(value))) for value in candidate_box
+                        )
+                        break
+                if context_plot_box is None:
+                    try:
+                        context_detection = detect_plot_box(saved_crop)
+                        candidate_box = context_detection.get("pixel_bbox")
+                        if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                            context_plot_box = tuple(
+                                int(round(float(value))) for value in candidate_box
+                            )
+                    except (
+                        OSError, ValueError, TypeError, ImportError,
+                        OptionalDependencyError,
+                    ) as exc:
+                        marker_extraction_diagnostics.append({
+                            "figure_id": figure_id, "panel_id": panel_id,
+                            "status": "LEGEND_CONTEXT_PLOT_BOX_UNAVAILABLE",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        })
+                if context_plot_box is not None:
+                    try:
+                        from .legend_mask import detect_inplot_legend_exclusion
+
+                        legend_context_result = detect_inplot_legend_exclusion(
+                            saved_crop, context_plot_box, ocr_rows=ocr_evidence,
+                        )
+                        _attach_legend_ocr_context(
+                            extracted, legend_context_result.get("ocr_text_rows", [])
+                        )
+                    except (
+                        OSError, ValueError, TypeError, ImportError, RuntimeError,
+                        OptionalDependencyError,
+                    ) as exc:
+                        marker_extraction_diagnostics.append({
+                            "figure_id": figure_id, "panel_id": panel_id,
+                            "status": "LEGEND_CONTEXT_UNAVAILABLE",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        })
+
+            if saved_crop is not None and isinstance(task_profile, dict):
+                morphology = task_profile.get("chart_morphology")
+                morphology = morphology if isinstance(morphology, dict) else {}
+                if morphology.get("marker_line") or morphology.get("scatter"):
+                    marker_plot_box = None
+                    for extracted_item in extracted:
+                        candidate_box = extracted_item.metadata.get("plot_box_pixels")
+                        if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                            marker_plot_box = tuple(int(round(float(v))) for v in candidate_box)
+                            break
+                    if marker_plot_box is None:
+                        try:
+                            marker_detection = detect_plot_box(saved_crop)
+                            candidate_box = marker_detection.get("pixel_bbox")
+                            if isinstance(candidate_box, (list, tuple)) and len(candidate_box) == 4:
+                                marker_plot_box = tuple(int(round(float(v))) for v in candidate_box)
+                        except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
+                            marker_extraction_diagnostics.append({
+                                "figure_id": figure_id, "panel_id": panel_id,
+                                "status": "PLOT_BOX_UNAVAILABLE",
+                                "reason": f"{type(exc).__name__}: {exc}",
+                            })
+                    if marker_plot_box is not None:
+                        try:
+                            from .legend_mask import detect_inplot_legend_exclusion
+                            from .marker_extractor import extract_marker_series
+
+                            legend_result = legend_context_result or detect_inplot_legend_exclusion(
+                                saved_crop, marker_plot_box, ocr_rows=ocr_evidence,
+                            )
+                            if legend_context_result is None:
+                                _attach_legend_ocr_context(
+                                    extracted, legend_result.get("ocr_text_rows", [])
+                                )
+                            legend_boxes = legend_result.get("legend_exclusion_boxes", [])
+                            marker_audit_path = (
+                                paper_output / "evidence" / f"{figure_id}_{panel_id}_marker_audit.png"
+                            )
+                            marker_result = extract_marker_series(
+                                saved_crop, marker_plot_box,
+                                legend_exclusion_boxes=legend_boxes,
+                                audit_path=marker_audit_path,
+                            )
+                            source_image = saved_crop.relative_to(paper_output).as_posix()
+                            marker_axis_calibration = {"x": None, "y": None}
+                            marker_condition_contexts = {}
+                            for extracted_item in extracted:
+                                item_metadata = (
+                                    extracted_item.metadata
+                                    if isinstance(extracted_item.metadata, dict) else {}
+                                )
+                                if not marker_condition_contexts:
+                                    candidate_contexts = item_metadata.get("condition_contexts")
+                                    if isinstance(candidate_contexts, dict):
+                                        marker_condition_contexts = dict(candidate_contexts)
+                                for axis in ("x", "y"):
+                                    if marker_axis_calibration[axis] is not None:
+                                        continue
+                                    calibration = item_metadata.get(f"{axis}_calibration")
+                                    if (
+                                        isinstance(calibration, dict)
+                                        and calibration.get("status") == "CALIBRATED_NUMERIC"
+                                    ):
+                                        marker_axis_calibration[axis] = dict(calibration)
+                            run_fingerprint = sha256_json({
+                                "paper_id": snapshot.paper_id, "figure_id": figure_id,
+                                "panel_id": panel_id, "plot_box": marker_result.get("plot_box"),
+                            })[:20]
+                            for marker_series in marker_result.get("series", []):
+                                marker_points = [
+                                    {**point, "point_provenance": "DIRECT_MARKER_CENTROID"}
+                                    for point in marker_series.get("points", [])
+                                ]
+                                series_digest = sha256_json({
+                                    "run": run_fingerprint,
+                                    "source_series_id": marker_series.get("series_id"),
+                                    "points": marker_points,
+                                })[:20]
+                                marker_series_candidates.append({
+                                    "candidate_id": f"marker-{series_digest}",
+                                    "candidate_type": "RASTER_MARKER_SERIES",
+                                    "paper_id": snapshot.paper_id,
+                                    "figure_id": figure_id,
+                                    "panel_id": panel_id,
+                                    "source_image": source_image,
+                                    "source_series_id": marker_series.get("series_id"),
+                                    "label": None,
+                                    "axis_calibration": marker_axis_calibration,
+                                    "condition_contexts": {
+                                        **marker_condition_contexts,
+                                        "SERIES": "",
+                                    },
+                                    "extraction_method": "DIRECT_MARKER_CENTROID",
+                                    "extraction_status": marker_result.get("status"),
+                                    "point_count": len(marker_points),
+                                    "points": marker_points,
+                                    "trace_provenance": {
+                                        "point_provenance": "DIRECT_MARKER_CENTROID",
+                                        "source_pixel_integrity": marker_result.get("source_pixel_integrity", {}),
+                                        "overlap_regions": marker_result.get("overlap_regions", []),
+                                    },
+                                    "legend_exclusion": {
+                                        "status": legend_result.get("status"),
+                                        "reason": legend_result.get("reason"),
+                                        "boxes": legend_boxes,
+                                        "pixels_removed": marker_result.get("diagnostics", {}).get(
+                                            "legend_pixels_removed", 0
+                                        ),
+                                    },
+                                    "diagnostics": marker_result.get("diagnostics", {}),
+                                    "audit_image": (
+                                        marker_audit_path.relative_to(paper_output).as_posix()
+                                        if marker_result.get("audit_image_path") else None
+                                    ),
+                                })
+                            if marker_result.get("overlap_regions"):
+                                marker_series_candidates.append({
+                                    "candidate_id": f"marker-overlap-{run_fingerprint}",
+                                    "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+                                    "paper_id": snapshot.paper_id,
+                                    "figure_id": figure_id,
+                                    "panel_id": panel_id,
+                                    "source_image": source_image,
+                                    "axis_calibration": marker_axis_calibration,
+                                    "condition_contexts": {
+                                        **marker_condition_contexts,
+                                        "SERIES": "",
+                                    },
+                                    "extraction_method": "DIRECT_MARKER_CENTROID",
+                                    "extraction_status": "DENSE_OVERLAP_UNCERTAIN",
+                                    "point_count": 0,
+                                    "points": [],
+                                    "provenance": "DENSE_OVERLAP_UNCERTAIN",
+                                    "trace_provenance": {
+                                        "point_provenance": "DENSE_OVERLAP_UNCERTAIN",
+                                        "overlap_regions": marker_result.get("overlap_regions", []),
+                                    },
+                                    "legend_exclusion": {
+                                        "status": legend_result.get("status"),
+                                        "boxes": legend_boxes,
+                                    },
+                                })
+                        except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
+                            marker_extraction_diagnostics.append({
+                                "figure_id": figure_id, "panel_id": panel_id,
+                                "status": "MARKER_EXTRACTION_FAILED",
+                                "reason": f"{type(exc).__name__}: {exc}",
+                            })
+                            snapshot.warnings.append(
+                                f"MARKER_EXTRACTION_FAILED:{figure_id}/{panel_id}:"
+                                f"{type(exc).__name__}"
+                            )
+
             append_panel_series_csv(paper_output, figure_id, panel_id, extracted)
             has_points = any(item.points for item in extracted)
             needs_series_review = any(
@@ -1306,8 +4561,34 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 else "EXTRACTED" if has_points
                 else "NEEDS_REVIEW"
             )
+            panel_renderings: list[dict[str, Any]] = []
             for item in extracted:
                 item.evidence[0]["extraction_channel"] = item.extraction_method
+                if saved_crop is not None and item.points:
+                    try:
+                        rendering = render_series_artifacts(
+                            item, saved_crop, paper_output / "reconstructed",
+                            plot_box=tuple(item.metadata.get("plot_box_pixels") or ()),
+                        )
+                    except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
+                        rendering = {
+                            "status": "RENDER_FAILED",
+                            "reason": f"{type(exc).__name__}: {exc}",
+                        }
+                    if rendering.get("status") in {"RENDERED", "GEOMETRY_ONLY_OVERLAY"}:
+                        for path_key in ("reconstructed_path", "overlay_path"):
+                            path_value = rendering.get(path_key)
+                            if not path_value:
+                                rendering[path_key] = None
+                                continue
+                            try:
+                                rendering[path_key] = Path(path_value).resolve().relative_to(
+                                    paper_output.resolve()
+                                ).as_posix()
+                            except (OSError, ValueError, TypeError):
+                                rendering[path_key] = None
+                    item.metadata["reconstruction"] = rendering
+                    panel_renderings.append(rendering)
                 segmentation_confidence = panel.get("segmentation_confidence")
                 segmentation_confidence_status = panel.get(
                     "segmentation_confidence_status",
@@ -1327,6 +4608,106 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             # Keep only compact per-series metadata in the paper worker; point batches are already persisted.
             for item in extracted:
                 item.metadata.setdefault("points_count", len(item.points))
+            reconstructed_absolute = None
+            overlay_absolute = None
+            for rendering in panel_renderings:
+                if rendering.get("status") == "RENDERED":
+                    relative = rendering.get("reconstructed_path")
+                    candidate = paper_output / relative if relative else None
+                    if candidate and candidate.is_file():
+                        reconstructed_absolute = candidate
+                        break
+                if rendering.get("status") == "GEOMETRY_ONLY_OVERLAY":
+                    relative = rendering.get("overlay_path")
+                    candidate = paper_output / relative if relative else None
+                    if candidate and candidate.is_file():
+                        overlay_absolute = candidate
+            first_metadata = extracted[0].metadata if extracted else {}
+            trace_info = first_metadata.get("trace_specification") or {}
+            failure_reason = (
+                "AUTOMATIC_DIGITIZATION_AND_RECONSTRUCTION_COMPLETED"
+                if reconstructed_absolute else
+                "PIXEL_GEOMETRY_EXTRACTED_NUMERIC_AXIS_MAPPING_UNRESOLVED"
+                if overlay_absolute else
+                trace_info.get("reason")
+                or first_metadata.get("reason")
+                or first_metadata.get("raster_qc", {}).get("reason")
+                or "NO_AUTOMATIC_DATA_POINTS"
+            )
+            panel_comparison_items.append({
+                "figure_id": figure_id,
+                "panel_id": panel_id,
+                "original_path": str(saved_crop) if saved_crop else None,
+                "reconstructed_path": (
+                    str(reconstructed_absolute or overlay_absolute)
+                    if reconstructed_absolute or overlay_absolute else None
+                ),
+                "status": (
+                    "RECONSTRUCTED" if reconstructed_absolute else
+                    "GEOMETRY_ONLY_TRACE_OVERLAY" if overlay_absolute else
+                    trace_info.get("status", "NEEDS_REVIEW")
+                ),
+                "reason": failure_reason,
+            })
+            panel_classification = first_metadata.get("chart_family_classification") or {}
+            panel_family = panel_classification.get("chart_family", "UNCLASSIFIED")
+            panel_relative_signal = (
+                str(first_metadata.get("y_signal_mode", "")).upper()
+                == "SERIES_RELATIVE_SIGNAL"
+            )
+            raw_plot_box_pixels = first_metadata.get("plot_box_pixels")
+            panel_plot_box_pixels = (
+                tuple(int(round(float(value))) for value in raw_plot_box_pixels)
+                if isinstance(raw_plot_box_pixels, (list, tuple)) and len(raw_plot_box_pixels) == 4
+                else None
+            )
+            stacked_offset_evidence = (
+                _detect_offset_stacked_spectra(extracted, panel_plot_box_pixels)
+                if panel_family == "SPECTRUM" and panel_relative_signal
+                else {"detected": False, "reason": "NOT_A_RELATIVE_SPECTRUM"}
+            )
+            if stacked_offset_evidence.get("detected"):
+                for extracted_record in extracted:
+                    extracted_record.metadata["vertical_offset_stacked_detected"] = True
+                    extracted_record.metadata["stacked_offset_evidence"] = stacked_offset_evidence
+            visual_legend_candidates = []
+            ignored_visual_labels = {
+                "potential", "voltage", "current", "intensity", "wavenumber",
+                "frequency", "capacity", "time", "temperature", "sample",
+                "scan rate", "current density", "cycle number", "vs", "figure",
+            }
+            for ocr_row in ocr_evidence:
+                if not isinstance(ocr_row, dict):
+                    continue
+                visual_text = " ".join(str(
+                    ocr_row.get("text") or ocr_row.get("txt") or ocr_row.get("label") or ""
+                ).split())
+                if (
+                    len(visual_text) < 2 or len(visual_text) > 64
+                    or visual_text.casefold() in ignored_visual_labels
+                    or not any(character.isalpha() for character in visual_text)
+                    or re.fullmatch(r"[+-]?[0-9.,]+", visual_text)
+                ):
+                    continue
+                visual_legend_candidates.append({
+                    "label": visual_text,
+                    "figure_id": figure_id, "panel_id": panel_id,
+                    "source_type": "OCR_TEXT_CANDIDATE",
+                    "evidence_id": "visual_" + sha256_json({
+                        "paper_id": snapshot.paper_id, "figure_id": figure_id,
+                        "panel_id": panel_id, "text": visual_text,
+                        "polygon": ocr_row.get("polygon"),
+                    })[:16],
+                    "polygon": ocr_row.get("polygon"),
+                    "confidence": ocr_row.get("score"),
+                })
+            deduplicated_visual = {
+                (item["label"].casefold(), json.dumps(item.get("polygon"), sort_keys=True)): item
+                for item in visual_legend_candidates
+            }
+            visual_legend_candidates = list(deduplicated_visual.values())
+            for item in extracted:
+                item.metadata["visual_legend_candidates"] = visual_legend_candidates
                 item.points.clear()
             series.extend(extracted)
             review_needed = review_needed or panel_status in {"NEEDS_REVIEW", "EXTRACTED_NEEDS_REVIEW"}
@@ -1370,6 +4751,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 review_needed = True
             panels.append({
                 "figure_id": figure_id, "panel_id": panel_id,
+                "panel_label": panel_label,
+                "matched_panel_labels": panel_matched_labels,
+                "profile_ocr_evidence": panel_profile_ocr_match,
                 "bbox": bbox,
                 "source_bbox": source_bbox,
                 "normalized_bbox": normalized_bbox,
@@ -1384,7 +4768,19 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 ),
                 "segmentation_provenance": panel.get("segmentation_provenance", "UNKNOWN"),
                 "segmentation_status": segmentation_status,
+                "plot_box": panel.get("plot_box"),
+                "plot_box_coordinate_space": panel.get(
+                    "plot_box_coordinate_space",
+                    "PANEL_IMAGE_PIXELS" if auto_panel_bbox else "SOURCE_IMAGE_PIXELS",
+                ),
+                "plot_frame_bbox_pixels": panel.get("plot_frame_bbox_pixels"),
+                "plot_frame_score": panel.get("plot_frame_score"),
+                "evidence_image_path": (
+                    saved_crop.relative_to(paper_output).as_posix() if saved_crop else None
+                ),
+                "crop_mapping": crop_mapping,
                 "status": panel_status,
+                "ocr_status": ocr_status,
                 "segmentation_confidence": segmentation_confidence,
                 "segmentation_confidence_status": segmentation_confidence_status,
                 "chart_family": (
@@ -1396,7 +4792,48 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     if extracted else "NEEDS_REVIEW"
                 ),
                 "shared_legend_refs": figure["shared_legends"],
+                "panel_caption_clause": panel_caption_clause,
+                "panel_caption_clause_provenance": (
+                    panel_caption_clause_provenance
+                ),
+                "panel_segmentation_diagnostics": figure.get(
+                    "panel_segmentation"
+                ),
+                "failed_panel_plot_frame_split": (
+                    (
+                        figure.get("panel_segmentation") or {}
+                    ).get("failed_panel_plot_frame_split")
+                    or (
+                        (
+                            (figure.get("panel_segmentation") or {}).get(
+                                "multi_panel_detection"
+                            ) or {}
+                        ).get("failed_panel_plot_frame_split")
+                    )
+                ),
             })
+
+    profile_panel_filter_diagnostics = []
+    if isinstance(task_profile, dict):
+        profile_panel_filter_diagnostics = _filter_profile_sibling_panels(
+            panels, series, marker_series_candidates, panel_comparison_items,
+            paper_output,
+        )
+
+    panel_comparison = {"status": "NOT_CREATED", "panel_count": len(panel_comparison_items)}
+    if panel_comparison_items:
+        comparison_path = paper_output / "comparisons" / "ALL_PANELS_COMPARISON.png"
+        try:
+            panel_comparison = build_panel_comparison_sheet(
+                panel_comparison_items, comparison_path
+            )
+            panel_comparison["path"] = comparison_path.relative_to(paper_output).as_posix()
+        except (OSError, ValueError, TypeError, ImportError, OptionalDependencyError) as exc:
+            panel_comparison = {
+                "status": "RENDER_FAILED",
+                "reason": f"{type(exc).__name__}: {exc}",
+                "panel_count": len(panel_comparison_items),
+            }
 
     if pdf_path is not None and pdf_sha256:
         try:
@@ -1425,24 +4862,52 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     else:
         status = "COMPLETED_WITH_REVIEW" if review_needed else "COMPLETED"
     job_state = JobState.NEEDS_REVIEW.value if review_needed else JobState.COMPLETED.value
+    semantic_package = build_semantic_package(
+        snapshot.paper_id, snapshot.input_fingerprint, figures, panels, series, context,
+        pass1_state=semantic_pass1,
+    )
+    check_worker_memory()
     disk_usage = _paper_disk_usage(paper_output)
+    if memory_observations:
+        disk_usage["worker_memory"] = {
+            "max_observed_checkpoint_rss_bytes": max(
+                (int(item.get("rss_bytes") or 0) for item in memory_observations),
+                default=0,
+            ),
+            "soft_limit_exceeded": any(
+                item.get("soft_limit_exceeded") for item in memory_observations
+            ),
+            "observations": memory_observations,
+            "recycle_policy": "ONE_PAPER_PER_WORKER_PROCESS",
+        }
     artifacts = write_paper_artifacts(
         output_root, snapshot, figures, panels, series, status,
-        extra={"context_index_fingerprint": context.fingerprint,
+        semantic_artifacts=semantic_package,
+        extra={"algorithm_version": ALGORITHM_VERSION,
+               "context_index_fingerprint": context.fingerprint,
                "figure_inventory_source": inventory_path.name if inventory_path else None,
                "pdf_source": pdf_path.name if pdf_path else None,
                "native_page_evidence": native_evidence_by_page,
                "stage_fingerprint": stage_fingerprint,
-               "memory_limit_mb": memory_limit_mb, "render_scale": render_scale,
+               "memory_soft_limit_mb": memory_soft_limit_mb,
+               "memory_hard_limit_mb": memory_hard_limit_mb,
+               "max_render_long_edge": max_render_long_edge,
+               "render_scale": render_scale,
                "temp_disk_limit_mb": temp_disk_limit_mb,
                "evidence_bytes": disk_usage["evidence_bytes"],
                "context_index_bytes": disk_usage["context_index_bytes"],
                "budgeted_storage_bytes": disk_usage["budgeted_storage_bytes"],
                "qc_threshold_status": thresholds["status"],
+               "profile_panel_filter_diagnostics": profile_panel_filter_diagnostics,
                "qc_thresholds": thresholds,
                "algorithm_implementation_fingerprint": stage_state["algorithm_implementation_fingerprint"],
                "profile_config_fingerprint": stage_state["profile_config_fingerprint"],
-               "llm_tokens": 0},
+               "llm_tokens": 0,
+               "panel_comparison": panel_comparison,
+               **({
+                   "marker_series_candidates": marker_series_candidates,
+                   "marker_extraction_diagnostics": marker_extraction_diagnostics,
+               } if isinstance(task_profile, dict) else {})},
     )
     return {
         "cached": False, "snapshot": snapshot.to_dict(), "figures": figures, "panels": panels,
@@ -1454,4 +4919,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         "context_fingerprint": context.fingerprint,
         "resource_usage": disk_usage,
         "figure_count": len(figures), "panel_count": len(panels), "series_count": len(series),
+        "panel_comparison": panel_comparison,
+        "semantic_status": semantic_package["cross_validation"]["status"],
+        "semantic_artifacts": {
+            "caption_semantics": str(Path(artifacts["paper_root"]) / "caption_semantics.json"),
+            "sample_registry": str(Path(artifacts["paper_root"]) / "sample_registry.json"),
+            "synthesis_processes": str(Path(artifacts["paper_root"]) / "synthesis_processes.json"),
+            "experiments": str(Path(artifacts["paper_root"]) / "experiments.json"),
+            "cross_validation": str(Path(artifacts["paper_root"]) / "cross_validation.json"),
+        },
     }
