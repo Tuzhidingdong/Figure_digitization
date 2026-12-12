@@ -4067,6 +4067,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         )
         target_pdf_path = pdf_path if is_main_pdf_figure else si_pdf_path
         target_pdf_sha256 = pdf_sha256 if is_main_pdf_figure else None
+        target_pdf_integrity_status = (
+            "CHANGED_AFTER_SNAPSHOT" if is_main_pdf_figure and pdf_integrity_issue
+            else "HASH_VERIFIED" if is_main_pdf_figure and target_pdf_sha256 is not None
+            else "NOT_AVAILABLE"
+        )
         if not is_main_pdf_figure and si_pdf_path is not None:
             try:
                 target_pdf_sha256 = sha256_file(si_pdf_path)
@@ -4075,6 +4080,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 snapshot.warnings.append(f"SI_PDF_HASH_UNAVAILABLE:{figure_id}")
                 review_needed = True
             else:
+                target_pdf_integrity_status = "HASH_COMPUTED_NO_EXPECTED_SHA256"
                 si_pdf_hashes_by_figure[figure_id] = {
                     "path": si_pdf_path,
                     "sha256": target_pdf_sha256,
@@ -4083,11 +4089,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             "figure_id": figure_id, "page": int(page_number) if page_number else None,
             "source_doc_type": source_doc_type,
             "source_asset_status": source_figure.get("image_asset_status"),
-            "source_pdf_integrity_status": (
-                "CHANGED_AFTER_SNAPSHOT" if is_main_pdf_figure and pdf_integrity_issue
-                else "HASH_VERIFIED" if target_pdf_sha256 is not None
-                else "NOT_AVAILABLE"
-            ),
+            "source_pdf_integrity_status": target_pdf_integrity_status,
             "source_image_asset_path": source_figure.get("image_path"),
             "source_image_asset_sha256": source_figure.get("image_asset_sha256"),
             "source_image_asset_id": source_figure.get("image_asset_id"),
