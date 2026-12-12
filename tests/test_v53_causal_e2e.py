@@ -182,7 +182,10 @@ def _fake_extract_panel(
     for index, label in enumerate(
         ("Series condition: Control", "Series condition: Treatment")
     ):
-        y_values = (0.92, 0.86, 0.80) if index == 0 else (0.92, 0.89, 0.87)
+        y_values = (
+            (0.92, 0.86, 0.80, 0.74, 0.68)
+            if index == 0 else (0.92, 0.89, 0.87, 0.85, 0.83)
+        )
         points = [
             SeriesPoint(
                 point_index=point_index,
@@ -383,7 +386,7 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     for item in regular_series:
         assert item["data_object"]["object_name"].startswith("Series condition:")
         raw_points = item["raw_curve"]["points"]
-        assert len(raw_points) == 3
+        assert len(raw_points) == 5
         assert all(point["x"] is not None and point["y"] is not None for point in raw_points)
         conditions = item["conditions"]["rule_bound_conditions"]
         assert conditions["series_condition"]["source_level"] == "SERIES"
