@@ -386,7 +386,7 @@ def test_optional_multi_value_only_slot_counts_as_condition_evidence(
     slots = [
         {
             "name": "optional_metric",
-            "regex": r"Optional metric:\\s*(?P<value>\\d+(?:\\.\\d+)?)",
+            "regex": r"Optional metric:\s*(?P<value>\d+(?:\.\d+)?)",
             "value_type": "number",
             "required": False,
         },
@@ -413,13 +413,13 @@ def test_all_not_reported_condition_slots_still_fail_closed(tmp_path: Path):
     slots = [
         {
             "name": "required_metric",
-            "regex": r"Required metric:\\s*(?P<value>\\d+(?:\\.\\d+)?)",
+            "regex": r"Required metric:\s*(?P<value>\d+(?:\.\d+)?)",
             "value_type": "number",
             "required": True,
         },
         {
             "name": "optional_metric",
-            "regex": r"Optional metric:\\s*(?P<value>\\d+(?:\\.\\d+)?)",
+            "regex": r"Optional metric:\s*(?P<value>\d+(?:\.\d+)?)",
             "value_type": "number",
             "required": False,
         },
