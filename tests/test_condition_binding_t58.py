@@ -190,3 +190,63 @@ def test_panel_ocr_intersection_with_two_figure_candidates_keeps_conflict():
     assert binding["status"] == "CONFLICTING_EVIDENCE"
     assert binding["value"] is None
     assert binding["source_level"] == "FIGURE"
+
+
+def test_panel_ocr_lost_exponent_minus_does_not_false_resolve_figure_conflict():
+    slot = {
+        "name": "areal_loading",
+        "regex": (
+            r"(?P<value>\\d+(?:\\.\\d+)?)\\s*"
+            r"(?P<unit>mA\\s*cm-?2)"
+        ),
+    }
+    conflicting = _bind(
+        slot,
+        "Figure 1 compares 5 mA cm-2 with 10 mA cm-2.",
+        "",
+        panel_ocr_text="5 mA cm-2 and 10 mA cm2",
+    )
+
+    assert conflicting["status"] == "CONFLICTING_EVIDENCE"
+    assert conflicting["value"] is None
+    assert conflicting["source_level"] == "FIGURE"
+
+    loading_slot = {
+        "name": "areal_loading",
+        "regex": (
+            r"(?P<value>\\d+(?:\\.\\d+)?)\\s*"
+            r"(?P<unit>mAh\\s*cm-?2)"
+        ),
+    }
+    uniquely_corroborated = _bind(
+        loading_slot,
+        "Figure 2 compares 1 mAh cm-2 with 10 mAh cm-2.",
+        "",
+        panel_ocr_text="1 mAh cm2",
+    )
+
+    assert uniquely_corroborated["status"] == "REPORTED"
+    assert uniquely_corroborated["value"] == 1
+    assert uniquely_corroborated["unit"] == "mAh cm-2"
+    assert uniquely_corroborated["source_level"] == "FIGURE"
+    assert uniquely_corroborated["corroborated_by"] == "PANEL"
+
+
+def test_corroboration_key_keeps_lowercase_m_distinct_from_uppercase_M():
+    slot = {
+        "name": "unit_value",
+        "regex": r"(?P<value>\\d+(?:\\.\\d+)?)\\s*(?P<unit>[mM])",
+    }
+    binding = _bind(
+        slot,
+        "Figure 3 compares 2 m and 2 M.",
+        "",
+        panel_ocr_text="2 m",
+    )
+
+    assert binding["status"] == "REPORTED"
+    assert binding["value"] == 2
+    assert binding["unit"] == "m"
+    assert binding["source_level"] == "FIGURE"
+    assert binding["corroborated_by"] == "PANEL"
+
