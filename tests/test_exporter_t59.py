@@ -34,6 +34,7 @@ def _export_panel(
     series_specs: list[dict],
     panel_text_by_series: dict[str, str],
     condition_slots: list[dict],
+    extra_contexts_by_series: dict[str, dict] | None = None,
 ) -> dict:
     paper_id = f"paper-t59-{suffix}"
     figure_id = "figure-1"
@@ -74,7 +75,8 @@ def _export_panel(
                 "y_axis_side": "LEFT",
             })
             contexts_by_series[series_id] = {
-                "PANEL": panel_text_by_series[series_id]
+                "PANEL": panel_text_by_series[series_id],
+                **(extra_contexts_by_series or {}).get(series_id, {}),
             }
 
             for point_index in range(spec["point_count"]):
@@ -227,3 +229,55 @@ def test_one_long_track_qualifies_while_two_point_fragments_are_isolated(
         assert curve["point_count"] == 2
         assert len(curve["points"]) == 2
         assert "INSUFFICIENT_PHYSICAL_POINTS" in curve["curve_sanity_flags"]
+
+
+def test_exporter_passes_panel_ocr_only_as_normalized_corroboration(tmp_path: Path):
+    panel = _export_panel(
+        tmp_path,
+        suffix="panel-ocr-exporter-corroboration",
+        series_specs=[{"series_id": "series-main", "point_count": 5}],
+        panel_text_by_series={"series-main": ""},
+        extra_contexts_by_series={
+            "series-main": {
+                "PAPER": (
+                    "The electrolyte concentration was 2 M or 0.2 M."
+                ),
+                "FIGURE": (
+                    "Figure 1 compares 1 mAh cm−2 with 10 mAh cm−2."
+                ),
+                "PANEL_OCR": "1 mAh cm-2; OCR noise: 0.1 M.",
+            },
+        },
+        condition_slots=[
+            {
+                "name": "areal_capacity",
+                "regex": (
+                    r"(?P<value>\\d+(?:\\.\\d+)?)\\s*"
+                    r"(?P<unit>mAh\\s*cm-2)"
+                ),
+                "required": True,
+            },
+            {
+                "name": "electrolyte_concentration",
+                "regex": r"(?P<value>\\d+(?:\\.\\d+)?)\\s*(?P<unit>M)\\b",
+                "required": False,
+            },
+        ],
+    )
+
+    conditions = panel["series"][0]["conditions"]["rule_bound_conditions"]
+    capacity = conditions["areal_capacity"]
+    concentration = conditions["electrolyte_concentration"]
+
+    assert capacity["status"] == "REPORTED"
+    assert capacity["value"] == 1
+    assert capacity["unit"] == "mAh cm-2"
+    assert capacity["source_level"] == "FIGURE"
+    assert capacity["corroborated_by"] == "PANEL"
+
+    assert concentration["status"] == "CONFLICTING_EVIDENCE"
+    assert concentration["value"] is None
+    assert concentration["value"] != 0.1
+    assert panel["series"][0]["raw_curve"]["point_count"] == 5
+    assert panel["reported_condition_slot_count"] == 1
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
