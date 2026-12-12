@@ -474,11 +474,11 @@ def _normalized_value(value: Any, unit: Any) -> tuple[str, str]:
 def _corroboration_key(value: Any, unit: Any) -> tuple[str, str]:
     """Build a case-preserving key tolerant of common OCR unit typography loss."""
     value_key, unit_key = _normalized_value(value, unit)
-    compact_unit = re.sub(r"[\\s·⋅/]+", "", unit_key)
+    compact_unit = re.sub(r"[\s·⋅/]+", "", unit_key)
     # OCR may drop the minus sign in a trailing unit exponent (for example,
     # cm-2 -> cm2). Remove only that letter-to-exponent separator.
     compact_unit = re.sub(
-        r"(?<=[A-Za-zµμΩ°%])-(?=\\d+(?:$|[A-Za-zµμΩ°%]))",
+        r"(?<=[A-Za-zµμΩ°%])-(?=\d+(?:$|[A-Za-zµμΩ°%]))",
         "",
         compact_unit,
     )
