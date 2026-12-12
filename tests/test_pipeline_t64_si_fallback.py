@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from contextlib import contextmanager
@@ -85,7 +86,12 @@ def _install_process_stubs(monkeypatch, backend: _FakePdfiumBackend):
         "_check_memory_budget",
         lambda *args, **kwargs: {"rss_bytes": 0, "soft_limit_exceeded": False},
     )
-    monkeypatch.setattr(pipeline, "_extract_panel", lambda *args, **kwargs: [])
+    backend.source_pdf_hashes = []
+    monkeypatch.setattr(
+        pipeline,
+        "_extract_panel",
+        lambda *args, **kwargs: (backend.source_pdf_hashes.append(args[11]) or []),
+    )
     monkeypatch.setattr(
         pipeline, "build_panel_comparison_sheet", lambda *args, **kwargs: {"status": "CREATED"}
     )
@@ -160,6 +166,7 @@ def test_si_pdf_in_supplementary_package_renders_missing_panel_crop(
 
     assert backend.opened == [si_pdf.resolve()]
     assert backend.page_calls == [1]
+    assert backend.source_pdf_hashes == [hashlib.sha256(b"%PDF-1.4 fake SI").hexdigest()]
     assert result["panels"][0]["evidence_image_path"]
     crop_path = (
         tmp_path / "output" / "papers" / "paper"
@@ -181,6 +188,7 @@ def test_si_without_its_own_pdf_never_renders_the_main_pdf(
 
     assert backend.opened == []
     assert backend.page_calls == []
+    assert backend.source_pdf_hashes == [None]
     assert result["panels"][0]["evidence_image_path"] is None
     assert result["panels"][0]["ocr_status"]["reason"] == "NO_SAVED_PANEL_IMAGE"
 
