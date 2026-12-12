@@ -1,0 +1,569 @@
+{
+ "schema_version": "1.0",
+ "task": "L25 V5.3.12 RC (PR #101) end-to-end acceptance retest and field-level causal audit on 5 real AZIB CE papers",
+ "accepted_at_utc": "2026-12-12T02:26:20Z",
+ "pr": 101,
+ "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/101",
+ "feature_branch": "feat/v5.3.12-rc-full-ce-ready-5of5-20261212",
+ "locked_head_sha": "57bee02f17a451cd7cfc7f60bf23ea55031f97e3",
+ "base_sha": "98162aa9115cd87ee8ce4abe218e0bc6c42a0a19",
+ "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr101_v5312_acceptance_20261212",
+ "input_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l9_20261208\\input",
+ "output_root": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\opencode\\l25_20261212\\output\\v5312_rc_acceptance_20261212\\standard_deep_temp_run_01",
+ "output_root_path_length": 125,
+ "pdf_sha256_l7_verification": {
+  "checked": 5,
+  "matched": 5,
+  "papers": {
+   "AZIB-CE-01": {
+    "file": "10_1002_aenm_202303971.pdf",
+    "sha256": "9bd016d24da16afd30da2c78fc396899fe8ca4db50c8a852bd73332baf292852"
+   },
+   "AZIB-CE-02": {
+    "file": "10_1016_j_cej_2024_154795.pdf",
+    "sha256": "c6f65c6f426b83ba74da040f8e30b002eac5f4a7b80d971bdcc8142f67d63a60"
+   },
+   "AZIB-CE-03": {
+    "file": "10_1021_acs_nanolett_2c02514.pdf",
+    "sha256": "2ccb4c5a09ab8b8ae8af7dbeeda9f4d411008676153b8fcfedbff8f009ed2238"
+   },
+   "AZIB-CE-04": {
+    "file": "10_1021_acsami_4c15737.pdf",
+    "sha256": "02716aea4c260122b2347bc9c02e8393aa3853875170585cd59267966f1f9c6f"
+   },
+   "AZIB-CE-05": {
+    "file": "10_1039_d3cc03147k.pdf",
+    "sha256": "0cc64f8719976cd3e7849f1a66fbdf7126dfaa6928518626521509928905741d"
+   }
+  }
+ },
+ "run": {
+  "exit_code": 0,
+  "papers_seen": 5,
+  "failed": 0,
+  "completed_with_review": 5,
+  "elapsed_seconds": 422.945,
+  "peak_rss_mib": 592.7,
+  "algorithm_implementation_fingerprint": "26d2938946e12ebd1efd6755c9a440150acda603bab1b3756cddfe528c8b7648",
+  "profile_config_fingerprint": "cdffa09d4d3346b795d96b8c27201fcc5338adda452f69172b6cac6370b1415b"
+ },
+ "comparison": {
+  "panels": {
+   "L14": 30,
+   "L18": 13,
+   "L21": 13,
+   "L22": 13,
+   "L23": 13,
+   "L24": 15,
+   "L25": 15
+  },
+  "series": {
+   "L14": 133,
+   "L18": 36,
+   "L21": 38,
+   "L22": 42,
+   "L23": 42,
+   "L24": 55,
+   "L25": 60
+  },
+  "points": {
+   "L14": 12118,
+   "L18": 2975,
+   "L21": 2762,
+   "L22": 2879,
+   "L23": 2879,
+   "L24": 3117,
+   "L25": 3773
+  },
+  "physical": {
+   "L14": 14,
+   "L18": 0,
+   "L21": 8,
+   "L22": 6,
+   "L23": 13,
+   "L24": 15,
+   "L25": 18
+  },
+  "flagged": {
+   "L14": 9,
+   "L18": 0,
+   "L21": 2,
+   "L22": 0,
+   "L23": 1,
+   "L24": 0,
+   "L25": 0
+  },
+  "cond_rows": {
+   "L14": 396,
+   "L18": 104,
+   "L21": 108,
+   "L22": 112,
+   "L23": 100,
+   "L24": 107,
+   "L25": 161
+  },
+  "conflicts": {
+   "L14": 237,
+   "L18": 54,
+   "L21": 54,
+   "L22": 54,
+   "L23": 42,
+   "L24": 41,
+   "L25": 53
+  },
+  "reported": {
+   "L14": 159,
+   "L18": 50,
+   "L21": 54,
+   "L22": 58,
+   "L23": 58,
+   "L24": 66,
+   "L25": 108
+  },
+  "panels_calibrated": {
+   "L14": 4,
+   "L18": 0,
+   "L21": 2,
+   "L22": 2,
+   "L23": 4,
+   "L24": 6,
+   "L25": 6
+  },
+  "ready": {
+   "L14": 0,
+   "L18": 0,
+   "L21": 2,
+   "L22": 2,
+   "L23": 3,
+   "L24": 3,
+   "L25": 6
+  },
+  "conflict_reason": {
+   "L14": 26,
+   "L18": 4,
+   "L21": 2,
+   "L22": 2,
+   "L23": 2,
+   "L24": 0,
+   "L25": 0
+  },
+  "uncalibrated_reason": {
+   "L14": 26,
+   "L18": 13,
+   "L21": 11,
+   "L22": 11,
+   "L23": 9,
+   "L24": 9,
+   "L25": 9
+  },
+  "no_reported_reason": {
+   "L14": 4,
+   "L18": 5,
+   "L21": 5,
+   "L22": 5,
+   "L23": 5,
+   "L24": 6,
+   "L25": 0
+  }
+ },
+ "t55_t56_t57": {
+  "t55_optional_multivalue": {
+   "ready_panels": {
+    "l24": 3,
+    "l25": 6
+   },
+   "papers_with_ready_panel": {
+    "l24": 3,
+    "l25": 5
+   },
+   "no_reported_conditions_reason": {
+    "l24": 6,
+    "l25": 0
+   },
+   "purity_caveat": "ACSAMI auto-frame-02 READY with 0 reported slots and only multi-value warnings"
+  },
+  "t56_dense_label_budget": {
+   "cej_panel": {
+    "l24": "auto-frame-01",
+    "l25": "auto-frame-02"
+   },
+   "cej_points": {
+    "l24": 18,
+    "l25": 674
+   },
+   "cej_physical_series": {
+    "l24": 2,
+    "l25": 5
+   }
+  },
+  "t57_paper_electrolyte": {
+   "electrolyte_rows": {
+    "l24": 10,
+    "l25": 63
+   },
+   "values": [
+    "1 M",
+    "0.5 M",
+    "2 M",
+    "2 m"
+   ],
+   "unit_review": "AENM bound 2 m (molality) instead of M"
+  },
+  "ready_panel_ids": [
+   "AZIB-CE-01/auto-frame-05",
+   "AZIB-CE-02/auto-frame-02",
+   "AZIB-CE-03/auto-frame-01",
+   "AZIB-CE-03/auto-frame-04",
+   "AZIB-CE-04/auto-frame-02",
+   "AZIB-CE-05/auto-01"
+  ]
+ },
+ "physical_sanity": {
+  "total_series": 60,
+  "series_with_numeric_xy": 18,
+  "flagged_series": 0,
+  "papers_with_physical_series": 5,
+  "series": [
+   {
+    "paper_id": "10.1002_aenm.202303971",
+    "label": "AZIB-CE-01",
+    "panel_id": "auto-frame-05",
+    "series_id": "10.1002_aenm.202303971__MAIN_FIG_P7_04_auto-frame-05_unassigned_auto_chromatic_01",
+    "point_count": 71,
+    "physical_point_count": 71,
+    "x_min": 1220.9893136611022,
+    "x_max": 1796.1577036844703,
+    "y_min": 94.72957094627132,
+    "y_max": 97.21929557410631,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.7857,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR01",
+    "point_count": 583,
+    "physical_point_count": 583,
+    "x_min": 94.3775100401607,
+    "x_max": 1275.1004016064257,
+    "y_min": 94.46580388750542,
+    "y_max": 96.44205142305444,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR02",
+    "point_count": 47,
+    "physical_point_count": 47,
+    "x_min": 757.0281124497992,
+    "x_max": 883.5341365461848,
+    "y_min": 75.49382754623481,
+    "y_max": 79.44632261733285,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR07",
+    "point_count": 10,
+    "physical_point_count": 10,
+    "x_min": 989.9598393574297,
+    "x_max": 1042.1686746987953,
+    "y_min": 63.63634233294068,
+    "y_max": 79.44632261733285,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR08",
+    "point_count": 9,
+    "physical_point_count": 9,
+    "x_min": 357.4297188755021,
+    "x_max": 393.57429718875505,
+    "y_min": 26.878138171728878,
+    "y_max": 27.668637185948484,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1016_j.cej.2024.154795",
+    "label": "AZIB-CE-02",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1016_j.cej.2024.154795__MAIN_FIG_P5_01_auto-frame-02_v5_TR09",
+    "point_count": 9,
+    "physical_point_count": 9,
+    "x_min": 530.1204819277109,
+    "x_max": 574.2971887550201,
+    "y_min": 24.111391621960237,
+    "y_max": 27.668637185948484,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acs.nanolett.2c02514",
+    "label": "AZIB-CE-03",
+    "panel_id": "auto-frame-01",
+    "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-frame-01_v5_TR01",
+    "point_count": 184,
+    "physical_point_count": 184,
+    "x_min": 3.619909502262459,
+    "x_max": 343.89140271493216,
+    "y_min": 89.90884200012044,
+    "y_max": 89.96517464039417,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acs.nanolett.2c02514",
+    "label": "AZIB-CE-03",
+    "panel_id": "auto-frame-01",
+    "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-frame-01_v5_TR02",
+    "point_count": 50,
+    "physical_point_count": 50,
+    "x_min": 25.339366515837128,
+    "x_max": 161.0859728506788,
+    "y_min": 95.31677546639843,
+    "y_max": 95.99276714968317,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acs.nanolett.2c02514",
+    "label": "AZIB-CE-03",
+    "panel_id": "auto-frame-01",
+    "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-frame-01_v5_TR03",
+    "point_count": 21,
+    "physical_point_count": 21,
+    "x_min": 25.339366515837128,
+    "x_max": 88.68778280542989,
+    "y_min": 95.54210602749333,
+    "y_max": 96.16176507050436,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acs.nanolett.2c02514",
+    "label": "AZIB-CE-03",
+    "panel_id": "auto-frame-01",
+    "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-frame-01_v5_TR04",
+    "point_count": 17,
+    "physical_point_count": 17,
+    "x_min": 173.7556561085973,
+    "x_max": 222.62443438914028,
+    "y_min": 88.66952391409839,
+    "y_max": 89.28918295710942,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acs.nanolett.2c02514",
+    "label": "AZIB-CE-03",
+    "panel_id": "auto-frame-04",
+    "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-frame-04_v5_TR02",
+    "point_count": 89,
+    "physical_point_count": 89,
+    "x_min": 176.840809602219,
+    "x_max": 295.07130263053006,
+    "y_min": 97.12204160879794,
+    "y_max": 97.39584337178651,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acs.nanolett.2c02514",
+    "label": "AZIB-CE-03",
+    "panel_id": "auto-frame-04",
+    "series_id": "10.1021_acs.nanolett.2c02514__MAIN_FIG_P20_05_auto-frame-04_v5_TR03",
+    "point_count": 87,
+    "physical_point_count": 87,
+    "x_min": 175.92429415238712,
+    "x_max": 294.1547871806982,
+    "y_min": 97.09823275984242,
+    "y_max": 97.43155664521981,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_03",
+    "point_count": 207,
+    "physical_point_count": 207,
+    "x_min": 227.8596511359309,
+    "x_max": 796.7447945378212,
+    "y_min": 97.34948364794279,
+    "y_max": 100.20932159954637,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_04",
+    "point_count": 407,
+    "physical_point_count": 407,
+    "x_min": 1192.4909812521796,
+    "x_max": 1865.8091461481367,
+    "y_min": 17.27402100304252,
+    "y_max": 80.1904559383213,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.6034,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1021_acsami.4c15737",
+    "label": "AZIB-CE-04",
+    "panel_id": "auto-frame-02",
+    "series_id": "10.1021_acsami.4c15737__MAIN_FIG_P6_05_auto-frame-02_unassigned_auto_chromatic_01_branch_05",
+    "point_count": 162,
+    "physical_point_count": 162,
+    "x_min": 1318.9099020081553,
+    "x_max": 1656.9431031600031,
+    "y_min": 67.60716895126555,
+    "y_max": 90.4858725640942,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.7578,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1039_d3cc03147k",
+    "label": "AZIB-CE-05",
+    "panel_id": "auto-01",
+    "series_id": "10.1039_d3cc03147k__MAIN_FIG_P3_04_auto-01_unassigned_auto_chromatic_01",
+    "point_count": 113,
+    "physical_point_count": 113,
+    "x_min": 1.8410507652458676,
+    "x_max": 103.48493310892616,
+    "y_min": 81.36750963781768,
+    "y_max": 95.84482177834892,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 0.9375,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1039_d3cc03147k",
+    "label": "AZIB-CE-05",
+    "panel_id": "auto-01",
+    "series_id": "marker:marker-4a105ba10a5bf2e6ac1e",
+    "point_count": 2,
+    "physical_point_count": 2,
+    "x_min": 1.841050765246,
+    "x_max": 14.980216622872,
+    "y_min": 20.562798647587,
+    "y_max": 55.503067633152,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   },
+   {
+    "paper_id": "10.1039_d3cc03147k",
+    "label": "AZIB-CE-05",
+    "panel_id": "auto-01",
+    "series_id": "marker:marker-549ff224cd4183e87408",
+    "point_count": 2,
+    "physical_point_count": 2,
+    "x_min": 1.841050765246,
+    "x_max": 14.909549923719,
+    "y_min": 8.118824997193,
+    "y_max": 76.128894239766,
+    "x_monotonic_fraction": 1.0,
+    "x_strict_increasing_fraction": 1.0,
+    "y_scale_guess": "percent",
+    "flags": []
+   }
+  ]
+ },
+ "condition_audit": {
+  "rows": 161,
+  "distinct": 33,
+  "status_counts": {
+   "REPORTED": 108,
+   "CONFLICTING_EVIDENCE": 53
+  },
+  "slot_counts": {
+   "current_density": 23,
+   "areal_capacity": 23,
+   "electrolyte_concentration": 63,
+   "cell_configuration": 39,
+   "temperature": 7,
+   "additive_concentration": 6
+  },
+  "verdict_counts": {
+   "CORRECT_PLAUSIBLE": 21,
+   "NON_BLOCKING_WARNING": 12
+  }
+ },
+ "panel_readiness": {
+  "panels": 15,
+  "ready_now": 6,
+  "reasons": {
+   "CURVES_MISSING_OR_UNCALIBRATED": 9
+  },
+  "panels_with_calibrated_curves": 6
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "panels": [
+   "AZIB-CE-01/MAIN_FIG_P7_04/auto-frame-05",
+   "AZIB-CE-02/MAIN_FIG_P5_01/auto-frame-02"
+  ],
+  "contains_pdf_or_full_text": false
+ },
+ "overall_result": "FIVE_OF_FIVE_PAPERS_HAVE_READY_PANEL",
+ "merge_to_main_verdict": {
+  "verdict": "GO_ON_COVERAGE",
+  "coverage_goal_met": true,
+  "follow_ups": [
+   "tighten T55: a panel with no resolved condition value should arguably stay fail-closed",
+   "review AENM electrolyte unit 2 m vs 2 M",
+   "9/15 panels still have uncalibrated curves"
+  ]
+ },
+ "artifacts": [
+  "V5312_RC_ACCEPTANCE_AUDIT.md",
+  "ACCEPTANCE_SUMMARY.json",
+  "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "EVIDENCE_SHA256.txt"
+ ]
+}
