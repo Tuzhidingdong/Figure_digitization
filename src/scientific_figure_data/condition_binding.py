@@ -743,7 +743,7 @@ def _panel_corroboration_text(contexts: Mapping[str, Any]) -> str:
     parts = []
     for value in (
         _context_text(contexts, "PANEL"),
-        contexts.get("PANEL_OCR", ""),
+        normalize_condition_text(contexts.get("PANEL_OCR", contexts.get("panel_ocr", ""))),
     ):
         text = str(value or "").strip()
         if text:
