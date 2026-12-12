@@ -17,7 +17,13 @@ target_selection:
     - '(?i)coulombic\s+efficienc(?:y|ies)'
     - '(?i)\bCE\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\b(?:cycles?|cycle\s+(?:number|index))\b'
     - '(?i)\b(?:cycles?|cycle\s+(?:number|index))\b.{0,40}\b(?:vs\.?|versus|against|by)\b.{0,40}\bCE\b'
+    - '(?i)\bCEs?\b.{0,60}(?:\bZn\s*(?:\|\||\||//|/|-)\s*(?:Cu|Ti)\b|\basymmetric\s+cells?\b|\b(?:plating\s*/\s*stripping|stripping\s*/\s*plating)\b)'
+    - '(?i)(?:\bZn\s*(?:\|\||\||//|/|-)\s*(?:Cu|Ti)\b|\basymmetric\s+cells?\b|\b(?:plating\s*/\s*stripping|stripping\s*/\s*plating)\b).{0,60}\bCEs?\b'
+    - '(?i)\b(?:average|initial|cycling)\s+CEs?\b'
+    - '(?i)\bCEs?\s+(?:curves?|plots?|performance|stability|profiles?|tests?|measurements?)\b'
   caption_exclude_patterns:
+    - '(?i)\bCEs?\s+performance\b.{0,40}\b(?:at\s+)?(?:different|various)\s+rates?\b'
+    - '(?i)\bcounter\s+electrode\b'
     - '(?i)\b(?:rate\s+capability|rate\s+performance|rate\s+testing|SEM|TEM|HRTEM|XRD|XPS|Raman|morphology|crystal\s+structure|structural\s+characterization)\b'
   x_axis_patterns:
     - '(?i)\bcycles?\b'
