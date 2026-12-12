@@ -196,8 +196,8 @@ def test_panel_ocr_lost_exponent_minus_does_not_false_resolve_figure_conflict():
     slot = {
         "name": "areal_loading",
         "regex": (
-            r"(?P<value>\\d+(?:\\.\\d+)?)\\s*"
-            r"(?P<unit>mA\\s*cm-?2)"
+            r"(?P<value>\d+(?:\.\d+)?)\s*"
+            r"(?P<unit>mA\s*cm-?2)"
         ),
     }
     conflicting = _bind(
@@ -214,8 +214,8 @@ def test_panel_ocr_lost_exponent_minus_does_not_false_resolve_figure_conflict():
     loading_slot = {
         "name": "areal_loading",
         "regex": (
-            r"(?P<value>\\d+(?:\\.\\d+)?)\\s*"
-            r"(?P<unit>mAh\\s*cm-?2)"
+            r"(?P<value>\d+(?:\.\d+)?)\s*"
+            r"(?P<unit>mAh\s*cm-?2)"
         ),
     }
     uniquely_corroborated = _bind(
@@ -235,7 +235,7 @@ def test_panel_ocr_lost_exponent_minus_does_not_false_resolve_figure_conflict():
 def test_corroboration_key_keeps_lowercase_m_distinct_from_uppercase_M():
     slot = {
         "name": "unit_value",
-        "regex": r"(?P<value>\\d+(?:\\.\\d+)?)\\s*(?P<unit>[mM])",
+        "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>[mM])",
     }
     binding = _bind(
         slot,
