@@ -4342,6 +4342,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "PANEL": "\n".join(
                             str(value) for value in panel_axis_text if value
                         ),
+                        "PANEL_OCR": str((panel_profile_ocr_match or {}).get("normalized_text") or ""),
                         "SERIES": str(
                             item.metadata.get("legend_label")
                             or item.metadata.get("series_context")
