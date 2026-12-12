@@ -773,29 +773,56 @@ def bind_conditions(
         active_levels = scope_levels[inheritance_scope]
 
         binding = None
-        # Inspect the narrowest context first. A Figure-level multi-value
-        # conflict is the one exception: Panel-local matches may corroborate it,
-        # but only when their exact normalized intersection has one value.
+        # Keep the narrowest context authoritative. A unique Panel report or
+        # explicit absence wins immediately; only a Panel conflict may be
+        # corroborated against a conflicting Figure-level candidate set.
         for level in reversed(active_levels):
             level_text = _context_text(contexts, level)
-            if level == "PANEL" and "FIGURE" in active_levels:
-                figure_text = _context_text(contexts, "FIGURE")
-                figure_extracted = _extract_at_level(
-                    slot_name, spec, figure_text, "FIGURE"
+            if level == "PANEL":
+                panel_extracted = _extract_at_level(
+                    slot_name, spec, level_text, "PANEL"
                 )
-                if (
-                    figure_extracted is not None
-                    and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
-                ):
-                    binding = _corroborate_figure_conflict_with_panel(
-                        slot_name, spec, figure_extracted, figure_text, level_text
-                    )
+                if panel_extracted is not None:
+                    if (
+                        panel_extracted["status"] == "CONFLICTING_EVIDENCE"
+                        and "FIGURE" in active_levels
+                    ):
+                        figure_text = _context_text(contexts, "FIGURE")
+                        figure_extracted = _extract_at_level(
+                            slot_name, spec, figure_text, "FIGURE"
+                        )
+                        if (
+                            figure_extracted is not None
+                            and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
+                        ):
+                            binding = _corroborate_figure_conflict_with_panel(
+                                slot_name, spec, figure_extracted,
+                                figure_text, level_text,
+                            )
+                        else:
+                            binding = panel_extracted
+                    else:
+                        binding = panel_extracted
                     break
+                # No Panel match: continue to FIGURE. If it conflicts, the
+                # empty Panel candidate set cannot corroborate any Figure value.
+                continue
+
             if level == "PAPER":
                 level_text = _paper_scoped_text(spec, level_text, contexts)
             extracted = _extract_at_level(slot_name, spec, level_text, level)
             if extracted is not None:
-                binding = extracted
+                if (
+                    level == "FIGURE"
+                    and extracted["status"] == "CONFLICTING_EVIDENCE"
+                    and "PANEL" in active_levels
+                ):
+                    panel_text = _context_text(contexts, "PANEL")
+                    binding = _corroborate_figure_conflict_with_panel(
+                        slot_name, spec, extracted, level_text, panel_text
+                    )
+                else:
+                    binding = extracted
                 break
 
         if binding is None:

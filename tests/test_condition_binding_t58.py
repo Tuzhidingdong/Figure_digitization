@@ -100,3 +100,36 @@ def test_single_character_unit_case_is_preserved_and_reported_verbatim():
     assert reported["status"] == "REPORTED"
     assert reported["value"] == 2
     assert reported["unit"] == "m"
+
+def test_unique_panel_value_takes_precedence_over_figure_conflict():
+    slot = {
+        "name": "concentration",
+        "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mM)",
+    }
+
+    binding = _bind(
+        slot,
+        "Figure 3 compares 10 mM and 20 mM.",
+        "Panel (a) reports 12.5 mM.",
+    )
+
+    assert binding["status"] == "REPORTED"
+    assert binding["value"] == 12.5
+    assert binding["unit"] == "mM"
+    assert binding["source_level"] == "PANEL"
+    assert "corroborated_by" not in binding
+
+
+def test_panel_conflict_can_be_resolved_by_one_figure_intersection():
+    binding = _bind(
+        _loading_slot(),
+        "Figure 4 compares 1 mAh cm-2 and 10 mAh cm-2.",
+        "Panel (a) shows 1 mAh cm-2 and OCR noise 0.5 mAh cm-2.",
+    )
+
+    assert binding["status"] == "REPORTED"
+    assert binding["value"] == 1
+    assert binding["unit"] == "mAh cm-2"
+    assert binding["source_level"] == "FIGURE"
+    assert binding["corroborated_by"] == "PANEL"
+
