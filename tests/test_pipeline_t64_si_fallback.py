@@ -147,7 +147,9 @@ def test_si_pdf_in_supplementary_package_renders_missing_panel_crop(
     tmp_path, monkeypatch
 ):
     pytest.importorskip("PIL.Image")
-    input_root, paper_dir = _make_package(tmp_path)
+    input_root, paper_dir = _make_package(
+        tmp_path, explicit_si_pdf="supplementary/supporting-information.pdf"
+    )
     si_directory = paper_dir / "supplementary"
     si_directory.mkdir()
     si_pdf = si_directory / "supporting-information.pdf"
