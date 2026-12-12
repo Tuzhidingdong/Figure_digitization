@@ -252,14 +252,14 @@ def test_exporter_passes_panel_ocr_only_as_normalized_corroboration(tmp_path: Pa
             {
                 "name": "areal_capacity",
                 "regex": (
-                    r"(?P<value>\\d+(?:\\.\\d+)?)\\s*"
-                    r"(?P<unit>mAh\\s*cm-2)"
+                    r"(?P<value>\d+(?:\.\d+)?)\s*"
+                    r"(?P<unit>mAh\s*cm-2)"
                 ),
                 "required": True,
             },
             {
                 "name": "electrolyte_concentration",
-                "regex": r"(?P<value>\\d+(?:\\.\\d+)?)\\s*(?P<unit>M)\\b",
+                "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>M)\b",
                 "required": False,
             },
         ],
@@ -277,6 +277,8 @@ def test_exporter_passes_panel_ocr_only_as_normalized_corroboration(tmp_path: Pa
 
     assert concentration["status"] == "CONFLICTING_EVIDENCE"
     assert concentration["value"] is None
+    assert concentration["unit"] is None
+    assert concentration["source_level"] == "PAPER"
     assert concentration["value"] != 0.1
     assert panel["series"][0]["raw_curve"]["point_count"] == 5
     assert panel["reported_condition_slot_count"] == 1
