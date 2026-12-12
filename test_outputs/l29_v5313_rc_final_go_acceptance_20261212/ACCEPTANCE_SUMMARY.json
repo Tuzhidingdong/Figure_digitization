@@ -1,0 +1,78 @@
+{
+ "schema_version": "1.0",
+ "task": "L29 V5.3.13 RC + T62 (PR #104) final GO acceptance on 5 real AZIB CE papers",
+ "pr": 104,
+ "locked_head_sha": "a920791e1974f67de7e01e856a692091f9c1a929",
+ "sha_gate": "PASS",
+ "worktree": "pr104_l29_v5313_acceptance_20261212 (detached)",
+ "run": {
+  "papers_seen": 5,
+  "eligible_papers": 5,
+  "completed_with_review": 5,
+  "failed": 0,
+  "skipped_papers": 0,
+  "selection_scan_complete": true,
+  "exit_code": 0,
+  "elapsed_seconds": 471.64,
+  "peak_rss_mib": 555.8,
+  "output_root_path_length": 134,
+  "min_free_memory_mb": 256,
+  "algorithm_implementation_fingerprint": "3d9e56de81dbdb20129725a6c54bb4538e2a54d894d01f5583fc02ebc8662bf4",
+  "pdf_sha256_l7_match": "5/5"
+ },
+ "l28_vs_l29": {
+  "retained_panels": {"l28": 15, "l29": 15},
+  "series": {"l28": 60, "l29": 60},
+  "points": {"l28": 3773, "l29": 3773},
+  "physical_series": {"l28": 18, "l29": 18},
+  "flagged_physical_series": {"l28": 0, "l29": 0},
+  "ready_panels": {"l28": 6, "l29": 6},
+  "ready_papers_of_5": {"l28": 5, "l29": 5},
+  "panels_with_calibrated_curves": {"l28": 6, "l29": 6},
+  "reported_rows": {"l28": 122, "l29": 115},
+  "conflicting_rows": {"l28": 41, "l29": 47}
+ },
+ "acsami_frame02": {
+  "paper_id": "10.1021_acsami.4c15737",
+  "panel_id": "auto-frame-02",
+  "readiness": "READY_FOR_CAUSAL_REVIEW",
+  "readiness_reasons": [],
+  "reported_condition_slot_count": 6,
+  "slots": {
+   "areal_capacity": {"status": "REPORTED", "value": 1, "unit": "mAh cm-2", "source_level": "FIGURE", "corroborated_by": "PANEL", "red_line": "PASS"},
+   "current_density": {"status": "CONFLICTING_EVIDENCE", "value": null, "unit": null, "source_level": "FIGURE", "corroborated_by": null, "red_line": "PASS"},
+   "electrolyte_concentration": {"status": "CONFLICTING_EVIDENCE", "value": null, "unit": null, "source_level": "PAPER", "corroborated_by": null, "red_line": "PASS_NO_0.1M"},
+   "cell_configuration": {"status": "CONFLICTING_EVIDENCE", "value": null, "unit": null, "source_level": "FIGURE", "corroborated_by": null},
+   "additive_concentration": {"status": "NOT_REPORTED", "value": null, "unit": null, "source_level": null}
+  }
+ },
+ "final_checks": {
+  "ready_panels": 6,
+  "ready_papers": 5,
+  "min_reported_condition_slot_count": 3,
+  "all_ready_reported_ge_1": true,
+  "fake_ready_present": false,
+  "physical_series": 18,
+  "flagged_physical_series": 0,
+  "cc_two_point_markers_flagged": 2,
+  "cc_auto01_ready": true,
+  "cc_auto01_main_track_points": 113,
+  "cc_additive_concentration": "12.5 mM PANEL",
+  "cej_auto_frame_02": {"points": 674, "physical_series": 5},
+  "nanolett_ready_panels": 2,
+  "aenm_auto_frame_05_ready": true,
+  "aenm_electrolyte": {"value": 2, "unit": "m"},
+  "long_path_exit_code": 0
+ },
+ "overall_result": "GO",
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "ready_panels": ["AZIB-CE-01/auto-frame-05", "AZIB-CE-02/auto-frame-02", "AZIB-CE-03/auto-frame-01", "AZIB-CE-03/auto-frame-04", "AZIB-CE-04/auto-frame-02", "AZIB-CE-05/auto-01"],
+  "contains_pdf_or_full_text": false
+ },
+ "integrity": {
+  "original_workspace_head": "991601c9cdac82dc379fa574aa6158ce4f90b0b5",
+  "original_workspace_tracked_clean": true,
+  "stash_sha": "9b2bbb894c34c3727be98f39f91783b13b8959d0"
+ }
+}
