@@ -138,12 +138,12 @@ condition_slots:
   - slot_name: additive_concentration
     value_type: number
     unit_patterns:
-      - '(?i)mM\b'
-      - '(?i)M\b'
+      - '(?-i:mM)\b'
+      - '(?-i:M)\b'
       - '(?i)wt\s*%'
       - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)'
     extraction_regexes:
-      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mM\b|M\b|wt\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|wt\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
     inheritance_scope: panel
     required: false
     explicit_absent_patterns:
