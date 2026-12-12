@@ -891,7 +891,7 @@ def _resolve_si_pdf_path(
         try:
             candidate = Path(value).resolve()
             candidate.relative_to(root)
-        except (OSError, TypeError, ValueError):
+        except (OSError, RuntimeError, TypeError, ValueError):
             return
         main_paths.add(candidate)
 
@@ -934,7 +934,7 @@ def _resolve_si_pdf_path(
             try:
                 resolved = candidate.resolve()
                 resolved.relative_to(root)
-            except (OSError, ValueError):
+            except (OSError, RuntimeError, ValueError):
                 continue
             if resolved.suffix.lower() != ".pdf" or not resolved.is_file():
                 continue
@@ -976,10 +976,10 @@ def _resolve_si_pdf_path(
         "preprocessed/supplementary",
         "preprocessed/si",
     ):
-        directory = (package / relative_directory).resolve()
         try:
+            directory = (package / relative_directory).resolve()
             directory.relative_to(root)
-        except ValueError:
+        except (OSError, RuntimeError, ValueError):
             continue
         if not directory.is_dir():
             continue
