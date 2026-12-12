@@ -1,0 +1,542 @@
+{
+ "schema_version": "1.0",
+ "task": "B2 V5.4.0 T63 target-figure recall blind pilot on the 20 B1 papers",
+ "source": {
+  "branch": "feat/v5.4.0-t63-target-figure-recall-20261212",
+  "sha": "9fdd089089cf08efbed353a8246bcd021b6a6fd0",
+  "baseline": "main @ f96517114e1f549314058b4e29c0ec7a11130573 (B1)"
+ },
+ "input_lock": {
+  "papers": 20,
+  "pdf_sha256_matching_b1_evidence": 20,
+  "same_b1_paper_ids": true
+ },
+ "run": {
+  "completed": 12,
+  "completed_with_review": 8,
+  "failed": 0,
+  "skipped": 0,
+  "elapsed_seconds": 823.963,
+  "workers": 1,
+  "peak_rss_mb": 815.8,
+  "profile_prefilter_matched_figures": 18,
+  "profile_prefilter_fully_skipped_papers": 12
+ },
+ "b1_vs_b2": {
+  "ce_candidate_papers": {
+   "b1": 4,
+   "b2": 8
+  },
+  "physical_curve_papers": {
+   "b1": 1,
+   "b2": 3
+  },
+  "ready_papers": {
+   "b1": 1,
+   "b2": 2
+  },
+  "ready_panels": {
+   "b1": 2,
+   "b2": 3
+  },
+  "physical_series": {
+   "b1": 13,
+   "b2": 30
+  },
+  "physical_points": {
+   "b1": 531,
+   "b2": 2268
+  },
+  "flagged_series": {
+   "b1": 0,
+   "b2": 0
+  },
+  "fake_ready": {
+   "b1": 0,
+   "b2": 0
+  },
+  "t59_insufficient_points": {
+   "b1": 35,
+   "b2": 60
+  },
+  "corroborated_by_panel": {
+   "b1": 0,
+   "b2": 10
+  }
+ },
+ "b_class_recall": [
+  {
+   "paper_id": "B1-P04",
+   "b1_matched_figures": 0,
+   "b2_matched_figures": 0,
+   "recalled": false,
+   "matched_figure_ids": [],
+   "panels": [],
+   "physical_series": 0,
+   "physical_points": 0
+  },
+  {
+   "paper_id": "B1-P09",
+   "b1_matched_figures": 0,
+   "b2_matched_figures": 2,
+   "recalled": true,
+   "matched_figure_ids": [
+    "SI_FIG_P12_14",
+    "SI_FIG_P13_15"
+   ],
+   "panels": [
+    "SI_FIG_P12_14/1",
+    "SI_FIG_P13_15/1"
+   ],
+   "physical_series": 0,
+   "physical_points": 0
+  },
+  {
+   "paper_id": "B1-P15",
+   "b1_matched_figures": 0,
+   "b2_matched_figures": 2,
+   "recalled": true,
+   "matched_figure_ids": [
+    "MAIN_FIG_P4_03",
+    "SI_FIG_P12_15"
+   ],
+   "panels": [
+    "MAIN_FIG_P4_03/auto-frame-01",
+    "MAIN_FIG_P4_03/auto-frame-02",
+    "SI_FIG_P12_15/1"
+   ],
+   "physical_series": 7,
+   "physical_points": 342
+  },
+  {
+   "paper_id": "B1-P16",
+   "b1_matched_figures": 0,
+   "b2_matched_figures": 0,
+   "recalled": false,
+   "matched_figure_ids": [],
+   "panels": [],
+   "physical_series": 0,
+   "physical_points": 0
+  },
+  {
+   "paper_id": "B1-P17",
+   "b1_matched_figures": 0,
+   "b2_matched_figures": 1,
+   "recalled": true,
+   "matched_figure_ids": [
+    "MAIN_FIG_P5_02"
+   ],
+   "panels": [
+    "MAIN_FIG_P5_02/auto-frame-01"
+   ],
+   "physical_series": 0,
+   "physical_points": 0
+  },
+  {
+   "paper_id": "B1-P19",
+   "b1_matched_figures": 0,
+   "b2_matched_figures": 1,
+   "recalled": true,
+   "matched_figure_ids": [
+    "MAIN_FIG_P8_05"
+   ],
+   "panels": [
+    "MAIN_FIG_P8_05/auto-frame-01",
+    "MAIN_FIG_P8_05/auto-frame-02",
+    "MAIN_FIG_P8_05/auto-frame-03",
+    "MAIN_FIG_P8_05/auto-frame-08"
+   ],
+   "physical_series": 10,
+   "physical_points": 1395
+  }
+ ],
+ "b_class_recalled_papers": "4/6",
+ "a_class_no_false_recall": "10/10",
+ "a_class_check": [
+  {
+   "paper_id": "B1-P02",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P03",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P05",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P06",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P07",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P10",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P12",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P13",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P14",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  },
+  {
+   "paper_id": "B1-P20",
+   "b2_matched_figures": 0,
+   "false_recall": false
+  }
+ ],
+ "ce_hit_but_zero_physical": {
+  "B1-P01": {
+   "classification": "X_AXIS_UNCALIBRATED",
+   "totals": {
+    "series": 9,
+    "points": 553,
+    "series_with_points": 7,
+    "numeric_xy_series": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 7,
+    "y_side_calibrated": 7
+   },
+   "series": [
+    {
+     "panel_id": "auto-frame-01",
+     "points": 293,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 125,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 49,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 44,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 18,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 12,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 12,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    }
+   ]
+  },
+  "B1-P08": {
+   "classification": "ZERO_PIXEL_POINTS_PRE_AXIS",
+   "totals": {
+    "series": 1,
+    "points": 0,
+    "series_with_points": 0,
+    "numeric_xy_series": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 0,
+    "y_side_calibrated": 0
+   },
+   "series": [
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    }
+   ]
+  },
+  "B1-P09": {
+   "classification": "ZERO_PIXEL_POINTS_PRE_AXIS",
+   "totals": {
+    "series": 2,
+    "points": 0,
+    "series_with_points": 0,
+    "numeric_xy_series": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 0,
+    "y_side_calibrated": 0
+   },
+   "series": [
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    }
+   ]
+  },
+  "B1-P11": {
+   "classification": "ZERO_PIXEL_POINTS_PRE_AXIS",
+   "totals": {
+    "series": 6,
+    "points": 0,
+    "series_with_points": 0,
+    "numeric_xy_series": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 0,
+    "y_side_calibrated": 0
+   },
+   "series": [
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "1",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    }
+   ]
+  },
+  "B1-P17": {
+   "classification": "X_AXIS_UNCALIBRATED",
+   "totals": {
+    "series": 10,
+    "points": 1115,
+    "series_with_points": 8,
+    "numeric_xy_series": 0,
+    "x_calibrated": 0,
+    "y_calibrated": 6,
+    "y_side_calibrated": 6
+   },
+   "series": [
+    {
+     "panel_id": "auto-frame-01",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 179,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 346,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 273,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 255,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 55,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": "CALIBRATED_NUMERIC",
+     "y_side_calibrations": {
+      "LEFT": "CALIBRATED_NUMERIC"
+     }
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 2,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 4,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 1,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    },
+    {
+     "panel_id": "auto-frame-01",
+     "points": 0,
+     "numeric_xy": 0,
+     "x_calibration": null,
+     "y_calibration": null,
+     "y_side_calibrations": {}
+    }
+   ]
+  }
+ },
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "ready_panel_reported_ge_1": "3/3",
+  "t59_blocked_fragments": 60
+ },
+ "conclusions": {
+  "recall": "CE figure hit 4/20 -> 8/20; 4 of 6 B-class papers recalled; 10/10 A-class stay zero.",
+  "physical": "Physical papers 1/20 -> 3/20 (B1-P15, B1-P18, B1-P19); READY panels 2 -> 3.",
+  "remaining_b_class": "B1-P04 and B1-P16 still CAPTION_INCLUDE_PATTERN_REQUIRED (bare CE/asymmetric hints).",
+  "v541_axis_gap": "2 of 5 zero-physical papers fail on X axis (B1-P01, B1-P17); 3 fail before axes (0 points).",
+  "purity": "0 flagged series, 0 fake READY; READY panels 3/3 report >= 1 condition slot."
+ }
+}
