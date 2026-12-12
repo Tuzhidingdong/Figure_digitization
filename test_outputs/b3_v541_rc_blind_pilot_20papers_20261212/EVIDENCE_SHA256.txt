@@ -1,0 +1,6 @@
+# B3 evidence lock: source feat/v5.4.1-rc @ c02efacbc86410dd40aa099e9cc75e5625fc8ccd
+# input lock: 20/20 PDF SHA256 equal to B1 EVIDENCE_SHA256.txt
+# deliverable  sha256
+dfb6456b30dda9e4ffed9d4dc0434b6edceda6704f4ecafd0e947231bf3858e8  B3_READY_SAMPLE_REDACTED.json
+9ba24ff7ef00881adbb825e15478abac6685be9618c4b9fae35190b82765eedc  B3_SUMMARY.json
+127b7b7ca5d21e6e507ef4169020eb00d061aa04ef0f6f5f52f8b5f3fffb1fc8  B3_V541_RC_BLIND_PILOT_AUDIT.md

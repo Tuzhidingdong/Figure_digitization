@@ -1,0 +1,269 @@
+{
+ "schema_version": "1.0",
+ "task": "B3 V5.4.1 RC (T64 SI PDF fallback + T65 X-axis band fallback) on the 20 B1 papers",
+ "source": {
+  "branch": "feat/v5.4.1-rc-si-fallback-and-xaxis-band-20261212",
+  "sha": "c02efacbc86410dd40aa099e9cc75e5625fc8ccd",
+  "baselines": [
+   "B1 main @ f96517114e (V5.3.13)",
+   "B2 feat/v5.4.0-t63 @ 9fdd089 (V5.4.0)"
+  ]
+ },
+ "input_lock": {
+  "papers": 20,
+  "pdf_sha256_matching_b1_evidence": 20,
+  "same_b1_paper_ids": true
+ },
+ "run": {
+  "completed": 12,
+  "completed_with_review": 8,
+  "failed": 0,
+  "skipped": 0,
+  "elapsed_seconds": 879.855,
+  "workers": 1,
+  "peak_rss_mb": 703.7
+ },
+ "b1_b2_b3": {
+  "papers_with_ce_candidate_figure": {
+   "b1": 4,
+   "b2": 8,
+   "b3": 8
+  },
+  "papers_with_physical_series": {
+   "b1": 1,
+   "b2": 3,
+   "b3": 4
+  },
+  "papers_with_ready_panel": {
+   "b1": 1,
+   "b2": 2,
+   "b3": 3
+  },
+  "ready_panels": {
+   "b1": 2,
+   "b2": 3,
+   "b3": 4
+  },
+  "physical_series": {
+   "b1": 13,
+   "b2": 30,
+   "b3": 32
+  },
+  "physical_points": {
+   "b1": 531,
+   "b2": 2268,
+   "b3": 2405
+  },
+  "flagged_series": {
+   "b1": 0,
+   "b2": 0,
+   "b3": 0
+  },
+  "insufficient_physical_points": {
+   "b1": 35,
+   "b2": 60,
+   "b3": 53
+  },
+  "corroborated_by_panel": {
+   "b1": 0,
+   "b2": 10,
+   "b3": 10
+  },
+  "fake_ready": {
+   "b1": 0,
+   "b2": 0,
+   "b3": 0
+  }
+ },
+ "t65_B1-P01": {
+  "b1": {
+   "ready_panels": 0,
+   "physical_series": 0,
+   "physical_points": 0
+  },
+  "b2": {
+   "ready_panels": 0,
+   "physical_series": 0,
+   "physical_points": 0
+  },
+  "b3": {
+   "ready_panels": 1,
+   "physical_series": 2,
+   "physical_points": 137
+  },
+  "x_anchors": [
+   {
+    "pixel": 112.0,
+    "value": 0.0
+   },
+   {
+    "pixel": 182.0,
+    "value": 100.0
+   },
+   {
+    "pixel": 251.0,
+    "value": 200.0
+   },
+   {
+    "pixel": 319.5,
+    "value": 300.0
+   },
+   {
+    "pixel": 388.0,
+    "value": 400.0
+   }
+  ],
+  "x_rmse": 0.640440196097388
+ },
+ "t65_zero_regression": {
+  "B1-P15": {
+   "panels_b2": 3,
+   "panels_b3": 3,
+   "identical": true,
+   "changed": []
+  },
+  "B1-P18": {
+   "panels_b2": 6,
+   "panels_b3": 6,
+   "identical": true,
+   "changed": []
+  },
+  "B1-P19": {
+   "panels_b2": 4,
+   "panels_b3": 4,
+   "identical": true,
+   "changed": []
+  }
+ },
+ "t64_si_fallback": {
+  "B1-P08": {
+   "si_pdf_in_package": false,
+   "si_panels": [
+    [
+     "SI_FIG_P20_19",
+     "1"
+    ]
+   ],
+   "si_series_status": {
+    "SI_FIG_P20_19": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    }
+   },
+   "si_physical_series": 0,
+   "si_ready_panels": 0
+  },
+  "B1-P09": {
+   "si_pdf_in_package": false,
+   "si_panels": [
+    [
+     "SI_FIG_P12_14",
+     "1"
+    ],
+    [
+     "SI_FIG_P13_15",
+     "1"
+    ]
+   ],
+   "si_series_status": {
+    "SI_FIG_P12_14": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    },
+    "SI_FIG_P13_15": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    }
+   },
+   "si_physical_series": 0,
+   "si_ready_panels": 0
+  },
+  "B1-P11": {
+   "si_pdf_in_package": false,
+   "si_panels": [
+    [
+     "SI_FIG_P13_12",
+     "1"
+    ],
+    [
+     "SI_FIG_P16_15",
+     "1"
+    ],
+    [
+     "SI_FIG_P18_17",
+     "1"
+    ],
+    [
+     "SI_FIG_P19_18",
+     "1"
+    ],
+    [
+     "SI_FIG_P21_20",
+     "1"
+    ],
+    [
+     "SI_FIG_P28_27",
+     "1"
+    ]
+   ],
+   "si_series_status": {
+    "SI_FIG_P13_12": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    },
+    "SI_FIG_P16_15": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    },
+    "SI_FIG_P18_17": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    },
+    "SI_FIG_P19_18": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    },
+    "SI_FIG_P21_20": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    },
+    "SI_FIG_P28_27": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    }
+   },
+   "si_physical_series": 0,
+   "si_ready_panels": 0
+  },
+  "B1-P18": {
+   "si_pdf_in_package": false,
+   "si_panels": [
+    [
+     "SI_FIG_P50_43",
+     "1"
+    ]
+   ],
+   "si_series_status": {
+    "SI_FIG_P50_43": {
+     "ocr_reason": "NO_SAVED_PANEL_IMAGE",
+     "trace_reason": "SOURCE_IMAGE_UNAVAILABLE"
+    }
+   },
+   "si_physical_series": 0,
+   "si_ready_panels": 0
+  }
+ },
+ "a_class_no_false_recall": "10/10",
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "ready_panel_reported_ge_1": "4/4",
+  "t59_blocked_fragments": 53
+ },
+ "conclusions": {
+  "t65": "B1-P01 X axis restored via the 0/100/200/300/400 row; 2 physical series, 137 points, 1 READY panel.",
+  "t64": "0 SI panels rendered: no SI PDF exists in any of the 20 preprocessed packages; correct fail-closed.",
+  "regression": "B1-P15/P18/P19 panel-level output identical to B2 (0 regression).",
+  "purity": "0 flagged series, 0 fake READY, A-class 10/10 zero recall."
+ }
+}

@@ -1,0 +1,209 @@
+{
+ "schema_version": "1.0",
+ "task": "B3 READY panel redacted sample (V5.4.1 RC blind pilot)",
+ "source_sha": "c02efacbc86410dd40aa099e9cc75e5625fc8ccd",
+ "profile_y_range": [
+  0,
+  110
+ ],
+ "profile_x_range": [
+  0,
+  100000
+ ],
+ "ready_panel_count": 4,
+ "panels": [
+  {
+   "paper_id": "B1-P01",
+   "panel_id": "auto-frame-01",
+   "figure_id": "MAIN_FIG_P5_03",
+   "readiness": "READY_FOR_CAUSAL_REVIEW",
+   "reported_slot_count": 3,
+   "series_count": 3,
+   "calibrated_series": 2,
+   "x_range": [
+    545.896,
+    783.744
+   ],
+   "y_range": [
+    10.232,
+    76.355
+   ],
+   "points_outside_profile_y_range": 0,
+   "x_monotonic_non_decreasing_series": "2/2",
+   "sample_series": {
+    "series_id_tail": "03_auto-frame-01_v5_TR02",
+    "point_count": 125,
+    "first_point": {
+     "x": 545.896,
+     "y": 43.293
+    },
+    "last_point": {
+     "x": 783.744,
+     "y": 10.232
+    },
+    "conditions": {
+     "electrolyte_concentration": {
+      "status": "REPORTED",
+      "value": 0.5,
+      "unit": "M"
+     }
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P18",
+   "panel_id": "auto-frame-03",
+   "figure_id": "MAIN_FIG_P10_04",
+   "readiness": "READY_FOR_CAUSAL_REVIEW",
+   "reported_slot_count": 24,
+   "series_count": 8,
+   "calibrated_series": 6,
+   "x_range": [
+    252.767,
+    1388.971
+   ],
+   "y_range": [
+    25.474,
+    108.0
+   ],
+   "points_outside_profile_y_range": 0,
+   "x_monotonic_non_decreasing_series": "6/6",
+   "sample_series": {
+    "series_id_tail": "04_auto-frame-03_v5_TR01",
+    "point_count": 246,
+    "first_point": {
+     "x": 252.767,
+     "y": 98.316
+    },
+    "last_point": {
+     "x": 1388.971,
+     "y": 98.316
+    },
+    "conditions": {
+     "current_density": {
+      "status": "REPORTED",
+      "value": 10,
+      "unit": "mA cm-2"
+     },
+     "areal_capacity": {
+      "status": "REPORTED",
+      "value": 10,
+      "unit": "mAh cm-2"
+     },
+     "cell_configuration": {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "unit": null
+     }
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P18",
+   "panel_id": "auto-frame-05",
+   "figure_id": "MAIN_FIG_P10_04",
+   "readiness": "READY_FOR_CAUSAL_REVIEW",
+   "reported_slot_count": 7,
+   "series_count": 7,
+   "calibrated_series": 2,
+   "x_range": [
+    1108.097,
+    1440.411
+   ],
+   "y_range": [
+    2.069,
+    37.011
+   ],
+   "points_outside_profile_y_range": 0,
+   "x_monotonic_non_decreasing_series": "2/2",
+   "sample_series": {
+    "series_id_tail": "04_auto-frame-05_v5_TR01",
+    "point_count": 26,
+    "first_point": {
+     "x": 1211.229,
+     "y": 37.011
+    },
+    "last_point": {
+     "x": 1440.411,
+     "y": 37.011
+    },
+    "conditions": {
+     "current_density": {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "unit": null
+     },
+     "areal_capacity": {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "unit": null
+     },
+     "cell_configuration": {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "unit": null
+     }
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P19",
+   "panel_id": "auto-frame-02",
+   "figure_id": "MAIN_FIG_P8_05",
+   "readiness": "READY_FOR_CAUSAL_REVIEW",
+   "reported_slot_count": 22,
+   "series_count": 11,
+   "calibrated_series": 10,
+   "x_range": [
+    150.286,
+    1179.135
+   ],
+   "y_range": [
+    24.497,
+    103.012
+   ],
+   "points_outside_profile_y_range": 0,
+   "x_monotonic_non_decreasing_series": "10/10",
+   "sample_series": {
+    "series_id_tail": "05_auto-frame-02_v5_TR01",
+    "point_count": 230,
+    "first_point": {
+     "x": 220.701,
+     "y": 103.012
+    },
+    "last_point": {
+     "x": 1167.399,
+     "y": 103.012
+    },
+    "conditions": {
+     "current_density": {
+      "status": "REPORTED",
+      "value": 0.5,
+      "unit": "mA cm-2"
+     },
+     "areal_capacity": {
+      "status": "REPORTED",
+      "value": 0.5,
+      "unit": "mAh cm-2"
+     },
+     "electrolyte_concentration": {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "unit": null
+     },
+     "cell_configuration": {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "unit": null
+     }
+    }
+   }
+  }
+ ],
+ "checks": {
+  "all_ready_reported_ge_1": true,
+  "all_points_inside_profile_y_range": true,
+  "all_y_within_0_110": true,
+  "note": "Values are internal numeric coordinates from calibrated axes; no paper text or title is included."
+ }
+}
