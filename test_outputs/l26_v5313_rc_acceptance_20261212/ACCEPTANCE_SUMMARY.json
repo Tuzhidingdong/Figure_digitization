@@ -1,0 +1,116 @@
+{
+ "schema_version": "1.0",
+ "task": "L26 V5.3.13 RC (PR #104) acceptance retest and field-level causal audit on 5 real AZIB CE papers",
+ "audited_at_utc": "2026-12-12T05:07:41Z",
+ "pr": 104,
+ "pr_url": "https://github.com/Tuzhidingdong/Figure_digitization/pull/104",
+ "locked_head_sha": "58ce0879fb51036f4ba39ed6b6e0aa825bb2ad5b",
+ "sha_gate": "PASS",
+ "worktree": "E:\\Zinc_batters_datas\\_worktrees\\pr104_v5313_acceptance_20261212",
+ "run": {
+  "exit_code": 0,
+  "papers_seen": 5,
+  "failed": 0,
+  "completed_with_review": 5,
+  "elapsed_seconds": 423.861,
+  "peak_rss_mib": 556.0,
+  "algorithm_implementation_fingerprint": "990a182e017b77ccbb72265fc8da170df1a48d887a9b87c189d8e9998046c006"
+ },
+ "l25_vs_l26": {
+  "panels": {
+   "l25": 15,
+   "l26": 15
+  },
+  "series": {
+   "l25": 60,
+   "l26": 60
+  },
+  "points": {
+   "l25": 3773,
+   "l26": 3773
+  },
+  "physical": {
+   "l25": 18,
+   "l26": 18
+  },
+  "flagged": {
+   "l25": 0,
+   "l26": 0
+  },
+  "ready": {
+   "l25": 6,
+   "l26": 5
+  },
+  "ready_papers": {
+   "l25": 5,
+   "l26": 4
+  },
+  "calibrated_panels": {
+   "l25": 6,
+   "l26": 6
+  },
+  "reported": {
+   "l25": 108,
+   "l26": 108
+  },
+  "conflicts": {
+   "l25": 53,
+   "l26": 53
+  }
+ },
+ "t59_purity_gate": {
+  "ready_panels": 5,
+  "min_reported_condition_slot_count": 3,
+  "all_ready_have_reported_ge_1": true,
+  "fake_ready_removed": "AZIB-CE-04/auto-frame-02 now NOT_READY (NO_REPORTED_CONDITIONS)",
+  "cc_two_point_markers": {
+   "count": 2,
+   "flagged_insufficient_physical_points": 2,
+   "field": "raw_curve.curve_sanity_flags",
+   "cc_auto01_ready": true
+  }
+ },
+ "t58_corroboration": {
+  "acsami_areal_capacity": {
+   "status": "CONFLICTING_EVIDENCE",
+   "value": null,
+   "disambiguated": false
+  },
+  "acsami_current_density_status": "CONFLICTING_EVIDENCE",
+  "acsami_readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+  "reason_not_disambiguated": "condition_contexts['PANEL'] has caption clause/axis labels only; 1 mAh cm-2 is in panel OCR text",
+  "panel_context_length": 47,
+  "panel_context_contains_1_mAh": false,
+  "panel_ocr_contains_1_mAh": true,
+  "code_lines": {
+   "context_built": "pipeline.py:4333-4344",
+   "corroboration": "condition_binding.py:689-741",
+   "unique_intersection_gate": "condition_binding.py:717-718"
+  },
+  "cc_additive_concentration": {
+   "status": "REPORTED",
+   "value": 12.5,
+   "unit": "mM",
+   "source_level": "PANEL"
+  },
+  "aenm_electrolyte_unit": "m"
+ },
+ "redacted_sample": {
+  "file": "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "panels": [
+   "AZIB-CE-01/auto-frame-05",
+   "AZIB-CE-02/auto-frame-02",
+   "AZIB-CE-03/auto-frame-01",
+   "AZIB-CE-03/auto-frame-04",
+   "AZIB-CE-05/auto-01"
+  ],
+  "contains_pdf_or_full_text": false
+ },
+ "overall_result": "T59_PASS_T58_PARTIAL",
+ "artifacts": [
+  "V5313_RC_ACCEPTANCE_AUDIT.md",
+  "ACCEPTANCE_SUMMARY.json",
+  "CAUSAL_BUNDLE_SAMPLE_REDACTED.json",
+  "EVIDENCE_SHA256.txt"
+ ]
+}
