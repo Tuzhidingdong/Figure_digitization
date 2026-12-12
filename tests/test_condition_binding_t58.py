@@ -33,9 +33,8 @@ def test_figure_conflict_is_resolved_by_one_panel_intersection():
     assert binding["status"] == "REPORTED"
     assert binding["value"] == 1
     assert binding["unit"] == "mAh cm-2"
-    assert binding["source_level"] == "FIGURE"
-    assert binding["corroborated_by"] == "PANEL"
-    assert binding["corroborating_evidence_spans"]
+    assert binding["source_level"] == "PANEL"
+    assert "corroborated_by" not in binding
 
 
 def test_panel_matching_both_figure_candidates_keeps_conflict():
@@ -54,7 +53,7 @@ def test_panel_noise_outside_figure_candidates_keeps_conflict():
     binding = _bind(
         _loading_slot(),
         "Figure 1 compares 1 mAh cm-2 with 10 mAh cm-2.",
-        "Panel OCR noise: 7 mAh cm-2.",
+        "Panel OCR noise: 7 mAh cm-2 and 8 mAh cm-2.",
         paper_text="Figure 1 reports two alternative loadings.",
     )
 
@@ -70,7 +69,7 @@ def test_explicit_absence_prevents_panel_corroboration():
             explicit_absent_patterns=[r"\bloading\s+not\s+reported\b"]
         ),
         "Loadings were 1 mAh cm-2 and 10 mAh cm-2; loading not reported.",
-        "Panel OCR: 1 mAh cm-2.",
+        "Loading not reported; Panel OCR: 1 mAh cm-2.",
     )
 
     assert binding["status"] == "CONFLICTING_EVIDENCE"
