@@ -69,6 +69,7 @@ def test_unlabelled_multi_sentence_caption_keeps_clean_ce_sentence(ce_profile):
     (
         "Pt foil as CE in three-electrode setup",
         "counter electrode (CE) in a three-electrode setup",
+        "CE performance at different rates",
         "SEM morphology of the electrode",
         "Rate capability at different current densities",
     ),

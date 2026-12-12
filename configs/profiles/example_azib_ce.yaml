@@ -22,6 +22,7 @@ target_selection:
     - '(?i)\b(?:average|initial|cycling)\s+CEs?\b'
     - '(?i)\bCEs?\s+(?:curves?|plots?|performance|stability|profiles?|tests?|measurements?)\b'
   caption_exclude_patterns:
+    - '(?i)\bCEs?\s+performance\b.{0,40}\b(?:at\s+)?(?:different|various)\s+rates?\b'
     - '(?i)\bcounter\s+electrode\b'
     - '(?i)\b(?:rate\s+capability|rate\s+performance|rate\s+testing|SEM|TEM|HRTEM|XRD|XPS|Raman|morphology|crystal\s+structure|structural\s+characterization)\b'
   x_axis_patterns:
