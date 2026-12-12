@@ -164,7 +164,7 @@ def test_si_pdf_in_supplementary_package_renders_missing_panel_crop(
         / result["panels"][0]["evidence_image_path"]
     )
     assert crop_path.is_file()
-    assert result["panels"][0]["ocr_status"]["reason"] != "NO_SAVED_PANEL_IMAGE"
+    assert result["panels"][0]["ocr_status"].get("reason") != "NO_SAVED_PANEL_IMAGE"
 
 
 def test_si_without_its_own_pdf_never_renders_the_main_pdf(
