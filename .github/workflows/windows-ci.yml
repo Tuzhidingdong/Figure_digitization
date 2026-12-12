@@ -8,6 +8,7 @@ on:
     branches:
       - fix/v5.3.11-optional-slot-multivalue-and-mm-case-20261211
       - main
+      - feat/v5.4.0-t63-target-figure-recall-20261212
       - feature/task-plan-v2.1
       - feat/p1-automatic-monotonic-digitization
       - fix/p1-rapidocr-310-compatibility
@@ -77,6 +78,7 @@ on:
       - feat/v5.3.6-rc-ce-calibration-20261209
       - feat/v5.3.5-rc-clean-ce-20261209
       - main
+      - feat/v5.4.0-t63-target-figure-recall-20261212
       - baseline/v2.1-phase1
       - fix/p0-classification-qc-contract
       - fix/qc-evidence-object-contract

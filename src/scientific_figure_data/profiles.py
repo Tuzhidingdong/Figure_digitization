@@ -354,6 +354,19 @@ def _caption_clauses(caption: str) -> list[dict[str, Any]]:
     return clauses
 
 
+def _caption_sentences(caption: str) -> list[str]:
+    """Split a caption at sentence-ending periods or semicolons.
+
+    This helper is intentionally vocabulary-agnostic. It is used only when
+    labelled sub-caption parsing has not identified a multi-panel structure.
+    """
+    return [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.;])\s+", caption.strip())
+        if sentence.strip()
+    ]
+
+
 def _clause_match(
     clauses: list[dict[str, Any]],
     include_patterns: Any,
@@ -422,16 +435,32 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
         _clause_match(clauses, include_patterns, exclude_patterns) if clauses else None
     )
     if clause_result is None:
-        excluded = _pattern_evidence(
-            exclude_patterns, caption_text, "caption_exclude_patterns", "caption",
+        sentences = _caption_sentences(caption_text)
+        has_clean_positive_sentence = (
+            len(sentences) >= 2
+            and any(
+                _pattern_evidence(
+                    include_patterns, sentence,
+                    "caption_include_patterns", "caption",
+                )
+                and not _pattern_evidence(
+                    exclude_patterns, sentence,
+                    "caption_exclude_patterns", "caption",
+                )
+                for sentence in sentences
+            )
         )
-        if excluded:
-            return {
-                "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
-                "profile_id": profile.get("profile_id"),
-                "reason": "EXCLUDED_BY_PROFILE_PATTERN",
-                "evidence": excluded,
-            }
+        if not has_clean_positive_sentence:
+            excluded = _pattern_evidence(
+                exclude_patterns, caption_text, "caption_exclude_patterns", "caption",
+            )
+            if excluded:
+                return {
+                    "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+                    "profile_id": profile.get("profile_id"),
+                    "reason": "EXCLUDED_BY_PROFILE_PATTERN",
+                    "evidence": excluded,
+                }
     elif clause_result["has_positive_clause"] and not clause_result["kept"]:
         return {
             "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
