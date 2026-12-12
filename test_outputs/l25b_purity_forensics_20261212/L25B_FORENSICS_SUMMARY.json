@@ -1,0 +1,405 @@
+{
+ "schema_version": "1.0",
+ "task": "L25b purity forensics - ACSAMI conflicts, AENM unit, READY low-y fragments",
+ "source": {
+  "pr": 101,
+  "sha": "57bee02f17a451cd7cfc7f60bf23ea55031f97e3"
+ },
+ "contains_pdf_or_full_text": false,
+ "target1_acsami_frame02": {
+  "paper_id": "10.1021_acsami.4c15737",
+  "panel_id": "auto-frame-02",
+  "series_count": 6,
+  "slots": {
+   "areal_capacity": {
+    "status": "CONFLICTING_EVIDENCE",
+    "source_level": "FIGURE",
+    "candidates": [
+     {
+      "raw": "1 mAh cm-2",
+      "occurrences": 12
+     },
+     {
+      "raw": "10 mAh cm-2",
+      "occurrences": 12
+     }
+    ],
+    "panel_ocr_matches": [
+     "1 mAh cm-2"
+    ],
+    "judgement": "UNIQUE_FOR_PANEL",
+    "why": "caption gives 1 mAh cm-2 for (d) and 10 mAh cm-2 for (e); panel OCR has only 1 mAh cm-2",
+    "suggested": "REPORTED 1 mAh cm-2"
+   },
+   "cell_configuration": {
+    "status": "CONFLICTING_EVIDENCE",
+    "source_level": "FIGURE",
+    "candidates": [
+     {
+      "raw": "Zn||Cu",
+      "occurrences": 6
+     },
+     {
+      "raw": "Zn||Ti",
+      "occurrences": 6
+     },
+     {
+      "raw": "Zn||Zn",
+      "occurrences": 6
+     }
+    ],
+    "panel_ocr_matches": [],
+    "judgement": "UNIQUE_FOR_PANEL",
+    "why": "caption: Zn||Cu for (a) CE, Zn||Ti for HER, Zn||Zn for (d)/(e); this is the CE panel (a)",
+    "suggested": "REPORTED Zn||Cu"
+   },
+   "current_density": {
+    "status": "CONFLICTING_EVIDENCE",
+    "source_level": "FIGURE",
+    "candidates": [
+     {
+      "raw": "5 mA cm-2",
+      "occurrences": 12
+     },
+     {
+      "raw": "10 mA cm-2",
+      "occurrences": 12
+     }
+    ],
+    "panel_ocr_matches": [
+     "10 mA cm2",
+     "2 mA cm-2",
+     "5 mA cm-2"
+    ],
+    "judgement": "GENUINE_MULTI_CONDITION",
+    "why": "caption gives 5 mA cm-2 for (d) and 10 mA cm-2 for (e); panel OCR contains both",
+    "suggested": "keep conflict or assign per curve"
+   },
+   "electrolyte_concentration": {
+    "status": "CONFLICTING_EVIDENCE",
+    "source_level": "PAPER",
+    "candidates": [
+     {
+      "raw": "2 M",
+      "occurrences": 18
+     },
+     {
+      "raw": "0.2 M",
+      "occurrences": 6
+     }
+    ],
+    "panel_ocr_matches": [
+     "0.1 M"
+    ],
+    "judgement": "FALSE_CONFLICT_DIFFERENT_SOLUTES",
+    "why": "2 M ZnSO4 and 0.2 M MnSO4 are different solutes; panel OCR 0.1 M is noise",
+    "suggested": "REPORTED 2 M with secondary 0.2 M MnSO4"
+   }
+  },
+  "code_path": "condition_binding.py:617-632 (distinct_values casefolded; line 625 sets CONFLICTING_EVIDENCE)",
+  "root_cause": "whole-caption binding: all (a)-(e) subplot values in one FIGURE pool, no per-clause scoping"
+ },
+ "target2_aenm_unit": {
+  "binding_hits": 3,
+  "units": {
+   "m": 3
+  },
+  "raw_span_text": "2 m",
+  "paper_text_exact_slices": {
+   "2 m": 2
+  },
+  "context_windows_le_120": [
+   "current densities of the three electrodes in 2 m ZnSO4 were investigated by Tafel curve (Figu",
+   "of Zn-P, Ni-AA@Zn and Sn-AA@Zn anodes in the 2 m ZnSO4 electrolyte; f) The Tafel curves of Zn"
+  ],
+  "judgement": "GENUINE_LOWERCASE_M_IN_SOURCE",
+  "detail": "source text literally writes 2 m ZnSO4 twice; 0 occurrences of 2 M; not a case-folding/OCR artifact",
+  "profile_lines": {
+   "slot": 81,
+   "unit_patterns": 83,
+   "regex": 84
+  },
+  "binding_code_lines": {
+   "stored_unit_preserves_case": 612,
+   "normalized_key_casefold_only": 458
+  }
+ },
+ "target3_ready_low_y": {
+  "ready_panels": 6,
+  "physical_series": 18,
+  "rows": [
+   {
+    "azib": "AZIB-CE-01",
+    "panel": "auto-frame-05",
+    "series_tail": "assigned_auto_chromatic_01",
+    "pts": 71,
+    "x_min": 1220.99,
+    "x_max": 1796.16,
+    "y_min": 94.73,
+    "y_max": 97.22,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR01",
+    "pts": 583,
+    "x_min": 94.38,
+    "x_max": 1275.1,
+    "y_min": 94.47,
+    "y_max": 96.44,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR02",
+    "pts": 47,
+    "x_min": 757.03,
+    "x_max": 883.53,
+    "y_min": 75.49,
+    "y_max": 79.45,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR07",
+    "pts": 10,
+    "x_min": 989.96,
+    "x_max": 1042.17,
+    "y_min": 63.64,
+    "y_max": 79.45,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR08",
+    "pts": 9,
+    "x_min": 357.43,
+    "x_max": 393.57,
+    "y_min": 26.88,
+    "y_max": 27.67,
+    "mono_x": 1.0,
+    "flags": [
+     "LOW_Y_MAX_LT_50"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR09",
+    "pts": 9,
+    "x_min": 530.12,
+    "x_max": 574.3,
+    "y_min": 24.11,
+    "y_max": 27.67,
+    "mono_x": 1.0,
+    "flags": [
+     "LOW_Y_MAX_LT_50"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-03",
+    "panel": "auto-frame-01",
+    "series_tail": "0_05_auto-frame-01_v5_TR01",
+    "pts": 184,
+    "x_min": 3.62,
+    "x_max": 343.89,
+    "y_min": 89.91,
+    "y_max": 89.97,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-03",
+    "panel": "auto-frame-01",
+    "series_tail": "0_05_auto-frame-01_v5_TR02",
+    "pts": 50,
+    "x_min": 25.34,
+    "x_max": 161.09,
+    "y_min": 95.32,
+    "y_max": 95.99,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-03",
+    "panel": "auto-frame-01",
+    "series_tail": "0_05_auto-frame-01_v5_TR03",
+    "pts": 21,
+    "x_min": 25.34,
+    "x_max": 88.69,
+    "y_min": 95.54,
+    "y_max": 96.16,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-03",
+    "panel": "auto-frame-01",
+    "series_tail": "0_05_auto-frame-01_v5_TR04",
+    "pts": 17,
+    "x_min": 173.76,
+    "x_max": 222.62,
+    "y_min": 88.67,
+    "y_max": 89.29,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-03",
+    "panel": "auto-frame-04",
+    "series_tail": "0_05_auto-frame-04_v5_TR02",
+    "pts": 89,
+    "x_min": 176.84,
+    "x_max": 295.07,
+    "y_min": 97.12,
+    "y_max": 97.4,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-03",
+    "panel": "auto-frame-04",
+    "series_tail": "0_05_auto-frame-04_v5_TR03",
+    "pts": 87,
+    "x_min": 175.92,
+    "x_max": 294.15,
+    "y_min": 97.1,
+    "y_max": 97.43,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-04",
+    "panel": "auto-frame-02",
+    "series_tail": "uto_chromatic_01_branch_03",
+    "pts": 207,
+    "x_min": 227.86,
+    "x_max": 796.74,
+    "y_min": 97.35,
+    "y_max": 100.21,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-04",
+    "panel": "auto-frame-02",
+    "series_tail": "uto_chromatic_01_branch_04",
+    "pts": 407,
+    "x_min": 1192.49,
+    "x_max": 1865.81,
+    "y_min": 17.27,
+    "y_max": 80.19,
+    "mono_x": 1.0,
+    "flags": [
+     "WIDE_RANGE_NON_CE_LIKE"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-04",
+    "panel": "auto-frame-02",
+    "series_tail": "uto_chromatic_01_branch_05",
+    "pts": 162,
+    "x_min": 1318.91,
+    "x_max": 1656.94,
+    "y_min": 67.61,
+    "y_max": 90.49,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-05",
+    "panel": "auto-01",
+    "series_tail": "assigned_auto_chromatic_01",
+    "pts": 113,
+    "x_min": 1.84,
+    "x_max": 103.48,
+    "y_min": 81.37,
+    "y_max": 95.84,
+    "mono_x": 1.0,
+    "flags": []
+   },
+   {
+    "azib": "AZIB-CE-05",
+    "panel": "auto-01",
+    "series_tail": "arker-4a105ba10a5bf2e6ac1e",
+    "pts": 2,
+    "x_min": 1.84,
+    "x_max": 14.98,
+    "y_min": 20.56,
+    "y_max": 55.5,
+    "mono_x": 1.0,
+    "flags": [
+     "TINY_POINT_COUNT"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-05",
+    "panel": "auto-01",
+    "series_tail": "arker-549ff224cd4183e87408",
+    "pts": 2,
+    "x_min": 1.84,
+    "x_max": 14.91,
+    "y_min": 8.12,
+    "y_max": 76.13,
+    "mono_x": 1.0,
+    "flags": [
+     "TINY_POINT_COUNT",
+     "WIDE_RANGE_NON_CE_LIKE"
+    ]
+   }
+  ],
+  "flagged": [
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR08",
+    "flags": [
+     "LOW_Y_MAX_LT_50"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-02",
+    "panel": "auto-frame-02",
+    "series_tail": "5_01_auto-frame-02_v5_TR09",
+    "flags": [
+     "LOW_Y_MAX_LT_50"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-04",
+    "panel": "auto-frame-02",
+    "series_tail": "uto_chromatic_01_branch_04",
+    "flags": [
+     "WIDE_RANGE_NON_CE_LIKE"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-05",
+    "panel": "auto-01",
+    "series_tail": "arker-4a105ba10a5bf2e6ac1e",
+    "flags": [
+     "TINY_POINT_COUNT"
+    ]
+   },
+   {
+    "azib": "AZIB-CE-05",
+    "panel": "auto-01",
+    "series_tail": "arker-549ff224cd4183e87408",
+    "flags": [
+     "TINY_POINT_COUNT",
+     "WIDE_RANGE_NON_CE_LIKE"
+    ]
+   }
+  ],
+  "no_y_max_below_20": true,
+  "main_tracks_unaffected": true
+ }
+}
