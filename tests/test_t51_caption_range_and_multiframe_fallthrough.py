@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 
 from scientific_figure_data import panel_segmentation, plot_region
+from scientific_figure_data.context_index import extract_figure_caption_evidence
 from scientific_figure_data.panel_segmentation import (
     _split_failed_panel_plot_frames,
     detect_panel_regions,
@@ -110,6 +111,14 @@ def test_caption_letter_ranges_expand_to_eight_panel_budget(
     caption: str,
     expected_source: str,
 ) -> None:
+    parsed_labels = extract_figure_caption_evidence(caption)["panel_labels"]
+    labels, exact, upper_bound = panel_segmentation._caption_panel_label_metadata(
+        caption, parsed_labels
+    )
+    assert labels == list("ABCDEFGH")
+    assert exact == 8
+    assert upper_bound == 8
+
     image_path = _image_file(tmp_path)
     monkeypatch.setattr(
         panel_segmentation,
@@ -136,6 +145,45 @@ def test_caption_letter_ranges_expand_to_eight_panel_budget(
     assert result["panel_budget"] == 8, result
     assert result["panel_budget"] != 2
     assert result["panel_budget_source"] == expected_source
+
+
+def test_dense_noncontiguous_caption_labels_preserve_exact_panel_budget(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    caption = "Figure 5. Panels (A, B, C, D, E, F, H) are shown."
+    parsed_labels = extract_figure_caption_evidence(caption)["panel_labels"]
+    labels, exact, upper_bound = panel_segmentation._caption_panel_label_metadata(
+        caption, parsed_labels
+    )
+    assert labels == ["A", "B", "C", "D", "E", "F", "H"]
+    assert exact == 7
+    assert upper_bound == 7
+
+    image_path = _image_file(tmp_path)
+    monkeypatch.setattr(
+        panel_segmentation,
+        "_ink_mask",
+        lambda _image: np.ones((IMAGE_SIZE[1], IMAGE_SIZE[0]), dtype=bool),
+    )
+    full_frame = _candidate((60, 60, 1140, 740))
+    _patch_frame_candidate_scan(monkeypatch, [full_frame])
+    monkeypatch.setattr(
+        plot_region,
+        "detect_plot_box",
+        lambda _path: {
+            "status": "PROVISIONAL_PLOT_BOX",
+            "pixel_bbox": [60, 60, 1140, 740],
+            "score": 0.94,
+            "side_coverage": dict(SIDE_COVERAGE),
+        },
+    )
+
+    result = detect_panel_regions(image_path, caption=caption)
+
+    assert result["caption_panel_labels"] == ["A", "B", "C", "D", "E", "F", "H"], result
+    assert result["panel_budget"] == 7, result
+    assert result["panel_budget_source"] == "CAPTION_PANEL_LABELS", result
 
 
 def test_sparse_caption_labels_do_not_short_circuit_native_multi_frame_detection(
@@ -180,6 +228,15 @@ def test_sparse_caption_labels_do_not_create_an_exact_two_panel_mismatch(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    sparse_caption = "Figure 5. Panels (A) and (H) are referenced separately."
+    sparse_labels = extract_figure_caption_evidence(sparse_caption)["panel_labels"]
+    labels, exact, upper_bound = panel_segmentation._caption_panel_label_metadata(
+        sparse_caption, sparse_labels
+    )
+    assert labels == ["A", "H"]
+    assert exact is None
+    assert upper_bound == 8
+
     image_path = _image_file(tmp_path)
     monkeypatch.setattr(
         panel_segmentation,

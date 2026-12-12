@@ -1,5 +1,5 @@
 name: Windows CI
-# V5.3.11 final RC integration: T50 strict expected-Y extrema quarantine, T51 caption-range expansion / native multi-frame fallthrough, and T53 optional-slot warnings / case-sensitive mM; five-job Windows and F04 acceptance.
+# V5.3.12 T56: preserve exact budgets for dense non-contiguous caption labels while retaining sparse endpoint bounds; five-job Windows and F04 acceptance.
 # T48 test follow-up snapshot: 57498512428381189475.
 # CI re-trigger after Tier 2 test isolation correction.
 
@@ -62,8 +62,10 @@ on:
       - fix/v5.3.11-caption-range-and-multiframe-fallthrough-20261210
       - feat/v5.3.11-rc-full-ce-clean-and-split-20261211
       - feat/v5.3.11-rc-final-ce-coverage-20261212
+      - fix/v5.3.12-dense-caption-labels-budget-20261212
   pull_request:
     branches:
+      - feat/v5.3.11-rc-final-ce-coverage-20261212
       - feat/v5.3.10-rc-full-ce-axis-and-split-20261210
       - feat/v5.3.9-rc-full-ce-coverage-20261210
       - feat/v5.3.8-rc-causal-ce-ready-20261210
