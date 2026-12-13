@@ -265,6 +265,19 @@ def _profile_panel_gate_reasons(
             if text:
                 axis_text_parts.append(text)
 
+        label_evidence = metadata.get("axis_label_evidence")
+        if isinstance(label_evidence, dict):
+            side = str(provenance.get("y_axis_side") or "").upper()
+            label_fields = (
+                ("y_left_label",) if side == "LEFT" else
+                ("y_right_label",) if side == "RIGHT" else
+                ("y_left_label", "y_right_label")
+            )
+            for field in label_fields:
+                text = _profile_gate_text(label_evidence.get(field))
+                if text:
+                    axis_text_parts.append(text)
+
         ocr_evidence = metadata.get("profile_ocr_evidence")
         if isinstance(ocr_evidence, dict):
             text = _profile_gate_text(ocr_evidence.get("normalized_text"))
