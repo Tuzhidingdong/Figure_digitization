@@ -160,7 +160,7 @@ def test_normal_efficiency_curve_remains_ready(tmp_path):
         ("The additive was dosed at 0.5 g L-1.", 0.5, "g L-1"),
         ("2 ppm additive was used in the electrolyte.", 2, "ppm"),
         ("The additive concentration was 3 mM.", 3, "mM"),
-        ("The additive was dosed at 0.5 mg mL⁻¹.", 0.5, "mg mL⁻¹"),
+        ("The additive was dosed at 0.5 mg mL⁻¹.", 0.5, "mg mL-1"),
     ],
 )
 def test_additive_concentration_binds_paper_body_units_without_electrolyte_capture(
