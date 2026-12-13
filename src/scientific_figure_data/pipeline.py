@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
+import stat
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
@@ -45,6 +47,23 @@ from .reconstruction import render_series_artifacts, build_panel_comparison_shee
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+def _rmtree_readonly_onerror(func, path, exc_info):
+    """Retry a failed rmtree operation after clearing a Windows read-only bit."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        original_error = exc_info[1] if isinstance(exc_info, tuple) else None
+        if original_error is not None:
+            raise original_error
+        raise
+
+
+def _safe_rmtree(path: str | Path) -> None:
+    """Remove a directory tree, unlocking read-only files when Windows requires it."""
+    shutil.rmtree(path, onerror=_rmtree_readonly_onerror)
 
 
 def _run_axis_margin_strip_ocr(
@@ -442,7 +461,7 @@ def _filter_profile_sibling_panels(
         for figure_id, panel_id in skipped_keys:
             series_path = paper_output / "series" / f"{figure_id}__{panel_id}"
             if series_path.exists():
-                shutil.rmtree(series_path)
+                _safe_rmtree(series_path)
     return diagnostics
 
 
@@ -3965,18 +3984,18 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         series_dir = paper_output / "series"
         if series_dir.exists():
             shutil.copytree(series_dir, version_dir / "series", dirs_exist_ok=True)
-            shutil.rmtree(series_dir)
+            _safe_rmtree(series_dir)
         evidence_dir = paper_output / "evidence"
         if evidence_dir.exists():
             shutil.copytree(evidence_dir, version_dir / "evidence", dirs_exist_ok=True)
-            shutil.rmtree(evidence_dir)
+            _safe_rmtree(evidence_dir)
     elif not existing.is_file():
         # A previous worker may have died after streaming panel CSVs but before
         # committing digitization.json. Such partial rows are not resumable truth.
         for partial_name in ("series", "evidence"):
             partial_path = paper_output / partial_name
             if partial_path.exists():
-                shutil.rmtree(partial_path)
+                _safe_rmtree(partial_path)
 
     memory_soft_limit_mb = int(options.get("memory_soft_limit_mb", 1434))
     memory_hard_limit_mb = int(options.get("memory_hard_limit_mb", 1843))

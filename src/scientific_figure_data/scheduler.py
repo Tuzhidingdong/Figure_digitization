@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import time
 import json
 import ntpath
@@ -9,7 +10,7 @@ import traceback
 from collections import deque
 from dataclasses import replace
 import tempfile
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
 from multiprocessing import get_context
 from pathlib import Path
@@ -50,6 +51,27 @@ def _windows_extended_path(path: Path | str, *, force: bool = False) -> str:
 
 def _filesystem_path(path: Path | str, *, force: bool = False) -> Path:
     return Path(_windows_extended_path(path, force=force))
+
+
+def _rmtree_readonly_onerror(function, path, exc_info):
+    """Clear a read-only attribute and retry a failed recursive-delete operation."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        function(path)
+    except OSError:
+        error = exc_info[1] if exc_info and len(exc_info) > 1 else None
+        if error is not None:
+            raise error
+        raise
+
+
+def _rmtree_with_readonly_retry(path: Path | str, *, ignore_errors: bool = False) -> None:
+    """Run rmtree with Windows read-only-file recovery while preserving ignore semantics."""
+    try:
+        shutil.rmtree(path, onerror=_rmtree_readonly_onerror)
+    except OSError:
+        if not ignore_errors:
+            raise
 
 
 def _worker_initializer(
@@ -208,6 +230,7 @@ def _shutdown_executor_bounded(
         "shutdown_error": shutdown_error,
         "workers": worker_reports,
     }
+
 
 
 def _profile_axis_hints(item: dict, inherited: dict | None = None) -> dict:
@@ -481,6 +504,7 @@ def _task_profile_pre_filter(
                 "evidence": figure_match.get("evidence", []),
             })
 
+
     filtered_payload = _set_profile_inventory_payload(
         original_payload, filtered_figures, container,
     )
@@ -600,7 +624,7 @@ def _task_profile_pre_filter(
             warnings=[*snapshot.warnings, f"TASK_PROFILE_PREFILTER_APPLIED:{profile_id}"],
         )
     except Exception:
-        shutil.rmtree(_filesystem_path(overlay_root, force=True), ignore_errors=True)
+        _rmtree_with_readonly_retry(_filesystem_path(overlay_root, force=True), ignore_errors=True)
         raise
     return overlay_root, filtered_snapshot, audit
 
@@ -638,7 +662,7 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
                 )
                 result["profile_prefilter_audit"] = audit
             finally:
-                shutil.rmtree(overlay_root, ignore_errors=True)
+                _rmtree_with_readonly_retry(overlay_root, ignore_errors=True)
     result["_worker_pid"] = os.getpid()
     result["_worker_cpu_seconds"] = max(0.0, time.process_time() - cpu_started)
     result["_worker_temp_directory"] = tempfile.gettempdir()
@@ -773,15 +797,20 @@ class JobLedger:
 def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                workers: int = 1, max_attempts: int = 2, lease_seconds: int = 180,
                dry_run: bool = False, options: dict | None = None) -> dict:
-    if workers < 1 or workers > 4:
-        raise ValueError("workers must be between 1 and 4; default is 1 for low-memory systems")
+    if workers < 0 or workers > 4:
+        raise ValueError("workers must be between 0 and 4; use 0 for in-process execution")
     if max_attempts < 1:
         raise ValueError("max_attempts must be at least 1")
     requested_workers = workers
-    max_open_pdfs = int((options or {}).get("max_open_pdfs", workers))
+    options = options or {}
+    in_process_mode = requested_workers == 0 or options.get("in_process") is True
+    worker_capacity = max(1, workers)
+    max_open_pdfs = int(options.get("max_open_pdfs", worker_capacity))
     if max_open_pdfs < 1:
         raise ValueError("max_open_pdfs must be at least 1")
-    workers = min(workers, max_open_pdfs)
+    workers = min(worker_capacity, max_open_pdfs)
+    if in_process_mode:
+        workers = 1
     input_root, output_root = validate_disjoint_roots(input_root, output_root)
     output_root.mkdir(parents=True, exist_ok=True)
     started_at = time.perf_counter()
@@ -795,7 +824,6 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
     total_returned_paper_output_bytes = 0
     peak_single_paper_output_bytes = 0
     peak_rss_bytes = 0
-    options = options or {}
     min_free_disk_mb = max(0, int(options.get("min_free_disk_mb", 256)))
     min_free_memory_mb = max(0, int(options.get("min_free_memory_mb", 512)))
     free_disk_start = _free_disk_bytes(output_root)
@@ -865,8 +893,46 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
     executor_generation = 1
     executor = None
     running = {}
-    try:
+    broken_pool_retry_ids = set()
+
+    def queue_broken_pool_task(paper, paper_id: str, error: str) -> None:
+        attempt = ledger.attempt_count(paper_id)
+        if paper_id not in broken_pool_retry_ids and attempt < max_attempts:
+            broken_pool_retry_ids.add(paper_id)
+            ledger.finish(paper_id, JobState.RETRY_WAIT.value, error)
+            retry_queue.append((paper, paper_id))
+            results["retried"] += 1
+        else:
+            ledger.finish(
+                paper_id, JobState.FAILED_PERMANENT.value,
+                f"{error}: BrokenProcessPool retry limit reached",
+            )
+            results["failed"] += 1
+
+    def recover_broken_pool(
+        paper=None,
+        paper_id: str | None = None,
+        error: str = "WORKER_POOL_BROKEN",
+    ) -> None:
+        nonlocal executor, executor_generation
+        if paper is not None and paper_id is not None:
+            queue_broken_pool_task(paper, paper_id, error)
+        for pending_future, (pending_paper, pending_id, _) in tuple(running.items()):
+            pending_future.cancel()
+            queue_broken_pool_task(
+                pending_paper, pending_id, "WORKER_POOL_BROKEN",
+            )
+            running.pop(pending_future, None)
+        if executor is not None:
+            executor_shutdown_reports.append(
+                _shutdown_executor_bounded(executor, grace_seconds=1.0)
+            )
+        executor_generation += 1
         executor = new_executor()
+
+    try:
+        if not in_process_mode:
+            executor = new_executor()
         while running or retry_queue or not source_exhausted:
             if resource_paused and not running:
                 break
@@ -988,29 +1054,33 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                 paper_relative = paper.relative_to(input_root).as_posix()
                 occupied_slots = {slot for _, _, slot in running.values()}
                 worker_slot = next(slot for slot in range(workers) if slot not in occupied_slots)
-                worker_id = f"pool-{executor_generation}-slot-{worker_slot + 1}"
+                worker_id = (
+                    f"in-process-{os.getpid()}"
+                    if executor is None else
+                    f"pool-{executor_generation}-slot-{worker_slot + 1}"
+                )
                 ledger.start(paper_id, worker_id, input_snapshot.input_fingerprint)
                 try:
-                    future = executor.submit(
-                        _process_paper_task, str(input_root), paper_relative,
-                        str(output_root), options, input_snapshot,
-                    )
+                    if executor is None:
+                        future = Future()
+                        try:
+                            future.set_result(_process_paper_task(
+                                str(input_root), paper_relative, str(output_root),
+                                options, input_snapshot,
+                            ))
+                        except Exception as exc:
+                            future.set_exception(exc)
+                    else:
+                        future = executor.submit(
+                            _process_paper_task, str(input_root), paper_relative,
+                            str(output_root), options, input_snapshot,
+                        )
                 except BrokenProcessPool as exc:
                     error = f"WORKER_POOL_SUBMIT_FAILED: {type(exc).__name__}: {exc}"
-                    attempt = ledger.attempt_count(paper_id)
-                    if attempt < max_attempts:
-                        ledger.finish(paper_id, JobState.RETRY_WAIT.value, error)
-                        retry_queue.append((paper, paper_id))
-                        results["retried"] += 1
-                    else:
-                        ledger.finish(paper_id, JobState.FAILED_PERMANENT.value, error)
-                        results["failed"] += 1
-                    if not running:
-                        executor_shutdown_reports.append(
-                            _shutdown_executor_bounded(executor, grace_seconds=1.0)
-                        )
-                        executor_generation += 1
-                        executor = new_executor()
+                    if executor is not None:
+                        recover_broken_pool(paper, paper_id, error)
+                        continue
+                    queue_broken_pool_task(paper, paper_id, error)
                     break
                 except Exception as exc:
                     ledger.finish(
@@ -1039,7 +1109,10 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                         atomic_write_json(audit_path, profile_audit)
                         summary = profile_audit.get("summary") or {}
                         profile_prefilter_totals["papers"] += 1
-                        for key in ("matched_figures", "skipped_figures", "matched_panels", "skipped_panels"):
+                        for key in (
+                            "matched_figures", "skipped_figures", "matched_panels",
+                            "skipped_panels",
+                        ):
                             profile_prefilter_totals[key] += int(summary.get(key, 0))
                         if profile_audit.get("status") == "SKIPPED_OUT_OF_PROFILE_SCOPE":
                             profile_prefilter_totals["fully_skipped_papers"] += 1
@@ -1101,10 +1174,16 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                         results["completed_with_review"] += 1
                     else:
                         results["completed"] += 1
+                except BrokenProcessPool as exc:
+                    error = f"BROKEN_PROCESS_POOL: {type(exc).__name__}: {exc}"
+                    if executor is not None:
+                        recover_broken_pool(paper, paper_id, error)
+                    else:
+                        queue_broken_pool_task(paper, paper_id, error)
                 except Exception as exc:
                     error = f"{type(exc).__name__}: {exc}\n{traceback.format_exc(limit=5)}"
                     attempt = ledger.attempt_count(paper_id)
-                    retryable = isinstance(exc, (BrokenProcessPool, OSError, TimeoutError, MemoryError))
+                    retryable = isinstance(exc, (OSError, TimeoutError, MemoryError))
                     if retryable and attempt < max_attempts:
                         ledger.finish(paper_id, JobState.RETRY_WAIT.value, error)
                         retry_queue.append((paper, paper_id))
@@ -1112,25 +1191,6 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                     else:
                         ledger.finish(paper_id, JobState.FAILED_PERMANENT.value, error)
                         results["failed"] += 1
-                    if isinstance(exc, BrokenProcessPool):
-                        # A broken executor cannot accept more tasks. Unfinished tasks are
-                        # requeued; completed canonical artifacts are reused on their retry.
-                        for pending_future, (pending_paper, pending_id, pending_slot) in tuple(running.items()):
-                            pending_future.cancel()
-                            ledger.finish(pending_id, JobState.RETRY_WAIT.value, "WORKER_POOL_BROKEN")
-                            if ledger.attempt_count(pending_id) < max_attempts:
-                                retry_queue.append((pending_paper, pending_id))
-                                results["retried"] += 1
-                            else:
-                                ledger.finish(pending_id, JobState.FAILED_PERMANENT.value,
-                                              "WORKER_POOL_BROKEN: retry limit reached")
-                                results["failed"] += 1
-                            running.pop(pending_future, None)
-                        executor_shutdown_reports.append(
-                            _shutdown_executor_bounded(executor, grace_seconds=1.0)
-                        )
-                        executor_generation += 1
-                        executor = new_executor()
             for _, paper_id, _ in running.values():
                 ledger.heartbeat(paper_id)
             peak_sfd_temp_bytes = max(
@@ -1160,7 +1220,7 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
             sfd_temp_bytes_before_cleanup = _directory_file_bytes(run_temp_directory)
             peak_sfd_temp_bytes = max(peak_sfd_temp_bytes, sfd_temp_bytes_before_cleanup)
             try:
-                shutil.rmtree(run_temp_directory)
+                _rmtree_with_readonly_retry(run_temp_directory)
                 sfd_temp_cleanup_succeeded = True
             except OSError:
                 sfd_temp_cleanup_succeeded = not run_temp_directory.exists()
@@ -1297,7 +1357,7 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
         report["job_state_counts"] = [
             dict(row) for row in report_con.execute(
                 "SELECT state,COUNT(*) AS count FROM jobs GROUP BY state ORDER BY state"
-            )
+            ).fetchall()
         ]
     finally:
         report_con.close()

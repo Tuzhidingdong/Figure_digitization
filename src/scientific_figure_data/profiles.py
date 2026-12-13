@@ -15,11 +15,12 @@ PROFILE_ROOT = _REPOSITORY_PROFILE_ROOT if _REPOSITORY_PROFILE_ROOT.is_dir() els
 _TASK_PROFILE_REQUIRED = ("profile_id", "version", "target_selection", "chart_morphology", "condition_slots")
 _SELECTION_PATTERN_FIELDS = (
     "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
-    "y_axis_patterns", "expected_units",
+    "y_axis_patterns", "expected_units", "panel_exclude_y_axis_patterns",
 )
 _SELECTION_FIELDS = (
     *_SELECTION_PATTERN_FIELDS, "require_caption_match",
     "require_primary_target_match", "expected_y_range", "expected_x_range",
+    "min_expected_y_max",
 )
 _MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
 _SLOT_FIELDS = (
@@ -148,6 +149,16 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
         for field in ("require_caption_match", "require_primary_target_match"):
             if field in selection and not isinstance(selection[field], bool):
                 errors.append(f"target_selection.{field} must be a boolean")
+        if "min_expected_y_max" in selection:
+            minimum_y_max = selection["min_expected_y_max"]
+            if (
+                not isinstance(minimum_y_max, (int, float))
+                or isinstance(minimum_y_max, bool)
+                or not math.isfinite(float(minimum_y_max))
+            ):
+                errors.append(
+                    "target_selection.min_expected_y_max must be a finite number"
+                )
         for axis in ("x", "y"):
             range_field = f"expected_{axis}_range"
             if range_field not in selection:
