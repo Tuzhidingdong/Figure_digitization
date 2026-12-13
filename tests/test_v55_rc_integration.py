@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import hashlib
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -141,7 +142,7 @@ def _make_profile_prefilter_fixture(tmp_path: Path):
             role=role,
             size_bytes=stat.st_size,
             mtime_ns=stat.st_mtime_ns,
-            sha256=f"v55-rc-{role}",
+            sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
         ))
     snapshot = PaperSnapshot(
         paper_id="paper",
@@ -150,6 +151,7 @@ def _make_profile_prefilter_fixture(tmp_path: Path):
         adapter_version="v55-rc-test",
         created_at="2026-12-13T00:00:00+00:00",
         artifacts=artifacts,
+        missing_roles=["main_pdf"],
         input_fingerprint="v55-rc-input",
     )
     return input_root, snapshot
