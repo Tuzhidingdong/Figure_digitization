@@ -49,25 +49,22 @@ def classify_chart_family(
             "confidence": float(spec.get("confidence", 1.0 if status == "CLASSIFIED_FROM_UPSTREAM_METADATA" else 0.85)),
             "evidence": evidence,
         }
-        if spec.get("y_signal_mode"):
+        if status == "PROVISIONAL_TEXT_CLASSIFICATION":
+            result["y_signal_mode"] = spec.get("y_signal_mode")
+        elif spec.get("y_signal_mode"):
             result["y_signal_mode"] = spec["y_signal_mode"]
         return result
 
     explicit = str(technique or "").strip()
     if explicit:
         key, spec = _configured_technique(specs, explicit)
-        if spec is None:
-            return {
-                "technique": explicit,
-                "chart_family": "UNCLASSIFIED",
-                "status": "UPSTREAM_TECHNIQUE_REQUIRES_TAXONOMY",
-                "confidence": None,
-                "evidence": [{"source": "upstream_technique", "value": explicit}],
-            }
-        return result_for(
-            key, spec, "CLASSIFIED_FROM_UPSTREAM_METADATA",
-            [{"source": "upstream_technique", "value": explicit}],
-        )
+        if spec is not None:
+            return result_for(
+                key, spec, "CLASSIFIED_FROM_UPSTREAM_METADATA",
+                [{"source": "upstream_technique", "value": explicit}],
+            )
+        # An unrecognized upstream label remains unresolved; preserve the
+        # established axis/caption fallback instead of overriding it.
 
     for rule in config.get("axis_pair_rules", ()):
         if _rule_matches(rule.get("x_patterns"), x_text) and _rule_matches(rule.get("y_patterns"), y_text):
