@@ -10,6 +10,10 @@ target_selection:
   expected_y_range:
     min: 0.0
     max: 110.0
+  min_expected_y_max: 10.0
+  panel_exclude_y_axis_patterns:
+    - '(?i)\b(?:voltage|potential|overpotential)\s*\(\s*m?V\s*\)'
+    - '(?i)\b(?:voltage|potential|overpotential)\b'
   expected_x_range:
     min: 0.0
     max: 100000.0
@@ -161,7 +165,7 @@ condition_slots:
       - '(?i)\bpristine\s+ZnSO4\b'
       - '(?i)\bblank\s+electrolyte\b'
     context_anchor_patterns:
-      - '(?i)\b(?:additive|electrolyte|cell|test(?:ed|ing)?|cycling|electrochemical|protocol|pristine|blank)\b'
+      - '(?i)\b(?:additives?|additive\s+concentration|additive[-\s]*free|without\s+(?:any\s+)?additive|bare\s+electrolyte|pristine\s+ZnSO4|blank\s+electrolyte)\b'
     context_exclude_patterns:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition
