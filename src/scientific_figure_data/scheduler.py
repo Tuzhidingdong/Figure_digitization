@@ -429,6 +429,11 @@ def _task_profile_pre_filter(
     total_panels = 0
     strong_match_count = 0
     fallback_candidates = []
+    has_ocr_source_assets = any(
+        artifact.role in {"figure_image", "main_pdf", "si_pdf"}
+        for artifact in snapshot.artifacts
+    )
+    selection_rules = profile.get("target_selection", {})
 
     for index, raw_figure in enumerate(figures, 1):
         if not isinstance(raw_figure, dict):
@@ -454,7 +459,31 @@ def _task_profile_pre_filter(
         if figure_match.get("status") == "MATCHED":
             strong_match_count += 1
         if figure_match.get("reason") == "CAPTION_INCLUDE_PATTERN_REQUIRED":
-            fallback_candidates.append((index, figure, figure_id, figure_match))
+            axis_rule_hits = {
+                item.get("source")
+                for item in figure_match.get("evidence", [])
+                if item.get("source") in {"x_axis", "y_axis"}
+            }
+            has_explicit_x_label = any(
+                figure_axes.get(key) is not None
+                and str(figure_axes.get(key)).strip()
+                for key in ("x", "x_axis", "x_label", "x_axis_label", "x_title", "x_axis_title")
+            )
+            has_explicit_y_label = any(
+                figure_axes.get(key) is not None
+                and str(figure_axes.get(key)).strip()
+                for key in ("y", "y_axis", "y_label", "y_axis_label", "y_title", "y_axis_title")
+            )
+            both_axes_explicitly_mismatched = (
+                has_explicit_x_label
+                and has_explicit_y_label
+                and bool(selection_rules.get("x_axis_patterns"))
+                and bool(selection_rules.get("y_axis_patterns"))
+                and "x_axis" not in axis_rule_hits
+                and "y_axis" not in axis_rule_hits
+            )
+            if axis_rule_hits or (has_ocr_source_assets and not both_axes_explicitly_mismatched):
+                fallback_candidates.append((index, figure, figure_id, figure_match))
 
         panels = figure.get("panels")
         if isinstance(panels, list) and panels:
