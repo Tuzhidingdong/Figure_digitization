@@ -2580,7 +2580,7 @@ def _extract_panel(
         "paper_input_fingerprint": input_fingerprint,
         "extraction_channel": "UNRESOLVED",
         "algorithm_version": ALGORITHM_VERSION,
-        "context_reference_candidates": context.search(context_pattern_kind("reference", options.get("domain_taxonomy"))),
+        "context_reference_candidates": context.search(context_pattern_kind("reference", domain_taxonomy)),
         "context_statistics_candidates": context.search("statistics"),
         "native_page_evidence": native_page_evidence or {},
         "ocr_evidence": ocr_evidence or [],

@@ -11,6 +11,7 @@ from .models import namespaced_id
 from .taxonomy import load_domain_taxonomy
 
 NUMBER = r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?"
+PANEL_MARKER_RE = re.compile(r"[(][ \t]*([a-z])[ \t]*[)]", re.IGNORECASE)
 GENERIC_SERIES_LABELS = {
     "", "series", "series 1", "series 2", "unknown", "unassigned", "curve",
     "curve 1", "curve 2", "data", "data 1",
