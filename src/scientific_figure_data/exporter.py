@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from datetime import datetime, timezone
 from itertools import groupby
 from pathlib import Path
@@ -170,6 +171,124 @@ def _calibrated_physical_point_count(points: Any) -> int:
     return count
 
 
+def _is_valid_calibrated_curve(item: dict) -> bool:
+    """Return whether a series contains a complete, usable calibrated curve."""
+    curve = item.get("raw_curve") or {}
+    points = curve.get("points") or []
+    if curve.get("status") != "AVAILABLE" or not points:
+        return False
+    if _calibrated_physical_point_count(points) < MIN_CAUSAL_SERIES_POINTS:
+        return False
+    if {
+        "Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY",
+        "OUT_OF_PROFILE_X_BOUNDS", "OUT_OF_PROFILE_Y_BOUNDS",
+        "INSUFFICIENT_PHYSICAL_POINTS",
+    }.intersection(curve.get("curve_sanity_flags") or []):
+        return False
+    for point in points:
+        x_value, y_value = point.get("x"), point.get("y")
+        if (
+            not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
+            or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
+            or not math.isfinite(float(x_value)) or not math.isfinite(float(y_value))
+        ):
+            return False
+    return True
+
+
+def _profile_gate_text(value: Any) -> str:
+    """Flatten caller/profile evidence without assigning domain semantics."""
+    if value is None:
+        return ""
+    if isinstance(value, dict):
+        return " ".join(
+            part for part in (_profile_gate_text(item) for item in value.values()) if part
+        )
+    if isinstance(value, (list, tuple)):
+        return " ".join(
+            part for part in (_profile_gate_text(item) for item in value) if part
+        )
+    return str(value).strip()
+
+
+def _profile_pattern_matches(patterns: Any, text: str) -> bool:
+    if not text or not isinstance(patterns, list):
+        return False
+    for pattern in patterns:
+        if not isinstance(pattern, str) or not pattern:
+            continue
+        try:
+            if re.search(pattern, text, flags=re.IGNORECASE):
+                return True
+        except re.error:
+            # Profiles are validated before use; malformed external patterns
+            # must not crash the exporter if a caller bypasses that boundary.
+            continue
+    return False
+
+
+def _profile_panel_gate_reasons(
+    panel_series: list[dict], target_selection: Any,
+) -> list[str]:
+    """Apply optional, domain-neutral Panel constraints from an external profile."""
+    if not isinstance(target_selection, dict):
+        return []
+
+    reasons = []
+    minimum_y_max = _optional_float(target_selection.get("min_expected_y_max"))
+    if minimum_y_max is not None:
+        calibrated_y_maxima = []
+        for item in panel_series:
+            if not _is_valid_calibrated_curve(item):
+                continue
+            y_values = [
+                float(point["y"])
+                for point in (item.get("raw_curve") or {}).get("points") or []
+            ]
+            if y_values:
+                calibrated_y_maxima.append(max(y_values))
+        if calibrated_y_maxima and max(calibrated_y_maxima) < minimum_y_max:
+            reasons.append("PANEL_Y_RANGE_BELOW_TARGET_MIN")
+
+    excluded_patterns = target_selection.get("panel_exclude_y_axis_patterns")
+    target_patterns = target_selection.get("y_axis_patterns")
+    axis_text_parts = []
+    panel_ocr_parts = []
+    for item in panel_series:
+        provenance = item.get("trace_provenance")
+        provenance = provenance if isinstance(provenance, dict) else {}
+        metadata = provenance.get("metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+
+        for field in ("y_axis_label", "y_label", "y_axis_text", "y_axis", "axis_text"):
+            text = _profile_gate_text(metadata.get(field))
+            if text:
+                axis_text_parts.append(text)
+
+        ocr_evidence = metadata.get("profile_ocr_evidence")
+        if isinstance(ocr_evidence, dict):
+            text = _profile_gate_text(ocr_evidence.get("normalized_text"))
+            if text:
+                panel_ocr_parts.append(text)
+        contexts = item.get("_panel_contexts")
+        if isinstance(contexts, dict):
+            text = _profile_gate_text(
+                contexts.get("PANEL_OCR", contexts.get("panel_ocr"))
+            )
+            if text:
+                panel_ocr_parts.append(text)
+
+    axis_text = "\n".join(axis_text_parts)
+    panel_ocr = "\n".join(panel_ocr_parts)
+    exclusion_text = "\n".join(part for part in (axis_text, panel_ocr) if part)
+    if (
+        _profile_pattern_matches(excluded_patterns, exclusion_text)
+        and not _profile_pattern_matches(target_patterns, exclusion_text)
+    ):
+        reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
+    return reasons
+
+
 def _validated_expected_range(value: Any) -> dict[str, float] | None:
     if not isinstance(value, dict):
         return None
@@ -193,27 +312,32 @@ def _validated_expected_x_range(value: Any) -> dict[str, float] | None:
     return _validated_expected_range(value)
 
 
-def _load_profile_expected_range(
-    destination: Path, axis: str,
-) -> dict[str, float] | None:
-    """Resolve one optional physical-coordinate range from the profile audit."""
+def _load_profile_target_selection(destination: Path) -> dict[str, Any]:
+    """Resolve generic Panel-gate settings from the external profile audit."""
     try:
         audit = json.loads(
             (destination / "profile_prefilter_audit.json").read_text(encoding="utf-8")
         )
     except (OSError, ValueError):
-        return None
+        return {}
     profile_id = audit.get("profile_id") if isinstance(audit, dict) else None
     if not isinstance(profile_id, str) or not profile_id.strip():
-        return None
+        return {}
     try:
         from .profiles import load_task_profile
         profile = load_task_profile(profile_id)
     except (FileNotFoundError, KeyError, ValueError, RuntimeError):
-        return None
+        return {}
     selection = profile.get("target_selection")
-    value = selection.get(f"expected_{axis}_range") if isinstance(selection, dict) else None
-    return _validated_expected_range(value)
+    return dict(selection) if isinstance(selection, dict) else {}
+
+
+def _load_profile_expected_range(
+    destination: Path, axis: str,
+) -> dict[str, float] | None:
+    """Resolve one optional physical-coordinate range from the profile audit."""
+    selection = _load_profile_target_selection(destination)
+    return _validated_expected_range(selection.get(f"expected_{axis}_range"))
 
 
 def _load_profile_expected_y_range(destination: Path) -> dict[str, float] | None:
@@ -818,8 +942,13 @@ def export_causal_ready_bundle(
     marker_candidates_by_panel = _load_marker_candidates_by_panel(
         destination, selected_filters
     )
-    profile_expected_y_range = _load_profile_expected_y_range(destination)
-    profile_expected_x_range = _load_profile_expected_x_range(destination)
+    profile_target_selection = _load_profile_target_selection(destination)
+    profile_expected_y_range = _validated_expected_range(
+        profile_target_selection.get("expected_y_range")
+    )
+    profile_expected_x_range = _validated_expected_range(
+        profile_target_selection.get("expected_x_range")
+    )
 
     def append_marker_candidates(key, panel_series):
         nonlocal series_count, point_count, missing_curve_count
@@ -958,6 +1087,7 @@ def export_causal_ready_bundle(
                     "source_digitization": f"papers/{paper_id}/digitization.json",
                 },
                 "_bound_conditions": bound_conditions,
+                "_panel_contexts": contexts,
             })
 
     def append_panel(key, panel_series):
@@ -986,6 +1116,9 @@ def export_causal_ready_bundle(
             else:
                 in_bounds_panel_series.append(item)
         panel_series = in_bounds_panel_series
+        profile_gate_reasons = _profile_panel_gate_reasons(
+            panel_series, profile_target_selection
+        )
         for item in panel_series:
             curve = item.get("raw_curve") or {}
             points = curve.get("points") or []
@@ -1069,28 +1202,10 @@ def export_causal_ready_bundle(
         for item in panel_series:
             item["panel_contrast_group_id"] = panel_contrast_group_id
             item.pop("_bound_conditions", None)
+            item.pop("_panel_contexts", None)
 
         def has_calibrated_points(item):
-            curve = item.get("raw_curve") or {}
-            points = curve.get("points") or []
-            if curve.get("status") != "AVAILABLE" or not points:
-                return False
-            if _calibrated_physical_point_count(points) < MIN_CAUSAL_SERIES_POINTS:
-                return False
-            if {
-                "Y_CONSTANT", "X_CONSTANT", "SINGLE_POINT_ONLY",
-                "OUT_OF_PROFILE_X_BOUNDS", "OUT_OF_PROFILE_Y_BOUNDS",
-                "INSUFFICIENT_PHYSICAL_POINTS",
-            }.intersection(curve.get("curve_sanity_flags") or []):
-                return False
-            for point in points:
-                x_value, y_value = point.get("x"), point.get("y")
-                if (
-                    not isinstance(x_value, (int, float)) or isinstance(x_value, bool)
-                    or not isinstance(y_value, (int, float)) or isinstance(y_value, bool)
-                ):
-                    return False
-            return True
+            return _is_valid_calibrated_curve(item)
 
         has_calibrated_curve_points = bool(panel_series) and any(
             has_calibrated_points(item) for item in panel_series
@@ -1139,7 +1254,7 @@ def export_causal_ready_bundle(
             and status not in {"REPORTED", "EXPLICIT_ABSENT"}
             for slot_name, status in condition_pairs
         )
-        readiness_reasons = []
+        readiness_reasons = list(profile_gate_reasons)
         if has_conflict:
             readiness_reasons.append("CONFLICTING_CONDITION_EVIDENCE")
         if reported_condition_slot_count == 0:
@@ -1169,6 +1284,7 @@ def export_causal_ready_bundle(
             "causal_readiness_warnings": readiness_warnings,
             "causal_readiness": (
                 "READY_FOR_CAUSAL_REVIEW" if not readiness_reasons else
+                "NOT_READY_PROFILE_PANEL_GATE" if profile_gate_reasons else
                 "NOT_READY_UNRESOLVED_CONDITIONS"
                 if (
                     has_conflict or has_unresolved_required
@@ -1246,6 +1362,7 @@ def export_causal_ready_bundle(
                     "source_digitization": f"papers/{record['paper_id']}/digitization.json",
                 },
                 "_bound_conditions": bound_conditions,
+                "_panel_contexts": contexts,
             })
         append_marker_candidates(key, panel_series)
         append_panel(key, panel_series)

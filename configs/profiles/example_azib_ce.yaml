@@ -10,6 +10,10 @@ target_selection:
   expected_y_range:
     min: 0.0
     max: 110.0
+  min_expected_y_max: 10.0
+  panel_exclude_y_axis_patterns:
+    - '(?i)\b(?:voltage|potential|overpotential)\s*\(\s*m?V\s*\)'
+    - '(?i)\b(?:voltage|potential|overpotential)\b'
   expected_x_range:
     min: 0.0
     max: 100000.0
@@ -148,11 +152,22 @@ condition_slots:
     unit_patterns:
       - '(?-i:mM)\b'
       - '(?-i:M)\b'
-      - '(?i)wt\s*%'
-      - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)'
+      - '(?i)mol\s+L\s*-1'
+      - '(?i)mol\s*/\s*L'
+      - '(?i)wt\s*\.?\s*%'
+      - '(?i)vol\s*\.?\s*%'
+      - '(?i)mg\s+mL\s*-1'
+      - '(?i)mg\s*/\s*mL'
+      - '(?i)g\s+L\s*-1'
+      - '(?i)g\s*/\s*L'
+      - '(?i)ppm\b'
+      - '(?i)mg\s+g\s*-1'
+      - '(?i)uL\s+mL\s*-1'
+      - '(?i)uL\s*/\s*mL'
     extraction_regexes:
-      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|wt\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
-    inheritance_scope: panel
+      - '(?i)\badditives?(?:\s+concentration)?[^.;]{0,80}?(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s+L\s*-1|mol\s*/\s*L|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s+mL\s*-1|mg\s*/\s*mL|g\s+L\s*-1|g\s*/\s*L|ppm\b|mg\s+g\s*-1|uL\s+mL\s*-1|uL\s*/\s*mL)'
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s+L\s*-1|mol\s*/\s*L|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s+mL\s*-1|mg\s*/\s*mL|g\s+L\s*-1|g\s*/\s*L|ppm\b|mg\s+g\s*-1|uL\s+mL\s*-1|uL\s*/\s*mL)\s*(?:of\s+(?:the\s+)?)?additives?\b'
+    inheritance_scope: paper
     required: false
     explicit_absent_patterns:
       - '(?i)\badditive[-\s]*free\b'
@@ -161,7 +176,7 @@ condition_slots:
       - '(?i)\bpristine\s+ZnSO4\b'
       - '(?i)\bblank\s+electrolyte\b'
     context_anchor_patterns:
-      - '(?i)\b(?:additive|electrolyte|cell|test(?:ed|ing)?|cycling|electrochemical|protocol|pristine|blank)\b'
+      - '(?i)\b(?:additives?|additive\s+concentration)\b'
     context_exclude_patterns:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition
