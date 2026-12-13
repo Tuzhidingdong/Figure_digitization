@@ -1,0 +1,370 @@
+{
+ "schema_version": "1.0",
+ "task": "B4 V5.5 RC (PR #112) blind pilot on the 20 B1 papers",
+ "source": {
+  "branch": "feat/v5.5-rc-universal-resilience-and-axis-gate-20261213",
+  "sha": "a4df3bbd6fc5134900b8de1a8964e49d1c59c26b"
+ },
+ "input_lock": {
+  "papers": 20,
+  "pdf_sha256_matching_b1_evidence": 20
+ },
+ "run": {
+  "completed": 2,
+  "completed_with_review": 18,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 0,
+  "elapsed_seconds": 2470.323,
+  "peak_rss_mb": 675.2,
+  "broken_process_pool": false,
+  "read_only_cleanup_errors": false,
+  "prefilter": {
+   "matched_figures": 87,
+   "skipped_figures": 310,
+   "fully_skipped_papers": 1,
+   "axis_ocr_fallback_figures": 69
+  }
+ },
+ "b1_b2_b3_b4": {
+  "papers_with_ce_candidate_figure": {
+   "b1": 4,
+   "b2": 8,
+   "b3": 8,
+   "b4": 19
+  },
+  "papers_with_physical_series": {
+   "b1": 1,
+   "b2": 3,
+   "b3": 4,
+   "b4": 8
+  },
+  "papers_with_ready_panel": {
+   "b1": 1,
+   "b2": 2,
+   "b3": 3,
+   "b4": 5
+  },
+  "ready_panels": {
+   "b1": 2,
+   "b2": 3,
+   "b3": 4,
+   "b4": 8
+  },
+  "physical_series": {
+   "b1": 13,
+   "b2": 30,
+   "b3": 32,
+   "b4": 62
+  },
+  "physical_points": {
+   "b1": 531,
+   "b2": 2268,
+   "b3": 2405,
+   "b4": 6487
+  },
+  "flagged_series": {
+   "b1": 0,
+   "b2": 0,
+   "b3": 0,
+   "b4": 0
+  },
+  "insufficient_physical_points": {
+   "b1": 35,
+   "b2": 60,
+   "b3": 53,
+   "b4": 149
+  },
+  "corroborated_by_panel": {
+   "b1": 0,
+   "b2": 10,
+   "b3": 10,
+   "b4": 13
+  },
+  "fake_ready": {
+   "b1": 0,
+   "b2": 0,
+   "b3": 0,
+   "b4": 0
+  }
+ },
+ "t66_t67_axis_ocr_fallback": {
+  "panels_triggered": 252,
+  "papers_triggered": 11,
+  "panel_status": {
+   "SKIPPED_AXIS_OCR_NO_MATCH": 252
+  },
+  "panel_reason": {
+   "NO_NON_EXCLUDED_Y_AXIS_PATTERN_MATCH": 252
+  },
+  "confirmed_target_panels": 0,
+  "rejected_panels": 252,
+  "fallback_matched_figures_in_run_report": 69,
+  "papers_with_new_ce_figure_hits": [
+   "B1-P02",
+   "B1-P04",
+   "B1-P05",
+   "B1-P06",
+   "B1-P07",
+   "B1-P10",
+   "B1-P12",
+   "B1-P13",
+   "B1-P14",
+   "B1-P16",
+   "B1-P20"
+  ],
+  "misrecall_into_ready": 0
+ },
+ "t68_panel_axis_gate": {
+  "panels": [
+   {
+    "paper_id": "B1-P07",
+    "figure_id": "MAIN_FIG_P5_02",
+    "panel_id": "auto-frame-01",
+    "reasons": [
+     "PANEL_Y_RANGE_BELOW_TARGET_MIN",
+     "NO_REPORTED_CONDITIONS"
+    ]
+   },
+   {
+    "paper_id": "B1-P15",
+    "figure_id": "MAIN_FIG_P4_03",
+    "panel_id": "auto-frame-02",
+    "reasons": [
+     "NON_TARGET_PANEL_AXIS_MISMATCH",
+     "NO_REPORTED_CONDITIONS",
+     "CURVES_MISSING_OR_UNCALIBRATED"
+    ]
+   }
+  ],
+  "reason_counts": {
+   "PANEL_Y_RANGE_BELOW_TARGET_MIN": 1,
+   "NO_REPORTED_CONDITIONS": 2,
+   "NON_TARGET_PANEL_AXIS_MISMATCH": 1,
+   "CURVES_MISSING_OR_UNCALIBRATED": 1
+  }
+ },
+ "t68_additive_paper_scope": {
+  "global_b3": {
+   "NOT_REPORTED": 109,
+   "REPORTED": 3,
+   "CONFLICTING_EVIDENCE": 1
+  },
+  "global_b4": {
+   "NOT_REPORTED": 185,
+   "CONFLICTING_EVIDENCE": 27,
+   "REPORTED": 23,
+   "EXPLICIT_ABSENT": 43
+  },
+  "bound_values": {
+   "1 M": 7,
+   "3 M": 16
+  },
+  "bound_value_assessment": "1 M and 3 M are base electrolyte concentrations, not additives",
+  "explicit_absent": 43,
+  "papers_with_bound": {
+   "B1-P01": {
+    "NOT_REPORTED": 4
+   },
+   "B1-P02": {
+    "NOT_REPORTED": 2
+   },
+   "B1-P04": {
+    "CONFLICTING_EVIDENCE": 27,
+    "REPORTED": 7
+   },
+   "B1-P05": {
+    "NOT_REPORTED": 19
+   },
+   "B1-P06": {
+    "NOT_REPORTED": 18
+   },
+   "B1-P07": {
+    "NOT_REPORTED": 11
+   },
+   "B1-P08": {
+    "NOT_REPORTED": 1
+   },
+   "B1-P09": {
+    "NOT_REPORTED": 2
+   },
+   "B1-P11": {
+    "EXPLICIT_ABSENT": 6
+   },
+   "B1-P12": {
+    "NOT_REPORTED": 6
+   },
+   "B1-P13": {
+    "NOT_REPORTED": 17
+   },
+   "B1-P14": {
+    "EXPLICIT_ABSENT": 37
+   },
+   "B1-P15": {
+    "NOT_REPORTED": 11
+   },
+   "B1-P16": {
+    "REPORTED": 16
+   },
+   "B1-P17": {
+    "NOT_REPORTED": 10
+   },
+   "B1-P18": {
+    "NOT_REPORTED": 43
+   },
+   "B1-P19": {
+    "NOT_REPORTED": 36
+   },
+   "B1-P20": {
+    "NOT_REPORTED": 5
+   }
+  }
+ },
+ "ready_regression": {
+  "b3_ready": [
+   "B1-P01|None|auto-frame-01|3|()",
+   "B1-P18|None|auto-frame-03|24|()",
+   "B1-P18|None|auto-frame-05|7|()",
+   "B1-P19|None|auto-frame-02|22|()"
+  ],
+  "b4_ready": [
+   "B1-P01|None|auto-frame-01|3|()",
+   "B1-P12|None|auto-frame-05|3|()",
+   "B1-P12|None|auto-frame-05|6|()",
+   "B1-P14|None|auto-02-sub-01|22|()",
+   "B1-P14|None|auto-02-sub-02|26|()",
+   "B1-P18|None|auto-frame-03|24|()",
+   "B1-P18|None|auto-frame-05|7|()",
+   "B1-P19|None|auto-frame-02|22|()"
+  ],
+  "b3_kept": [
+   "B1-P01|None|auto-frame-01|3|()",
+   "B1-P18|None|auto-frame-03|24|()",
+   "B1-P18|None|auto-frame-05|7|()",
+   "B1-P19|None|auto-frame-02|22|()"
+  ],
+  "b3_lost": [],
+  "new_in_b4": [
+   "B1-P12|None|auto-frame-05|3|()",
+   "B1-P12|None|auto-frame-05|6|()",
+   "B1-P14|None|auto-02-sub-01|22|()",
+   "B1-P14|None|auto-02-sub-02|26|()"
+  ]
+ },
+ "b1_p18_cell_config": {
+  "b3_ready": [
+   {
+    "panel_id": "auto-frame-03",
+    "reported": 24,
+    "cell_config": [
+     [
+      "REPORTED",
+      "Zn//Zn"
+     ]
+    ]
+   },
+   {
+    "panel_id": "auto-frame-05",
+    "reported": 7,
+    "cell_config": [
+     [
+      "REPORTED",
+      "Zn//Zn"
+     ]
+    ]
+   }
+  ],
+  "b4_ready": [
+   {
+    "figure_id": "MAIN_FIG_P10_04",
+    "panel_id": "auto-frame-03",
+    "reported": 24,
+    "series": 8,
+    "cell_config": [
+     [
+      "REPORTED",
+      "Zn//Zn"
+     ]
+    ],
+    "y_ranges": [
+     [
+      98.32,
+      99.58
+     ],
+     [
+      106.32,
+      108.0
+     ],
+     [
+      36.0,
+      72.63
+     ],
+     [
+      25.47,
+      37.26
+     ],
+     [
+      26.74,
+      38.53
+     ],
+     [
+      67.58,
+      72.63
+     ]
+    ]
+   },
+   {
+    "figure_id": "MAIN_FIG_P10_04",
+    "panel_id": "auto-frame-05",
+    "reported": 7,
+    "series": 7,
+    "cell_config": [
+     [
+      "REPORTED",
+      "Zn//Zn"
+     ]
+    ],
+    "y_ranges": [
+     [
+      35.17,
+      37.01
+     ],
+     [
+      2.07,
+      37.01
+     ],
+     [
+      36.04,
+      36.04
+     ],
+     [
+      9.5,
+      9.5
+     ],
+     [
+      2.1,
+      2.1
+     ],
+     [
+      2.67,
+      2.67
+     ]
+    ]
+   }
+  ]
+ },
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "ready_reported_ge_1": "8/8",
+  "t59_blocked": 149
+ },
+ "verdict": "CONDITIONAL GO",
+ "verdict_reasons": [
+  "native run: 0 failed, 0 retried, 0 skipped, no BrokenProcessPool, no read-only cleanup error",
+  "yield improved: physical series 30 -> 62, points 2,268 -> 6,487, READY panels 4 -> 8",
+  "zero regression: the 4 B3 READY panels are all kept",
+  "caveat: 252 fallback panels, 0 confirmed; CE-hit 19/20 is a prefilter-stage count",
+  "caveat: additive paper scope binds 1 M / 3 M base electrolyte, not the additive"
+ ]
+}
