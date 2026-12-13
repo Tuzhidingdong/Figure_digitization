@@ -290,6 +290,17 @@ def _profile_panel_gate_reasons(
             )
             if text:
                 panel_ocr_parts.append(text)
+            # The pipeline's generic PANEL context preserves caption, X-axis,
+            # and Y-axis text as ordered lines. When no separate label/evidence
+            # field exists, the final line is the available Y-axis label.
+            panel_context = contexts.get("PANEL")
+            if isinstance(panel_context, str):
+                panel_lines = [
+                    line.strip() for line in panel_context.splitlines()
+                    if line.strip()
+                ]
+                if len(panel_lines) >= 2:
+                    axis_text_parts.append(panel_lines[-1])
 
     axis_text = "\n".join(axis_text_parts)
     panel_ocr = "\n".join(panel_ocr_parts)

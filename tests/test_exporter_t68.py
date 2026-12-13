@@ -28,7 +28,10 @@ class _Catalog:
         return {}
 
 
-def _export_panel(tmp_path: Path, y_values, y_axis_text: str, panel_ocr: str | None = None):
+def _export_panel(
+    tmp_path: Path, y_values, y_axis_text: str, panel_ocr: str | None = None,
+    include_direct_y_axis: bool = True,
+):
     output_root = tmp_path / "output"
     destination = output_root / "papers" / "paper"
     (destination / "series" / "F1__P1").mkdir(parents=True)
@@ -36,11 +39,16 @@ def _export_panel(tmp_path: Path, y_values, y_axis_text: str, panel_ocr: str | N
         json.dumps({"profile_id": "example_azib_ce"}), encoding="utf-8"
     )
     metadata = {
-        "y_axis_label": y_axis_text,
         "profile_ocr_evidence": {
             "normalized_text": panel_ocr if panel_ocr is not None else y_axis_text,
         },
+        "condition_contexts": {
+            "PANEL": f"Panel description\\nCycle number\\n{y_axis_text}",
+            "PANEL_OCR": panel_ocr if panel_ocr is not None else y_axis_text,
+        },
     }
+    if include_direct_y_axis:
+        metadata["y_axis_label"] = y_axis_text
     record = {
         "paper_id": "paper",
         "figure_id": "F1",
@@ -197,4 +205,15 @@ def test_additive_explicit_absence_remains_discoverable_from_paper_scope():
 
     assert binding["status"] == "EXPLICIT_ABSENT"
     assert binding["source_level"] == "PAPER"
+
+def test_voltage_axis_from_structured_panel_context_is_excluded(tmp_path):
+    panel = _export_panel(
+        tmp_path,
+        [98, 97, 96, 95, 94],
+        "Voltage (V)",
+        "",
+        include_direct_y_axis=False,
+    )
+
+    assert "NON_TARGET_PANEL_AXIS_MISMATCH" in panel["causal_readiness_reasons"]
 
