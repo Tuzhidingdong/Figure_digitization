@@ -179,7 +179,7 @@ def test_units_battery_comparability_and_pfas_metrics_are_conservative():
          "current_density_basis": "mass", "cycling_protocol": "1C"},
     )[0]
     assert metric_comparability_warning("parent_removal", "defluorination", "fluorine_balance_metrics") == "PFAS_METRICS_ARE_NOT_INTERCHANGEABLE"
-    assert metric_comparability_warning(None, "defluorination") == "PFAS_METRIC_UNRESOLVED"
+    assert metric_comparability_warning(None, "defluorination", "fluorine_balance_metrics") == "PFAS_METRIC_UNRESOLVED"
     lod = preserve_censored_value("<LOD")
     assert lod["raw"] == "<LOD"
     assert lod["comparator"] == "<"
