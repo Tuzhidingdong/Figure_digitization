@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from scientific_figure_data import pipeline, scheduler
+from scientific_figure_data.exporter import export_causal_ready_bundle
 from scientific_figure_data.models import JobState, PaperSnapshot
 from scientific_figure_data.profiles import load_task_profile, validate_task_profile
 
