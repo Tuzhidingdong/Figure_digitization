@@ -43,7 +43,7 @@ def _export_panel(
             "normalized_text": panel_ocr if panel_ocr is not None else y_axis_text,
         },
         "condition_contexts": {
-            "PANEL": f"Panel description\\nCycle number\\n{y_axis_text}",
+            "PANEL": f"Panel description\nCycle number\n{y_axis_text}",
             "PANEL_OCR": panel_ocr if panel_ocr is not None else y_axis_text,
         },
     }
