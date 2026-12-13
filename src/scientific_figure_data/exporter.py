@@ -1125,6 +1125,7 @@ def export_causal_ready_bundle(
                 # Keep every source/provenance field while excluding private
                 # exporter state from the serialized audit record.
                 item.pop("_bound_conditions", None)
+                item.pop("_panel_contexts", None)
                 quarantined_out_of_bounds_series.append(item)
             else:
                 in_bounds_panel_series.append(item)
