@@ -111,7 +111,7 @@ def _run_axis_fallback(tmp_path, monkeypatch, ocr_rows):
     task_profile = {
         "profile_id": "t67-axis-ocr-test",
         "target_selection": {
-            "y_axis_patterns": [r"current\\s+density"],
+            "y_axis_patterns": [r"current\s+density"],
         },
         "chart_morphology": {},
     }
@@ -169,7 +169,7 @@ def test_axis_ocr_excluded_axis_phrase_cannot_be_the_only_hit():
         {
             "target_selection": {
                 "y_axis_patterns": [r"capacity"],
-                "panel_exclude_y_axis_patterns": [r"specific\\s+capacity"],
+                "panel_exclude_y_axis_patterns": [r"specific\s+capacity"],
             }
         },
         [{"text": "Specific capacity (mAh g-1)"}],
@@ -178,7 +178,7 @@ def test_axis_ocr_excluded_axis_phrase_cannot_be_the_only_hit():
     assert diagnostic is not None
     assert diagnostic["status"] == "SKIPPED_AXIS_OCR_NO_MATCH"
     assert diagnostic["matched_y_axis_patterns"] == ["capacity"]
-    assert diagnostic["excluded_y_axis_patterns"] == [r"specific\\s+capacity"]
+    assert diagnostic["excluded_y_axis_patterns"] == [r"specific\s+capacity"]
 
 
 def test_strong_profile_path_is_not_subject_to_axis_ocr_fallback_gate():
