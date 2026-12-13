@@ -152,21 +152,17 @@ condition_slots:
     unit_patterns:
       - '(?-i:mM)\b'
       - '(?-i:M)\b'
-      - '(?i)mol\s+L\s*-1'
-      - '(?i)mol\s*/\s*L'
+      - '(?i)mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?'
       - '(?i)wt\s*\.?\s*%'
       - '(?i)vol\s*\.?\s*%'
-      - '(?i)mg\s+mL\s*-1'
-      - '(?i)mg\s*/\s*mL'
-      - '(?i)g\s+L\s*-1'
-      - '(?i)g\s*/\s*L'
+      - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?'
+      - '(?i)g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?'
       - '(?i)ppm\b'
-      - '(?i)mg\s+g\s*-1'
-      - '(?i)uL\s+mL\s*-1'
-      - '(?i)uL\s*/\s*mL'
+      - '(?i)mg\s+g\s*(?:-1|⁻¹)'
+      - '(?i)uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?'
     extraction_regexes:
-      - '(?i)\badditives?(?:\s+concentration)?[^.;]{0,80}?(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s+L\s*-1|mol\s*/\s*L|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s+mL\s*-1|mg\s*/\s*mL|g\s+L\s*-1|g\s*/\s*L|ppm\b|mg\s+g\s*-1|uL\s+mL\s*-1|uL\s*/\s*mL)'
-      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s+L\s*-1|mol\s*/\s*L|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s+mL\s*-1|mg\s*/\s*mL|g\s+L\s*-1|g\s*/\s*L|ppm\b|mg\s+g\s*-1|uL\s+mL\s*-1|uL\s*/\s*mL)\s*(?:of\s+(?:the\s+)?)?additives?\b'
+      - '(?i)\badditives?(?:\s+concentration)?[^.;]{0,80}?(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?|g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|ppm\b|mg\s+g\s*(?:-1|⁻¹)|uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?)'
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?|g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|ppm\b|mg\s+g\s*(?:-1|⁻¹)|uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?)\s*(?:of\s+(?:the\s+)?)?additives?\b'
     inheritance_scope: paper
     required: false
     explicit_absent_patterns:
