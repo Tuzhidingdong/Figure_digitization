@@ -19,8 +19,8 @@ from scientific_figure_data.profiles import load_profile
 from scientific_figure_data.raster import map_explicit_polyline
 from scientific_figure_data.review import apply_review_patch
 from scientific_figure_data.semantics import (
-    comparable_battery_records, convert_dimensionally, preserve_censored_value,
-    pfas_metric_warning, resolve_reference_scale,
+    records_comparable, convert_dimensionally, preserve_censored_value,
+    metric_comparability_warning, resolve_reference_scale,
 )
 from scientific_figure_data.storage import (
     Catalog, append_panel_series_csv, connect_catalog, write_paper_artifacts,
@@ -119,7 +119,7 @@ def test_context_index_spills_to_sqlite_and_keeps_evidence(tmp_path: Path):
     output = tmp_path / "out"
     context = PaperContextIndex.build(paper, output, memory_budget_bytes=1)
     assert context.db_path is not None and context.db_path.is_file()
-    references = context.search("reference_electrode")
+    references = context.search("reference_scale")
     assert references and references[0]["source_path"] == "main_analysis.md"
     statistics = context.search("statistics")
     assert statistics
@@ -159,27 +159,27 @@ def test_reference_scale_never_guesses_missing_conditions():
 
 def test_units_battery_comparability_and_pfas_metrics_are_conservative():
     assert convert_dimensionally(60, "s", "min") == 1
-    compatible, mismatches = comparable_battery_records(
+    compatible, mismatches = records_comparable(
         {"capacity_basis": "gravimetric", "cell_scope": "full_cell",
          "current_density_basis": "mass", "cycling_protocol": "1C"},
         {"capacity_basis": "areal", "cell_scope": "full_cell",
          "current_density_basis": "mass", "cycling_protocol": "1C"},
     )
     assert not compatible and mismatches == ["capacity_basis"]
-    unresolved, unresolved_fields = comparable_battery_records({}, {})
+    unresolved, unresolved_fields = records_comparable({}, {})
     assert not unresolved
     assert unresolved_fields == [
         "capacity_basis:UNRESOLVED", "cell_scope:UNRESOLVED",
         "current_density_basis:UNRESOLVED", "cycling_protocol:UNRESOLVED",
     ]
-    assert comparable_battery_records(
+    assert records_comparable(
         {"capacity_basis": "Gravimetric", "cell_scope": "full_cell",
          "current_density_basis": "mass", "cycling_protocol": "1C"},
         {"capacity_basis": "gravimetric", "cell_scope": "FULL_CELL",
          "current_density_basis": "mass", "cycling_protocol": "1C"},
     )[0]
-    assert pfas_metric_warning("parent_removal", "defluorination") == "PFAS_METRICS_ARE_NOT_INTERCHANGEABLE"
-    assert pfas_metric_warning(None, "defluorination") == "PFAS_METRIC_UNRESOLVED"
+    assert metric_comparability_warning("parent_removal", "defluorination", "fluorine_balance_metrics") == "PFAS_METRICS_ARE_NOT_INTERCHANGEABLE"
+    assert metric_comparability_warning(None, "defluorination") == "PFAS_METRIC_UNRESOLVED"
     lod = preserve_censored_value("<LOD")
     assert lod["raw"] == "<LOD"
     assert lod["comparator"] == "<"
@@ -3508,13 +3508,13 @@ def test_qc_reports_panel_segmentation_state_separately_from_chart_family():
 
 
 def test_aop_metric_guard_keeps_removal_kinetics_and_mineralization_distinct():
-    from scientific_figure_data.semantics import aop_metric_warning, domain_semantic_warnings
+    from scientific_figure_data.semantics import metric_comparability_warning, semantic_warnings
 
-    assert aop_metric_warning("removal_efficiency", "rate_constant") == (
+    assert metric_comparability_warning("removal_efficiency", "rate_constant", "advanced_oxidation_metrics") == (
         "AOP_METRICS_ARE_NOT_INTERCHANGEABLE"
     )
-    assert domain_semantic_warnings("aop", {}) == ["AOP_METRIC_UNRESOLVED"]
-    assert domain_semantic_warnings(
+    assert semantic_warnings("aop", {}) == ["AOP_METRIC_UNRESOLVED"]
+    assert semantic_warnings(
         "aop",
         {"measurement_semantics": {
             "metric": "parent_concentration",
@@ -3524,10 +3524,10 @@ def test_aop_metric_guard_keeps_removal_kinetics_and_mineralization_distinct():
 
 
 def test_pfas_metric_guard_is_applied_to_export_metadata():
-    from scientific_figure_data.semantics import domain_semantic_warnings
+    from scientific_figure_data.semantics import semantic_warnings
 
-    assert domain_semantic_warnings("pfas", {}) == ["PFAS_METRIC_UNRESOLVED"]
-    assert domain_semantic_warnings(
+    assert semantic_warnings("pfas", {}) == ["PFAS_METRIC_UNRESOLVED"]
+    assert semantic_warnings(
         "pfas",
         {"measurement_semantics": {
             "metric": "parent_removal",
@@ -3537,9 +3537,9 @@ def test_pfas_metric_guard_is_applied_to_export_metadata():
 
 
 def test_battery_capacity_export_requires_explicit_comparability_bases():
-    from scientific_figure_data.semantics import domain_semantic_warnings
+    from scientific_figure_data.semantics import semantic_warnings
 
-    warnings = domain_semantic_warnings(
+    warnings = semantic_warnings(
         "battery", {"measurement_semantics": {"metric": "specific_capacity"}}
     )
 
@@ -3554,10 +3554,10 @@ def test_battery_capacity_export_requires_explicit_comparability_bases():
 
 
 def test_battery_capacity_warnings_do_not_apply_to_spectral_characterization():
-    from scientific_figure_data.semantics import domain_semantic_warnings
+    from scientific_figure_data.semantics import semantic_warnings
 
-    assert domain_semantic_warnings("battery", {}, technique="XRD") == []
-    assert domain_semantic_warnings("battery", {}, technique="GCD") == [
+    assert semantic_warnings("battery", {}, technique="XRD") == []
+    assert semantic_warnings("battery", {}, technique="GCD") == [
         "BATTERY_MEASUREMENT_METRIC_UNRESOLVED"
     ]
 
@@ -3606,9 +3606,9 @@ def test_dimensional_standardization_rejects_non_finite_values(value):
 
 def test_export_compatibility_warnings_include_explicit_pfas_metric_guard():
     from scientific_figure_data.exporter import _series_compatibility_warnings
-    from scientific_figure_data.semantics import pfas_metric_warning
+    from scientific_figure_data.semantics import metric_comparability_warning
 
-    expected = pfas_metric_warning("parent_removal", "defluorination")
+    expected = metric_comparability_warning("parent_removal", "defluorination", "fluorine_balance_metrics")
     assert expected is not None
     record = {
         "domain": "pfas", "technique": "parent_compound_time",

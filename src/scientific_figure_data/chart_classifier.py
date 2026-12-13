@@ -3,30 +3,27 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from scientific_figure_data.context_index import extract_figure_caption_evidence
-
-TECHNIQUE_RULES = (
-    ("CV", ("cyclic voltammetry", "cyclic voltammogram")),
-    ("EIS", ("electrochemical impedance", "nyquist", "z''", "z′′", "z'' vs", "imaginary impedance")),
-    ("XRD", ("2theta", "2 theta", "2θ", "diffraction angle", "x-ray diffraction")),
-    ("Raman", ("raman shift", "raman spectra", "raman modes")),
-    ("FTIR", ("ftir", "infrared spectra")),
-    ("XPS", ("binding energy", "xps", "photoelectron")),
-    ("GCD", ("charge-discharge", "charge/discharge", "galvanostatic", "discharge time")),
-    ("GITT", ("gitt", "intermittent titration")),
-)
-
-SPECTRAL_TECHNIQUES = {"XRD", "RAMAN", "FTIR", "XPS"}
-NON_MONOTONIC_TECHNIQUES = {"CV", "EIS"}
-CANONICAL_TECHNIQUES = {"RAMAN": "Raman", "XRD": "XRD", "FTIR": "FTIR", "XPS": "XPS",
-                        "CV": "CV", "EIS": "EIS", "GCD": "GCD", "GITT": "GITT"}
+from .context_index import extract_figure_caption_evidence
+from .taxonomy import load_domain_taxonomy
 
 
 def _normalize(value: str | None) -> str:
     text = unicodedata.normalize("NFKC", str(value or "")).casefold()
     text = text.replace("−", "-").replace("–", "-").replace("′", "'")
-    text = re.sub(r"\s+", " ", text)
-    return text
+    return re.sub(r"\s+", " ", text)
+
+
+def _rule_matches(patterns, text: str) -> bool:
+    return any(re.search(str(pattern), text, re.IGNORECASE) for pattern in patterns or ())
+
+
+def _configured_technique(specs: dict, value: str):
+    normalized = _normalize(value)
+    for key, spec in specs.items():
+        aliases = [key, *spec.get("aliases", ())]
+        if any(normalized == _normalize(alias) for alias in aliases):
+            return key, spec
+    return None, None
 
 
 def classify_chart_family(
@@ -35,79 +32,77 @@ def classify_chart_family(
     y_label: str | None = None,
     caption: str | None = None,
     native_text: str | None = None,
+    taxonomy=None,
 ) -> dict:
-    """Deterministic conservative chart-family preclassification; no LLM or inference by values."""
-    explicit = (technique or "").strip()
+    """Classify chart morphology and apply only taxonomy-supplied technical labels."""
+    config = load_domain_taxonomy(taxonomy).get("chart_classifier", {})
+    specs = config.get("techniques", {})
     x_text = _normalize(x_label)
     y_text = _normalize(y_label)
     context = " ".join(_normalize(value) for value in (caption, x_label, y_label) if value)
-    if explicit:
-        normalized_technique = explicit.upper()
-        canonical_technique = CANONICAL_TECHNIQUES.get(normalized_technique, explicit)
-        if normalized_technique in NON_MONOTONIC_TECHNIQUES:
-            return {
-                "technique": canonical_technique,
-                "chart_family": "NON_MONOTONIC_CURVE",
-                "status": "CLASSIFIED_FROM_UPSTREAM_METADATA",
-                "confidence": 1.0,
-                "evidence": [{"source": "upstream_technique", "value": explicit}],
-            }
-        if normalized_technique in SPECTRAL_TECHNIQUES:
-            return {
-                "technique": canonical_technique,
-                "chart_family": "SPECTRUM",
-                "y_signal_mode": "SERIES_RELATIVE_SIGNAL",
-                "status": "CLASSIFIED_FROM_UPSTREAM_METADATA",
-                "confidence": 1.0,
-                "evidence": [{"source": "upstream_technique", "value": explicit}],
-            }
-        if normalized_technique in {"GCD", "GITT"}:
-            return {
-                "technique": canonical_technique,
-                "chart_family": "TIME_SERIES",
-                "status": "CLASSIFIED_FROM_UPSTREAM_METADATA",
-                "confidence": 1.0,
-                "evidence": [{"source": "upstream_technique", "value": explicit}],
-            }
 
-    if any(token in x_text for token in ("potential", "voltage")) and any(token in y_text for token in ("current", "current density")):
-        return {"technique": "CV", "chart_family": "NON_MONOTONIC_CURVE", "status": "PROVISIONAL_AXIS_SEMANTIC_CLASSIFICATION", "confidence": 0.80, "evidence": [{"source": "paired_axis_labels", "x_label": x_label, "y_label": y_label}]}
-
-    matches = []
-    for candidate, terms in TECHNIQUE_RULES:
-        hit_terms = [term for term in terms if _normalize(term) in context]
-        if hit_terms:
-            matches.append((candidate, hit_terms))
-    unique = {candidate for candidate, _ in matches}
-    if len(unique) == 1:
-        candidate = next(iter(unique))
-        evidence = [{"source": "caption_or_axis_text", "term": term}
-                    for tech, terms in matches if tech == candidate for term in terms]
-        if candidate in NON_MONOTONIC_TECHNIQUES:
-            family = "NON_MONOTONIC_CURVE"
-        elif candidate.upper() in SPECTRAL_TECHNIQUES:
-            family = "SPECTRUM"
-        else:
-            family = "TIME_SERIES"
-        return {
-            "technique": candidate,
-            "chart_family": family,
-            "y_signal_mode": "SERIES_RELATIVE_SIGNAL" if candidate.upper() in SPECTRAL_TECHNIQUES else None,
-            "status": "PROVISIONAL_TEXT_CLASSIFICATION",
-            "confidence": 0.85,
+    def result_for(key, spec, status, evidence):
+        result = {
+            "technique": spec.get("canonical_label", key),
+            "chart_family": spec.get("family", "UNCLASSIFIED"),
+            "status": status,
+            "confidence": float(spec.get("confidence", 1.0 if status == "CLASSIFIED_FROM_UPSTREAM_METADATA" else 0.85)),
             "evidence": evidence,
         }
+        if spec.get("y_signal_mode"):
+            result["y_signal_mode"] = spec["y_signal_mode"]
+        return result
 
-    if any(token in x_text for token in ("time", "min", "hour", " h", " s")) and any(
-        token in y_text for token in ("concentration", "c/c0", "c0", "removal", "fluoride", "f-")
-    ):
-        return {
-            "technique": None,
-            "chart_family": "TIME_SERIES",
-            "status": "PROVISIONAL_AXIS_SEMANTIC_CLASSIFICATION",
-            "confidence": 0.72,
-            "evidence": [{"source": "axis_semantics", "x_label": x_label, "y_label": y_label}],
-        }
+    explicit = str(technique or "").strip()
+    if explicit:
+        key, spec = _configured_technique(specs, explicit)
+        if spec is None:
+            return {
+                "technique": explicit,
+                "chart_family": "UNCLASSIFIED",
+                "status": "UPSTREAM_TECHNIQUE_REQUIRES_TAXONOMY",
+                "confidence": None,
+                "evidence": [{"source": "upstream_technique", "value": explicit}],
+            }
+        return result_for(
+            key, spec, "CLASSIFIED_FROM_UPSTREAM_METADATA",
+            [{"source": "upstream_technique", "value": explicit}],
+        )
+
+    for rule in config.get("axis_pair_rules", ()):
+        if _rule_matches(rule.get("x_patterns"), x_text) and _rule_matches(rule.get("y_patterns"), y_text):
+            key, spec = _configured_technique(specs, str(rule.get("technique") or ""))
+            label = spec.get("canonical_label", key) if spec else rule.get("technique")
+            return {
+                "technique": label,
+                "chart_family": rule.get("family", "UNCLASSIFIED"),
+                "status": rule.get("status", "PROVISIONAL_AXIS_CLASSIFICATION"),
+                "confidence": float(rule.get("confidence", 0.8)),
+                "evidence": [{"source": "paired_axis_labels", "x_label": x_label, "y_label": y_label}],
+            }
+
+    matches = []
+    for key, spec in specs.items():
+        terms = spec.get("text_terms", ())
+        hits = [term for term in terms if _normalize(term) in context]
+        if hits:
+            matches.append((key, spec, hits))
+    if len({item[0] for item in matches}) == 1:
+        key, spec, hits = matches[0]
+        return result_for(
+            key, spec, "PROVISIONAL_TEXT_CLASSIFICATION",
+            [{"source": "caption_or_axis_text", "term": term} for term in hits],
+        )
+
+    for rule in config.get("axis_family_rules", ()):
+        if _rule_matches(rule.get("x_patterns"), x_text) and _rule_matches(rule.get("y_patterns"), y_text):
+            return {
+                "technique": None,
+                "chart_family": rule.get("family", "UNCLASSIFIED"),
+                "status": rule.get("status", "PROVISIONAL_AXIS_CLASSIFICATION"),
+                "confidence": float(rule.get("confidence", 0.7)),
+                "evidence": [{"source": "axis_semantics", "x_label": x_label, "y_label": y_label}],
+            }
 
     return {
         "technique": None,

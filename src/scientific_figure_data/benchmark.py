@@ -5,7 +5,7 @@ import math
 from collections import defaultdict
 from typing import Any, Iterable
 
-DOMAINS = ("Battery", "AOP", "PFAS")
+from .taxonomy import load_domain_taxonomy
 MINIMUM_COVERAGE = {
     "paired_papers": 9,
     "figure_caption_pairs": 30,
@@ -35,17 +35,28 @@ THRESHOLDS = {
 
 
 def split_gold_papers(
-    papers: list[dict[str, Any]], seed: str = "sfd-v2.1-gold-split",
+    papers: list[dict[str, Any]],
+    seed: str = "sfd-v2.1-gold-split",
+    domains: Iterable[str] | None = None,
+    taxonomy=None,
 ) -> dict[str, Any]:
-    """Deterministic domain-stratified split at paper level; never split figures within papers."""
+    """Deterministic taxonomy-stratified split at paper level; never split figures within papers."""
+    configured = load_domain_taxonomy(taxonomy).get("benchmark", {}).get("domains", ())
+    domain_values = list(dict.fromkeys(str(value) for value in (
+        domains if domains is not None else configured
+    )))
+    if not domain_values:
+        domain_values = sorted({
+            str(paper.get("domain") or "") for paper in papers if str(paper.get("domain") or "")
+        })
     by_domain: dict[str, list[str]] = defaultdict(list)
     for paper in papers:
         domain = str(paper.get("domain") or "")
         paper_id = str(paper.get("paper_id") or "")
-        if domain not in DOMAINS or not paper_id:
+        if domain not in domain_values or not paper_id:
             continue
         by_domain[domain].append(paper_id)
-    missing_domains = [domain for domain in DOMAINS if len(set(by_domain[domain])) < 3]
+    missing_domains = [domain for domain in domain_values if len(set(by_domain[domain])) < 3]
     if missing_domains:
         return {
             "status": "NOT_EVALUATED",
@@ -56,7 +67,7 @@ def split_gold_papers(
         }
     development: list[str] = []
     held_out: list[str] = []
-    for domain in DOMAINS:
+    for domain in domain_values:
         ids = sorted(set(by_domain[domain]))
         ids.sort(key=lambda paper_id: hashlib.sha256(
             f"{seed}|{domain}|{paper_id}".encode("utf-8")
@@ -233,6 +244,7 @@ def curve_nrmse(
 
 def evaluate_gold_benchmark(
     manifest: dict[str, Any], predictions: dict[str, Any],
+    domains: Iterable[str] | None = None, taxonomy=None,
 ) -> dict[str, Any]:
     """Evaluate only when the frozen gold coverage floor is met; never lower floors to force a pass."""
     counts = manifest.get("coverage_counts", {})
@@ -241,7 +253,7 @@ def evaluate_gold_benchmark(
         for key, required in MINIMUM_COVERAGE.items()
         if int(counts.get(key, 0)) < required
     }
-    split = split_gold_papers(manifest.get("papers", []))
+    split = split_gold_papers(manifest.get("papers", []), domains=domains, taxonomy=taxonomy)
     if missing or split["status"] != "READY":
         return {
             "status": "NOT_EVALUATED",

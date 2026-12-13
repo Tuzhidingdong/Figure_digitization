@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import math
 
+from .taxonomy import load_domain_taxonomy
+
 UNIT_FACTORS = {
     ("s", "min"): 1 / 60, ("min", "s"): 60,
     ("min", "h"): 1 / 60, ("h", "min"): 60,
@@ -27,85 +29,100 @@ def convert_dimensionally(value: float, source_unit: str, target_unit: str) -> f
     return converted
 
 
-def resolve_reference_scale(value: float, target_scale: str, details: dict) -> dict:
+def _semantics_config(taxonomy=None) -> dict:
+    return load_domain_taxonomy(taxonomy).get("semantics", {})
+
+
+def resolve_reference_scale(
+    value: float, target_scale: str, details: dict, taxonomy=None,
+) -> dict:
     """Apply only an explicitly documented conversion; never infer offsets from labels."""
-    required = ("reference_electrode", "filling_solution", "filling_concentration",
-                "temperature_k", "electrolyte", "pH", "formula_id", "formula_evidence_id",
-                "scale_factor", "offset_v")
+    conversion = _semantics_config(taxonomy).get("reference_conversion", {})
+    required = tuple(conversion.get("required_fields", ()))
+    if not required:
+        raise ValueError("External taxonomy must define conversion required_fields")
     missing = [key for key in required if details.get(key) in (None, "")]
     if missing:
-        return {"value": None, "status": "REFERENCE_CONVERSION_UNRESOLVED",
-                "missing_conditions": missing, "original_value": float(value)}
+        return {
+            "value": None,
+            "status": conversion.get("missing_status", "CONVERSION_UNRESOLVED"),
+            "missing_conditions": missing,
+            "original_value": float(value),
+        }
     factor = float(details["scale_factor"])
     offset = float(details["offset_v"])
     original = float(value)
     if not math.isfinite(original) or not math.isfinite(factor) or not math.isfinite(offset):
-        raise ValueError("Reference conversion value, scale_factor and offset_v must be finite")
+        raise ValueError("Conversion value, scale_factor and offset_v must be finite")
     if factor == 0:
-        raise ValueError("Reference conversion scale_factor cannot be zero")
+        raise ValueError("Conversion scale_factor cannot be zero")
     converted = original * factor + offset
     if not math.isfinite(converted):
-        raise ValueError("Reference conversion produced a non-finite value")
+        raise ValueError("Conversion produced a non-finite value")
+    condition_fields = tuple(conversion.get("condition_fields", ()))
     return {
         "value": converted,
-        "status": "CONVERTED_WITH_EXPLICIT_EVIDENCE",
+        "status": conversion.get("converted_status", "CONVERTED_WITH_EXPLICIT_EVIDENCE"),
         "target_scale": target_scale,
         "formula_id": details["formula_id"],
         "formula_evidence_id": details["formula_evidence_id"],
         "conversion": {"scale_factor": factor, "offset_v": offset},
-        "conditions": {key: details[key] for key in required[:6]},
+        "conditions": {key: details[key] for key in condition_fields},
     }
 
 
-def comparable_battery_records(a: dict, b: dict) -> tuple[bool, list[str]]:
-    """Return comparable only when every required basis is explicit and equal."""
-    keys = ("capacity_basis", "cell_scope", "current_density_basis", "cycling_protocol")
+def records_comparable(
+    a: dict, b: dict, rule: str = "capacity_basis", taxonomy=None,
+) -> tuple[bool, list[str]]:
+    """Compare configured record fields only when every basis is explicit and equal."""
+    rules = _semantics_config(taxonomy).get("record_comparability", {}).get("rules", {})
+    config = rules.get(rule)
+    if not isinstance(config, dict):
+        raise KeyError(f"Unknown record-comparability rule: {rule}")
+    fields = tuple(config.get("required_fields", ()))
+    if not fields:
+        raise ValueError(f"External record-comparability rule has no required fields: {rule}")
+    unresolved_suffix = str(config.get("unresolved_suffix", ":UNRESOLVED"))
     mismatches = []
-    for key in keys:
+    for key in fields:
         value_a = a.get(key)
         value_b = b.get(key)
         if value_a in (None, "") or value_b in (None, ""):
-            mismatches.append(f"{key}:UNRESOLVED")
+            mismatches.append(f"{key}{unresolved_suffix}")
         elif str(value_a).strip().casefold() != str(value_b).strip().casefold():
             mismatches.append(key)
     return not mismatches, mismatches
 
 
-def pfas_metric_warning(metric_a: str | None, metric_b: str | None) -> str | None:
-    distinct = {"parent_removal", "defluorination", "mineralization", "fluoride_release",
-                "total_fluorine", "organic_fluorine"}
+def metric_comparability_warning(
+    metric_a: str | None, metric_b: str | None, policy: str, taxonomy=None,
+) -> str | None:
+    """Apply a configured metric-equivalence policy without embedding metric vocabularies."""
+    policies = _semantics_config(taxonomy).get("metric_comparability", {}).get("policies", {})
+    config = policies.get(policy)
+    if not isinstance(config, dict):
+        raise KeyError(f"Unknown metric-comparability policy: {policy}")
     if not metric_a or not metric_b:
-        return "PFAS_METRIC_UNRESOLVED"
+        return config.get("unresolved_code")
     left = metric_a.strip().casefold()
     right = metric_b.strip().casefold()
+    distinct = {str(value).casefold() for value in config.get("distinct_metrics", ())}
     if left in distinct and right in distinct and left != right:
-        return "PFAS_METRICS_ARE_NOT_INTERCHANGEABLE"
+        return config.get("distinct_code")
     if left != right:
-        return "PFAS_METRIC_COMPARABILITY_NOT_ESTABLISHED"
+        return config.get("mismatch_code")
     return None
 
 
-def aop_metric_warning(metric_a: str | None, metric_b: str | None) -> str | None:
-    """Keep AOP concentration, efficiency, kinetics and mineralization metrics distinct."""
-    distinct = {
-        "parent_concentration", "removal_efficiency", "rate_constant",
-        "toc", "cod", "mineralization",
-    }
-    if not metric_a or not metric_b:
-        return "AOP_METRIC_UNRESOLVED"
-    left = metric_a.strip().casefold()
-    right = metric_b.strip().casefold()
-    if left in distinct and right in distinct and left != right:
-        return "AOP_METRICS_ARE_NOT_INTERCHANGEABLE"
-    if left != right:
-        return "AOP_METRIC_COMPARABILITY_NOT_ESTABLISHED"
-    return None
-
-
-def domain_semantic_warnings(
-    domain: str | None, metadata: dict, technique: str | None = None,
+def semantic_warnings(
+    domain: str | None, metadata: dict, technique: str | None = None, taxonomy=None,
 ) -> list[str]:
-    """Validate only explicit per-series semantics; never infer missing scientific fields."""
+    """Validate explicit measurement semantics through externally configured policies."""
+    config = _semantics_config(taxonomy)
+    policies = config.get("domain_policies", {})
+    policy = policies.get(str(domain or "").strip().casefold())
+    if not isinstance(policy, dict):
+        return []
     semantics = metadata.get("measurement_semantics")
     if not isinstance(semantics, dict):
         semantics = {}
@@ -117,61 +134,57 @@ def domain_semantic_warnings(
         semantics.get("comparison_target_metric")
         or metadata.get("comparison_target_metric")
     )
-    normalized_domain = str(domain or "").strip().casefold()
     warnings: list[str] = []
+    if policy.get("metric_unresolved_code") and not metric:
+        warnings.append(str(policy["metric_unresolved_code"]))
+    elif metric and comparison_target and policy.get("metric_policy"):
+        warning = metric_comparability_warning(
+            str(metric), str(comparison_target), str(policy["metric_policy"]), taxonomy,
+        )
+        if warning:
+            warnings.append(warning)
 
-    if normalized_domain in {"aop", "advanced_oxidation", "advanced oxidation"}:
-        if not metric:
-            warnings.append("AOP_METRIC_UNRESOLVED")
-        elif comparison_target:
-            warning = aop_metric_warning(str(metric), str(comparison_target))
-            if warning:
-                warnings.append(warning)
-
-    elif normalized_domain in {"pfas", "pfoa"}:
-        if not metric:
-            warnings.append("PFAS_METRIC_UNRESOLVED")
-        elif comparison_target:
-            warning = pfas_metric_warning(str(metric), str(comparison_target))
-            if warning:
-                warnings.append(warning)
-
-    elif normalized_domain in {"battery", "energy_storage"}:
+    basis = policy.get("capacity_validation")
+    if isinstance(basis, dict):
         metric_text = str(metric or "").strip().casefold()
         technique_text = str(technique or "").strip().upper()
-        capacity_metric = any(token in metric_text for token in ("capacity", "specific_capacity"))
-        capacity_technique = technique_text in {
-            "GCD", "GITT", "CHARGE_DISCHARGE", "BATTERY_PERFORMANCE",
-        }
+        metric_tokens = tuple(str(item).casefold() for item in basis.get("metric_tokens", ()))
+        technique_tokens = {str(item).upper() for item in basis.get("technique_tokens", ())}
+        capacity_metric = any(token in metric_text for token in metric_tokens)
+        capacity_technique = technique_text in technique_tokens
         if not metric_text and capacity_technique:
-            warnings.append("BATTERY_MEASUREMENT_METRIC_UNRESOLVED")
+            warnings.append(str(basis.get(
+                "metric_unresolved_code",
+                policy.get("metric_unresolved_code", "MEASUREMENT_METRIC_UNRESOLVED"),
+            )))
         elif capacity_metric:
-            required = (
-                "capacity_basis", "cell_scope", "current_density_basis", "cycling_protocol",
-            )
-            for key in required:
+            for key in basis.get("required_fields", ()):
                 value = semantics.get(key, metadata.get(key))
                 if value in (None, ""):
-                    warnings.append(f"BATTERY_BASIS_UNRESOLVED:{key}")
+                    warnings.append(f"{basis.get('missing_field_code', 'BASIS_UNRESOLVED')}:{key}")
         comparison_basis = semantics.get("comparison_basis")
         if isinstance(comparison_basis, dict):
-            comparable, mismatches = comparable_battery_records(semantics, comparison_basis)
+            comparable, mismatches = records_comparable(
+                semantics, comparison_basis, str(basis.get("record_rule", "capacity_basis")), taxonomy,
+            )
             if not comparable:
-                category = (
-                    "BATTERY_COMPARABILITY_UNRESOLVED"
-                    if any(item.endswith(":UNRESOLVED") for item in mismatches)
-                    else "BATTERY_COMPARABILITY_MISMATCH"
+                unresolved_suffix = str(
+                    config.get("record_comparability", {})
+                    .get("rules", {})
+                    .get(str(basis.get("record_rule", "capacity_basis")), {})
+                    .get("unresolved_suffix", ":UNRESOLVED")
                 )
-                warnings.append(category + ":" + ",".join(mismatches))
+                category = (
+                    basis.get("comparison_unresolved_code", "COMPARABILITY_UNRESOLVED")
+                    if any(item.endswith(unresolved_suffix) for item in mismatches)
+                    else basis.get("comparison_mismatch_code", "COMPARABILITY_MISMATCH")
+                )
+                warnings.append(str(category) + ":" + ",".join(mismatches))
     return warnings
 
 
 def preserve_censored_value(raw_value: str) -> dict:
-    """Preserve censored scalar values without converting them to numeric zero.
-
-    Explicit numeric LOD/LOQ limits are retained when written next to the
-    comparator. The original source string is always kept verbatim.
-    """
+    """Preserve censored scalar values without converting them to numeric zero."""
     import re
 
     if not isinstance(raw_value, str):
@@ -213,8 +226,10 @@ def preserve_censored_value(raw_value: str) -> dict:
 
     return {"raw": raw_value, "numeric_value": None, "status": "UNPARSED_RAW_VALUE"}
 
-def standardize_measurement_value(value: float, original_unit: str | None,
-                                  target_unit: str | None) -> dict:
+
+def standardize_measurement_value(
+    value: float, original_unit: str | None, target_unit: str | None,
+) -> dict:
     """Return original and optional standardized values without guessing conversions."""
     original_value = float(value)
     result = {

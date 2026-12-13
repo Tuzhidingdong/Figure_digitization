@@ -1,0 +1,314 @@
+schema_version: 1
+
+# Compatibility taxonomy migrated from the pre-neutrality kernel.
+# All discipline vocabulary and domain-specific policies live in this external file.
+chart_classifier:
+  techniques:
+    CV:
+      aliases: [CV, cyclic voltammetry, cyclic voltammogram]
+      canonical_label: CV
+      family: NON_MONOTONIC_CURVE
+      text_terms: [cyclic voltammetry, cyclic voltammogram]
+    EIS:
+      aliases: [EIS, electrochemical impedance]
+      canonical_label: EIS
+      family: NON_MONOTONIC_CURVE
+      text_terms: [electrochemical impedance, nyquist, "z''", "z′′", "z'' vs", imaginary impedance]
+    XRD:
+      aliases: [XRD]
+      canonical_label: XRD
+      family: SPECTRUM
+      y_signal_mode: SERIES_RELATIVE_SIGNAL
+      text_terms: ["2theta", "2 theta", "2θ", diffraction angle, x-ray diffraction]
+    RAMAN:
+      aliases: [Raman]
+      canonical_label: Raman
+      family: SPECTRUM
+      y_signal_mode: SERIES_RELATIVE_SIGNAL
+      text_terms: [raman shift, raman spectra, raman modes]
+    FTIR:
+      aliases: [FTIR]
+      canonical_label: FTIR
+      family: SPECTRUM
+      y_signal_mode: SERIES_RELATIVE_SIGNAL
+      text_terms: [ftir, infrared spectra]
+    XPS:
+      aliases: [XPS]
+      canonical_label: XPS
+      family: SPECTRUM
+      y_signal_mode: SERIES_RELATIVE_SIGNAL
+      text_terms: [binding energy, xps, photoelectron]
+    GCD:
+      aliases: [GCD]
+      canonical_label: GCD
+      family: TIME_SERIES
+      text_terms: [charge-discharge, charge/discharge, galvanostatic, discharge time]
+    GITT:
+      aliases: [GITT]
+      canonical_label: GITT
+      family: TIME_SERIES
+      text_terms: [gitt, intermittent titration]
+  axis_pair_rules:
+    - technique: CV
+      x_patterns: [potential, voltage]
+      y_patterns: [current, "current density"]
+      family: NON_MONOTONIC_CURVE
+      status: PROVISIONAL_AXIS_SEMANTIC_CLASSIFICATION
+      confidence: 0.80
+  axis_family_rules:
+    - x_patterns: [time, min, hour, " h", " s"]
+      y_patterns: [concentration, "c/c0", c0, removal, fluoride, "f-"]
+      family: TIME_SERIES
+      status: PROVISIONAL_AXIS_SEMANTIC_CLASSIFICATION
+      confidence: 0.72
+
+semantic_extraction:
+  units:
+    canonical:
+      "°c": degC
+      "℃": degC
+      "k": K
+      "mv s−1": mV/s
+      "mv/s": mV/s
+      "a g−1": A/g
+      "ma cm−2": mA/cm2
+      "ml min−1": mL/min
+      h: h
+      hr: h
+      hour: h
+      hours: h
+      min: min
+      minute: min
+      minutes: min
+      s: s
+      sec: s
+      second: s
+      seconds: s
+      v: V
+      mv: mV
+      a: A
+      ma: mA
+      m: mol/L
+      mol/l: mol/L
+      mm: mmol/L
+      mmol/l: mmol/L
+      um: umol/L
+      μm: umol/L
+      mg/l: mg/L
+      "mg l−1": mg/L
+      "mg l-1": mg/L
+      g/l: g/L
+      "g l−1": g/L
+      "g l-1": g/L
+      hz: Hz
+      khz: kHz
+      mhz: MHz
+      "%": "%"
+      "wt.%": "wt.%"
+      rpm: rpm
+    patterns:
+      - '°C|℃|K'
+      - 'mV[ \t]*s(?:[ \t]*-[ \t]*1|−1)?|mV/s'
+      - 'A[ \t]*g(?:[ \t]*-[ \t]*1|−1)?'
+      - 'mA[ \t]*cm(?:[ \t]*-[ \t]*2|−2)?'
+      - 'mg[ \t]*L(?:[ \t]*-[ \t]*1|−1)?|mg/L|g/L'
+      - 'mmol/L|mol/L|mM|uM|μM|µM|M'
+      - 'kHz|MHz|Hz'
+      - 'mV|V|mA|A'
+      - 'h|hr|hours?|min|minutes?|s|sec|seconds?'
+      - 'wt[.]%|%|rpm|bar|MPa'
+      - 'mL[ \t]*min(?:[ \t]*-[ \t]*1|−1)?'
+  sample_mention_pattern: '[ \t]*\b(?:sample|specimen|electrode|catalyst|material)[-_ ]+([A-Za-z0-9][A-Za-z0-9_.@+/-]{0,40})\b'
+  techniques:
+    - name: CV
+      pattern: '\bcyclic voltammetr(?:y|ic)|\bCV\b'
+    - name: GCD
+      pattern: '\bgalvanostatic charge.?discharge|\bGCD\b'
+    - name: EIS
+      pattern: '\belectrochemical impedance|\bEIS\b'
+    - name: GITT
+      pattern: '\bGITT\b|\bgalvanostatic intermittent titration'
+    - name: XRD
+      pattern: '\bX.?ray diffraction|\bXRD\b'
+    - name: Raman
+      pattern: '\bRaman\b'
+    - name: FTIR
+      pattern: '\bFT.?IR\b|\binfrared spectroscopy'
+    - name: XPS
+      pattern: '\bXPS\b|\bX.?ray photoelectron'
+    - name: SEM
+      pattern: '\bSEM\b|\bscanning electron microscopy'
+    - name: TEM
+      pattern: '\bTEM\b|\btransmission electron microscopy'
+    - name: UV_VIS
+      pattern: '\bUV.?Vis\b|\bultraviolet.?visible'
+    - name: LSV
+      pattern: '\bLSV\b|\blinear sweep voltammetr'
+    - name: CA
+      pattern: '\bchronoamperometr'
+    - name: TGA
+      pattern: '\bTGA\b|\bthermogravimetric'
+  synthesis_hints:
+    - synthes
+    - hydrothermal
+    - solvothermal
+    - precursor
+    - calcination
+    - calcined
+    - anneal
+    - pyrolysis
+    - mixed
+    - stirred
+    - dried
+    - washed
+    - heat-treated
+    - heating rate
+    - furnace
+    - preparation
+    - prepared by
+  experiment_hints:
+    - scan rate
+    - current density
+    - electrolyte
+    - potential window
+    - voltage window
+    - frequency
+    - cycle
+    - measured
+    - measurement
+    - tested
+    - experiment
+    - reaction
+    - irradiation
+    - flow rate
+    - working electrode
+    - counter electrode
+    - reference electrode
+    - galvanostatic
+    - voltammetry
+    - impedance
+  condition_name_unit_rules:
+    - name: temperature
+      units: [degC, K]
+    - name: duration
+      units: [h, min, s]
+    - name: concentration
+      units: [mg/L, g/L, mol/L, mmol/L, umol/L]
+    - name: current_density
+      units: [A/g, mA/cm2]
+      required_terms: [density]
+  condition_name_patterns:
+    - name: scan_rate
+      patterns: [scan rate, sweep rate]
+    - name: current_density
+      patterns: [current density]
+    - name: potential_window
+      patterns: [potential window, voltage window]
+    - name: mass_loading
+      patterns: [mass loading]
+    - name: concentration
+      patterns: [concentration, molarity]
+    - name: temperature
+      patterns: [temperature, calcined at, heated at, annealed at]
+    - name: duration
+      patterns: [duration, reaction time, "for "]
+    - name: frequency
+      patterns: [frequency]
+    - name: pressure
+      patterns: [pressure]
+    - name: pH
+      patterns: ['\bpH\b']
+    - name: potential
+      patterns: [potential, voltage]
+    - name: rate
+      patterns: [rate]
+  process_roles:
+    - name: HYDROTHERMAL_TREATMENT
+      terms: [hydrothermal]
+    - name: SOLVOTHERMAL_TREATMENT
+      terms: [solvothermal]
+    - name: CALCINATION
+      terms: [calcination, calcined]
+    - name: ANNEALING
+      terms: [anneal]
+    - name: PYROLYSIS
+      terms: [pyrolysis, pyrolyzed, pyrolysed]
+    - name: DRYING
+      terms: [dried, drying]
+    - name: WASHING
+      terms: [washed, washing]
+    - name: MIXING
+      terms: [mixed, stirred, mixing]
+    - name: PRECIPITATION
+      terms: [precipitated, precipitation]
+    - name: SYNTHESIS
+      terms: [synthesized, synthesised, synthesis, prepared]
+
+context_index:
+  patterns:
+    sample:
+      kind: sample_alias
+      pattern: '\b(?:sample|specimen|electrode|catalyst|material)\s*[-_ ]?[A-Za-z0-9][A-Za-z0-9_.-]{0,40}\b'
+    reference:
+      kind: reference_scale
+      pattern: '\b(?:vs\.?|versus)\s+(?:Ag/AgCl|SCE|SHE|RHE|Hg/HgO|Hg/Hg2SO4|Li/Li\+|Na/Na\+|Zn/Zn2+)\b'
+
+benchmark:
+  domains: [Battery, AOP, PFAS]
+
+semantics:
+  reference_conversion:
+    required_fields:
+      - reference_electrode
+      - filling_solution
+      - filling_concentration
+      - temperature_k
+      - electrolyte
+      - pH
+      - formula_id
+      - formula_evidence_id
+      - scale_factor
+      - offset_v
+    condition_fields:
+      - reference_electrode
+      - filling_solution
+      - filling_concentration
+      - temperature_k
+      - electrolyte
+      - pH
+    missing_status: REFERENCE_CONVERSION_UNRESOLVED
+    converted_status: CONVERTED_WITH_EXPLICIT_EVIDENCE
+  record_comparability:
+    rules:
+      capacity_basis:
+        required_fields: [capacity_basis, cell_scope, current_density_basis, cycling_protocol]
+        unresolved_suffix: ':UNRESOLVED'
+  metric_comparability:
+    policies:
+      advanced_oxidation_metrics:
+        distinct_metrics: [parent_concentration, removal_efficiency, rate_constant, toc, cod, mineralization]
+        unresolved_code: AOP_METRIC_UNRESOLVED
+        distinct_code: AOP_METRICS_ARE_NOT_INTERCHANGEABLE
+        mismatch_code: AOP_METRIC_COMPARABILITY_NOT_ESTABLISHED
+      fluorine_balance_metrics:
+        distinct_metrics: [parent_removal, defluorination, mineralization, fluoride_release, total_fluorine, organic_fluorine]
+        unresolved_code: PFAS_METRIC_UNRESOLVED
+        distinct_code: PFAS_METRICS_ARE_NOT_INTERCHANGEABLE
+        mismatch_code: PFAS_METRIC_COMPARABILITY_NOT_ESTABLISHED
+  domain_policies:
+    aop:
+      metric_unresolved_code: AOP_METRIC_UNRESOLVED
+      metric_policy: advanced_oxidation_metrics
+    pfas:
+      metric_unresolved_code: PFAS_METRIC_UNRESOLVED
+      metric_policy: fluorine_balance_metrics
+    battery:
+      capacity_validation:
+        metric_unresolved_code: BATTERY_MEASUREMENT_METRIC_UNRESOLVED
+        metric_tokens: [capacity, specific_capacity]
+        technique_tokens: [GCD, GITT, CHARGE_DISCHARGE, BATTERY_PERFORMANCE]
+        required_fields: [capacity_basis, cell_scope, current_density_basis, cycling_protocol]
+        missing_field_code: BATTERY_BASIS_UNRESOLVED
+        record_rule: capacity_basis
+        comparison_unresolved_code: BATTERY_COMPARABILITY_UNRESOLVED
+        comparison_mismatch_code: BATTERY_COMPARABILITY_MISMATCH

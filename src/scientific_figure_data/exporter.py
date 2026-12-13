@@ -11,7 +11,7 @@ from typing import Any
 
 from .hashing import atomic_write_json
 from .storage import Catalog
-from .semantics import domain_semantic_warnings, standardize_measurement_value
+from .semantics import semantic_warnings, standardize_measurement_value
 
 MIN_CAUSAL_SERIES_POINTS = 5
 
@@ -121,7 +121,7 @@ def _series_compatibility_warnings(record: dict, associations: dict, metadata: d
         warnings.append("CONDITIONS_NOT_LINKED")
     if "REFERENCE_CONVERSION_UNRESOLVED" in json.dumps(metadata, ensure_ascii=False):
         warnings.append("REFERENCE_CONVERSION_UNRESOLVED")
-    for warning in domain_semantic_warnings(
+    for warning in semantic_warnings(
         record.get("domain"), metadata, record.get("technique")
     ):
         if warning not in warnings:

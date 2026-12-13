@@ -8,77 +8,25 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .models import namespaced_id
+from .taxonomy import load_domain_taxonomy
 
-UNIT_CANONICAL = {
-    "°c": "degC", "℃": "degC", "k": "K",
-    "mv s−1": "mV/s", "mv/s": "mV/s", "a g−1": "A/g",
-    "ma cm−2": "mA/cm2", "ml min−1": "mL/min",
-    "h": "h", "hr": "h", "hour": "h", "hours": "h",
-    "min": "min", "minute": "min", "minutes": "min",
-    "s": "s", "sec": "s", "second": "s", "seconds": "s",
-    "v": "V", "mv": "mV", "a": "A", "ma": "mA",
-    "m": "mol/L", "mol/l": "mol/L", "mm": "mmol/L",
-    "mmol/l": "mmol/L", "um": "umol/L", "μm": "umol/L",
-    "mg/l": "mg/L", "mg l−1": "mg/L", "mg l-1": "mg/L",
-    "g/l": "g/L", "g l−1": "g/L", "g l-1": "g/L",
-    "hz": "Hz", "khz": "kHz", "mhz": "MHz",
-    "%": "%", "wt.%": "wt.%", "rpm": "rpm",
-}
-UNIT_PATTERN = (
-    r"°C|℃|K|mV[ \t]*s(?:[ \t]*-[ \t]*1|−1)?|mV/s|A[ \t]*g(?:[ \t]*-[ \t]*1|−1)?|"
-    r"mA[ \t]*cm(?:[ \t]*-[ \t]*2|−2)?|mg[ \t]*L(?:[ \t]*-[ \t]*1|−1)?|mg/L|g/L|"
-    r"mmol/L|mol/L|mM|uM|μM|µM|M|kHz|MHz|Hz|mV|V|mA|A|h|hr|hours?|"
-    r"min|minutes?|s|sec|seconds?|wt[.]%|%|rpm|bar|MPa|mL[ \t]*min(?:[ \t]*-[ \t]*1|−1)?"
-)
 NUMBER = r"[+-]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][+-]?[0-9]+)?"
-LIST_QUANTITY_RE = re.compile(
-    rf"(?<![A-Za-z0-9])(?P<expr>{NUMBER}(?:[ \t]*,[ \t]*{NUMBER}){{1,}}[ \t]*(?:{UNIT_PATTERN}))",
-    re.IGNORECASE,
-)
-QUANTITY_RE = re.compile(
-    rf"(?<![A-Za-z0-9])(?P<expr>(?:<=|>=|<|>|≤|≥|~|≈|about[ \t]+)?[ \t]*{NUMBER}"
-    rf"(?:[ \t]*(?:–|—|-|to)[ \t]*{NUMBER})?"
-    rf"(?:[ \t]*(?:±|[+]/-)[ \t]*{NUMBER})?"
-    rf"[ \t]*(?:{UNIT_PATTERN}))",
-    re.IGNORECASE,
-)
-PANEL_MARKER_RE = re.compile(r"[(][ \t]*([a-z])[ \t]*[)]", re.IGNORECASE)
-SAMPLE_MENTION_RE = re.compile(
-    r"[ \t]*\b(?:sample|specimen|electrode|catalyst|material)[-_ ]+"
-    r"([A-Za-z0-9][A-Za-z0-9_.@+/-]{0,40})\b",
-    re.IGNORECASE,
-)
-TECHNIQUES = {
-    "CV": r"\bcyclic voltammetr(?:y|ic)|\bCV\b",
-    "GCD": r"\bgalvanostatic charge.?discharge|\bGCD\b",
-    "EIS": r"\belectrochemical impedance|\bEIS\b",
-    "GITT": r"\bGITT\b|\bgalvanostatic intermittent titration",
-    "XRD": r"\bX.?ray diffraction|\bXRD\b",
-    "Raman": r"\bRaman\b",
-    "FTIR": r"\bFT.?IR\b|\binfrared spectroscopy",
-    "XPS": r"\bXPS\b|\bX.?ray photoelectron",
-    "SEM": r"\bSEM\b|\bscanning electron microscopy",
-    "TEM": r"\bTEM\b|\btransmission electron microscopy",
-    "UV_VIS": r"\bUV.?Vis\b|\bultraviolet.?visible",
-    "LSV": r"\bLSV\b|\blinear sweep voltammetr",
-    "CA": r"\bchronoamperometr",
-    "TGA": r"\bTGA\b|\bthermogravimetric",
-}
-SYNTHESIS_HINTS = (
-    "synthes", "hydrothermal", "solvothermal", "precursor", "calcination",
-    "calcined", "anneal", "pyrolysis", "mixed", "stirred", "dried", "washed",
-    "heat-treated", "heating rate", "furnace", "preparation", "prepared by",
-)
-EXPERIMENT_HINTS = (
-    "scan rate", "current density", "electrolyte", "potential window", "voltage window",
-    "frequency", "cycle", "measured", "measurement", "tested", "experiment",
-    "reaction", "irradiation", "flow rate", "working electrode", "counter electrode",
-    "reference electrode", "galvanostatic", "voltammetry", "impedance",
-)
 GENERIC_SERIES_LABELS = {
     "", "series", "series 1", "series 2", "unknown", "unassigned", "curve",
     "curve 1", "curve 2", "data", "data 1",
 }
+
+
+def _extraction_config(taxonomy=None) -> dict:
+    return load_domain_taxonomy(taxonomy).get("semantic_extraction", {})
+
+
+def _unit_pattern(unit_config: dict) -> str:
+    patterns = [str(item) for item in unit_config.get("patterns", ()) if str(item)]
+    if not patterns:
+        raise ValueError("External taxonomy must define at least one unit pattern")
+    return "(?:" + "|".join(f"(?:{item})" for item in patterns) + ")"
+
 
 
 def stable_id(namespace: str, value: str) -> str:
@@ -104,15 +52,18 @@ class ConditionValue:
     parse_status: str = "UNRESOLVED"
 
 
-def parse_condition_value(raw_text: str) -> ConditionValue:
+def parse_condition_value(raw_text: str, taxonomy=None) -> ConditionValue:
+    extraction = _extraction_config(taxonomy)
+    unit_config = extraction.get("units", {})
+    unit_pattern = _unit_pattern(unit_config)
     raw = " ".join(str(raw_text).strip().split())
     result = ConditionValue(raw_text=raw)
     if not raw:
         return result
-    unit_match = re.search(rf"({UNIT_PATTERN})[ \t]*$", raw, re.IGNORECASE)
+    unit_match = re.search(rf"({unit_pattern})[ \t]*$", raw, re.IGNORECASE)
     if unit_match:
         result.unit_raw = unit_match.group(1)
-        result.unit_canonical = UNIT_CANONICAL.get(result.unit_raw.casefold())
+        result.unit_canonical = unit_config.get("canonical", {}).get(result.unit_raw.casefold())
         numeric_text = raw[:unit_match.start()].strip()
     else:
         numeric_text = raw
@@ -162,9 +113,22 @@ def parse_condition_value(raw_text: str) -> ConditionValue:
     return result
 
 
-def extract_quantity_expressions(text: str) -> list[dict[str, Any]]:
+def extract_quantity_expressions(text: str, taxonomy=None) -> list[dict[str, Any]]:
+    extraction = _extraction_config(taxonomy)
+    unit_pattern = _unit_pattern(extraction.get("units", {}))
+    list_quantity_re = re.compile(
+        rf"(?<![A-Za-z0-9])(?P<expr>{NUMBER}(?:[ \t]*,[ \t]*{NUMBER}){{1,}}[ \t]*(?:{unit_pattern}))",
+        re.IGNORECASE,
+    )
+    quantity_re = re.compile(
+        rf"(?<![A-Za-z0-9])(?P<expr>(?:<=|>=|<|>|≤|≥|~|≈|about[ \t]+)?[ \t]*{NUMBER}"
+        rf"(?:[ \t]*(?:–|—|-|to)[ \t]*{NUMBER})?"
+        rf"(?:[ \t]*(?:±|[+]/-)[ \t]*{NUMBER})?"
+        rf"[ \t]*(?:{unit_pattern}))",
+        re.IGNORECASE,
+    )
     found: list[dict[str, Any]] = []
-    matches = list(LIST_QUANTITY_RE.finditer(text)) + list(QUANTITY_RE.finditer(text))
+    matches = list(list_quantity_re.finditer(text)) + list(quantity_re.finditer(text))
     matches.sort(key=lambda match: (match.start("expr"), -(match.end("expr") - match.start("expr"))))
     seen: set[tuple[int, int]] = set()
     for match in matches:
@@ -172,13 +136,14 @@ def extract_quantity_expressions(text: str) -> list[dict[str, Any]]:
         if any(not (span[1] <= old_start or span[0] >= old_end) for old_start, old_end in seen):
             continue
         seen.add(span)
-        parsed = parse_condition_value(match.group("expr"))
+        parsed = parse_condition_value(match.group("expr"), taxonomy)
         if parsed.parse_status == "PARSED":
             found.append({
                 "start": span[0], "end": span[1], "raw_text": match.group("expr"),
                 "value": asdict(parsed),
             })
     return sorted(found, key=lambda item: item["start"])
+
 
 
 def segment_caption(caption: str | None) -> list[dict[str, Any]]:
@@ -208,10 +173,11 @@ def segment_caption(caption: str | None) -> list[dict[str, Any]]:
     return segments
 
 
-def _scope_for_statement(text: str) -> str:
+def _scope_for_statement(text: str, taxonomy=None) -> str:
+    config = _extraction_config(taxonomy)
     lowered = text.casefold()
-    synthesis = any(term in lowered for term in SYNTHESIS_HINTS)
-    experiment = any(term in lowered for term in EXPERIMENT_HINTS)
+    synthesis = any(str(term).casefold() in lowered for term in config.get("synthesis_hints", ()))
+    experiment = any(str(term).casefold() in lowered for term in config.get("experiment_hints", ()))
     if synthesis and not experiment:
         return "SYNTHESIS"
     if experiment and not synthesis:
@@ -219,12 +185,15 @@ def _scope_for_statement(text: str) -> str:
     return "UNRESOLVED"
 
 
-def _techniques(text: str) -> list[str]:
+def _techniques(text: str, taxonomy=None) -> list[str]:
     found = []
-    for name, pattern in TECHNIQUES.items():
-        if re.search(pattern, text, re.IGNORECASE):
+    for rule in _extraction_config(taxonomy).get("techniques", ()):
+        name = str(rule.get("name") or "")
+        pattern = str(rule.get("pattern") or "")
+        if name and pattern and re.search(pattern, text, re.IGNORECASE):
             found.append(name)
     return found
+
 
 
 def _evidence_id(paper_id: str, source_path: str, line_number: int, snippet: str) -> str:
@@ -232,12 +201,16 @@ def _evidence_id(paper_id: str, source_path: str, line_number: int, snippet: str
 
 
 def build_semantic_pass1(
-    paper_id: str, figures: list[dict], context_index: Any,
+    paper_id: str, figures: list[dict], context_index: Any, taxonomy=None,
 ) -> dict[str, Any]:
     """Build provisional text-first caption/sample candidates before image interpretation."""
     captions: list[dict[str, Any]] = []
     text_candidates: dict[str, dict[str, Any]] = {}
     sample_rows = context_index.search("sample_alias", "", limit=5000)
+    sample_pattern = re.compile(
+        str(_extraction_config(taxonomy).get("sample_mention_pattern") or r"(?!)"),
+        re.IGNORECASE,
+    )
 
     def add_candidate(name: str, evidence: dict[str, Any], source_kind: str):
         cleaned = " ".join(str(name).strip().split())
@@ -276,7 +249,7 @@ def build_semantic_pass1(
             "parse_status": "PARSED" if caption else "MISSING",
         })
         for segment in segments:
-            for match in SAMPLE_MENTION_RE.finditer(segment["raw_text"]):
+            for match in sample_pattern.finditer(segment["raw_text"]):
                 name = match.group(0)
                 evidence = {
                     "evidence_id": _evidence_id(
@@ -305,56 +278,35 @@ def _segment_statement(text: str) -> list[str]:
     return clauses or ([str(text).strip()] if str(text).strip() else [])
 
 
-def _condition_name(text: str, start: int, unit_canonical: str | None = None) -> str:
+def _condition_name(
+    text: str, start: int, unit_canonical: str | None = None, taxonomy=None,
+) -> str:
+    config = _extraction_config(taxonomy)
     prefix = text[max(0, start - 90):start].casefold()
-    if unit_canonical in {"degC", "K"}:
-        return "temperature"
-    if unit_canonical in {"h", "min", "s"}:
-        return "duration"
-    if unit_canonical in {"mg/L", "g/L", "mol/L", "mmol/L", "umol/L"}:
-        return "concentration"
-    if unit_canonical in {"A/g", "mA/cm2"} and "density" in prefix:
-        return "current_density"
-    candidates = [
-        ("scan_rate", ("scan rate", "sweep rate")),
-        ("current_density", ("current density",)),
-        ("potential_window", ("potential window", "voltage window")),
-        ("mass_loading", ("mass loading",)),
-        ("concentration", ("concentration", "molarity")),
-        ("temperature", ("temperature", "calcined at", "heated at", "annealed at")),
-        ("duration", ("duration", "reaction time", "for ")),
-        ("frequency", ("frequency",)),
-        ("pressure", ("pressure",)),
-        ("pH", ("ph",)),
-        ("potential", ("potential", "voltage")),
-        ("rate", ("rate",)),
-    ]
-    matches = [
-        (max(prefix.rfind(token) for token in tokens), name)
-        for name, tokens in candidates
-        if any(token in prefix for token in tokens)
-    ]
+    for rule in config.get("condition_name_unit_rules", ()):
+        required_terms = [str(item).casefold() for item in rule.get("required_terms", ())]
+        if unit_canonical in rule.get("units", ()) and all(term in prefix for term in required_terms):
+            return str(rule.get("name") or "UNNAMED_QUANTITY")
+    matches = []
+    for rule in config.get("condition_name_patterns", ()):
+        positions = [
+            match.start()
+            for pattern in rule.get("patterns", ())
+            for match in re.finditer(str(pattern), prefix, re.IGNORECASE)
+        ]
+        if positions:
+            matches.append((max(positions), str(rule.get("name") or "UNNAMED_QUANTITY")))
     return max(matches)[1] if matches else "UNNAMED_QUANTITY"
 
 
-def _process_step_role(text: str) -> str:
+def _process_step_role(text: str, taxonomy=None) -> str:
     lowered = text.casefold()
-    roles = (
-        ("HYDROTHERMAL_TREATMENT", ("hydrothermal",)),
-        ("SOLVOTHERMAL_TREATMENT", ("solvothermal",)),
-        ("CALCINATION", ("calcination", "calcined")),
-        ("ANNEALING", ("anneal",)),
-        ("PYROLYSIS", ("pyrolysis", "pyrolyzed", "pyrolysed")),
-        ("DRYING", ("dried", "drying")),
-        ("WASHING", ("washed", "washing")),
-        ("MIXING", ("mixed", "stirred", "mixing")),
-        ("PRECIPITATION", ("precipitated", "precipitation")),
-        ("SYNTHESIS", ("synthesized", "synthesised", "synthesis", "prepared")),
-    )
-    for role, terms in roles:
+    for rule in _extraction_config(taxonomy).get("process_roles", ()):
+        terms = [str(item).casefold() for item in rule.get("terms", ())]
         if any(term in lowered for term in terms):
-            return role
+            return str(rule.get("name") or "UNRESOLVED")
     return "UNRESOLVED"
+
 
 
 def build_semantic_package(
@@ -365,9 +317,11 @@ def build_semantic_package(
     series_records: list[Any],
     context_index: Any,
     pass1_state: dict[str, Any] | None = None,
+    taxonomy=None,
 ) -> dict[str, Any]:
     """Complete the single visual enrichment pass over a provisional text-first registry."""
-    pass1_state = pass1_state or build_semantic_pass1(paper_id, figures, context_index)
+    taxonomy = load_domain_taxonomy(taxonomy)
+    pass1_state = pass1_state or build_semantic_pass1(paper_id, figures, context_index, taxonomy)
     captions = pass1_state["captions"]
     text_candidates = pass1_state["text_candidates"]
     registry_pass1 = pass1_state["registry_pass1"]
@@ -461,7 +415,7 @@ def build_semantic_package(
     measurements: dict[str, dict[str, Any]] = {}
     for figure in figures:
         caption = str(figure.get("caption") or "")
-        for technique in _techniques(caption):
+        for technique in _techniques(caption, taxonomy):
             evidence_id = _evidence_id(
                 paper_id, f"caption:{figure.get('figure_id')}", 0, caption,
             )
@@ -518,13 +472,13 @@ def build_semantic_package(
                     snippet, re.IGNORECASE,
                 ))
                 ambiguous_group = len(mentioned_entities) > 1 and not group_scope_explicit
-                scope = _scope_for_statement(snippet)
+                scope = _scope_for_statement(snippet, taxonomy)
                 line_evidence_id = _evidence_id(
                     paper_id, row.get("source_path", ""),
                     int(row.get("line_number", 0)), original_snippet,
                 )
                 evidence_id = stable_id("evidence_clause", f"{line_evidence_id}|{clause_index}")
-                techniques = _techniques(snippet)
+                techniques = _techniques(snippet, taxonomy)
                 for technique in techniques:
                     figure_candidates = [
                         item for item in measurements.values()
@@ -564,7 +518,7 @@ def build_semantic_package(
                 process_id = None
                 if scope == "SYNTHESIS":
                     process_id = stable_id("process", f"{paper_id}|{evidence_id}")
-                    role = _process_step_role(snippet)
+                    role = _process_step_role(snippet, taxonomy)
                     synthesis_processes.append({
                         "process_id": process_id, "paper_id": paper_id,
                         "method_text": snippet, "process_type": role,
@@ -587,7 +541,7 @@ def build_semantic_package(
                             "scope_status": "AMBIGUOUS_MULTI_SUBJECT_SCOPE"
                             if ambiguous_group else "SOURCE_BACKED_CANDIDATE",
                         })
-                quantities = extract_quantity_expressions(snippet)
+                quantities = extract_quantity_expressions(snippet, taxonomy)
                 if quantities:
                     statement_measurements = [
                         item for item in measurements.values()
@@ -607,7 +561,7 @@ def build_semantic_package(
                         )
                         condition_name = _condition_name(
                             snippet, quantity["start"],
-                            quantity["value"].get("unit_canonical"),
+                            quantity["value"].get("unit_canonical"), taxonomy,
                         )
                         conditions.append({
                             "condition_id": condition_id, "paper_id": paper_id,

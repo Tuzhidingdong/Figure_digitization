@@ -46,6 +46,7 @@ from .trace_spec import (
 from .reconstruction import render_series_artifacts, build_panel_comparison_sheet
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
+from .taxonomy import context_pattern_kind
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
 
 
@@ -2372,6 +2373,7 @@ def _extract_panel(
     source_pdf_sha256: str | None = None, input_fingerprint: str | None = None,
     native_page_path: Path | None = None, crop_mapping: dict | None = None,
     task_profile: dict | None = None, ocr_enabled: bool = False,
+    domain_taxonomy=None,
 ) -> list[SeriesRecord]:
     expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
         task_profile
@@ -2439,6 +2441,7 @@ def _extract_panel(
             base_definition.get("y_label") or panel.get("y_label"),
             figure.get("caption"),
             native_text_preview,
+            taxonomy=domain_taxonomy,
         )
         pre_family = str(
             base_definition.get("data_family")
@@ -2577,7 +2580,7 @@ def _extract_panel(
         "paper_input_fingerprint": input_fingerprint,
         "extraction_channel": "UNRESOLVED",
         "algorithm_version": ALGORITHM_VERSION,
-        "context_reference_candidates": context.search("reference_electrode"),
+        "context_reference_candidates": context.search(context_pattern_kind("reference", options.get("domain_taxonomy"))),
         "context_statistics_candidates": context.search("statistics"),
         "native_page_evidence": native_page_evidence or {},
         "ocr_evidence": ocr_evidence or [],
@@ -2664,6 +2667,7 @@ def _extract_panel(
             definition.get("x_label") or panel.get("x_label"),
             definition.get("y_label") or panel.get("y_label"),
             figure.get("caption"), native_text_preview,
+            taxonomy=domain_taxonomy,
         )
         if not record.technique and classification.get("technique"):
             record.technique = classification["technique"]
@@ -2754,6 +2758,7 @@ def _extract_panel(
         classification = classify_chart_family(
             definition.get("technique") or panel.get("technique") or figure.get("technique"),
             x_axis_label_text, y_axis_label_text, figure.get("caption"), native_text_preview,
+            taxonomy=domain_taxonomy,
         )
         if not record.technique and classification.get("technique"):
             record.technique = classification["technique"]
@@ -4012,6 +4017,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     context = PaperContextIndex.build(
         paper_dir, paper_output / "context",
         memory_budget_bytes=int(options.get("context_memory_budget", 500_000)),
+        taxonomy=options.get("domain_taxonomy"),
     )
     task_profile = options.get("task_profile")
     paper_condition_text = ""
@@ -4032,6 +4038,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     ]
     semantic_pass1 = build_semantic_pass1(
         snapshot.paper_id, semantic_figures_for_pass1, context,
+        taxonomy=options.get("domain_taxonomy"),
     )
     pdf_expected = "main_pdf" not in snapshot.missing_roles
     pdf_path = locate_pdf(paper_dir, input_root, snapshot)
@@ -4474,6 +4481,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 native_summary, ocr_evidence, target_pdf_sha256, snapshot.input_fingerprint,
                 native_file_path, crop_mapping, task_profile=task_profile,
                 ocr_enabled=bool(options.get("ocr")),
+                domain_taxonomy=options.get("domain_taxonomy"),
             )
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""
@@ -5073,6 +5081,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     semantic_package = build_semantic_package(
         snapshot.paper_id, snapshot.input_fingerprint, figures, panels, series, context,
         pass1_state=semantic_pass1,
+        taxonomy=options.get("domain_taxonomy"),
     )
     check_worker_memory()
     disk_usage = _paper_disk_usage(paper_output)
