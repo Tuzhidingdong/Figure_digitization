@@ -1444,7 +1444,7 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
         report["job_state_counts"] = [
             dict(row) for row in report_con.execute(
                 "SELECT state,COUNT(*) AS count FROM jobs GROUP BY state ORDER BY state"
-            )
+            ).fetchall()
         ]
     finally:
         report_con.close()
