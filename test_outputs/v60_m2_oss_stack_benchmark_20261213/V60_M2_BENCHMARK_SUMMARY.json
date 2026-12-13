@@ -1,0 +1,312 @@
+{
+ "schema_version": "1.0",
+ "task": "V6.0-M2 open-source document/subfigure/chart extraction benchmark",
+ "source": {
+  "branch": "main",
+  "sha": "9280fef49470852d7f93f8ba7f0226bb735f39a5"
+ },
+ "pdf_lock": {
+  "papers": 5,
+  "pdfs_verified": 9,
+  "sha256_all_match": true,
+  "B1-P17_SI": "absent (no SI PDF recorded upstream)"
+ },
+ "benchmark_a": {
+  "docling": {
+   "version": "2.158.0",
+   "license": "MIT (project)",
+   "device": "CPU",
+   "models": "layout + TableFormer downloaded from HuggingFace",
+   "per_pdf": [
+    {
+     "label": "B1-P01-main",
+     "pages": 11,
+     "pictures": 28,
+     "tables": 0,
+     "elapsed_seconds": 52.86
+    },
+    {
+     "label": "B1-P01-SI",
+     "pages": 35,
+     "pictures": 24,
+     "tables": 3,
+     "elapsed_seconds": 167.34
+    },
+    {
+     "label": "B1-P08-main",
+     "pages": 5,
+     "pictures": 0,
+     "tables": 0,
+     "elapsed_seconds": 7.18
+    },
+    {
+     "label": "B1-P08-SI",
+     "pages": 25,
+     "pictures": 25,
+     "tables": 0,
+     "elapsed_seconds": 71.3
+    },
+    {
+     "label": "B1-P09-main",
+     "pages": 4,
+     "pictures": 0,
+     "tables": 0,
+     "elapsed_seconds": 6.46
+    },
+    {
+     "label": "B1-P09-SI",
+     "pages": 24,
+     "pictures": 29,
+     "tables": 3,
+     "elapsed_seconds": 100.51
+    },
+    {
+     "label": "B1-P11-main",
+     "pages": 16,
+     "pictures": 9,
+     "tables": 0,
+     "elapsed_seconds": 59.25
+    },
+    {
+     "label": "B1-P11-SI",
+     "pages": 30,
+     "pictures": 27,
+     "tables": 1,
+     "elapsed_seconds": 130.15
+    },
+    {
+     "label": "B1-P17-main",
+     "pages": 14,
+     "pictures": 9,
+     "tables": 0,
+     "elapsed_seconds": 59.64
+    }
+   ],
+   "total_pictures": 151,
+   "total_elapsed_s": 654.7,
+   "peak_rss_mb": 1836.8
+  },
+  "doclayout_pymupdf": {
+   "version": "doclayout-yolo 0.0.4 + PyMuPDF",
+   "license": "AGPL-3.0 code; Apache-2.0 weights (HF card)",
+   "device": "CPU",
+   "dpi": 110,
+   "per_pdf": [
+    {
+     "label": "B1-P01-main",
+     "pages": 11,
+     "figures": 5,
+     "captions": 5,
+     "paired_30pt": 5,
+     "figures_with_vector": 0,
+     "figures_with_raster": 5,
+     "elapsed_seconds": 22.27
+    },
+    {
+     "label": "B1-P01-SI",
+     "pages": 35,
+     "figures": 23,
+     "captions": 23,
+     "paired_30pt": 23,
+     "figures_with_vector": 4,
+     "figures_with_raster": 22,
+     "elapsed_seconds": 63.19
+    },
+    {
+     "label": "B1-P08-main",
+     "pages": 5,
+     "figures": 0,
+     "captions": 0,
+     "paired_30pt": 0,
+     "figures_with_vector": 0,
+     "figures_with_raster": 0,
+     "elapsed_seconds": 8.97
+    },
+    {
+     "label": "B1-P08-SI",
+     "pages": 25,
+     "figures": 25,
+     "captions": 27,
+     "paired_30pt": 25,
+     "figures_with_vector": 0,
+     "figures_with_raster": 25,
+     "elapsed_seconds": 52.02
+    },
+    {
+     "label": "B1-P09-main",
+     "pages": 4,
+     "figures": 0,
+     "captions": 0,
+     "paired_30pt": 0,
+     "figures_with_vector": 0,
+     "figures_with_raster": 0,
+     "elapsed_seconds": 7.61
+    },
+    {
+     "label": "B1-P09-SI",
+     "pages": 24,
+     "figures": 30,
+     "captions": 31,
+     "paired_30pt": 30,
+     "figures_with_vector": 0,
+     "figures_with_raster": 30,
+     "elapsed_seconds": 45.16
+    },
+    {
+     "label": "B1-P11-main",
+     "pages": 16,
+     "figures": 6,
+     "captions": 6,
+     "paired_30pt": 6,
+     "figures_with_vector": 0,
+     "figures_with_raster": 6,
+     "elapsed_seconds": 32.51
+    },
+    {
+     "label": "B1-P11-SI",
+     "pages": 30,
+     "figures": 27,
+     "captions": 27,
+     "paired_30pt": 27,
+     "figures_with_vector": 0,
+     "figures_with_raster": 27,
+     "elapsed_seconds": 54.01
+    },
+    {
+     "label": "B1-P17-main",
+     "pages": 14,
+     "figures": 6,
+     "captions": 6,
+     "paired_30pt": 6,
+     "figures_with_vector": 0,
+     "figures_with_raster": 6,
+     "elapsed_seconds": 28.82
+    }
+   ],
+   "total_figures": 122,
+   "caption_pairing": "100% of figures with a caption, nearest rect <= 30 pt",
+   "figures_raster": 118,
+   "figures_vector": 4,
+   "total_elapsed_s": 314.6,
+   "peak_rss_mb": 986.0
+  },
+  "si_recovery_vs_preprocessed": {
+   "B1-P08": "0/24 SI image assets -> Docling 25, DocLayout 25",
+   "B1-P09": "0/29 -> Docling 29, DocLayout 30",
+   "B1-P11": "0/27 -> Docling 27, DocLayout 27"
+  },
+  "vector_path_retention": "SI figure regions are 100% raster for B1-P08/P09/P11; only B1-P01 SI has 4 vector figures"
+ },
+ "benchmark_b": {
+  "B1-P17_page5": {
+   "figures_detected": 1,
+   "note": "one figure box covers both side-by-side subplots; no (a)/(b) mapping"
+  },
+  "B1-P01_page5": {
+   "figures_detected": 1
+  },
+  "exsclaim": {
+   "pypi_version": "2.5.2",
+   "installed": true,
+   "import": "FAILED: NameError: name 'Run' is not defined (exsclaim/db/models.py:158)",
+   "cause": "sqlmodel forward reference not resolved on Python 3.13 / Windows"
+  },
+  "figure_separator_simcfs": "not on PyPI: No matching distribution found",
+  "conclusion": "no ready-to-use OSS subfigure splitter verifiable here; DocLayout does not split"
+ },
+ "benchmark_c": [
+  {
+   "component": "Docling",
+   "windows_cpu": "yes (pip, no compile)",
+   "weights": "auto from HuggingFace",
+   "latency": "7-167 s per PDF",
+   "license": "MIT (project)"
+  },
+  {
+   "component": "DocLayout-YOLO",
+   "windows_cpu": "yes (pip, no compile)",
+   "weights": "HF .pt 40.7 MB",
+   "latency": "9-63 s per PDF (~0.3-2 s/page)",
+   "license": "AGPL-3.0 code / Apache-2.0 weights"
+  },
+  {
+   "component": "svgdigitizer",
+   "windows_cpu": "yes (pip 0.16.1)",
+   "weights": "none (geometry)",
+   "latency": "sub-second per SVG",
+   "license": "LGPL-3.0 (project)"
+  },
+  {
+   "component": "PyMuPDF vector direct",
+   "windows_cpu": "yes (bundled wheels)",
+   "weights": "none",
+   "latency": "milliseconds per page",
+   "license": "AGPL-3.0 or commercial"
+  },
+  {
+   "component": "LineFormer",
+   "windows_cpu": "risky: no PyPI; mmdet+mmcv",
+   "weights": "GitHub only",
+   "latency": "unknown",
+   "license": "check upstream"
+  },
+  {
+   "component": "ChartOCR",
+   "windows_cpu": "no: no PyPI; legacy Caffe/TF stack",
+   "weights": "GitHub only",
+   "latency": "unknown",
+   "license": "check upstream"
+  },
+  {
+   "component": "Plot2Spec",
+   "windows_cpu": "no: not on PyPI (research code)",
+   "weights": "GitHub only",
+   "latency": "unknown",
+   "license": "check upstream"
+  },
+  {
+   "component": "EXSCLAIM 2.5.2",
+   "windows_cpu": "pip yes, import fails on py3.13",
+   "weights": "YOLO checkpoints from upstream server",
+   "latency": "unknown",
+   "license": "not declared"
+  }
+ ],
+ "scoring": {
+  "docling": {
+   "extraction": 4,
+   "subfigure": 1,
+   "windows": 5,
+   "speed": 2,
+   "overall": 3
+  },
+  "doclayout_pymupdf": {
+   "extraction": 5,
+   "subfigure": 1,
+   "windows": 5,
+   "speed": 4,
+   "overall": 4
+  },
+  "exsclaim": {
+   "extraction": 1,
+   "subfigure": 1,
+   "windows": 1,
+   "speed": 1,
+   "overall": 1
+  },
+  "svgdigitizer_vector": {
+   "extraction": 3,
+   "subfigure": 1,
+   "windows": 4,
+   "speed": 5,
+   "overall": 3
+  }
+ },
+ "recommendations": [
+  "Adopt DocLayout-YOLO + PyMuPDF as the upstream SI/figure locator: 0/24 -> 25 SI figures on B1-P08.",
+  "Keep Docling as a secondary caption/table extractor; higher memory (1.8 GB) and slower (11 min total).",
+  "Do not replace panel_segmentation with DocLayout: it returns one box for the merged B1-P17 subplots.",
+  "svgdigitizer only helps vector figures; SI figures here are raster, so raster axis/curve extraction stays.",
+  "EXSCLAIM's subfigure YOLOs are promising but the package must first import on Python 3.13."
+ ]
+}
