@@ -1,0 +1,1624 @@
+{
+ "schema_version": "1.0",
+ "task": "P1b architecture root-cause forensics on the P1 200-paper production batch",
+ "source": {
+  "branch": "main",
+  "sha": "4e015bdddccd183899c8c10bee4d479ca31357e5"
+ },
+ "goal1_no_ce_20": {
+  "no_ce_total": 96,
+  "sampled": 20,
+  "primary_class_counts": {
+   "IMAGE_CE_CAPTION_MISSING": 10,
+   "CAPTION_CE_VARIANT_MISSED": 6,
+   "TRULY_NO_CE": 2,
+   "SI_CE_NOT_MATCHED": 2
+  },
+  "overlap_counts": {
+   "image_ce_caption_missing": 7,
+   "si_image_ce": 5,
+   "si_caption_ce": 2,
+   "caption_ce_variant_missed": 8,
+   "truly_no_ce": 2
+  },
+  "caption_phrases_in_image_ce_papers": {
+   "performance": 9,
+   "voltage": 9,
+   "symmetric": 8,
+   "cycling": 7,
+   "rate": 7,
+   "galvanostatic": 6,
+   "polarization": 2,
+   "overpotential": 1,
+   "stability": 1
+  },
+  "papers": [
+   {
+    "paper_id": "P1-001",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": false,
+    "si_image_ce": true,
+    "si_caption_ce": false,
+    "images_ocrd": 29,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {}
+   },
+   {
+    "paper_id": "P1-003",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 5,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "galvanostatic": 1,
+     "performance": 1,
+     "cycling": 1
+    }
+   },
+   {
+    "paper_id": "P1-009",
+    "primary_class": "CAPTION_CE_VARIANT_MISSED",
+    "caption_ce_figures": 1,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 8,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 8
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P5_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1 provides a schematic overview of the in-situ construc"
+     },
+     {
+      "figure_id": "MAIN_FIG_P6_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1. Schematic illustration of the ZCO@Zn fabrication pro"
+     }
+    ],
+    "caption_keyword_hits": {
+     "plating": 1,
+     "rate": 1,
+     "cycling": 2,
+     "stability": 1,
+     "performance": 1
+    }
+   },
+   {
+    "paper_id": "P1-011",
+    "primary_class": "CAPTION_CE_VARIANT_MISSED",
+    "caption_ce_figures": 2,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 12,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 9,
+     "EXCLUDED_BY_PROFILE_PATTERN": 3
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P7_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1 reports a typical cyclic voltammogram for zinc deposi"
+     },
+     {
+      "figure_id": "MAIN_FIG_P8_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1. Cyclic voltammogram recorded at a graphite/polyvinyl"
+     }
+    ],
+    "caption_keyword_hits": {
+     "cycling": 1,
+     "voltage": 2
+    }
+   },
+   {
+    "paper_id": "P1-012",
+    "primary_class": "TRULY_NO_CE",
+    "caption_ce_figures": 0,
+    "main_image_ce": false,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 2,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {}
+   },
+   {
+    "paper_id": "P1-013",
+    "primary_class": "CAPTION_CE_VARIANT_MISSED",
+    "caption_ce_figures": 1,
+    "main_image_ce": false,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 16,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 13
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P2_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Figure 1. Polarization curves and potential-dependent Tafel "
+     },
+     {
+      "figure_id": "MAIN_FIG_P3_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Figure 1a−d show temperature dependent polarization curves e"
+     }
+    ],
+    "caption_keyword_hits": {
+     "overpotential": 5,
+     "polarization": 3,
+     "rate": 1,
+     "plating": 1,
+     "efficiency": 1
+    }
+   },
+   {
+    "paper_id": "P1-020",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 6,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "overpotential": 1,
+     "symmetric": 2,
+     "cycling": 2,
+     "galvanostatic": 1,
+     "performance": 2
+    }
+   },
+   {
+    "paper_id": "P1-022",
+    "primary_class": "SI_CE_NOT_MATCHED",
+    "caption_ce_figures": 3,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": true,
+    "images_ocrd": 16,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 21,
+     "EXCLUDED_BY_PROFILE_PATTERN": 6
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P2_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Figure 1a,b illustrates the Zn deposition behavior in two el"
+     },
+     {
+      "figure_id": "MAIN_FIG_P3_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Figure 1. Eﬀects of BBI additive on Zn deposition and corros"
+     }
+    ],
+    "caption_keyword_hits": {
+     "rate": 5,
+     "polarization": 2,
+     "overpotential": 1,
+     "symmetric": 2,
+     "cycling": 3,
+     "galvanostatic": 2,
+     "voltage": 1,
+     "performance": 3,
+     "stability": 1
+    }
+   },
+   {
+    "paper_id": "P1-026",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 34,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "rate": 2,
+     "voltage": 6,
+     "cycling": 3,
+     "galvanostatic": 3
+    }
+   },
+   {
+    "paper_id": "P1-028",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": false,
+    "si_image_ce": true,
+    "si_caption_ce": false,
+    "images_ocrd": 39,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {}
+   },
+   {
+    "paper_id": "P1-029",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 9,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "voltage": 1,
+     "polarization": 1,
+     "symmetric": 2,
+     "rate": 1,
+     "performance": 1
+    }
+   },
+   {
+    "paper_id": "P1-032",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": true,
+    "si_caption_ce": false,
+    "images_ocrd": 18,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "rate": 2,
+     "galvanostatic": 1,
+     "symmetric": 2,
+     "performance": 4,
+     "voltage": 2
+    }
+   },
+   {
+    "paper_id": "P1-033",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": false,
+    "si_image_ce": true,
+    "si_caption_ce": false,
+    "images_ocrd": 24,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {}
+   },
+   {
+    "paper_id": "P1-034",
+    "primary_class": "CAPTION_CE_VARIANT_MISSED",
+    "caption_ce_figures": 1,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 12,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 11,
+     "EXCLUDED_BY_PROFILE_PATTERN": 1
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P3_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Scheme 1 illustrates and summarizes the design strategy and "
+     },
+     {
+      "figure_id": "MAIN_FIG_P3_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "SCHEME 1 | TiO2/TiSe2–C heterointerfaces can tailor the solv"
+     }
+    ],
+    "caption_keyword_hits": {
+     "rate": 6,
+     "cycling": 3,
+     "performance": 2
+    }
+   },
+   {
+    "paper_id": "P1-035",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 4,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "cycling": 1,
+     "symmetric": 1,
+     "stability": 1,
+     "rate": 1
+    }
+   },
+   {
+    "paper_id": "P1-037",
+    "primary_class": "SI_CE_NOT_MATCHED",
+    "caption_ce_figures": 3,
+    "main_image_ce": true,
+    "si_image_ce": true,
+    "si_caption_ce": true,
+    "images_ocrd": 18,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 28,
+     "EXCLUDED_BY_PROFILE_PATTERN": 4
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P5_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1. Design and characterization of the quaternary ammoni"
+     },
+     {
+      "figure_id": "MAIN_FIG_P9_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 2. Electrochemical performance of the QCS-TA gel electr"
+     }
+    ],
+    "caption_keyword_hits": {
+     "performance": 5,
+     "symmetric": 7,
+     "rate": 2,
+     "plating": 1,
+     "stripping": 1,
+     "voltage": 1,
+     "cycling": 5,
+     "galvanostatic": 4
+    }
+   },
+   {
+    "paper_id": "P1-038",
+    "primary_class": "CAPTION_CE_VARIANT_MISSED",
+    "caption_ce_figures": 1,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 9,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 9
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P3_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1. Schematic illustration of different reaction process"
+     },
+     {
+      "figure_id": "MAIN_FIG_P4_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Figure S1, Supporting Information), which contains an electr"
+     }
+    ],
+    "caption_keyword_hits": {
+     "cycling": 2,
+     "galvanostatic": 2,
+     "symmetric": 3,
+     "rate": 1
+    }
+   },
+   {
+    "paper_id": "P1-041",
+    "primary_class": "TRULY_NO_CE",
+    "caption_ce_figures": 0,
+    "main_image_ce": false,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 0,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {}
+   },
+   {
+    "paper_id": "P1-043",
+    "primary_class": "IMAGE_CE_CAPTION_MISSING",
+    "caption_ce_figures": 0,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 4,
+    "caption_match_reasons": {},
+    "missed_caption_examples": [],
+    "caption_keyword_hits": {
+     "symmetric": 1,
+     "performance": 1,
+     "polarization": 1,
+     "rate": 1
+    }
+   },
+   {
+    "paper_id": "P1-045",
+    "primary_class": "CAPTION_CE_VARIANT_MISSED",
+    "caption_ce_figures": 9,
+    "main_image_ce": true,
+    "si_image_ce": false,
+    "si_caption_ce": false,
+    "images_ocrd": 18,
+    "caption_match_reasons": {
+     "CAPTION_INCLUDE_PATTERN_REQUIRED": 17
+    },
+    "missed_caption_examples": [
+     {
+      "figure_id": "MAIN_FIG_P3_01",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 1 (a) Schematics of the work mechanism for the aqueous "
+     },
+     {
+      "figure_id": "MAIN_FIG_P3_02",
+      "reason": "CAPTION_INCLUDE_PATTERN_REQUIRED",
+      "caption_head": "Fig. 2 Crystal structures of (a) UiO-66, reproduced from ref"
+     }
+    ],
+    "caption_keyword_hits": {
+     "voltage": 2,
+     "symmetric": 12,
+     "plating": 9,
+     "stripping": 8,
+     "cycling": 8,
+     "overpotential": 2,
+     "stability": 5,
+     "galvanostatic": 1,
+     "polarization": 1,
+     "performance": 4
+    }
+   }
+  ]
+ },
+ "goal2_cell_config": {
+  "znzn_count": 6,
+  "znzn_classes": {
+   "NON_CE_SYMMETRIC_VOLTAGE": 5,
+   "CE_LIKE_SYMMETRIC": 1
+  },
+  "conflicting_ready_total": 15,
+  "conflicting_sampled": 10,
+  "conflicting_manual_classes": {
+   "TRUE_CE_MULTICELL": 3,
+   "CE_LIKE_SYMMETRIC": 1,
+   "NON_CE_MISRECALL": 4,
+   "CE_LIKE_EMPTY_CLAUSE": 2
+  },
+  "panels": [
+   {
+    "paper_id": "P1-051",
+    "figure_id": "MAIN_FIG_P8_07",
+    "panel_id": "auto-03-sub-01",
+    "reported": 9,
+    "cell_states": [
+     "REPORTED:Zn//Zn"
+    ],
+    "figure_caption": "Figure 4. Investigation on reversibility of zinc anode in various electrolyte. (a, b) Cyclic performance of Zn//Zn cells",
+    "panel_caption_clauses": [
+     "Rate performance of Zn//Zn cells."
+    ],
+    "matched_panel_labels": [
+     "F"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.14,
+      0.21
+     ],
+     [
+      0.17,
+      0.19
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      236.71,
+      671.5
+     ],
+     [
+      545.89,
+      671.5
+     ]
+    ],
+    "class": "NON_CE_SYMMETRIC_VOLTAGE"
+   },
+   {
+    "paper_id": "P1-051",
+    "figure_id": "MAIN_FIG_P8_07",
+    "panel_id": "auto-03-sub-02",
+    "reported": 9,
+    "cell_states": [
+     "REPORTED:Zn//Zn"
+    ],
+    "figure_caption": "Figure 4. Investigation on reversibility of zinc anode in various electrolyte. (a, b) Cyclic performance of Zn//Zn cells",
+    "panel_caption_clauses": [
+     "Cyclic performance of Zn//Zn cells under high rate (40 mAcm\u0000 2). (e"
+    ],
+    "matched_panel_labels": [
+     "F"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.14,
+      0.21
+     ],
+     [
+      0.17,
+      0.19
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      236.71,
+      671.5
+     ],
+     [
+      545.89,
+      671.5
+     ]
+    ],
+    "class": "NON_CE_SYMMETRIC_VOLTAGE"
+   },
+   {
+    "paper_id": "P1-051",
+    "figure_id": "MAIN_FIG_P8_07",
+    "panel_id": "auto-03-sub-03",
+    "reported": 9,
+    "cell_states": [
+     "REPORTED:Zn//Zn"
+    ],
+    "figure_caption": "Figure 4. Investigation on reversibility of zinc anode in various electrolyte. (a, b) Cyclic performance of Zn//Zn cells",
+    "panel_caption_clauses": [],
+    "matched_panel_labels": [
+     "F"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn//Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.14,
+      0.21
+     ],
+     [
+      0.17,
+      0.19
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      236.71,
+      671.5
+     ],
+     [
+      545.89,
+      671.5
+     ]
+    ],
+    "class": "NON_CE_SYMMETRIC_VOLTAGE"
+   },
+   {
+    "paper_id": "P1-121",
+    "figure_id": "MAIN_FIG_P3_01",
+    "panel_id": "auto-02",
+    "reported": 3,
+    "cell_states": [
+     "REPORTED:Zn/Zn"
+    ],
+    "figure_caption": "Figure 1. Electrochemical stability and reversibility of Zn-metal anodes assembled with low- (1m) and high-concentration",
+    "panel_caption_clauses": [
+     "Cyclability of Zn/Zn symmetric cells at current densities of"
+    ],
+    "matched_panel_labels": [
+     "D"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Zn/Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn/Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn/Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      97.21,
+      98.27
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      87.07,
+      245.68
+     ]
+    ],
+    "class": "CE_LIKE_SYMMETRIC"
+   },
+   {
+    "paper_id": "P1-145",
+    "figure_id": "MAIN_FIG_P4_02",
+    "panel_id": "auto-frame-05",
+    "reported": 24,
+    "cell_states": [
+     "REPORTED:Zn||Zn"
+    ],
+    "figure_caption": "FIGURE 2 (a) Long-term galvanostatic cycling performance of the Zn symmetric cells at 1 mA cm− 2 with 1 mAh cm− 2 . (b) ",
+    "panel_caption_clauses": [
+     "Long-term cycling performance of Zn||Zn cells with cycling and resting alternating."
+    ],
+    "matched_panel_labels": [
+     "D"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      1.04,
+      1.57
+     ],
+     [
+      5.25,
+      5.29
+     ],
+     [
+      0.28,
+      0.28
+     ],
+     [
+      1.27,
+      1.27
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      3127.58,
+      3194.58
+     ],
+     [
+      977.95,
+      3275.94
+     ],
+     [
+      2818.66,
+      2818.66
+     ],
+     [
+      2818.3,
+      2818.3
+     ]
+    ],
+    "class": "NON_CE_SYMMETRIC_VOLTAGE"
+   },
+   {
+    "paper_id": "P1-188",
+    "figure_id": "MAIN_FIG_P7_04",
+    "panel_id": "auto-frame-02",
+    "reported": 12,
+    "cell_states": [
+     "REPORTED:Zn||Zn"
+    ],
+    "figure_caption": "Figure 4. Cycling performance of asymmetric and symmetric cells. a) CE of Zn||Cu cells in diﬀerent electrolytes; voltage",
+    "panel_caption_clauses": [
+     "ZnSO4 + α-CD electrolyte; cycling performance of symmetric Zn||Zn cells using different electrolytes at"
+    ],
+    "matched_panel_labels": [
+     "A"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "REPORTED",
+      "value": "Zn||Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.63,
+      0.66
+     ],
+     [
+      0.73,
+      0.76
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      0.05,
+      0.15
+     ],
+     [
+      0.05,
+      0.15
+     ]
+    ],
+    "class": "NON_CE_SYMMETRIC_VOLTAGE"
+   },
+   {
+    "paper_id": "P1-008",
+    "figure_id": "MAIN_FIG_P5_03",
+    "panel_id": "auto-frame-02",
+    "reported": 9,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 3. Galvanostatic cycling stability of Zn symmetric cells and Zn||Cu asymmetric cells. Comparison of the stability",
+    "panel_caption_clauses": [
+     "Comparison of Coulombic efficiencies between bare-Zn||Cu and (CS/SA)4-Zn||Cu half cells during cycles at 1 mA cm-2 with "
+    ],
+    "matched_panel_labels": [
+     "E"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      98.69,
+      99.76
+     ],
+     [
+      94.82,
+      99.62
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      348.98,
+      1779.91
+     ],
+     [
+      8.28,
+      311.81
+     ]
+    ],
+    "class": "CE_MULTICELL_LEGIT",
+    "manual_class": "TRUE_CE_MULTICELL",
+    "manual_note": "CE axis 110/100/90; bare and modified Zn||Cu"
+   },
+   {
+    "paper_id": "P1-036",
+    "figure_id": "MAIN_FIG_P11_07",
+    "panel_id": "auto-frame-07",
+    "reported": 8,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 6 Electrochemical performance of batteries with HE-HG hydrogel electrolyte. (a) Rate performance of different sep",
+    "panel_caption_clauses": [
+     "The stripping/plating performance of symmetrical Zn batteries with different separators at 0.5 mA cm-2 and 10 mAh cm-2."
+    ],
+    "matched_panel_labels": [
+     "F"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      59.15,
+      103.03
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      18.18,
+      23.24
+     ]
+    ],
+    "class": "CE_MULTICELL_LEGIT",
+    "manual_class": "CE_LIKE_SYMMETRIC",
+    "manual_note": "CE axis; symmetric Zn cells with separator variants"
+   },
+   {
+    "paper_id": "P1-056",
+    "figure_id": "MAIN_FIG_P9_06",
+    "panel_id": "auto-frame-06",
+    "reported": 9,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 6. a) Rate performance and local magniﬁcation of Zn//Zn symmetric cells. b) Overpotential of Zn//Zn symmetric cel",
+    "panel_caption_clauses": [],
+    "matched_panel_labels": [
+     "E"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.07,
+      0.15
+     ],
+     [
+      0.08,
+      0.1
+     ],
+     [
+      0.05,
+      0.1
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      109.38,
+      296.56
+     ],
+     [
+      91.43,
+      205.71
+     ],
+     [
+      73.11,
+      107.91
+     ]
+    ],
+    "class": "NON_CE_EMPTY_CLAUSE",
+    "manual_class": "NON_CE_MISRECALL",
+    "manual_note": "voltage axis 0.1..-0.05"
+   },
+   {
+    "paper_id": "P1-056",
+    "figure_id": "MAIN_FIG_P9_06",
+    "panel_id": "auto-frame-07",
+    "reported": 8,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 6. a) Rate performance and local magniﬁcation of Zn//Zn symmetric cells. b) Overpotential of Zn//Zn symmetric cel",
+    "panel_caption_clauses": [],
+    "matched_panel_labels": [
+     "E"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      89.79,
+      93.92
+     ],
+     [
+      26.95,
+      32.45
+     ],
+     [
+      26.95,
+      32.45
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      49.2,
+      103.15
+     ],
+     [
+      62.42,
+      93.61
+     ],
+     [
+      90.31,
+      103.15
+     ]
+    ],
+    "class": "CE_LIKE_EMPTY_CLAUSE",
+    "manual_class": "CE_LIKE_EMPTY_CLAUSE",
+    "manual_note": "CE axis 80..20; no panel clause"
+   },
+   {
+    "paper_id": "P1-058",
+    "figure_id": "MAIN_FIG_P7_09",
+    "panel_id": "auto-frame-08",
+    "reported": 10,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE",
+     "REPORTED:Cu//CHFOSi@Zn"
+    ],
+    "figure_caption": "FIGURE 7 (a) Cycling stability plot of CHFOSi@Zn anodes prepared with different soaking times at 20 mA cm−2, 0.5 mAh cm−",
+    "panel_caption_clauses": [
+     "comparative plot of coulombic efficiency of Cu//Zn and Cu//CHFOSi@Zn asymmetric cells at 0.5 mA cm-2, 0.5 mAh cm-2 condi"
+    ],
+    "matched_panel_labels": [
+     "H",
+     "I"
+    ],
+    "cell_conditions": [
+     {
+      "status": "REPORTED",
+      "value": "Cu//CHFOSi@Zn",
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      97.86,
+      100.24
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      5.98,
+      5014.32
+     ]
+    ],
+    "class": "CE_MULTICELL_LEGIT",
+    "manual_class": "TRUE_CE_MULTICELL",
+    "manual_note": "CE axis; Cu//Zn and Cu//CHFOSi@Zn"
+   },
+   {
+    "paper_id": "P1-071",
+    "figure_id": "MAIN_FIG_P2_01",
+    "panel_id": "auto-07",
+    "reported": 3,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Fig. 1 (a) Long-term cycling of Zn//Zn symmetric cells in the ZnSO4 electrolytes without and with diﬀerent concentration",
+    "panel_caption_clauses": [
+     "the corresponding DOD."
+    ],
+    "matched_panel_labels": [
+     "I"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      47.97,
+      77.49
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      21.75,
+      57.23
+     ]
+    ],
+    "class": "CE_MULTICELL_LEGIT",
+    "manual_class": "NON_CE_MISRECALL",
+    "manual_note": "axis 1200..0; DOD clause"
+   },
+   {
+    "paper_id": "P1-075",
+    "figure_id": "MAIN_FIG_P5_02",
+    "panel_id": "auto-frame-01",
+    "reported": 45,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 2. a,b) Long-term galvanostatic performance of Zn||Zn cells at diﬀerent current densities. c) Rate performance of",
+    "panel_caption_clauses": [],
+    "matched_panel_labels": [
+     "D"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.31,
+      0.31
+     ],
+     [
+      0.26,
+      0.27
+     ],
+     [
+      0.31,
+      0.31
+     ],
+     [
+      0.31,
+      0.32
+     ],
+     [
+      0.26,
+      0.26
+     ],
+     [
+      0.25,
+      0.26
+     ],
+     [
+      0.25,
+      0.33
+     ],
+     [
+      0.16,
+      0.57
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      0.39,
+      0.51
+     ],
+     [
+      0.4,
+      0.64
+     ],
+     [
+      0.52,
+      0.68
+     ],
+     [
+      0.7,
+      0.79
+     ]
+    ],
+    "class": "NON_CE_EMPTY_CLAUSE",
+    "manual_class": "NON_CE_MISRECALL",
+    "manual_note": "voltage axis 0.6/0.4/0.2"
+   },
+   {
+    "paper_id": "P1-075",
+    "figure_id": "MAIN_FIG_P5_02",
+    "panel_id": "auto-frame-06",
+    "reported": 15,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 2. a,b) Long-term galvanostatic performance of Zn||Zn cells at diﬀerent current densities. c) Rate performance of",
+    "panel_caption_clauses": [],
+    "matched_panel_labels": [
+     "D"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      97.29,
+      98.29
+     ],
+     [
+      95.28,
+      98.79
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      393.22,
+      1204.17
+     ],
+     [
+      9.79,
+      372.13
+     ]
+    ],
+    "class": "CE_LIKE_EMPTY_CLAUSE",
+    "manual_class": "CE_LIKE_EMPTY_CLAUSE",
+    "manual_note": "CE axis 100..20; no panel clause"
+   },
+   {
+    "paper_id": "P1-077",
+    "figure_id": "MAIN_FIG_P4_04",
+    "panel_id": "auto-01",
+    "reported": 32,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "Figure 3. a) CE of Zn||Cu, Zn@UIO-66/rG0.1||Cu and Zn@UIO-66/rhG0.1||Cu asymmetric cells at a current density and platin",
+    "panel_caption_clauses": [
+     "1 mA cm-2/1 mAh cm-2 and"
+    ],
+    "matched_panel_labels": [
+     "A"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      96.98,
+      97.44
+     ],
+     [
+      95.58,
+      103.95
+     ],
+     [
+      28.6,
+      28.6
+     ],
+     [
+      101.16,
+      101.63
+     ],
+     [
+      99.77,
+      101.63
+     ],
+     [
+      12.79,
+      12.79
+     ],
+     [
+      41.63,
+      42.09
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      62.62,
+      323.05
+     ],
+     [
+      352.31,
+      925.82
+     ],
+     [
+      1048.72,
+      1180.39
+     ],
+     [
+      343.53,
+      759.03
+     ]
+    ],
+    "class": "CE_MULTICELL_LEGIT",
+    "manual_class": "TRUE_CE_MULTICELL",
+    "manual_note": "CE axis 120..30; several Zn||Cu-type cells"
+   },
+   {
+    "paper_id": "P1-090",
+    "figure_id": "MAIN_FIG_P10_05",
+    "panel_id": "auto-frame-01",
+    "reported": 6,
+    "cell_states": [
+     "CONFLICTING_EVIDENCE"
+    ],
+    "figure_caption": "FIGURE 4 (a) CE tests of Zn//Cu cells at 1 mA cm−2/1 mAh cm−2. Voltage profiles of Zn//Zn cells using different electrol",
+    "panel_caption_clauses": [
+     "CE tests of Zn//Cu cells at 1 mA cm-2/1 mAh cm-2. Voltage profiles of Zn//Zn cells using different electrolytes at"
+    ],
+    "matched_panel_labels": [
+     "A"
+    ],
+    "cell_conditions": [
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     },
+     {
+      "status": "CONFLICTING_EVIDENCE",
+      "value": null,
+      "corroborated_by": null,
+      "evidence_count": 0
+     }
+    ],
+    "physical_y_ranges": [
+     [
+      0.1,
+      0.13
+     ]
+    ],
+    "physical_x_ranges": [
+     [
+      3154.25,
+      3984.09
+     ]
+    ],
+    "class": "NON_CE_MISRECALL",
+    "manual_class": "NON_CE_MISRECALL",
+    "manual_note": "voltage axis 0.3..-0.1; CE+voltage caption mixed"
+   }
+  ]
+ },
+ "goal3_additive": {
+  "ready_papers": 35,
+  "sampled": 15,
+  "category_counts": {
+   "MENTIONED_BUT_NOT_EXTRACTED": 15
+  },
+  "papers_with_additive_text": 15,
+  "papers_with_explicit_additive_concentration_sentence": 13,
+  "papers_with_uncovered_units": 8,
+  "bound_additive_conditions_in_sample": 0,
+  "profile_scope": "additive_concentration inheritance_scope=panel (example_azib_ce.yaml:155)",
+  "binder_code": "condition_binding.py:782-800; PANEL scope never scans PAPER (comment 789-792)",
+  "uncovered_units_seen": [
+   "vol%",
+   "g L-1",
+   "mol L-1",
+   "ppm",
+   "mg g-1",
+   "uL/mL"
+  ]
+ },
+ "goal4_broken_pool": {
+  "crash_records": 19,
+  "unique_papers": 16,
+  "papers": [
+   "P1-005",
+   "P1-006",
+   "P1-010",
+   "P1-015",
+   "P1-016",
+   "P1-017",
+   "P1-019",
+   "P1-021",
+   "P1-024",
+   "P1-027",
+   "P1-031",
+   "P1-036",
+   "P1-039",
+   "P1-040",
+   "P1-042",
+   "P1-050"
+  ],
+  "by_catalog": {
+   "chunk_01": 16,
+   "probe_out": 1,
+   "probe_out2": 1,
+   "probe_out3": 1
+  },
+  "common_stage": "PAPER_PROCESSING (worker process termination)",
+  "stack_scope": "pool boundary only; no worker traceback is persisted",
+  "fault_points_to_cover": [
+   "worker death while a future is pending (BrokenProcessPool)",
+   "partial paper output left before digitization.json",
+   "retry blocked by read-only partial cleanup"
+  ],
+  "sample_stack": [
+   "BrokenProcessPool: A process in the process pool was terminated abruptly while the future was running or pending.",
+   "Traceback (most recent call last):",
+   "File \"<path>\", line 1033, in run_corpus",
+   "result = future.result()",
+   "File \"<path>\", line 449, in result",
+   "return self.__get_result()",
+   "~~~~~~~~~~~~~~~~~^^",
+   "File \"<path>\", line 401, in __get_result",
+   "raise self._exception",
+   "concurrent.futures.process.BrokenProcessPool: A process in the process pool was terminated abruptly while the future was"
+  ],
+  "faulthandler_stage": {
+   "captured_with": "faulthandler.dump_traceback_later via a sitecustomize (in-memory, no source change)",
+   "exit_code_hex": "0xC0000005",
+   "exit_code": -1073741819,
+   "fault": "Windows access violation",
+   "process": "main process (paper submission, before worker dispatch)",
+   "stack": [
+    "cli.py:411 _run",
+    "scheduler.py:935 run_corpus",
+    "cli.py:354 selected_papers",
+    "cli.py:273 make_snapshot",
+    "adapter.py:59 snapshot_paper",
+    "manifest.py:271 create_snapshot",
+    "hashing.py:24 sha256_file",
+    "pathlib/_local.py:537 open"
+   ],
+   "stage": "input snapshot hashing at paper submission",
+   "repeatability": "the same snapshot call succeeded in a repeat run; native fault is non-deterministic",
+   "worker_side": "no worker traceback is persisted; pool-boundary BrokenProcessPool only"
+  }
+ }
+}
