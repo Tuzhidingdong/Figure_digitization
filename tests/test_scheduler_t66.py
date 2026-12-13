@@ -262,6 +262,7 @@ def _install_fake_run_corpus_runtime(monkeypatch, input_root, output_root, paper
         def __init__(self, *_args, **_kwargs):
             self.attempts = {}
             self.states = {}
+            self.worker_ids = {}
             self.events = []
             ledger_instances.append(self)
 
@@ -270,6 +271,7 @@ def _install_fake_run_corpus_runtime(monkeypatch, input_root, output_root, paper
 
         def start(self, paper_id, worker_id, input_fingerprint):
             self.attempts[paper_id] = self.attempts.get(paper_id, 0) + 1
+            self.worker_ids[paper_id] = worker_id
 
         def finish(self, paper_id, state, error=None, worker_pid=None):
             self.states[paper_id] = state
@@ -355,21 +357,30 @@ def _install_fake_run_corpus_runtime(monkeypatch, input_root, output_root, paper
     return ledger_instances, catalog_instances
 
 
-def _run_fake_corpus(input_root, output_root, paper_names, workers):
+def _run_fake_corpus(input_root, output_root, paper_names, workers, *, in_process=False):
+    options = {
+        "min_free_disk_mb": 0,
+        "min_free_memory_mb": 0,
+        "temp_disk_limit_mb": 64,
+    }
+    if in_process:
+        options["in_process"] = True
     return scheduler.run_corpus(
         input_root,
         output_root,
         [input_root / name for name in paper_names],
         workers=workers,
-        options={
-            "min_free_disk_mb": 0,
-            "min_free_memory_mb": 0,
-            "temp_disk_limit_mb": 64,
-        },
+        options=options,
     )
 
 
-def test_workers_one_executes_in_process_without_creating_executor(tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("workers", "explicit_in_process"),
+    ((1, True), (0, False)),
+)
+def test_explicit_or_zero_worker_mode_executes_in_process_without_creating_executor(
+    tmp_path, monkeypatch, workers, explicit_in_process,
+):
     input_root = tmp_path / "input"
     output_root = tmp_path / "output"
     input_root.mkdir()
@@ -379,19 +390,70 @@ def test_workers_one_executes_in_process_without_creating_executor(tmp_path, mon
     )
 
     def unexpected_executor(**_kwargs):
-        pytest.fail("workers=1 must not construct ProcessPoolExecutor")
+        pytest.fail("in-process execution must not construct ProcessPoolExecutor")
 
     monkeypatch.setattr(scheduler, "ProcessPoolExecutor", unexpected_executor)
 
-    report = _run_fake_corpus(input_root, output_root, ["paper-a", "paper-b"], workers=1)
+    report = _run_fake_corpus(
+        input_root, output_root, ["paper-a", "paper-b"],
+        workers=workers, in_process=explicit_in_process,
+    )
 
     assert report["completed"] == 2
     assert report["failed"] == 0
     assert report["workers"] == 1
+    assert report["requested_workers"] == workers
+    assert all(
+        worker_id.startswith("in-process-")
+        for worker_id in ledgers[0].worker_ids.values()
+    )
     assert ledgers[0].states == {
         "paper-a": JobState.COMPLETED.value,
         "paper-b": JobState.COMPLETED.value,
     }
+    assert set(catalogs[0].indexed) == {"paper-a", "paper-b"}
+
+
+def test_workers_one_defaults_to_process_pool_and_preserves_pool_worker_id(tmp_path, monkeypatch):
+    input_root = tmp_path / "input"
+    output_root = tmp_path / "output"
+    input_root.mkdir()
+    output_root.mkdir()
+    ledgers, catalogs = _install_fake_run_corpus_runtime(
+        monkeypatch, input_root, output_root, ["paper-a", "paper-b"],
+    )
+    executors = []
+
+    class FakeExecutor:
+        def __init__(self, **_kwargs):
+            executors.append(self)
+
+        def submit(self, function, *args, **kwargs):
+            future = Future()
+            try:
+                future.set_result(function(*args, **kwargs))
+            except Exception as exc:
+                future.set_exception(exc)
+            return future
+
+        def shutdown(self, wait=False, cancel_futures=False):
+            return None
+
+    monkeypatch.setattr(scheduler, "ProcessPoolExecutor", FakeExecutor)
+
+    report = _run_fake_corpus(
+        input_root, output_root, ["paper-a", "paper-b"], workers=1,
+    )
+
+    assert len(executors) == 1
+    assert report["completed"] == 2
+    assert report["failed"] == 0
+    assert report["workers"] == 1
+    assert report["requested_workers"] == 1
+    assert all(
+        worker_id.startswith("pool-")
+        for worker_id in ledgers[0].worker_ids.values()
+    )
     assert set(catalogs[0].indexed) == {"paper-a", "paper-b"}
 
 

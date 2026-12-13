@@ -887,15 +887,20 @@ class JobLedger:
 def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
                workers: int = 1, max_attempts: int = 2, lease_seconds: int = 180,
                dry_run: bool = False, options: dict | None = None) -> dict:
-    if workers < 1 or workers > 4:
-        raise ValueError("workers must be between 1 and 4; default is 1 for low-memory systems")
+    if workers < 0 or workers > 4:
+        raise ValueError("workers must be between 0 and 4; use 0 for in-process execution")
     if max_attempts < 1:
         raise ValueError("max_attempts must be at least 1")
     requested_workers = workers
-    max_open_pdfs = int((options or {}).get("max_open_pdfs", workers))
+    options = options or {}
+    in_process_mode = requested_workers == 0 or options.get("in_process") is True
+    worker_capacity = max(1, workers)
+    max_open_pdfs = int(options.get("max_open_pdfs", worker_capacity))
     if max_open_pdfs < 1:
         raise ValueError("max_open_pdfs must be at least 1")
-    workers = min(workers, max_open_pdfs)
+    workers = min(worker_capacity, max_open_pdfs)
+    if in_process_mode:
+        workers = 1
     input_root, output_root = validate_disjoint_roots(input_root, output_root)
     output_root.mkdir(parents=True, exist_ok=True)
     started_at = time.perf_counter()
@@ -909,7 +914,6 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
     total_returned_paper_output_bytes = 0
     peak_single_paper_output_bytes = 0
     peak_rss_bytes = 0
-    options = options or {}
     min_free_disk_mb = max(0, int(options.get("min_free_disk_mb", 256)))
     min_free_memory_mb = max(0, int(options.get("min_free_memory_mb", 512)))
     free_disk_start = _free_disk_bytes(output_root)
@@ -1018,7 +1022,7 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
         executor = new_executor()
 
     try:
-        if workers > 1:
+        if not in_process_mode:
             executor = new_executor()
         while running or retry_queue or not source_exhausted:
             if resource_paused and not running:
