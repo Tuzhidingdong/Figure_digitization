@@ -163,7 +163,8 @@ condition_slots:
     extraction_regexes:
       - '(?i)\badditives?(?:\s+concentration)?[^.;]{0,80}?(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?|g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|ppm\b|mg\s+g\s*(?:-1|⁻¹)|uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?)'
       - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?|g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|ppm\b|mg\s+g\s*(?:-1|⁻¹)|uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?)\s*(?:of\s+(?:the\s+)?)?additives?\b'
-      - '(?i)(?P<value>\\d+(?:\\.\\d+)?)\\s*(?P<unit>(?-i:mM)\\b)'\n    inheritance_scope: paper
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b)'
+    inheritance_scope: paper
     required: false
     explicit_absent_patterns:
       - '(?i)\badditive[-\s]*free\b'
