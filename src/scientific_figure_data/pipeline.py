@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
+import stat
 import tempfile
+import unicodedata
 from dataclasses import asdict
 from pathlib import Path
 from datetime import datetime, timezone
@@ -45,6 +48,129 @@ from .reconstruction import render_series_artifacts, build_panel_comparison_shee
 from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+def _rmtree_readonly_onerror(func, path, exc_info):
+    """Retry a failed rmtree operation after clearing a Windows read-only bit."""
+    try:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
+    except OSError:
+        original_error = exc_info[1] if isinstance(exc_info, tuple) else None
+        if original_error is not None:
+            raise original_error
+        raise
+
+
+def _safe_rmtree(path: str | Path) -> None:
+    """Remove a directory tree, unlocking read-only files when Windows requires it."""
+    shutil.rmtree(path, onerror=_rmtree_readonly_onerror)
+
+
+def _axis_ocr_pattern_matches(patterns: Any, text: str) -> list[dict[str, Any]]:
+    """Return regex hits with spans so excluded axis phrases cannot act as positives."""
+    if isinstance(patterns, str):
+        patterns = [patterns]
+    if not isinstance(patterns, (list, tuple, set)):
+        return []
+    matches: list[dict[str, Any]] = []
+    for pattern in patterns:
+        if not isinstance(pattern, str) or not pattern.strip():
+            continue
+        try:
+            for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+                matches.append({
+                    "pattern": pattern,
+                    "start": match.start(),
+                    "end": match.end(),
+                })
+        except re.error:
+            continue
+    return matches
+
+
+def _axis_ocr_fallback_skip_diagnostic(
+    source_figure: Any,
+    task_profile: Any,
+    ocr_evidence: Any,
+) -> dict[str, Any] | None:
+    """Return a lightweight skip diagnostic only for an unmatched axis-OCR fallback.
+
+    None means the figure is outside this opt-in path or the Y-axis evidence
+    confirms the profile and normal extraction should continue.
+    """
+    if (
+        not isinstance(source_figure, dict)
+        or source_figure.get("profile_prefilter_mode") != "AXIS_OCR_FALLBACK"
+        or not isinstance(task_profile, dict)
+    ):
+        return None
+
+    selection = task_profile.get("target_selection")
+    if not isinstance(selection, dict):
+        selection = {}
+
+    if isinstance(ocr_evidence, str):
+        raw_text = ocr_evidence
+    else:
+        text_rows = []
+        for row in ocr_evidence or []:
+            if isinstance(row, dict):
+                value = row.get("text") or row.get("txt") or row.get("label") or ""
+            elif isinstance(row, (str, int, float)):
+                value = row
+            else:
+                continue
+            if value not in (None, ""):
+                text_rows.append(str(value))
+        raw_text = " ".join(text_rows)
+
+    normalized_text = unicodedata.normalize("NFKC", raw_text)
+    normalized_text = normalized_text.translate(str.maketrans({
+        "−": "-",
+        "–": "-",
+        "—": "-",
+    }))
+    normalized_text = re.sub(r"\s+", " ", normalized_text).strip()
+
+    positive_matches = _axis_ocr_pattern_matches(
+        selection.get("y_axis_patterns"), normalized_text,
+    )
+    excluded_patterns = []
+    for patterns in (
+        selection.get("panel_exclude_y_axis_patterns"),
+        task_profile.get("panel_exclude_y_axis_patterns"),
+    ):
+        if isinstance(patterns, str):
+            excluded_patterns.append(patterns)
+        elif isinstance(patterns, (list, tuple, set)):
+            excluded_patterns.extend(patterns)
+    excluded_matches = _axis_ocr_pattern_matches(
+        excluded_patterns, normalized_text,
+    )
+
+    confirmed_matches = [
+        item for item in positive_matches
+        if not any(
+            item["start"] < excluded["end"]
+            and excluded["start"] < item["end"]
+            for excluded in excluded_matches
+        )
+    ]
+    if confirmed_matches:
+        return None
+
+    return {
+        "status": "SKIPPED_AXIS_OCR_NO_MATCH",
+        "reason": "NO_NON_EXCLUDED_Y_AXIS_PATTERN_MATCH",
+        "matched_y_axis_patterns": sorted({
+            item["pattern"] for item in positive_matches
+        }),
+        "excluded_y_axis_patterns": sorted({
+            item["pattern"] for item in excluded_matches
+        }),
+        "ocr_text": normalized_text[:2000],
+    }
 
 
 def _run_axis_margin_strip_ocr(
@@ -395,6 +521,8 @@ def _filter_profile_sibling_panels(
         skipped_ids = []
         for panel in figure_panels:
             panel_id = str(panel.get("panel_id") or "")
+            if panel.get("status") == "SKIPPED_AXIS_OCR_NO_MATCH":
+                continue
             label = str(panel.get("panel_label") or "").strip().upper()
             if panel_id in positive_ids or (label and label in matched_labels):
                 panel["profile_filter_status"] = "RETAINED_PROFILE_OCR_MATCH"
@@ -442,7 +570,7 @@ def _filter_profile_sibling_panels(
         for figure_id, panel_id in skipped_keys:
             series_path = paper_output / "series" / f"{figure_id}__{panel_id}"
             if series_path.exists():
-                shutil.rmtree(series_path)
+                _safe_rmtree(series_path)
     return diagnostics
 
 
@@ -3965,18 +4093,18 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         series_dir = paper_output / "series"
         if series_dir.exists():
             shutil.copytree(series_dir, version_dir / "series", dirs_exist_ok=True)
-            shutil.rmtree(series_dir)
+            _safe_rmtree(series_dir)
         evidence_dir = paper_output / "evidence"
         if evidence_dir.exists():
             shutil.copytree(evidence_dir, version_dir / "evidence", dirs_exist_ok=True)
-            shutil.rmtree(evidence_dir)
+            _safe_rmtree(evidence_dir)
     elif not existing.is_file():
         # A previous worker may have died after streaming panel CSVs but before
         # committing digitization.json. Such partial rows are not resumable truth.
         for partial_name in ("series", "evidence"):
             partial_path = paper_output / partial_name
             if partial_path.exists():
-                shutil.rmtree(partial_path)
+                _safe_rmtree(partial_path)
 
     memory_soft_limit_mb = int(options.get("memory_soft_limit_mb", 1434))
     memory_hard_limit_mb = int(options.get("memory_hard_limit_mb", 1843))
@@ -4351,9 +4479,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         )
                         review_needed = True
             check_worker_memory()
+            axis_ocr_fallback = (
+                source_figure.get("profile_prefilter_mode") == "AXIS_OCR_FALLBACK"
+                and isinstance(task_profile, dict)
+            )
             ocr_evidence = []
             ocr_status = {"status": "NOT_REQUESTED"}
-            if options.get("ocr"):
+            if options.get("ocr") or axis_ocr_fallback:
                 if (
                     saved_crop
                     and figure_layout_ocr_evidence
@@ -4394,7 +4526,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "record_count": len(ocr_evidence),
                         "source": "FULL_FIGURE_OCR",
                     }
-                if saved_crop and not ocr_evidence:
+                if saved_crop and (axis_ocr_fallback or not ocr_evidence):
                     try:
                         from .ocr import run_ocr
                         ocr_evidence = run_ocr(saved_crop)
@@ -4419,6 +4551,54 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "status": "NOT_RUN",
                         "reason": "NO_SAVED_PANEL_IMAGE",
                     }
+            if axis_ocr_fallback and saved_crop is not None:
+                axis_ocr_diagnostic = _axis_ocr_fallback_skip_diagnostic(
+                    source_figure, task_profile, ocr_evidence,
+                )
+                if axis_ocr_diagnostic is not None:
+                    panel_label = _panel_caption_label(panel, panel_index, figure)
+                    axis_ocr_diagnostic.update({
+                        "figure_id": figure_id,
+                        "panel_id": panel_id,
+                        "ocr_status": dict(ocr_status),
+                    })
+                    figure.setdefault("panel_processing_diagnostics", []).append(
+                        axis_ocr_diagnostic
+                    )
+                    panels.append({
+                        "figure_id": figure_id,
+                        "panel_id": panel_id,
+                        "panel_label": panel_label,
+                        "matched_panel_labels": [],
+                        "profile_ocr_evidence": None,
+                        "bbox": bbox,
+                        "source_bbox": panel.get("source_bbox", bbox),
+                        "normalized_bbox": panel.get("normalized_bbox"),
+                        "bbox_coordinate_space": panel.get(
+                            "bbox_coordinate_space", "NOT_PROVIDED",
+                        ),
+                        "segmentation_provenance": panel.get(
+                            "segmentation_provenance", "UNKNOWN",
+                        ),
+                        "segmentation_status": panel.get(
+                            "segmentation_status", "UNSPECIFIED",
+                        ),
+                        "evidence_image_path": saved_crop.relative_to(
+                            paper_output
+                        ).as_posix(),
+                        "crop_mapping": crop_mapping,
+                        "status": "SKIPPED_AXIS_OCR_NO_MATCH",
+                        "ocr_status": ocr_status,
+                        "chart_family": "UNCLASSIFIED",
+                        "chart_family_status": "NEEDS_REVIEW",
+                        "profile_prefilter_mode": "AXIS_OCR_FALLBACK",
+                        "profile_prefilter_diagnostic": axis_ocr_diagnostic,
+                    })
+                    snapshot.warnings.append(
+                        f"SKIPPED_AXIS_OCR_NO_MATCH:{figure_id}/{panel_id}"
+                    )
+                    continue
+
             native_summary = (
                 native_evidence_by_page.get(int(figure["page"]))
                 if figure["page"] and is_main_pdf_figure else None
