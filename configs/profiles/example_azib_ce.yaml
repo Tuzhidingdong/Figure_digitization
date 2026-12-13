@@ -176,7 +176,7 @@ condition_slots:
       - '(?i)\bpristine\s+ZnSO4\b'
       - '(?i)\bblank\s+electrolyte\b'
     context_anchor_patterns:
-      - '(?i)\b(?:additives?|additive\s+concentration)\b'
+      - '(?i)\b(?:additives?|additive\s+concentration|additive[-\s]*free|without\s+(?:any\s+)?additive|bare\s+electrolyte|pristine\s+ZnSO4|blank\s+electrolyte)\b'
     context_exclude_patterns:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition

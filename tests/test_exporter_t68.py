@@ -188,3 +188,12 @@ def test_min_expected_y_max_rejects_non_finite_or_boolean_values():
     profile["target_selection"]["min_expected_y_max"] = True
     with pytest.raises(ValueError, match="min_expected_y_max must be a finite number"):
         validate_task_profile(profile)
+
+def test_additive_explicit_absence_remains_discoverable_from_paper_scope():
+    profile = load_task_profile(ROOT / "configs" / "profiles" / "example_azib_ce.yaml")
+    slot = _profile_slot(profile, "additive_concentration")
+    binding = _bind_paper(slot, "The formulation used a bare electrolyte.")
+
+    assert binding["status"] == "EXPLICIT_ABSENT"
+    assert binding["source_level"] == "PAPER"
+
