@@ -104,6 +104,93 @@ def test_axis_ocr_fallback_keeps_at_most_eight_non_excluded_figures_and_prefers_
         scheduler._rmtree_with_readonly_retry(overlay_root, ignore_errors=True)
 
 
+@pytest.mark.parametrize(
+    ("asset_name", "asset_role"),
+    (("figure.png", "figure_image"), ("source.pdf", "main_pdf")),
+)
+def test_axis_ocr_fallback_uses_available_image_or_pdf_without_explicit_axis_labels(
+    tmp_path, asset_name, asset_role,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    asset_path = paper_dir / asset_name
+    asset_path.write_bytes(b"test asset")
+    inventory_path = paper_dir / "figure_inventory.json"
+    inventory_path.write_text(
+        json.dumps({"figures": [{
+            "figure_id": "Figure 1",
+            "caption": "Unclassified overview",
+        }]}),
+        encoding="utf-8",
+    )
+    snapshot = _snapshot_for(input_root, "paper", inventory_path)
+    snapshot.artifacts.append(InputArtifact(
+        path=f"paper/{asset_name}",
+        role=asset_role,
+        size_bytes=asset_path.stat().st_size,
+        mtime_ns=asset_path.stat().st_mtime_ns,
+        sha256=f"t66-{asset_role}",
+    ))
+
+    overlay_root, _, audit = scheduler._task_profile_pre_filter(
+        input_root,
+        "paper",
+        snapshot,
+        load_task_profile("example_azib_ce"),
+    )
+    try:
+        filtered = json.loads(
+            (overlay_root / "paper" / "figure_inventory.json").read_text(encoding="utf-8")
+        )["figures"]
+        assert [item["profile_prefilter_mode"] for item in filtered] == [
+            "AXIS_OCR_FALLBACK"
+        ]
+        assert audit["summary"]["axis_ocr_fallback_figures"] == 1
+    finally:
+        scheduler._rmtree_with_readonly_retry(overlay_root, ignore_errors=True)
+
+
+def test_axis_ocr_fallback_rejects_two_explicitly_mismatched_axes_even_with_image_asset(
+    tmp_path,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    asset_path = paper_dir / "figure.png"
+    asset_path.write_bytes(b"test image")
+    inventory_path = paper_dir / "figure_inventory.json"
+    inventory_path.write_text(
+        json.dumps({"figures": [{
+            "figure_id": "Figure 1",
+            "caption": "Unclassified overview",
+            "x_label": "Distance",
+            "y_label": "Intensity",
+        }]}),
+        encoding="utf-8",
+    )
+    snapshot = _snapshot_for(input_root, "paper", inventory_path)
+    snapshot.artifacts.append(InputArtifact(
+        path="paper/figure.png",
+        role="figure_image",
+        size_bytes=asset_path.stat().st_size,
+        mtime_ns=asset_path.stat().st_mtime_ns,
+        sha256="t66-figure-image",
+    ))
+
+    overlay_root, _, audit = scheduler._task_profile_pre_filter(
+        input_root,
+        "paper",
+        snapshot,
+        load_task_profile("example_azib_ce"),
+    )
+
+    assert overlay_root == Path()
+    assert audit["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    assert audit["summary"]["axis_ocr_fallback_figures"] == 0
+    assert audit["skipped_figures"][0]["reason"] == "CAPTION_INCLUDE_PATTERN_REQUIRED"
+
+
 def test_axis_ocr_fallback_does_not_rescue_a_paper_with_only_excluded_figures(tmp_path):
     input_root = tmp_path / "input"
     paper_dir = input_root / "only-excluded"
