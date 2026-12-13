@@ -6,6 +6,7 @@ name: Windows CI
 on:
   push:
     branches:
+      - feat/v5.5-rc-universal-resilience-and-axis-gate-20261213
       - fix/v5.3.11-optional-slot-multivalue-and-mm-case-20261211
       - main
       - feat/v5.4.1-rc-si-fallback-and-xaxis-band-20261212

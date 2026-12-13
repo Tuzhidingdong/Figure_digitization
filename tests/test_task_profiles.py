@@ -602,7 +602,7 @@ def test_example_ce_profile_causal_slots_are_optional_and_scoped():
     assert slots["cell_configuration"]["inheritance_scope"] == "figure"
     assert slots["cell_configuration"]["required"] is False
     assert slots["additive_concentration"]["value_type"] == "number"
-    assert slots["additive_concentration"]["inheritance_scope"] == "panel"
+    assert slots["additive_concentration"]["inheritance_scope"] == "paper"
     assert slots["additive_concentration"]["required"] is False
     assert slots["ambient_temperature_reported"]["value_type"] == "categorical"
     assert slots["ambient_temperature_reported"]["required"] is False

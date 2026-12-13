@@ -10,6 +10,10 @@ target_selection:
   expected_y_range:
     min: 0.0
     max: 110.0
+  min_expected_y_max: 10.0
+  panel_exclude_y_axis_patterns:
+    - '(?i)\b(?:voltage|potential|overpotential)\s*\(\s*m?V\s*\)'
+    - '(?i)\b(?:voltage|potential|overpotential)\b'
   expected_x_range:
     min: 0.0
     max: 100000.0
@@ -148,11 +152,19 @@ condition_slots:
     unit_patterns:
       - '(?-i:mM)\b'
       - '(?-i:M)\b'
-      - '(?i)wt\s*%'
-      - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)'
+      - '(?i)mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?'
+      - '(?i)wt\s*\.?\s*%'
+      - '(?i)vol\s*\.?\s*%'
+      - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?'
+      - '(?i)g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?'
+      - '(?i)ppm\b'
+      - '(?i)mg\s+g\s*(?:-1|⁻¹)'
+      - '(?i)uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?'
     extraction_regexes:
-      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|wt\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
-    inheritance_scope: panel
+      - '(?i)\badditives?(?:\s+concentration)?[^.;]{0,80}?(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?|g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|ppm\b|mg\s+g\s*(?:-1|⁻¹)|uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?)'
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|mol\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|wt\s*\.?\s*%|vol\s*\.?\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?|g\s*(?:/\s*|\s+)L\s*(?:-1|⁻¹)?|ppm\b|mg\s+g\s*(?:-1|⁻¹)|uL\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)?)\s*(?:of\s+(?:the\s+)?)?additives?\b'
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b)'
+    inheritance_scope: paper
     required: false
     explicit_absent_patterns:
       - '(?i)\badditive[-\s]*free\b'
@@ -161,7 +173,7 @@ condition_slots:
       - '(?i)\bpristine\s+ZnSO4\b'
       - '(?i)\bblank\s+electrolyte\b'
     context_anchor_patterns:
-      - '(?i)\b(?:additive|electrolyte|cell|test(?:ed|ing)?|cycling|electrochemical|protocol|pristine|blank)\b'
+      - '(?i)\b(?:additives?|additive\s+concentration|additive[-\s]*free|without\s+(?:any\s+)?additive|bare\s+electrolyte|pristine\s+ZnSO4|blank\s+electrolyte)\b'
     context_exclude_patterns:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition

@@ -174,7 +174,7 @@ def _profile_fixture(tmp_path: Path, profile_name: str) -> Path:
 
 def _fake_extract_panel(
     image_path, paper_id, figure_id, panel_id, panel, figure, overrides,
-    context, pdf_page, *args, **kwargs,
+    context, pdf_page, *args, profile_name: str | None = None, **kwargs,
 ):
     assert image_path is not None
     assert panel_id == "P1"
@@ -182,17 +182,27 @@ def _fake_extract_panel(
     for index, label in enumerate(
         ("Series condition: Control", "Series condition: Treatment")
     ):
-        y_values = (
-            (0.92, 0.86, 0.80, 0.74, 0.68)
-            if index == 0 else (0.92, 0.89, 0.87, 0.85, 0.83)
-        )
+        if profile_name == "example_azib_ce":
+            y_values = (
+                (92.0, 86.0, 80.0, 74.0, 68.0)
+                if index == 0 else (92.0, 89.0, 87.0, 85.0, 83.0)
+            )
+        else:
+            y_values = (
+                (0.92, 0.86, 0.80, 0.74, 0.68)
+                if index == 0 else (0.92, 0.89, 0.87, 0.85, 0.83)
+            )
         points = [
             SeriesPoint(
                 point_index=point_index,
                 x=float(point_index),
                 y=value,
                 pixel_x=55.0 + point_index * 70.0,
-                pixel_y=175.0 - value * 100.0 + index * 10.0,
+                pixel_y=(
+                    175.0
+                    - (value / 100.0 if profile_name == "example_azib_ce" else value) * 100.0
+                    + index * 10.0
+                ),
             )
             for point_index, value in enumerate(y_values)
         ]
@@ -259,7 +269,11 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
         return result
 
     monkeypatch.setattr(marker_extractor, "extract_marker_series", extract_with_overlap)
-    monkeypatch.setattr(pipeline, "_extract_panel", _fake_extract_panel)
+    def extract_for_profile(*args, **kwargs):
+        kwargs["profile_name"] = profile_name
+        return _fake_extract_panel(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "_extract_panel", extract_for_profile)
     monkeypatch.setattr(
         pipeline, "render_series_artifacts",
         lambda *args, **kwargs: {"status": "NOT_RENDERED"},
