@@ -685,7 +685,13 @@ def _layout_requires_deferred_profile_filter(
     )
     if not inventory_candidates:
         # Any local PDF in a raw-PDF-only paper must be laid out before profile filtering.
-        return bool(pdf_artifacts)
+        return bool(
+            pdf_artifacts
+            or (
+                snapshot.resolved_main_pdf
+                and Path(snapshot.resolved_main_pdf).is_file()
+            )
+        )
 
     inventory_item = inventory_candidates[0]
     raw_inventory_path = Path(inventory_item.path)

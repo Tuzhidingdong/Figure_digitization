@@ -332,6 +332,21 @@ def test_preprocessed_si_missing_image_extracts_only_si_and_preserves_main(
         owner.cleanup()
 
 
+def test_scheduler_defers_for_hash_verified_external_main_pdf(tmp_path: Path):
+    paper = tmp_path / "input" / "paper"
+    paper.mkdir(parents=True)
+    external_main = tmp_path / "external-main.pdf"
+    external_main.write_bytes(b"%PDF-main")
+    snapshot = _snapshot("paper", [])
+    snapshot.resolved_main_pdf = external_main
+    assert scheduler._layout_requires_deferred_profile_filter(
+        tmp_path / "input", "paper", snapshot, {"layout_backend": "yolo"},
+    )
+    assert not scheduler._layout_requires_deferred_profile_filter(
+        tmp_path / "input", "paper", snapshot, {"layout_backend": "none"},
+    )
+
+
 def test_scheduler_defers_for_generic_associated_si_pdf_and_zero_si_figures(
     tmp_path: Path,
 ):
