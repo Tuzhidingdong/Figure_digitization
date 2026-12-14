@@ -1,0 +1,216 @@
+{
+ "schema_version": "1.0",
+ "task": "B6 V6.0-M3-RC (PR #118 @ 6955087) blind pilot retest on the 20 B1 papers",
+ "source": {
+  "branch": "feat/v6.0-m3-rc-wire-layout-and-semantic-20261214",
+  "sha": "695508793f8e161c448cb621c60fa0e8a8594211"
+ },
+ "input_lock": {
+  "papers": 20,
+  "main_pdf_sha256_matching_b1_b5_manifest": 20,
+  "papers_with_si_pdf": 12,
+  "si_pdf_sha256_matching_b5_manifest": 12
+ },
+ "out_of_box_weights": {
+  "install": "pip install -e .[pdf,images,ocr,layout-yolo] in an isolated venv, no shim",
+  "weights": "juliozhao/DocLayout-YOLO-DocStructBench doclayout_yolo_docstructbench_imgsz1024.pt",
+  "smoke_test": "PASS: backend loaded the official weights and ran inference",
+  "shim_used": false
+ },
+ "run": {
+  "completed": 12,
+  "completed_with_review": 8,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 0,
+  "workers": 1,
+  "elapsed_seconds": 4081.39,
+  "seconds_per_paper": 204.1,
+  "peak_rss_mb": 1401.2,
+  "broken_process_pool": false,
+  "read_only_cleanup_errors": false,
+  "sfd_temp_cleanup_succeeded": true,
+  "worker_shutdown_status": "WORKERS_REAPED",
+  "job_states": {
+   "COMPLETED": 12,
+   "NEEDS_REVIEW": 8
+  },
+  "layout_backend": "yolo",
+  "layout_dpi": 200,
+  "semantic_provider": "none",
+  "prefilter_deferred_papers": 12,
+  "prefilter_note": "matched_figures=2 in run_report covers only pre-layout MATCHED audits; 12 SI papers were deferred until layout"
+ },
+ "funnel_b1_to_b6": {
+  "papers_with_ce_candidate_figure": {
+   "b1": 4,
+   "b2": 8,
+   "b3": 8,
+   "b4": 19,
+   "b5": 2,
+   "b6": 2
+  },
+  "papers_with_physical_series": {
+   "b1": 1,
+   "b2": 3,
+   "b3": 4,
+   "b4": 8,
+   "b5": 4,
+   "b6": 4
+  },
+  "papers_with_ready_panel": {
+   "b1": 1,
+   "b2": 2,
+   "b3": 3,
+   "b4": 5,
+   "b5": 3,
+   "b6": 4
+  },
+  "ready_panels": {
+   "b1": 2,
+   "b2": 3,
+   "b3": 4,
+   "b4": 8,
+   "b5": 4,
+   "b6": 5
+  },
+  "physical_series": {
+   "b1": 13,
+   "b2": 30,
+   "b3": 32,
+   "b4": 62,
+   "b5": 32,
+   "b6": 29
+  },
+  "physical_points": {
+   "b1": 531,
+   "b2": 2268,
+   "b3": 2405,
+   "b4": 6487,
+   "b5": 2405,
+   "b6": 2899
+  },
+  "flagged_series": {
+   "b1": 0,
+   "b2": 0,
+   "b3": 0,
+   "b4": 0,
+   "b5": 0,
+   "b6": 0
+  },
+  "insufficient_physical_points": {
+   "b1": 35,
+   "b2": 60,
+   "b3": 53,
+   "b4": 149,
+   "b5": 72,
+   "b6": 102
+  },
+  "corroborated_by_panel": {
+   "b1": 0,
+   "b2": 10,
+   "b3": 10,
+   "b4": 13,
+   "b5": 10,
+   "b6": 10
+  },
+  "fake_ready": {
+   "b1": 0,
+   "b2": 0,
+   "b3": 0,
+   "b4": 0,
+   "b5": 4,
+   "b6": 0
+  },
+  "note_ce": "CE-hit counts are stage-dependent: b1-b3, b5 and b6 are matched-figure counts; b4 was a prefilter-stage count and is ..."
+ },
+ "si_layout_recovery_b5_vs_b6": {
+  "si_panels": {
+   "b5": 16,
+   "b6": 20
+  },
+  "si_series_x_calibrated": {
+   "b5": 1,
+   "b6": 18
+  },
+  "si_series_both_calibrated": {
+   "b5": 0,
+   "b6": 6
+  },
+  "si_ready_panels": {
+   "b5": 0,
+   "b6": 1
+  }
+ },
+ "si_layout_recovery": {
+  "papers_with_si_pdf": 12,
+  "si_figures_in_output_inventory": 313,
+  "si_figures_layout_supplied_with_saved_crop": 304,
+  "si_panels_entering_extraction": 20,
+  "si_series_with_raw_points": 55,
+  "si_series_x_calibrated": 18,
+  "si_series_y_calibrated": 25,
+  "si_series_both_calibrated": 6,
+  "si_panels_with_numeric_xy": 2,
+  "si_ready_panels": 1
+ },
+ "b1_p11_backfill": {
+  "upstream_si_entries": 27,
+  "layout_supplied_with_saved_crop": 27,
+  "target_ce_entries_with_saved_crop": 6,
+  "si_panels": 10,
+  "si_panels_with_numeric_xy": 2,
+  "si_ready_panels": 1,
+  "physical_series": 4,
+  "physical_points": 836,
+  "ready_panel": "B1-P11/SI_FIG_P16_15/auto-frame-02"
+ },
+ "regression": {
+  "b3_ready_retained": 4,
+  "b3_ready_total": 4,
+  "a_class_zero_recall": true,
+  "a_class_ready_papers": [],
+  "b4_false_ready_papers_now_blocked": [
+   "B1-P12",
+   "B1-P14"
+  ],
+  "b1_p15_x_calibration_removed": {
+   "b5_x_anchors": [
+    {
+     "pixel": 408.75,
+     "value": 1.0
+    },
+    {
+     "pixel": 576.17,
+     "value": 2.0
+    }
+   ],
+   "b5_x_rmse": 0.0,
+   "b6_x_status": "None",
+   "b6_y_status": "CALIBRATED_NUMERIC",
+   "assessment": "the B3/B5 X fit used two non-cycle anchors (values 1 and 2); B6 drops it"
+  },
+  "b1_p17_main_unchanged": true
+ },
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "ready_reported_ge_1": "5/5",
+  "insufficient_physical_points": 102,
+  "blocking_reasons": {
+   "CURVES_MISSING_OR_UNCALIBRATED": 26,
+   "NO_REPORTED_CONDITIONS": 6,
+   "NON_TARGET_PANEL_AXIS_MISMATCH": 1
+  }
+ },
+ "verdict": "CONDITIONAL GO",
+ "verdict_reasons": [
+  "out-of-the-box weights PASS with the standard install and no shim",
+  "native run clean: 0 failed, 0 retried, 0 skipped, no BrokenProcessPool, temp cleanup succeeded",
+  "SI X-axis calibration 1 -> 18 series, both axes 0 -> 6, SI READY 0 -> 1",
+  "B1-P11 backfill works: 27/27 SI entries now have saved crops, 6/6 CE targets included",
+  "4/4 B3 READY panels retained, A-class 10/10 zero READY, 0 flagged, 0 fake READY",
+  "mixed: physical series 32 -> 29 and points 2,405 -> 2,899; B1-P15 lost a 2-anchor X fit",
+  "Main figures still uncalibrated where B5 was (B1-P17 unchanged)"
+ ]
+}
