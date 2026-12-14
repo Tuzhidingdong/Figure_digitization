@@ -38,7 +38,11 @@ def detect_role(relative_posix: str) -> str:
     lowered = relative_posix.lower()
     name = lowered.rsplit("/", 1)[-1]
     if lowered.endswith(".pdf"):
-        if any(token in lowered for token in ("/si/", "supplement", "supporting", "_si", "-si")):
+        if name in {"si.pdf", "esi.pdf"} or any(
+            token in lowered for token in (
+                "/si/", "supplement", "supporting", "_si", "-si",
+            )
+        ):
             return "si_pdf"
         return "main_pdf"
     if name in {"main_analysis.md", "main_analysis.txt", "main_text.md"}:

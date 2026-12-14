@@ -77,6 +77,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--batch-size", type=int, default=1000)
     run.add_argument("--profile", type=str, default=None,
                      help="external YAML/JSON Task Profile path or bundled profile name")
+    run.add_argument("--layout-backend", choices=("none", "auto", "yolo", "docling"), default="none",
+                     help="optional native PDF figure-layout extraction; disabled by default")
+    run.add_argument("--semantic-provider", choices=("none", "openai-compatible"), default="none",
+                     help="optional profile-driven semantic assessment; disabled by default")
     run.add_argument("--qc-thresholds", type=Path,
                      help="Optional JSON/YAML QC thresholds; calibrated values must be evidence-backed")
     run.add_argument("--ocr", action="store_true")
@@ -280,6 +284,8 @@ def _run(args) -> int:
     if args.profile:
         from .profiles import load_task_profile
         task_profile = load_task_profile(args.profile)
+    if args.semantic_provider != "none" and task_profile is None:
+        raise ValueError("--semantic-provider requires --profile with an external or bundled Task Profile")
 
     options = {
         "memory_soft_limit_mb": args.memory_soft_limit,
@@ -295,6 +301,8 @@ def _run(args) -> int:
         "batch_size": args.batch_size,
         "qc_thresholds": str(args.qc_thresholds) if args.qc_thresholds else None,
         "ocr": args.ocr,
+        "layout_backend": args.layout_backend,
+        "semantic_provider": args.semantic_provider,
         "force_recompute_reviewed": args.force_recompute_reviewed,
         "resume_cached_skipped": 0,
         "discovered_papers": len(source_papers),

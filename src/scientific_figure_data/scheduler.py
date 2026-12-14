@@ -634,11 +634,27 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
     from .pipeline import process_paper
     cpu_started = time.process_time()
     profile = options.get("task_profile")
-    if not profile:
+    optional_backends_enabled = (
+        options.get("semantic_provider", "none") != "none"
+        or options.get("layout_backend", "none") != "none"
+    )
+    if not profile or optional_backends_enabled:
         result = process_paper(
             Path(input_root), Path(paper_relative), Path(output_root), options,
             input_snapshot=input_snapshot,
         )
+        if profile and optional_backends_enabled:
+            result["profile_prefilter_audit"] = {
+                "schema_version": "1.0",
+                "status": "BYPASSED_FOR_OPT_IN_BACKENDS",
+                "profile_id": profile.get("profile_id"),
+                "decision_mode": (
+                    "SEMANTIC_PROVIDER_WITH_EVIDENCE_VERIFICATION"
+                    if options.get("semantic_provider", "none") != "none"
+                    else "PDF_LAYOUT_INVENTORY_GENERATION"
+                ),
+                "reason": "The source inventory must reach the pipeline before optional visual assessment and/or PDF asset generation.",
+            }
     else:
         overlay_root, filtered_snapshot, audit = _task_profile_pre_filter(
             Path(input_root), paper_relative, input_snapshot, profile,

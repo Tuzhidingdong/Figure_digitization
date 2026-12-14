@@ -516,6 +516,145 @@ def _panel_caption_label(panel: dict, panel_index: int, figure: dict) -> str:
     return str(panel.get("panel_id") or panel.get("id") or panel_index)
 
 
+def _semantic_label_key(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "", str(value or "").casefold())
+
+
+def _semantic_panel_for_label(
+    assessment: Any, panel_label: Any, panel_index: int, panel_count: int,
+) -> Any:
+    panels = getattr(assessment, "panels", ())
+    target = _semantic_label_key(panel_label)
+    for item in panels:
+        if _semantic_label_key(getattr(item, "label", "")) == target and target:
+            return item
+    if len(panels) == panel_count and 0 < panel_index <= len(panels):
+        return panels[panel_index - 1]
+    return None
+
+
+def _semantic_profile_ocr_evidence(
+    assessment: Any, *, source: str = "SEMANTIC_PROVIDER",
+) -> dict[str, Any]:
+    matched = bool(getattr(assessment, "matches_target", False))
+    reason_code = str(getattr(assessment, "reason_code", "SEMANTIC_DECISION"))
+    reason = str(getattr(assessment, "reason", "") or reason_code)
+    x_axis = getattr(assessment, "x_axis", None)
+    y_axis = getattr(assessment, "y_axis", None)
+    axis_text = " ".join(
+        str(value)
+        for axis in (x_axis, y_axis)
+        if axis is not None
+        for value in (getattr(axis, "quantity", None), getattr(axis, "unit", None))
+        if value
+    )
+    return {
+        "status": "SEMANTIC_MATCH" if matched else "SEMANTIC_NON_MATCH",
+        "reason": reason_code,
+        "positive_match": matched,
+        "has_positive_match": matched,
+        "has_primary_target_match": matched,
+        "normalized_text": axis_text,
+        "evidence": [{
+            "source": source,
+            "reason_code": reason_code,
+            "reason": reason,
+            "confidence": float(getattr(assessment, "confidence", 0.0)),
+        }],
+        "semantic_provider": True,
+    }
+
+
+def _semantic_condition_context_blocks(
+    paper_text: str,
+    figure_caption: str,
+    panel_caption: str,
+    panel_axis_text: list[Any],
+    panel_ocr_texts: list[str],
+    series_text: str,
+) -> list[dict[str, str]]:
+    blocks: list[dict[str, str]] = []
+    for scope, values in (
+        ("PAPER", [paper_text]),
+        ("FIGURE", [figure_caption]),
+        ("PANEL", [panel_caption, *panel_axis_text, *panel_ocr_texts]),
+        ("SERIES", [series_text]),
+    ):
+        for value in values:
+            text = str(value or "").strip()
+            if text:
+                blocks.append({"scope": scope, "text": text})
+    return blocks
+
+
+def _attach_semantic_condition_attributions(
+    series_record: SeriesRecord,
+    attributions: list[Any],
+) -> list[dict[str, Any]]:
+    """Attach only already-verified semantic claims; never touch point coordinates."""
+    payloads: list[dict[str, Any]] = []
+    existing_conditions = (
+        series_record.conditions if isinstance(series_record.conditions, list) else []
+    )
+    for item in attributions:
+        if hasattr(item, "to_dict"):
+            payload = item.to_dict()
+        elif isinstance(item, dict):
+            payload = dict(item)
+        else:
+            continue
+        status = str(payload.get("status") or "ABSTAIN")
+        payload["verification_status"] = (
+            "VERIFIED" if status in {"REPORTED", "EXPLICIT_ABSENT", "AMBIGUOUS"}
+            else "ABSTAIN"
+        )
+        payloads.append(payload)
+        if status not in {"REPORTED", "EXPLICIT_ABSENT", "AMBIGUOUS"}:
+            continue
+        slot_name = str(payload.get("slot_name") or "")
+        if not slot_name:
+            continue
+        value = payload.get("value")
+        unit = payload.get("unit")
+        slot_matches = [
+            condition for condition in existing_conditions
+            if isinstance(condition, dict)
+            and str(condition.get("slot_name") or condition.get("name") or "") == slot_name
+        ]
+        exact_match = any(
+            str(condition.get("value")) == str(value)
+            and str(condition.get("unit") or "") == str(unit or "")
+            for condition in slot_matches
+        )
+        conflicts = [
+            condition for condition in slot_matches
+            if (
+                str(condition.get("value")) != str(value)
+                or str(condition.get("unit") or "") != str(unit or "")
+            )
+        ]
+        if not exact_match:
+            existing_conditions.append({
+                "condition_id": f"semantic:{slot_name}:{payload.get('scope')}",
+                "slot_name": slot_name,
+                "name": slot_name,
+                "value": value,
+                "unit": unit,
+                "condition_scope": payload.get("scope"),
+                "binding_status": (
+                    "SEMANTIC_CONFLICT_REVIEW" if conflicts else f"SEMANTIC_{status}"
+                ),
+                "source": "SEMANTIC_PROVIDER",
+                "evidence": {
+                    "quote": payload.get("evidence_quote"),
+                    "confidence": payload.get("confidence"),
+                    "verification_status": "VERIFIED",
+                },
+            })
+    series_record.conditions = existing_conditions
+    return payloads
+
+
 def _attach_legend_ocr_context(
     series_records: list[Any], legend_text_rows: Any,
 ) -> None:
@@ -640,6 +779,24 @@ def processing_stage_state(
         "context_memory_budget": int(options.get("context_memory_budget", 500_000)),
         "ocr": bool(options.get("ocr", False)),
     }
+    if options.get("layout_backend", "none") != "none":
+        relevant_options["layout_backend"] = str(options["layout_backend"])
+        layout_fingerprint = options.get("_layout_inventory_sha256")
+        if layout_fingerprint:
+            relevant_options["layout_inventory_sha256"] = str(layout_fingerprint)
+    if options.get("semantic_provider", "none") != "none":
+        relevant_options["semantic_provider"] = str(options["semantic_provider"])
+        try:
+            from .semantic_provider import SemanticProviderConfig
+            config = SemanticProviderConfig.from_env()
+            relevant_options["semantic_provider_config_fingerprint"] = sha256_json({
+                "base_url": config.base_url,
+                "model": config.model,
+                "timeout_s": config.timeout_s,
+                "max_retries": config.max_retries,
+            })
+        except (TypeError, ValueError):
+            relevant_options["semantic_provider_config_fingerprint"] = "INVALID_CONFIGURATION"
     payload = {
         "input_fingerprint": snapshot.input_fingerprint,
         "algorithm_version": ALGORITHM_VERSION,
@@ -855,6 +1012,329 @@ def _inventory(paper_dir: Path, snapshot: PaperSnapshot) -> tuple[list[dict], Pa
                     figure["image_asset_status"] = "LOCAL_PATH_HASH_VERIFIED"
             return normalized, path
     return [], None
+
+
+def _layout_image_is_valid(paper_dir: Path, figure: dict) -> bool:
+    image_path = figure.get("image_path")
+    if not isinstance(image_path, str) or not image_path.strip():
+        return False
+    path = _safe_local_file(paper_dir, image_path)
+    if path is None:
+        return False
+    expected = figure.get("image_asset_sha256")
+    if expected:
+        try:
+            return sha256_file(path) == str(expected).strip().lower()
+        except OSError:
+            return False
+    return True
+
+
+def _pdf_layout_si_sources(
+    paper_dir: Path,
+    input_root: Path,
+    snapshot: PaperSnapshot,
+    figures: list[dict],
+    main_pdf_path: Path,
+) -> list[Path]:
+    """Resolve SI documents from verified package artifacts and explicit figure links."""
+    candidates: set[Path] = set()
+    expected_hashes: dict[Path, str] = {}
+    for artifact in snapshot.artifacts:
+        if artifact.role != "si_pdf":
+            continue
+        candidate = (input_root / artifact.path).resolve()
+        try:
+            candidate.relative_to(input_root.resolve())
+        except ValueError:
+            continue
+        if candidate.is_file() and candidate.suffix.lower() == ".pdf":
+            candidates.add(candidate)
+            expected_hashes[candidate] = artifact.sha256
+    for source_figure in figures:
+        if not isinstance(source_figure, dict):
+            continue
+        candidate = _resolve_si_pdf_path(
+            paper_dir, input_root, source_figure, snapshot, main_pdf_path,
+        )
+        if candidate is not None:
+            candidates.add(candidate.resolve())
+
+    verified: list[Path] = []
+    for candidate in sorted(candidates, key=lambda item: item.as_posix().casefold()):
+        try:
+            candidate.relative_to(input_root.resolve())
+            actual = sha256_file(candidate)
+        except (OSError, ValueError):
+            snapshot.warnings.append(
+                f"PDF_LAYOUT_SI_SOURCE_UNAVAILABLE:{candidate.name}"
+            )
+            continue
+        expected = expected_hashes.get(candidate)
+        if expected and actual != expected:
+            snapshot.warnings.append(
+                f"PDF_LAYOUT_SI_SOURCE_HASH_MISMATCH:{candidate.name}"
+            )
+            continue
+        if candidate.resolve() != main_pdf_path.resolve():
+            verified.append(candidate)
+    return verified
+
+
+def _layout_bbox_iou(first: Any, second: Any) -> float:
+    try:
+        ax0, ay0, ax1, ay1 = (float(value) for value in first)
+        bx0, by0, bx1, by1 = (float(value) for value in second)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    if ax1 <= ax0 or ay1 <= ay0 or bx1 <= bx0 or by1 <= by0:
+        return 0.0
+    intersection = max(0.0, min(ax1, bx1) - max(ax0, bx0)) * max(
+        0.0, min(ay1, by1) - max(ay0, by0)
+    )
+    union = (ax1 - ax0) * (ay1 - ay0) + (bx1 - bx0) * (by1 - by0) - intersection
+    return intersection / union if union > 0 else 0.0
+
+
+def _layout_inventory_records(
+    paper_dir: Path,
+    layout_state: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Convert extracted records into paper-relative, hash-verified image records."""
+    payload = layout_state.get("inventory")
+    layout_dir = Path(layout_state["directory"]).resolve()
+    if not isinstance(payload, dict):
+        return []
+    media_by_figure = {
+        str(item.get("figure_id")): item
+        for item in payload.get("media_assets", [])
+        if isinstance(item, dict) and item.get("figure_id")
+    }
+    si_pdfs = list(layout_state.get("si_pdfs", []))
+    records: list[dict[str, Any]] = []
+    for raw in payload.get("figures", []):
+        if not isinstance(raw, dict):
+            continue
+        item = dict(raw)
+        relative_image = item.get("image_path")
+        if not isinstance(relative_image, str) or not relative_image:
+            continue
+        image_relative = Path(relative_image)
+        if image_relative.is_absolute() or ".." in image_relative.parts:
+            continue
+        image_file = (layout_dir / image_relative).resolve()
+        try:
+            image_file.relative_to(layout_dir)
+            paper_relative_image = image_file.relative_to(paper_dir.resolve()).as_posix()
+        except ValueError:
+            continue
+        asset = media_by_figure.get(str(item.get("figure_id") or ""))
+        if not image_file.is_file() or not isinstance(asset, dict):
+            continue
+        expected_hash = str(asset.get("sha256") or "").strip().lower()
+        if not expected_hash:
+            continue
+        try:
+            if sha256_file(image_file) != expected_hash:
+                continue
+        except OSError:
+            continue
+        item.update({
+            "image_path": paper_relative_image,
+            "image_asset_status": "LOCAL_PATH_HASH_VERIFIED",
+            "image_asset_sha256": expected_hash,
+            "image_asset_id": asset.get("asset_id"),
+            "media_asset_metadata": {
+                key: asset.get(key)
+                for key in (
+                    "asset_id", "bbox", "page_number", "extraction_method",
+                    "coordinate_space", "bbox_coordinate_space",
+                    "source_pdf_sha256", "has_vector_drawings",
+                )
+                if asset.get(key) is not None
+            },
+        })
+        if str(item.get("doc_type") or "").upper() == "SI":
+            match = re.match(r"SI_(\d+)_", str(item.get("figure_id") or ""))
+            if match:
+                index = int(match.group(1)) - 1
+                if 0 <= index < len(si_pdfs):
+                    si_path = Path(si_pdfs[index]).resolve()
+                    try:
+                        item["si_pdf_path"] = si_path.relative_to(
+                            paper_dir.resolve()
+                        ).as_posix()
+                    except ValueError:
+                        item["si_pdf_path"] = si_path.relative_to(
+                            Path(layout_state["input_root"]).resolve()
+                        ).as_posix()
+        records.append(item)
+    return records
+
+
+def _merge_pdf_layout_figures(
+    paper_dir: Path,
+    existing_figures: list[dict],
+    extracted_figures: list[dict],
+) -> list[dict]:
+    """Fill missing image assets first, then append non-duplicate PDF detections."""
+    merged = [dict(item) for item in existing_figures if isinstance(item, dict)]
+    used_existing: set[int] = set()
+    for candidate in extracted_figures:
+        doc_type = str(candidate.get("doc_type") or "MAIN").upper()
+        page = candidate.get("page") or candidate.get("page_number")
+        figure_id = str(candidate.get("figure_id") or candidate.get("id") or "")
+        same_id = next(
+            (
+                index for index, item in enumerate(merged)
+                if index not in used_existing
+                and figure_id
+                and str(item.get("figure_id") or item.get("id") or "") == figure_id
+            ),
+            None,
+        )
+        ranked: list[tuple[float, int]] = []
+        for index, item in enumerate(merged):
+            if index in used_existing:
+                continue
+            item_doc_type = str(item.get("doc_type") or "MAIN").upper()
+            item_page = item.get("page") or item.get("page_number")
+            if item_doc_type != doc_type or str(item_page) != str(page):
+                continue
+            overlap = _layout_bbox_iou(
+                item.get("bbox") or item.get("bounding_box") or item.get("bbox_pdf_pt"),
+                candidate.get("bbox") or candidate.get("bounding_box") or candidate.get("bbox_pdf_pt"),
+            )
+            if overlap >= 0.15:
+                ranked.append((overlap, index))
+        best_index = same_id if same_id is not None else (
+            max(ranked, key=lambda pair: pair[0])[1] if ranked else None
+        )
+        best = merged[best_index] if best_index is not None else None
+        if best is not None:
+            used_existing.add(best_index)
+            if not _layout_image_is_valid(paper_dir, best):
+                for key in (
+                    "image_path", "image_asset_status", "image_asset_sha256",
+                    "image_asset_id", "media_asset_metadata", "si_pdf_path",
+                ):
+                    if candidate.get(key) is not None:
+                        best[key] = candidate[key]
+            if not (best.get("caption") or best.get("title")) and candidate.get("caption"):
+                best["caption"] = candidate["caption"]
+            best.setdefault("layout_backend", candidate.get("backend_name"))
+            continue
+        caption = str(candidate.get("caption") or "").strip().casefold()
+        duplicate_caption = any(
+            str(item.get("doc_type") or "MAIN").upper() == doc_type
+            and str(item.get("page") or item.get("page_number")) == str(page)
+            and caption
+            and str(item.get("caption") or item.get("title") or "").strip().casefold() == caption
+            and _layout_image_is_valid(paper_dir, item)
+            for item in merged
+        )
+        if not duplicate_caption:
+            merged.append(dict(candidate))
+    return merged
+
+
+def _prepare_optional_pdf_layout(
+    paper_dir: Path,
+    input_root: Path,
+    snapshot: PaperSnapshot,
+    figures: list[dict],
+    backend_name: str,
+) -> dict[str, Any] | None:
+    """Extract a supplementary PDF figure inventory only when input assets are incomplete."""
+    if backend_name == "none":
+        return None
+    main_pdf = locate_pdf(paper_dir, input_root, snapshot)
+    if main_pdf is None:
+        snapshot.warnings.append("PDF_LAYOUT_SKIPPED_MAIN_PDF_UNAVAILABLE")
+        return None
+    si_pdfs = _pdf_layout_si_sources(
+        paper_dir, input_root, snapshot, figures, main_pdf,
+    )
+    incomplete = not figures or any(
+        not _layout_image_is_valid(paper_dir, item) for item in figures
+    )
+    has_si_image = any(
+        str(item.get("doc_type") or "MAIN").upper() in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
+        and _layout_image_is_valid(paper_dir, item)
+        for item in figures
+    )
+    if not incomplete and (not si_pdfs or has_si_image):
+        return None
+
+    source_documents = [
+        {"role": "MAIN", "name": main_pdf.name, "sha256": sha256_file(main_pdf)}
+    ]
+    for path in si_pdfs:
+        source_documents.append({
+            "role": "SI", "name": path.name, "sha256": sha256_file(path),
+        })
+    cache_fingerprint = sha256_json({
+        "backend": backend_name,
+        "source_documents": source_documents,
+    })
+    layout_dir = paper_dir / ".sfd_layout"
+    manifest_path = layout_dir / "layout_run.json"
+    inventory_path = layout_dir / "figure_inventory.json"
+    if manifest_path.is_file() and inventory_path.is_file():
+        try:
+            manifest = _json_file(manifest_path)
+            cached_inventory = _json_file(inventory_path)
+            if (
+                manifest.get("cache_fingerprint") == cache_fingerprint
+                and isinstance(cached_inventory, dict)
+                and cached_inventory.get("figures") is not None
+            ):
+                return {
+                    "inventory": cached_inventory,
+                    "directory": layout_dir,
+                    "si_pdfs": si_pdfs,
+                    "input_root": input_root,
+                    "cache_status": "REUSED",
+                    "backend_requested": backend_name,
+                }
+        except (OSError, ValueError, TypeError):
+            pass
+        _safe_rmtree(layout_dir)
+    elif layout_dir.exists():
+        # Never overwrite a user-owned directory that lacks our ownership marker.
+        layout_dir = paper_dir / f".sfd_layout_{cache_fingerprint[:12]}"
+        manifest_path = layout_dir / "layout_run.json"
+        inventory_path = layout_dir / "figure_inventory.json"
+        if layout_dir.exists():
+            raise FileExistsError(
+                f"Refusing to overwrite an unmarked PDF layout directory: {layout_dir}"
+            )
+
+    from .pdf_layout_adapter import extract_figures_from_pdfs
+    inventory = extract_figures_from_pdfs(
+        main_pdf=main_pdf,
+        si_pdfs=si_pdfs,
+        output_dir=layout_dir,
+        backend=backend_name,
+    )
+    atomic_write_json(manifest_path, {
+        "schema_version": "1.0",
+        "cache_fingerprint": cache_fingerprint,
+        "backend_requested": backend_name,
+        "backend_resolved": inventory.get("backend"),
+        "source_documents": source_documents,
+    })
+    snapshot.warnings.append(
+        f"PDF_LAYOUT_EXTRACTION_COMPLETED:{inventory.get('backend', backend_name)}"
+    )
+    return {
+        "inventory": inventory,
+        "directory": layout_dir,
+        "si_pdfs": si_pdfs,
+        "input_root": input_root,
+        "cache_status": "CREATED",
+        "backend_requested": backend_name,
+    }
 
 
 def _copy_image_asset_to_evidence(
@@ -3919,8 +4399,8 @@ def _crop_local_image(source_path: Path, bbox: Any, output_path: Path) -> Path |
 
 def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                   options: dict | None = None, input_snapshot: PaperSnapshot | None = None) -> dict:
-    """Process one paper with lazy pages, compact text context, and immutable inputs."""
-    options = options or {}
+    """Process one paper with lazy pages, compact text context, and immutable source files."""
+    options = dict(options or {})
     input_root = input_root.resolve()
     output_root = output_root.resolve()
     paper_dir = (input_root / paper_relative).resolve()
@@ -3935,6 +4415,58 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         snapshot = input_snapshot
     else:
         snapshot = snapshot_paper(paper_dir, input_root)
+
+    task_profile = options.get("task_profile")
+    semantic_provider = None
+    semantic_mode = str(options.get("semantic_provider", "none"))
+    if semantic_mode == "openai-compatible":
+        if not isinstance(task_profile, dict):
+            raise ValueError("The semantic provider requires an external Task Profile")
+        from .semantic_provider import OpenAICompatibleSemanticProvider
+        semantic_provider = options.get("semantic_provider_instance") or OpenAICompatibleSemanticProvider()
+    elif semantic_mode != "none":
+        raise ValueError(f"Unsupported semantic provider: {semantic_mode}")
+
+    layout_backend = str(options.get("layout_backend", "none"))
+    if layout_backend not in {"none", "auto", "yolo", "docling"}:
+        raise ValueError(f"Unsupported PDF layout backend: {layout_backend}")
+    preloaded_figures = None
+    preloaded_inventory_path = None
+    layout_state = None
+    if layout_backend != "none":
+        preloaded_figures, preloaded_inventory_path = _inventory(paper_dir, snapshot)
+        try:
+            layout_state = _prepare_optional_pdf_layout(
+                paper_dir, input_root, snapshot, preloaded_figures, layout_backend,
+            )
+            if layout_state is not None:
+                generated_figures = _layout_inventory_records(paper_dir, layout_state)
+                preloaded_figures = _merge_pdf_layout_figures(
+                    paper_dir, preloaded_figures, generated_figures,
+                )
+                if generated_figures:
+                    snapshot.missing_roles = [
+                        role for role in snapshot.missing_roles
+                        if role != "figure_inventory"
+                    ]
+                    snapshot.warnings.append("PDF_LAYOUT_INVENTORY_SUPPLIED")
+                layout_inventory_path = (
+                    Path(layout_state["directory"]) / "figure_inventory.json"
+                )
+                if layout_inventory_path.is_file():
+                    preloaded_inventory_path = layout_inventory_path
+                    options["_layout_inventory_sha256"] = sha256_file(layout_inventory_path)
+        except Exception as exc:
+            layout_state = {
+                "cache_status": "FAILED",
+                "backend_requested": layout_backend,
+                "error_type": type(exc).__name__,
+                "error": str(exc)[:500],
+            }
+            snapshot.warnings.append(
+                f"PDF_LAYOUT_EXTRACTION_FAILED:{type(exc).__name__}:{str(exc)[:250]}"
+            )
+
     paper_output = output_root / "papers" / snapshot.paper_id
     existing = paper_output / "digitization.json"
     force_reviewed = bool(options.get("force_recompute_reviewed", False))
@@ -4019,7 +4551,6 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         memory_budget_bytes=int(options.get("context_memory_budget", 500_000)),
         taxonomy=options.get("domain_taxonomy"),
     )
-    task_profile = options.get("task_profile")
     paper_condition_text = ""
     if isinstance(task_profile, dict):
         paper_condition_text = "\n".join(
@@ -4028,7 +4559,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             if isinstance(row, dict) and (row.get("value") or row.get("snippet"))
         )[:24000]
     context_index_bytes = _directory_size(paper_output / "context")
-    figures_raw, inventory_path = _inventory(paper_dir, snapshot)
+    if preloaded_figures is None:
+        figures_raw, inventory_path = _inventory(paper_dir, snapshot)
+    else:
+        figures_raw, inventory_path = preloaded_figures, preloaded_inventory_path
     semantic_figures_for_pass1 = [
         {
             "figure_id": safe_id(str(item.get("figure_id") or item.get("id") or f"Figure{index}")),
@@ -4275,6 +4809,59 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     figure["panel_segmentation"] = {
                         "status": "UNAVAILABLE", "reason": str(exc),
                     }
+
+        figure_semantic_assessment = None
+        if semantic_provider is not None and isinstance(task_profile, dict):
+            figure_image_path = _safe_local_file(
+                paper_dir, str(source_figure.get("image_path") or "")
+            )
+            image_bytes = None
+            if figure_image_path is not None:
+                try:
+                    image_bytes = figure_image_path.read_bytes()
+                except OSError as image_error:
+                    snapshot.warnings.append(
+                        f"SEMANTIC_IMAGE_READ_FAILED:{figure_id}:{type(image_error).__name__}"
+                    )
+            figure_ocr_text = "\n".join(
+                str(row.get("text") or row.get("txt") or row.get("label") or "")
+                for row in figure_layout_ocr_evidence
+                if isinstance(row, dict)
+            )
+            try:
+                figure_semantic_assessment = semantic_provider.assess_figure(
+                    task_profile,
+                    str(figure.get("caption") or ""),
+                    figure_ocr_text,
+                    image_bytes=image_bytes,
+                )
+            except Exception as semantic_error:
+                snapshot.warnings.append(
+                    f"SEMANTIC_FIGURE_ASSESSMENT_FAILED:{figure_id}:"
+                    f"{type(semantic_error).__name__}"
+                )
+            if figure_semantic_assessment is not None:
+                figure["semantic_assessment"] = figure_semantic_assessment.to_dict()
+                semantic_positive_labels = {
+                    _semantic_label_key(item.label)
+                    for item in figure_semantic_assessment.panels
+                    if item.matches_target
+                }
+                profile_matched_panel_labels.update(
+                    label.upper() for label in semantic_positive_labels if label
+                )
+                if (
+                    figure_semantic_assessment.status == "ASSESSED"
+                    and figure_semantic_assessment.matches_target is False
+                    and not semantic_positive_labels
+                ):
+                    figure["semantic_decision"] = "REJECTED_NON_TARGET"
+                    snapshot.warnings.append(
+                        f"SEMANTIC_FIGURE_REJECTED:{figure_id}:"
+                        f"{figure_semantic_assessment.reason_code}"
+                    )
+                    continue
+
         for panel_index, source_panel in enumerate(panel_sources, 1):
             panel = dict(source_panel)
             panel_id = safe_id(str(panel.get("panel_id") or panel.get("id") or panel.get("label") or panel_index))
@@ -4454,8 +5041,36 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 if native_summary and native_summary.get("artifact") else None
             )
             panel_label = _panel_caption_label(panel, panel_index, figure)
-            panel_profile_ocr_match = None
+            semantic_panel_assessment = (
+                _semantic_panel_for_label(
+                    figure_semantic_assessment, panel_label,
+                    panel_index, len(panel_sources),
+                )
+                if figure_semantic_assessment is not None else None
+            )
             if (
+                semantic_panel_assessment is not None
+                and getattr(semantic_panel_assessment, "matches_target", None) is False
+            ):
+                snapshot.warnings.append(
+                    f"SEMANTIC_PANEL_REJECTED:{figure_id}/{panel_id}:"
+                    f"{getattr(semantic_panel_assessment, 'reason_code', 'NON_TARGET')}"
+                )
+                continue
+            panel_profile_ocr_match = None
+            if semantic_panel_assessment is not None:
+                panel_profile_ocr_match = _semantic_profile_ocr_evidence(
+                    semantic_panel_assessment, source="SEMANTIC_PANEL_ASSESSMENT",
+                )
+            elif (
+                figure_semantic_assessment is not None
+                and len(panel_sources) == 1
+                and figure_semantic_assessment.status == "ASSESSED"
+            ):
+                panel_profile_ocr_match = _semantic_profile_ocr_evidence(
+                    figure_semantic_assessment, source="SEMANTIC_FIGURE_ASSESSMENT",
+                )
+            elif (
                 isinstance(task_profile, dict)
                 and len(panel_sources) > 1
                 and options.get("ocr")
@@ -4474,6 +5089,12 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     for value in panel.get("matched_panel_labels", [])
                     if value not in (None, "")
                 }
+                | (
+                    {str(getattr(semantic_panel_assessment, "label", "")).strip().upper()}
+                    if semantic_panel_assessment is not None
+                    and getattr(semantic_panel_assessment, "matches_target", False)
+                    else set()
+                )
             )
             extracted = _extract_panel(
                 saved_crop, snapshot.paper_id, figure_id, panel_id, panel, figure,
@@ -4493,6 +5114,12 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 row.get("text") or row.get("txt") or row.get("label") or ""
                 for row in ocr_evidence if isinstance(row, dict)
             ]
+            panel_axis_text = [
+                panel.get("caption") or panel.get("title"),
+                panel.get("x_axis_label") or panel.get("x_label"),
+                panel.get("y_axis_label") or panel.get("y_label"),
+            ]
+            panel_semantic_condition_attributions: list[dict[str, Any]] = []
             panel_caption_clause, panel_caption_clause_provenance = (
                 _resolve_profile_matched_panel_caption_clause(
                     figure_caption, panel_caption_clause, panel_label,
@@ -4505,7 +5132,48 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 )
             )
             for item in extracted:
+                if semantic_provider is not None and isinstance(task_profile, dict):
+                    series_context = str(
+                        item.metadata.get("legend_label")
+                        or item.metadata.get("series_context")
+                        or item.label or ""
+                    )
+                    context_blocks = _semantic_condition_context_blocks(
+                        paper_condition_text,
+                        figure_caption,
+                        panel_caption_clause,
+                        panel_axis_text,
+                        panel_ocr_texts,
+                        series_context,
+                    )
+                    try:
+                        from .semantic_provider import verify_semantic_evidence
+                        raw_attributions = semantic_provider.attribute_conditions(
+                            task_profile, context_blocks,
+                        )
+                        verified_attributions = verify_semantic_evidence(
+                            raw_attributions, task_profile, context_blocks,
+                        )
+                        attribution_payloads = _attach_semantic_condition_attributions(
+                            item, verified_attributions,
+                        )
+                        item.metadata["semantic_condition_attributions"] = attribution_payloads
+                        panel_semantic_condition_attributions.extend(attribution_payloads)
+                    except Exception as attribution_error:
+                        item.metadata["semantic_condition_attributions"] = []
+                        snapshot.warnings.append(
+                            f"SEMANTIC_CONDITION_ATTRIBUTION_FAILED:{figure_id}/{panel_id}:"
+                            f"{type(attribution_error).__name__}"
+                        )
                 item.metadata["ocr_status"] = ocr_status
+                if figure_semantic_assessment is not None:
+                    item.metadata["semantic_figure_assessment"] = (
+                        figure_semantic_assessment.to_dict()
+                    )
+                if semantic_panel_assessment is not None:
+                    item.metadata["semantic_panel_assessment"] = (
+                        asdict(semantic_panel_assessment)
+                    )
                 if panel_profile_ocr_match is not None:
                     item.metadata["profile_ocr_evidence"] = panel_profile_ocr_match
                 item.metadata["panel_caption_clause"] = panel_caption_clause
@@ -4943,6 +5611,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 "panel_label": panel_label,
                 "matched_panel_labels": panel_matched_labels,
                 "profile_ocr_evidence": panel_profile_ocr_match,
+                "semantic_assessment": (
+                    asdict(semantic_panel_assessment)
+                    if semantic_panel_assessment is not None else None
+                ),
+                "semantic_condition_attributions": panel_semantic_condition_attributions,
                 "bbox": bbox,
                 "source_bbox": source_bbox,
                 "normalized_bbox": normalized_bbox,
@@ -5119,6 +5792,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                "qc_thresholds": thresholds,
                "algorithm_implementation_fingerprint": stage_state["algorithm_implementation_fingerprint"],
                "profile_config_fingerprint": stage_state["profile_config_fingerprint"],
+               "optional_backends": {
+                   "layout": {
+                       key: layout_state.get(key)
+                       for key in ("cache_status", "backend_requested", "error_type", "error")
+                       if layout_state and key in layout_state
+                   } if layout_state else {"status": "DISABLED"},
+                   "semantic_provider": semantic_mode,
+               },
                "llm_tokens": 0,
                "panel_comparison": panel_comparison,
                **({
