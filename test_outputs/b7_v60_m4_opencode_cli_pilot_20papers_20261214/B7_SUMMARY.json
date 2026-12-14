@@ -1,0 +1,244 @@
+{
+ "schema_version": "1.0",
+ "task": "B7 V6.0-M4 (PR #119) opencode-cli semantic pilot on the 20 B1 papers",
+ "source": {
+  "branch": "feat/v6.0-m4-opencode-cli-semantic-provider-20261214",
+  "sha": "3edbc07b6deddbba8ba89e5fdf132d117d46e508"
+ },
+ "input_lock": {
+  "papers": 20,
+  "main_pdf_sha256_matching_b1_b6_manifest": 20,
+  "papers_with_si_pdf": 12,
+  "si_pdf_sha256_matching_b6_manifest": 12
+ },
+ "install_and_preflight": {
+  "install": "pip install -e .[pdf,images,ocr,layout-yolo] in an isolated venv, no shim",
+  "cli_version": "opencode 2.2.5",
+  "cli_probe": "PASS: valid NDJSON, no auth error, image content read",
+  "provider_probe": "PASS: valid JSON, ABSTAIN/INSUFFICIENT_EVIDENCE, no auth error"
+ },
+ "run": {
+  "completed": 9,
+  "completed_with_review": 11,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 0,
+  "workers": 1,
+  "elapsed_seconds": 17272.894,
+  "seconds_per_paper": 863.6,
+  "peak_rss_mb": 1263.8,
+  "broken_process_pool": false,
+  "read_only_cleanup_errors": false,
+  "sfd_temp_cleanup_succeeded": true,
+  "worker_shutdown_status": "WORKERS_REAPED",
+  "layout_backend": "yolo",
+  "layout_dpi": 200,
+  "semantic_provider": "opencode-cli",
+  "semantic_model": "opencode-go/subq-savant-1.4-free",
+  "semantic_timeout_s": 90
+ },
+ "funnel_b1_b3_b6_b7": {
+  "papers_with_ce_candidate_figure": {
+   "b1": 4,
+   "b3": 8,
+   "b6": 2,
+   "b7": 2
+  },
+  "papers_with_physical_series": {
+   "b1": 1,
+   "b3": 4,
+   "b6": 4,
+   "b7": 5
+  },
+  "papers_with_ready_panel": {
+   "b1": 1,
+   "b3": 3,
+   "b6": 4,
+   "b7": 3
+  },
+  "ready_panels": {
+   "b1": 2,
+   "b3": 4,
+   "b6": 5,
+   "b7": 4
+  },
+  "physical_series": {
+   "b1": 13,
+   "b3": 32,
+   "b6": 29,
+   "b7": 36
+  },
+  "physical_points": {
+   "b1": 531,
+   "b3": 2405,
+   "b6": 2899,
+   "b7": 3059
+  },
+  "flagged_series": {
+   "b1": 0,
+   "b3": 0,
+   "b6": 0,
+   "b7": 0
+  },
+  "insufficient_physical_points": {
+   "b1": 35,
+   "b3": 53,
+   "b6": 102,
+   "b7": 146
+  },
+  "fake_ready": {
+   "b1": 0,
+   "b3": 0,
+   "b6": 0,
+   "b7": 0
+  }
+ },
+ "funnel_note": "b7 CE-candidate count includes SEMANTIC_MATCH figures: 8 deterministic papers plus 3 VLM-only A-class papers; prefilt...",
+ "semantic_layer": {
+  "model": "opencode-go/subq-savant-1.4-free",
+  "figure_calls_persisted": 430,
+  "assessed": 362,
+  "abstain": 68,
+  "abstain_opencode_cli_failure": 58,
+  "abstain_genuine": 10,
+  "matches_target_true_figures": 16,
+  "condition_attribution_calls": 0,
+  "condition_attribution_wiring": "pipeline.py:5534 only calls the fallback for openai-compatible",
+  "verify_semantic_evidence_verified_slots": 0,
+  "verify_semantic_evidence_blocked_slots": 0,
+  "verified_slots_by_name": {},
+  "additive_concentration_semantic_slots": 0,
+  "additive_assessment": "no semantic additive slots; the 1 M / 3 M base electrolyte cannot be misattributed by the VLM in this run",
+  "vlm_only_figure_papers": [
+   "B1-P10",
+   "B1-P13",
+   "B1-P16"
+  ],
+  "b1_p18_znzn_corrected": false
+ },
+ "si_layout_recovery_b6_vs_b7": {
+  "si_panels": {
+   "b6": 20,
+   "b7": 25
+  },
+  "si_series_raw_points": {
+   "b6": 55,
+   "b7": 70
+  },
+  "si_series_x_calibrated": {
+   "b6": 18,
+   "b7": 28
+  },
+  "si_series_y_calibrated": {
+   "b6": 25,
+   "b7": 34
+  },
+  "si_series_both_calibrated": {
+   "b6": 6,
+   "b7": 13
+  },
+  "si_panels_with_numeric_xy": {
+   "b6": 2,
+   "b7": 3
+  },
+  "si_ready_panels": {
+   "b6": 1,
+   "b7": 1
+  }
+ },
+ "regression": {
+  "b6_ready_total": 5,
+  "b6_ready_retained": 4,
+  "b6_ready_lost": [
+   "B1-P19/auto-frame-02"
+  ],
+  "b1_p19": {
+   "same_series": 11,
+   "same_calibrated_series": 10,
+   "same_physical_points": 1395,
+   "reported_slots": {
+    "b6": 22,
+    "b7": 0
+   },
+   "b7_reasons": [
+    "NON_TARGET_PANEL_AXIS_MISMATCH",
+    "NO_REPORTED_CONDITIONS"
+   ],
+   "panel_ocr_text_used": "Time h Potential V",
+   "figure_vlm_assessment": "ASSESSED matches_target=true TARGET_PANEL_FOUND",
+   "cause": "VLM panel signal replaced the deterministic OCR match in the condition contexts"
+  },
+  "b1_p13_gain": {
+   "physical_series": 7,
+   "physical_points": 160,
+   "a_class_paper": true,
+   "ready": 0,
+   "cause": "VLM SEMANTIC_MATCH admitted a figure rejected by the profile"
+  },
+  "a_class_zero_recall": true,
+  "a_class_ready_papers": [],
+  "b4_false_ready_papers_now_blocked": [
+   "B1-P12",
+   "B1-P14"
+  ]
+ },
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "ready_reported_ge_1": "4/4",
+  "insufficient_physical_points": 146,
+  "blocking_reasons": {
+   "CURVES_MISSING_OR_UNCALIBRATED": 36,
+   "NO_REPORTED_CONDITIONS": 16,
+   "NON_TARGET_PANEL_AXIS_MISMATCH": 6
+  },
+  "vlm_created_points": 0,
+  "point_source": "all numeric points come from deterministic geometric traces"
+ },
+ "cost_tokens": {
+  "usage_returned_by_endpoint": true,
+  "usage_fields": [
+   "input",
+   "output",
+   "reasoning",
+   "cache.read",
+   "cache.write",
+   "cost"
+  ],
+  "probe_call": {
+   "input": 5283,
+   "output": 20,
+   "reasoning": 38,
+   "cache_read": 768,
+   "cost": 0
+  },
+  "estimated_total_prompt_tokens_lower_bound": 2271690,
+  "estimated_per_paper_prompt_tokens_lower_bound": 113584,
+  "estimate_note": "lower bound only: real prompts embed the Task Profile and a figure image"
+ },
+ "key_leak_scan": {
+  "files_scanned": 2,
+  "findings": 0,
+  "patterns": [
+   "openai_sk",
+   "bearer",
+   "api_key_assignment",
+   "token_assignment",
+   "hf_token",
+   "github_pat",
+   "aws_key",
+   "private_key"
+  ]
+ },
+ "verdict": "CONDITIONAL GO",
+ "verdict_reasons": [
+  "preflight PASS, shim-free install, clean native run: 0 failed / 0 retried / 0 skipped",
+  "semantic figure assessment ran 430 times, 16 positive matches",
+  "SI axis calibration improved: X 18 -> 28, both axes 6 -> 13",
+  "0 flagged series, 0 fake READY, A-class 10/10 zero READY",
+  "caveat: 1 B6 READY panel lost (B1-P19), reported slots 22 -> 0",
+  "caveat: 58/430 calls degraded to ABSTAIN with OPENCODE_CLI_FAILURE",
+  "caveat: condition attribution and verify_semantic_evidence are not wired for opencode-cli",
+  "caveat: B1-P18 Zn//Zn non-CE caveat not corrected; 3 A-class figures admitted"
+ ]
+}
