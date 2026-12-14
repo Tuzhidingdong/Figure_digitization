@@ -797,6 +797,19 @@ def processing_stage_state(
             })
         except (TypeError, ValueError):
             relevant_options["semantic_provider_config_fingerprint"] = "INVALID_CONFIGURATION"
+    optional_backend_code = {}
+    if options.get("layout_backend", "none") != "none":
+        optional_backend_code["pdf_layout_adapter"] = sha256_file(
+            Path(__file__).with_name("pdf_layout_adapter.py")
+        )
+    if options.get("semantic_provider", "none") != "none":
+        optional_backend_code["semantic_provider"] = sha256_file(
+            Path(__file__).with_name("semantic_provider.py")
+        )
+    if optional_backend_code:
+        relevant_options["optional_backend_code_fingerprint"] = sha256_json(
+            optional_backend_code
+        )
     payload = {
         "input_fingerprint": snapshot.input_fingerprint,
         "algorithm_version": ALGORITHM_VERSION,

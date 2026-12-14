@@ -648,10 +648,17 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
                 "schema_version": "1.0",
                 "status": "BYPASSED_FOR_OPT_IN_BACKENDS",
                 "profile_id": profile.get("profile_id"),
-                "decision_mode": (
-                    "SEMANTIC_PROVIDER_WITH_EVIDENCE_VERIFICATION"
-                    if options.get("semantic_provider", "none") != "none"
-                    else "PDF_LAYOUT_INVENTORY_GENERATION"
+                "decision_mode": "+".join(
+                    mode for enabled, mode in (
+                        (
+                            options.get("layout_backend", "none") != "none",
+                            "PDF_LAYOUT_INVENTORY_GENERATION",
+                        ),
+                        (
+                            options.get("semantic_provider", "none") != "none",
+                            "SEMANTIC_PROVIDER_WITH_EVIDENCE_VERIFICATION",
+                        ),
+                    ) if enabled
                 ),
                 "reason": "The source inventory must reach the pipeline before optional visual assessment and/or PDF asset generation.",
             }
@@ -1383,10 +1390,25 @@ def run_corpus(input_root: Path, output_root: Path, paper_paths: Iterable[Path],
             "version": options["task_profile"].get("version"),
             "fingerprint": sha256_json(options["task_profile"]),
         }
+        enabled_decision_modes = [
+            mode for enabled, mode in (
+                (
+                    options.get("layout_backend", "none") != "none",
+                    "PDF_LAYOUT_INVENTORY_GENERATION",
+                ),
+                (
+                    options.get("semantic_provider", "none") != "none",
+                    "SEMANTIC_PROVIDER_WITH_EVIDENCE_VERIFICATION",
+                ),
+            ) if enabled
+        ]
         report["profile_prefilter"] = {
             **profile_prefilter_totals,
             "audit_artifact": "papers/<paper_id>/profile_prefilter_audit.json",
-            "decision_mode": "DETERMINISTIC_REGEX_NO_LLM",
+            "decision_mode": (
+                "+".join(enabled_decision_modes)
+                if enabled_decision_modes else "DETERMINISTIC_REGEX_NO_LLM"
+            ),
         }
     atomic_write_json(output_root / "run_report.json", report)
     return report
