@@ -137,3 +137,25 @@ def validate_disjoint_roots(input_root: Path, output_root: Path) -> tuple[Path, 
             "Input and output roots must be separate, non-overlapping directory trees"
         )
     return source, destination
+
+def build_raw_pdf_inventory(
+    main_pdf: str | Path,
+    si_pdfs: list[str | Path] | tuple[str | Path, ...] | None,
+    output_dir: str | Path,
+    backend: str | object = "auto",
+    **options,
+) -> dict:
+    """Explicitly build a figure inventory from raw MAIN and SI PDF files.
+
+    This opt-in entry point does not change discovery or loading of existing
+    preprocessed paper packages.
+    """
+    from .pdf_layout_adapter import extract_figures_from_pdfs
+
+    return extract_figures_from_pdfs(
+        main_pdf=main_pdf,
+        si_pdfs=si_pdfs,
+        output_dir=output_dir,
+        backend=backend,
+        **options,
+    )
