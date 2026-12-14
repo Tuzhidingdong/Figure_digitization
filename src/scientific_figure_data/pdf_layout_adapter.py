@@ -283,12 +283,24 @@ class DocLayoutYoloPyMuPdfBackend:
         if self.model_path is not None:
             self.model = yolo_class(str(self.model_path))
         else:
-            from_pretrained = getattr(yolo_class, "from_pretrained", None)
-            self.model = (
-                from_pretrained(self.model_name)
-                if callable(from_pretrained)
-                else yolo_class(self.model_name)
-            )
+            try:
+                huggingface_hub = importlib.import_module("huggingface_hub")
+                hf_hub_download = getattr(huggingface_hub, "hf_hub_download")
+            except (ImportError, AttributeError) as exc:
+                raise RuntimeError(
+                    "huggingface-hub is required to load the default DocLayout-YOLO weights. "
+                    'Install it with pip install -e ".[layout-yolo]".'
+                ) from exc
+            try:
+                local_model_path = hf_hub_download(
+                    repo_id=self.model_name,
+                    filename="doclayout_yolo_docstructbench_imgsz1024.pt",
+                )
+            except Exception as exc:
+                raise RuntimeError(
+                    "Could not download the official DocLayout-YOLO DocStructBench weights."
+                ) from exc
+            self.model = yolo_class(str(local_model_path))
         return self.model
 
     def extract_pdf(

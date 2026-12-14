@@ -114,6 +114,54 @@ def _has_valid_panel_plot_box(panel: dict) -> bool:
     return x1 > x0 and y1 > y0
 
 
+def _auto_frame_bottom_limit(
+    frame_bbox: tuple[int, int, int, int],
+    frame_geometry: list[tuple[dict, int, int, int, int]],
+    image_height: int,
+) -> int:
+    """Return a bounded bottom crop edge that cannot enter a lower sibling frame."""
+    fx0, fy0, fx1, fy1 = [int(value) for value in frame_bbox]
+    frame_width = max(1, fx1 - fx0)
+    frame_height = max(1, fy1 - fy0)
+    limit = min(
+        int(image_height),
+        fy1 + max(8, round(frame_height * 0.35)),
+    )
+    for _other_panel, ox0, oy0, ox1, oy1 in frame_geometry:
+        if oy0 < fy1:
+            continue
+        overlap_x = max(0, min(fx1, ox1) - max(fx0, ox0))
+        minimum_width = max(1, min(frame_width, ox1 - ox0))
+        if overlap_x < 0.30 * minimum_width:
+            continue
+        # The gutter midpoint leaves the lower sibling's plot and labels alone.
+        limit = min(limit, (fy1 + oy0) // 2)
+    return max(fy1, limit)
+
+
+def _expand_auto_frame_bottom_y1(
+    current_y1: int,
+    frame_bbox: tuple[int, int, int, int],
+    ocr_row_y_bounds: list[tuple[int, int]],
+    frame_geometry: list[tuple[dict, int, int, int, int]],
+    image_height: int,
+) -> int:
+    """Include nearby OCR rows below a plot frame without crossing its safe limit."""
+    fx0, fy0, fx1, fy1 = [int(value) for value in frame_bbox]
+    limit = _auto_frame_bottom_limit(
+        (fx0, fy0, fx1, fy1), frame_geometry, image_height
+    )
+    expanded_y1 = min(limit, max(fy1, int(current_y1)))
+    for row_y0, row_y1 in ocr_row_y_bounds:
+        center_y = (float(row_y0) + float(row_y1)) / 2.0
+        if fy1 < center_y <= limit:
+            expanded_y1 = max(
+                expanded_y1,
+                min(limit, int(row_y1) + 8),
+            )
+    return min(limit, max(fy1, expanded_y1))
+
+
 def _runs(mask) -> list[tuple[int, int]]:
     values = [bool(value) for value in mask]
     output: list[tuple[int, int]] = []
@@ -1664,7 +1712,7 @@ def detect_panel_regions(
                 if oy1 <= y0:
                     panel_y0 = max(panel_y0, oy1)
                 elif oy0 >= y1:
-                    panel_y1 = min(panel_y1, oy0)
+                    panel_y1 = min(panel_y1, (y1 + oy0) // 2)
 
         if panel_x1 <= panel_x0 or panel_y1 <= panel_y0:
             continue
@@ -1710,6 +1758,12 @@ def detect_panel_regions(
         for panel, fx0, fy0, fx1, fy1 in frame_geometry:
             panel_height = fy1 - fy0
             vertical_margin = max(8, round(panel_height * 0.20))
+            bottom_vertical_margin = max(
+                vertical_margin, round(panel_height * 0.35)
+            )
+            bottom_boundary = _auto_frame_bottom_limit(
+                (fx0, fy0, fx1, fy1), frame_geometry, height
+            )
             left_boundary = max(0, fx0 - round(width * 0.45))
             right_boundary = min(width, fx1 + round(width * 0.45))
 
@@ -1730,6 +1784,7 @@ def detect_panel_regions(
                 continue
             expanded_left = int(current_bbox[0])
             expanded_right = int(current_bbox[2])
+            bottom_ocr_rows: list[tuple[int, int]] = []
             assigned_tick_count = 0
 
             for row in ocr_rows:
@@ -1757,7 +1812,8 @@ def detect_panel_regions(
                 center_x = (row_x0 + row_x1) / 2.0
                 center_y = (row_y0 + row_y1) / 2.0
                 if not (
-                    fy0 - vertical_margin <= center_y <= fy1 + vertical_margin
+                    fy0 - vertical_margin <= center_y
+                    <= min(fy1 + bottom_vertical_margin, bottom_boundary)
                     and left_boundary <= center_x <= right_boundary
                 ):
                     continue
@@ -1791,6 +1847,8 @@ def detect_panel_regions(
                         expanded_left, max(left_boundary, row_x0 - 8)
                     )
                 expanded_right = max(expanded_right, min(row_x1, right_boundary))
+                if center_y > fy1:
+                    bottom_ocr_rows.append((row_y0, row_y1))
                 normalized_text = (
                     str(row.get("text") or "").strip()
                     .replace("−", "-").replace("—", "-")
@@ -1808,6 +1866,13 @@ def detect_panel_regions(
             panel["bbox"][2] = min(
                 right_boundary,
                 max(int(panel["bbox"][2]), expanded_right + 8),
+            )
+            panel["bbox"][3] = _expand_auto_frame_bottom_y1(
+                panel["bbox"][3],
+                (fx0, fy0, fx1, fy1),
+                bottom_ocr_rows,
+                frame_geometry,
+                height,
             )
             # plot_box is panel-relative; moving the crop origin left must move
             # the local plot geometry by the same amount.

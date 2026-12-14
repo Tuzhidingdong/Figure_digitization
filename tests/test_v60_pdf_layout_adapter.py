@@ -297,6 +297,62 @@ def test_missing_yolo_dependencies_raise_actionable_error(
         DocLayoutYoloPyMuPdfBackend._load_dependencies()
 
 
+
+def test_default_yolo_weights_use_hub_cache_pt_with_local_yolo_constructor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+):
+    from scientific_figure_data import pdf_layout_adapter
+
+    cached_model = tmp_path / "doclayout_yolo_docstructbench_imgsz1024.pt"
+    cached_model.write_bytes(b"official-model-weights")
+    calls = {}
+
+    def fake_hf_hub_download(*, repo_id: str, filename: str) -> str:
+        calls["repo_id"] = repo_id
+        calls["filename"] = filename
+        return str(cached_model)
+
+    class FakeYOLOv10:
+        def __init__(self, model_path: str):
+            calls["model_path"] = model_path
+
+    monkeypatch.setattr(
+        pdf_layout_adapter.importlib,
+        "import_module",
+        lambda name: (
+            SimpleNamespace(hf_hub_download=fake_hf_hub_download)
+            if name == "huggingface_hub"
+            else __import__(name)
+        ),
+    )
+    backend = DocLayoutYoloPyMuPdfBackend()
+    model = backend._get_model(SimpleNamespace(YOLOv10=FakeYOLOv10))
+
+    assert isinstance(model, FakeYOLOv10)
+    assert calls == {
+        "repo_id": "juliozhao/DocLayout-YOLO-DocStructBench",
+        "filename": "doclayout_yolo_docstructbench_imgsz1024.pt",
+        "model_path": str(cached_model),
+    }
+
+
+def test_explicit_yolo_model_path_still_bypasses_hub_download(
+    tmp_path: Path,
+):
+    model_path = tmp_path / "caller-provided.pt"
+    model_path.write_bytes(b"caller-model")
+
+    class FakeYOLOv10:
+        def __init__(self, path: str):
+            self.path = path
+
+    model = DocLayoutYoloPyMuPdfBackend(
+        model_path=model_path
+    )._get_model(SimpleNamespace(YOLOv10=FakeYOLOv10))
+
+    assert model.path == str(model_path)
+
+
 def test_inventory_media_asset_hash_matches_saved_image(tmp_path: Path):
     main_pdf = _write_pdf(tmp_path / "main.pdf", "hash")
     inventory = extract_figures_from_pdfs(
