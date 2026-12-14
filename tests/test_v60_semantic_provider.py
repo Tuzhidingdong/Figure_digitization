@@ -259,6 +259,23 @@ def test_opencode_cli_rejects_fabricated_numeric_fields_and_evidence(monkeypatch
         "scientific_figure_data.semantic_provider.shutil.which",
         lambda name: "/usr/bin/opencode" if name == "opencode" else None,
     )
+    figure_payload = {
+        **_figure_payload(),
+        "panels": [{
+            "label": "a", "matches_target": True, "reason_code": "MATCH",
+            "reason": "A matching panel.", "confidence": 0.9,
+            "points": [[0, 1]],
+        }],
+    }
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: _cli_result(json.dumps(figure_payload)),
+    )
+    figure_result = OpencodeCliSemanticProvider().assess_figure(
+        _profile(), "Stress", "Stress (MPa)",
+    )
+    assert figure_result.status == "ABSTAIN"
+
     output = json.dumps({
         "attributions": [{
             **_condition_payload()["attributions"][0],
@@ -354,3 +371,34 @@ def test_opencode_cli_windows_powershell_launcher_and_environment_override(
     assert calls[0][5] == r"C:\Tools\opencode.ps1"
     assert "--model" in calls[0]
     assert calls[0][calls[0].index("--model") + 1] == "environment-model"
+
+
+def test_opencode_cli_preserves_protocol_image_bytes_via_temporary_file(
+    monkeypatch,
+):
+    captured = {}
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+    )
+
+    def fake_run(command, **kwargs):
+        image_path = Path(command[command.index("--file") + 1])
+        captured["exists_during_call"] = image_path.is_file()
+        captured["image_bytes"] = image_path.read_bytes()
+        captured["image_path"] = image_path
+        return _cli_result(json.dumps(_figure_payload()))
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run", fake_run,
+    )
+    result = OpencodeCliSemanticProvider().assess_figure(
+        _profile(), "Stress", "Stress (MPa)",
+        image_bytes=b"temporary image bytes", image_mime_type="image/png",
+    )
+    assert result.status == "ASSESSED"
+    assert captured["exists_during_call"] is True
+    assert captured["image_bytes"] == b"temporary image bytes"
+    assert captured["image_path"].suffix == ".png"
+    assert not captured["image_path"].exists()

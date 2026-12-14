@@ -7,11 +7,13 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import mimetypes
 import os
 import re
 import socket
 import shutil
 import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 from collections.abc import Mapping, Sequence
@@ -784,12 +786,18 @@ class OpencodeCliSemanticProvider:
         image_mime_type: str = "image/png",
         image_path: str | Path | None = None,
     ) -> SemanticFigureAssessment:
-        # The CLI consumes a file path; image bytes remain accepted for protocol
-        # compatibility but are never written to disk or forwarded as stdin data.
-        del image_bytes, image_mime_type
         try:
             prompt = build_figure_assessment_prompt(task_profile, caption, ocr_text)
-            payload = self._run_prompt(prompt, image_path=image_path)
+            if image_path is not None:
+                payload = self._run_prompt(prompt, image_path=image_path)
+            elif image_bytes is not None:
+                suffix = mimetypes.guess_extension(image_mime_type) or ".img"
+                with tempfile.TemporaryDirectory(prefix="sfd-opencode-") as temp_dir:
+                    temporary_image = Path(temp_dir) / ("figure" + suffix)
+                    temporary_image.write_bytes(image_bytes)
+                    payload = self._run_prompt(prompt, image_path=temporary_image)
+            else:
+                payload = self._run_prompt(prompt)
             return SemanticFigureAssessment.from_dict(payload)
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
