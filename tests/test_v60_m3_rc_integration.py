@@ -15,6 +15,7 @@ from scientific_figure_data.panel_segmentation import (
 )
 from scientific_figure_data.semantic_provider import (
     OpenAICompatibleSemanticProvider,
+    OpencodeCliSemanticProvider,
     SemanticConditionAttribution,
     SemanticFigureAssessment,
 )
@@ -760,3 +761,25 @@ def test_semantic_condition_abstention_does_not_change_points():
     )
     assert record.points == []
     assert record.conditions == []
+
+
+def test_opencode_cli_is_available_through_cli_and_pipeline_factory():
+    args = cli.build_parser().parse_args([
+        "run", "--input-root", "input", "--output-root", "output", "--all",
+        "--semantic-provider", "opencode-cli",
+        "--semantic-model", "local-opencode-model",
+        "--semantic-timeout-s", "12.5",
+        "--profile", "example_azib_ce",
+    ])
+    assert args.semantic_provider == "opencode-cli"
+    assert args.semantic_model == "local-opencode-model"
+    assert args.semantic_timeout_s == 12.5
+
+    provider = pipeline._create_semantic_provider(
+        "opencode-cli",
+        {"profile_id": "external-profile", "condition_slots": []},
+        {"semantic_model": "local-opencode-model", "semantic_timeout_s": 12.5},
+    )
+    assert isinstance(provider, OpencodeCliSemanticProvider)
+    assert provider.model == "local-opencode-model"
+    assert provider.timeout_s == 12.5

@@ -10,11 +10,14 @@ import logging
 import os
 import re
 import socket
+import shutil
+import subprocess
 import urllib.error
 import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 _LOGGER = logging.getLogger(__name__)
 _SCOPES = {'PAPER', 'FIGURE', 'PANEL', 'SERIES'}
@@ -536,6 +539,300 @@ class OpenAICompatibleSemanticProvider:
         except Exception as exc:
             _LOGGER.warning('Semantic condition request failed; returning ABSTAIN (%s)', type(exc).__name__)
             return NullSemanticProvider().attribute_conditions(task_profile, context_blocks)
+
+
+
+class _OpencodeCliFailure(RuntimeError):
+    """A sanitized, non-sensitive OpenCode CLI failure category."""
+
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+def _content_text(value: Any) -> str:
+    """Extract text from common assistant content containers."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, Mapping):
+        for key in ("text", "content", "output"):
+            if key in value:
+                extracted = _content_text(value[key])
+                if extracted:
+                    return extracted
+        return ""
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        return "".join(_content_text(item) for item in value)
+    return ""
+
+
+def _assistant_event_text(event: Any) -> str:
+    """Extract assistant text while ignoring tool and lifecycle events."""
+    if not isinstance(event, Mapping):
+        return ""
+    message = event.get("message")
+    part = event.get("part")
+    properties = event.get("properties")
+    role = event.get("role")
+    if role is None and isinstance(message, Mapping):
+        role = message.get("role")
+    if role is None and isinstance(properties, Mapping):
+        info = properties.get("info")
+        if isinstance(info, Mapping):
+            role = info.get("role")
+    event_type = str(event.get("type", "")).casefold()
+    if event_type == "text":
+        return _content_text(part if part is not None else event)
+    if str(role or "").casefold() == "assistant":
+        for candidate in (
+            event.get("content"),
+            event.get("text"),
+            event.get("output"),
+            message.get("content") if isinstance(message, Mapping) else None,
+            part,
+            properties,
+        ):
+            extracted = _content_text(candidate)
+            if extracted:
+                return extracted
+    return ""
+
+
+def _parse_json_document(text: str) -> Any:
+    """Parse JSON returned directly or inside a Markdown JSON code fence."""
+    candidate = text.strip()
+    fenced = re.search(r"\x60{3}(?:json)?\\s*(.*?)\x60{3}", candidate, flags=re.IGNORECASE | re.DOTALL)
+    if fenced:
+        candidate = fenced.group(1).strip()
+    decoded = json.loads(candidate)
+    if isinstance(decoded, str):
+        return _parse_json_document(decoded)
+    if isinstance(decoded, Mapping):
+        result = decoded.get("result")
+        if isinstance(result, Mapping) and (
+            "status" in result or "attributions" in result
+        ):
+            return result
+    return decoded
+
+
+class OpencodeCliSemanticProvider:
+    """Read-only semantic provider that reuses an installed OpenCode CLI session."""
+
+    def __init__(
+        self,
+        *,
+        executable: str | None = None,
+        model: str | None = None,
+        timeout_s: float | None = None,
+    ) -> None:
+        self.executable = executable
+        self.model = model or os.environ.get("SFD_SEMANTIC_MODEL")
+        try:
+            configured_timeout = (
+                timeout_s
+                if timeout_s is not None
+                else float(os.environ.get("SFD_SEMANTIC_TIMEOUT_S") or 30.0)
+            )
+            SemanticProviderConfig(timeout_s=float(configured_timeout))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("OpenCode semantic timeout configuration is invalid") from exc
+        self.timeout_s = float(configured_timeout)
+
+    def _resolve_command(self) -> list[str]:
+        requested = self.executable or os.environ.get("SFD_SEMANTIC_CLI_BIN")
+        resolved = shutil.which(requested) if requested else shutil.which("opencode")
+        if resolved is None and requested and os.path.isfile(requested):
+            resolved = requested
+        if not resolved:
+            raise _OpencodeCliFailure("CLI_NOT_FOUND")
+
+        suffix = os.path.splitext(resolved)[1].casefold()
+        if suffix == ".ps1":
+            powershell = shutil.which("powershell") or shutil.which("pwsh")
+            if powershell:
+                return [
+                    powershell, "-NoProfile", "-ExecutionPolicy", "Bypass",
+                    "-File", resolved,
+                ]
+            command_script = resolved[:-4] + ".cmd"
+            if os.path.isfile(command_script):
+                resolved = command_script
+                suffix = ".cmd"
+            else:
+                raise _OpencodeCliFailure("POWERSHELL_NOT_FOUND")
+        if suffix in {".cmd", ".bat"}:
+            command_processor = (
+                os.environ.get("COMSPEC")
+                or shutil.which("cmd.exe")
+                or shutil.which("cmd")
+                or "cmd.exe"
+            )
+            return [command_processor, "/d", "/c", "call", resolved]
+        return [resolved]
+
+    @staticmethod
+    def _parse_output(stdout: str) -> Any:
+        """Accept a JSON object or OpenCode's NDJSON assistant event stream."""
+        try:
+            decoded = json.loads(stdout)
+        except json.JSONDecodeError:
+            decoded = None
+        if isinstance(decoded, Mapping) and (
+            "status" in decoded or "attributions" in decoded
+        ):
+            return decoded
+        if isinstance(decoded, Mapping):
+            result = decoded.get("result")
+            if isinstance(result, Mapping) and (
+                "status" in result or "attributions" in result
+            ):
+                return result
+        events: list[Any]
+        if decoded is not None:
+            events = decoded if isinstance(decoded, list) else [decoded]
+        else:
+            events = []
+            for line in stdout.splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    events.append(json.loads(line))
+                except json.JSONDecodeError as exc:
+                    raise _OpencodeCliFailure("INVALID_JSON") from exc
+        assistant_text = "".join(
+            _assistant_event_text(event) for event in events
+        ).strip()
+        if not assistant_text:
+            raise _OpencodeCliFailure("INVALID_JSON")
+        try:
+            return _parse_json_document(assistant_text)
+        except (TypeError, ValueError, json.JSONDecodeError) as exc:
+            raise _OpencodeCliFailure("INVALID_JSON") from exc
+
+    def _run_prompt(
+        self,
+        prompt: str,
+        *,
+        image_path: str | Path | None = None,
+    ) -> Any:
+        command = self._resolve_command()
+        command.extend(["run", "--format", "json"])
+        if self.model:
+            command.extend(["--model", self.model])
+        if image_path is not None:
+            image = Path(image_path)
+            if not image.is_file():
+                raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
+            command.extend(["--file", str(image)])
+        try:
+            completed = subprocess.run(
+                command,
+                input=prompt.encode("utf-8"),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                timeout=self.timeout_s,
+                check=False,
+            )
+        except (subprocess.TimeoutExpired, TimeoutError) as exc:
+            raise _OpencodeCliFailure("TIMEOUT") from exc
+        except FileNotFoundError as exc:
+            raise _OpencodeCliFailure("CLI_NOT_FOUND") from exc
+        except OSError as exc:
+            raise _OpencodeCliFailure("CLI_EXECUTION_FAILED") from exc
+        if completed.returncode != 0:
+            raise _OpencodeCliFailure("NONZERO_EXIT")
+        raw_stdout = completed.stdout
+        if isinstance(raw_stdout, bytes):
+            try:
+                stdout = raw_stdout.decode("utf-8")
+            except UnicodeDecodeError as exc:
+                raise _OpencodeCliFailure("INVALID_JSON") from exc
+        elif isinstance(raw_stdout, str):
+            stdout = raw_stdout
+        else:
+            raise _OpencodeCliFailure("INVALID_JSON")
+        try:
+            return self._parse_output(stdout)
+        except _OpencodeCliFailure:
+            raise
+        except Exception as exc:
+            raise _OpencodeCliFailure("INVALID_JSON") from exc
+
+    @staticmethod
+    def _abstain_conditions(
+        task_profile: Mapping[str, Any],
+        reason: str,
+    ) -> list[SemanticConditionAttribution]:
+        slots = task_profile.get("condition_slots", [])
+        results = []
+        for slot in slots if isinstance(slots, list) else []:
+            if isinstance(slot, Mapping) and isinstance(slot.get("slot_name"), str):
+                inheritance = str(slot.get("inheritance_scope", "paper")).upper()
+                scope = inheritance if inheritance in _SCOPES else "PAPER"
+                results.append(SemanticConditionAttribution.abstain(
+                    slot["slot_name"], reason=reason, details=(reason,), scope=scope,
+                ))
+        return results
+
+    def assess_figure(
+        self,
+        task_profile: Mapping[str, Any],
+        caption: str,
+        ocr_text: str,
+        image_bytes: bytes | None = None,
+        image_mime_type: str = "image/png",
+        image_path: str | Path | None = None,
+    ) -> SemanticFigureAssessment:
+        # The CLI consumes a file path; image bytes remain accepted for protocol
+        # compatibility but are never written to disk or forwarded as stdin data.
+        del image_bytes, image_mime_type
+        try:
+            prompt = build_figure_assessment_prompt(task_profile, caption, ocr_text)
+            payload = self._run_prompt(prompt, image_path=image_path)
+            return SemanticFigureAssessment.from_dict(payload)
+        except Exception as exc:
+            code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
+            _LOGGER.warning(
+                "OpenCode CLI figure request failed; returning ABSTAIN (%s)", code,
+            )
+            return SemanticFigureAssessment.abstain(
+                "OPENCODE_CLI_FAILURE", "Semantic assessment unavailable",
+            )
+
+    def attribute_conditions(
+        self,
+        task_profile: Mapping[str, Any],
+        context_blocks: Any,
+    ) -> list[SemanticConditionAttribution]:
+        try:
+            prompt = build_condition_attribution_prompt(task_profile, context_blocks)
+            payload = self._run_prompt(prompt)
+            forbidden = _contains_forbidden_output_key(payload)
+            if forbidden:
+                raise ValueError("numeric payload field is forbidden")
+            if not isinstance(payload, Mapping) or not isinstance(
+                payload.get("attributions"), list
+            ):
+                raise ValueError("provider response must contain an attributions array")
+            parsed: list[SemanticConditionAttribution] = []
+            for item in payload["attributions"]:
+                try:
+                    parsed.append(SemanticConditionAttribution.from_dict(item))
+                except (TypeError, ValueError):
+                    slot_name = item.get("slot_name", "") if isinstance(item, Mapping) else ""
+                    parsed.append(SemanticConditionAttribution.abstain(
+                        slot_name if isinstance(slot_name, str) else "",
+                        details=("INVALID_PROVIDER_SCHEMA",),
+                    ))
+            return verify_semantic_evidence(parsed, task_profile, context_blocks)
+        except Exception as exc:
+            code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
+            _LOGGER.warning(
+                "OpenCode CLI condition request failed; returning ABSTAIN (%s)", code,
+            )
+            return self._abstain_conditions(task_profile, "OPENCODE_CLI_FAILURE")
+
 
 def get_default_semantic_provider() -> SemanticProvider:
     """Return the safe default; remote providers must always be opted into explicitly."""

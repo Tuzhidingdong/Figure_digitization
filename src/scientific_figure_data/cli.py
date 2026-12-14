@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="optional native PDF layout extraction; disabled by default")
     run.add_argument("--layout-dpi", type=int, default=200,
                      help="render resolution for the optional PDF layout backend")
-    run.add_argument("--semantic-provider", choices=("none", "openai-compatible"),
+    run.add_argument("--semantic-provider", choices=("none", "openai-compatible", "opencode-cli"),
                      default="none",
                      help="optional semantic figure and condition provider; disabled by default")
     run.add_argument("--semantic-model", type=str, default=None,

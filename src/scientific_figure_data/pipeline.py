@@ -4689,6 +4689,39 @@ def _semantic_profile_signal(assessment: Any) -> dict[str, Any]:
     }
 
 
+def _create_semantic_provider(
+    semantic_mode: str,
+    task_profile: Any,
+    options: Mapping[str, Any],
+):
+    """Construct the explicitly selected optional semantic provider."""
+    if semantic_mode == "none":
+        from .semantic_provider import get_default_semantic_provider
+        return get_default_semantic_provider()
+    if semantic_mode not in {"openai-compatible", "opencode-cli"}:
+        raise ValueError(f"Unsupported semantic provider: {semantic_mode}")
+    if not isinstance(task_profile, dict):
+        raise ValueError("The semantic provider requires a Task Profile")
+    if options.get("semantic_provider_instance") is not None:
+        return options["semantic_provider_instance"]
+    try:
+        if semantic_mode == "openai-compatible":
+            from .semantic_provider import OpenAICompatibleSemanticProvider
+            return OpenAICompatibleSemanticProvider(
+                base_url=options.get("semantic_base_url"),
+                model=options.get("semantic_model"),
+                timeout_s=options.get("semantic_timeout_s"),
+            )
+        from .semantic_provider import OpencodeCliSemanticProvider
+        return OpencodeCliSemanticProvider(
+            model=options.get("semantic_model"),
+            timeout_s=options.get("semantic_timeout_s"),
+        )
+    except Exception:
+        from .semantic_provider import NullSemanticProvider
+        return NullSemanticProvider()
+
+
 def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                   options: dict | None = None, input_snapshot: PaperSnapshot | None = None) -> dict:
     """Process one paper with lazy pages, compact text context, and immutable inputs."""
@@ -4710,28 +4743,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
 
     task_profile = options.get("task_profile")
     semantic_mode = str(options.get("semantic_provider", "none"))
-    semantic_provider = None
-    if semantic_mode == "none":
-        from .semantic_provider import get_default_semantic_provider
-        semantic_provider = get_default_semantic_provider()
-    elif semantic_mode == "openai-compatible":
-        if not isinstance(task_profile, dict):
-            raise ValueError("The semantic provider requires a Task Profile")
-        if options.get("semantic_provider_instance") is not None:
-            semantic_provider = options["semantic_provider_instance"]
-        else:
-            try:
-                from .semantic_provider import OpenAICompatibleSemanticProvider
-                semantic_provider = OpenAICompatibleSemanticProvider(
-                    base_url=options.get("semantic_base_url"),
-                    model=options.get("semantic_model"),
-                    timeout_s=options.get("semantic_timeout_s"),
-                )
-            except Exception:
-                from .semantic_provider import NullSemanticProvider
-                semantic_provider = NullSemanticProvider()
-    else:
-        raise ValueError(f"Unsupported semantic provider: {semantic_mode}")
+    semantic_provider = _create_semantic_provider(
+        semantic_mode, task_profile, options,
+    )
 
     layout_backend = str(options.get("layout_backend", "none"))
     layout_dpi = int(options.get("layout_dpi", 200))
@@ -5136,12 +5150,12 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     }
 
         figure_semantic_assessment = None
-        if semantic_mode == "openai-compatible" and isinstance(task_profile, dict):
+        if semantic_mode in {"openai-compatible", "opencode-cli"} and isinstance(task_profile, dict):
             semantic_image_path = _source_figure_image_path(
                 paper_dir, source_figure, layout_temp_root,
             )
             image_bytes = None
-            if semantic_image_path is not None:
+            if semantic_mode == "openai-compatible" and semantic_image_path is not None:
                 try:
                     image_bytes = semantic_image_path.read_bytes()
                 except OSError:
@@ -5151,13 +5165,21 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 for row in figure_layout_ocr_evidence if isinstance(row, dict)
             )
             try:
-                figure_semantic_assessment = semantic_provider.assess_figure(
-                    task_profile,
-                    str(figure.get("caption") or ""),
-                    semantic_ocr_text,
-                    image_bytes=image_bytes,
-                    image_mime_type="image/png",
-                )
+                if semantic_mode == "opencode-cli":
+                    figure_semantic_assessment = semantic_provider.assess_figure(
+                        task_profile,
+                        str(figure.get("caption") or ""),
+                        semantic_ocr_text,
+                        image_path=semantic_image_path,
+                    )
+                else:
+                    figure_semantic_assessment = semantic_provider.assess_figure(
+                        task_profile,
+                        str(figure.get("caption") or ""),
+                        semantic_ocr_text,
+                        image_bytes=image_bytes,
+                        image_mime_type="image/png",
+                    )
             except Exception:
                 # Optional semantic errors never block the deterministic extraction path.
                 figure_semantic_assessment = None

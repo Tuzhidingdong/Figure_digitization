@@ -3,9 +3,11 @@ import base64
 import io
 import json
 import logging
+import subprocess
 import urllib.error
+from pathlib import Path
 import pytest
-from scientific_figure_data.semantic_provider import NullSemanticProvider, OpenAICompatibleSemanticProvider, SemanticConditionAttribution, SemanticFigureAssessment, SemanticProviderConfig, build_condition_attribution_prompt, build_figure_assessment_prompt, verify_semantic_evidence
+from scientific_figure_data.semantic_provider import NullSemanticProvider, OpenAICompatibleSemanticProvider, OpencodeCliSemanticProvider, SemanticConditionAttribution, SemanticFigureAssessment, SemanticProviderConfig, build_condition_attribution_prompt, build_figure_assessment_prompt, verify_semantic_evidence
 
 def _profile(quantity: str='stress', unit: str='MPa') -> dict:
     return {'profile_id': 'anonymous-measurement', 'version': '1', 'description': f'Find charts whose target quantity is {quantity}.', 'target_selection': {'caption_include_patterns': [quantity], 'expected_units': [unit], 'x_axis_patterns': ['strain'], 'y_axis_patterns': [quantity]}, 'chart_morphology': {'continuous_line': True, 'marker_line': True, 'scatter': True, 'dual_y_allowed': False}, 'condition_slots': [{'slot_name': 'test_temperature', 'value_type': 'number', 'unit_patterns': ['°C'], 'extraction_regexes': ['\\d+(?:\\.\\d+)?\\s*°C'], 'inheritance_scope': 'paper', 'required': False, 'explicit_absent_patterns': ['temperature\\s+(?:was\\s+)?not reported']}]}
@@ -150,3 +152,205 @@ def test_environment_config_and_no_endpoint_are_safe(monkeypatch):
     monkeypatch.delenv('OPENAI_BASE_URL', raising=False)
     no_endpoint = OpenAICompatibleSemanticProvider(model='env-model')
     assert no_endpoint.assess_figure(_profile(), '', '').status == 'ABSTAIN'
+
+
+def _condition_payload() -> dict:
+    return {
+        "attributions": [{
+            "slot_name": "test_temperature",
+            "value": 25,
+            "unit": "°C",
+            "scope": "PAPER",
+            "evidence_quote": "The sample temperature was 25 °C.",
+            "status": "REPORTED",
+            "confidence": 0.9,
+        }]
+    }
+
+
+def _cli_result(stdout: str, returncode: int = 0):
+    return subprocess.CompletedProcess(
+        args=["opencode"], returncode=returncode,
+        stdout=stdout.encode("utf-8"), stderr=b"",
+    )
+
+
+def test_opencode_cli_assessment_uses_file_argument_and_utf8_stdin(
+    monkeypatch, tmp_path: Path,
+):
+    image = tmp_path / "figure.png"
+    image.write_bytes(b"figure bytes")
+    captured = {}
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+    )
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        captured.update(kwargs)
+        return _cli_result(json.dumps(_figure_payload()))
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run", fake_run,
+    )
+    provider = OpencodeCliSemanticProvider(model="local-cli-model", timeout_s=4.5)
+    result = provider.assess_figure(
+        _profile(), "Stress versus strain", "Stress (MPa)", image_path=image,
+    )
+
+    assert result.status == "ASSESSED"
+    assert captured["command"][:4] == [
+        "/usr/bin/opencode", "run", "--format", "json",
+    ]
+    assert "--model" in captured["command"]
+    assert captured["command"][captured["command"].index("--model") + 1] == "local-cli-model"
+    assert "--file" in captured["command"]
+    assert captured["command"][captured["command"].index("--file") + 1] == str(image)
+    assert "--auto" not in captured["command"]
+    assert captured["input"].decode("utf-8") == build_figure_assessment_prompt(
+        _profile(), "Stress versus strain", "Stress (MPa)",
+    )
+    assert captured["timeout"] == pytest.approx(4.5)
+    assert captured["stdout"] == subprocess.PIPE
+    assert captured["stderr"] == subprocess.PIPE
+
+
+@pytest.mark.parametrize("output_kind", ["single-json", "ndjson", "markdown-json"])
+def test_opencode_cli_condition_output_formats_are_verified(
+    monkeypatch, output_kind,
+):
+    payload_text = json.dumps(_condition_payload(), ensure_ascii=False)
+    if output_kind == "single-json":
+        stdout = payload_text
+    elif output_kind == "ndjson":
+        split = len(payload_text) // 2
+        stdout = "\n".join([
+            json.dumps({"type": "text", "part": {"text": payload_text[:split]}}),
+            json.dumps({"type": "text", "part": {"text": payload_text[split:]}}),
+            json.dumps({"type": "step_finish", "part": {"reason": "stop"}}),
+        ])
+    else:
+        stdout = json.dumps({
+            "type": "text",
+            "part": {"text": f"{chr(96) * 3}json\n{payload_text}\n{chr(96) * 3}"},
+        })
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+    )
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: _cli_result(stdout),
+    )
+    context = "The sample temperature was 25 °C."
+    result = OpencodeCliSemanticProvider().attribute_conditions(
+        _profile(), context,
+    )
+    assert result[0].status == "REPORTED"
+    assert result[0].value == 25
+    assert result[0].evidence_quote == context
+
+
+def test_opencode_cli_rejects_fabricated_numeric_fields_and_evidence(monkeypatch):
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+    )
+    output = json.dumps({
+        "attributions": [{
+            **_condition_payload()["attributions"][0],
+            "xy": [[0, 1]],
+        }]
+    })
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: _cli_result(output),
+    )
+    result = OpencodeCliSemanticProvider().attribute_conditions(
+        _profile(), "The sample temperature was 25 °C.",
+    )
+    assert result[0].status == "ABSTAIN"
+
+    hallucinated = _condition_payload()
+    hallucinated["attributions"][0]["evidence_quote"] = (
+        "The sample temperature was 35 °C."
+    )
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: _cli_result(json.dumps(hallucinated)),
+    )
+    result = OpencodeCliSemanticProvider().attribute_conditions(
+        _profile(), "The sample temperature was 25 °C.",
+    )
+    assert result[0].status == "ABSTAIN"
+    assert result[0].verification_reason == "VERIFICATION_FAILED"
+
+
+@pytest.mark.parametrize("failure", ["missing", "timeout", "nonzero", "invalid-json"])
+def test_opencode_cli_failures_are_safely_abstained(
+    monkeypatch, caplog, failure,
+):
+    which = "scientific_figure_data.semantic_provider.shutil.which"
+    run = "scientific_figure_data.semantic_provider.subprocess.run"
+    if failure == "missing":
+        monkeypatch.setattr(which, lambda name: None)
+    else:
+        monkeypatch.setattr(
+            which, lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+        )
+        if failure == "timeout":
+            def timeout(*args, **kwargs):
+                raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+            monkeypatch.setattr(run, timeout)
+        elif failure == "nonzero":
+            monkeypatch.setattr(
+                run, lambda command, **kwargs: _cli_result("private token", 7),
+            )
+        else:
+            monkeypatch.setattr(
+                run, lambda command, **kwargs: _cli_result("not JSON"),
+            )
+    with caplog.at_level(logging.WARNING):
+        result = OpencodeCliSemanticProvider(timeout_s=0.1).assess_figure(
+            _profile(), "", "",
+        )
+    assert result.status == "ABSTAIN"
+    assert result.matches_target is None
+    assert "private token" not in caplog.text
+
+
+def test_opencode_cli_windows_powershell_launcher_and_environment_override(
+    monkeypatch,
+):
+    calls = []
+
+    def fake_which(name):
+        return {
+            "opencode": r"C:\Tools\opencode.ps1",
+            "powershell": r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+        }.get(name)
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which", fake_which,
+    )
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: (
+            calls.append(command) or _cli_result(json.dumps(_condition_payload()))
+        ),
+    )
+    monkeypatch.setenv("SFD_SEMANTIC_MODEL", "environment-model")
+    result = OpencodeCliSemanticProvider().attribute_conditions(
+        _profile(), "The sample temperature was 25 °C.",
+    )
+    assert result[0].status == "REPORTED"
+    assert calls[0][:5] == [
+        r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+    ]
+    assert calls[0][5] == r"C:\Tools\opencode.ps1"
+    assert "--model" in calls[0]
+    assert calls[0][calls[0].index("--model") + 1] == "environment-model"
