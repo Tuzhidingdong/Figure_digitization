@@ -1,0 +1,712 @@
+{
+ "schema_version": "1.0",
+ "task": "B5b SI X-axis and SI entry merge forensics",
+ "source": {
+  "branch": "feat/v6.0-m3-rc-wire-layout-and-semantic-20261214",
+  "sha": "eca82f2ed5588aa3ebbc9fcd06b26279f8bbcf9c"
+ },
+ "run_context": {
+  "papers": 20,
+  "workers": 1,
+  "elapsed_seconds": 3893.713,
+  "peak_rss_mb": 1398.0,
+  "failed": 0,
+  "retried": 0,
+  "broken_process_pool": false
+ },
+ "target1_x_axis": {
+  "question": "16 SI panels: Y calibrated 13 series, X only 1",
+  "panels_with_saved_crop": 8,
+  "panels_without_saved_crop": 8,
+  "panels_without_saved_crop_ids": [
+   "B1-P11 x6",
+   "B1-P15 x1",
+   "B1-P01 x1"
+  ],
+  "x_calibrated_panels": [
+   "B1-P09/SI_FIG_P12_14/auto-frame-07"
+  ],
+  "y_calibrated_panels": [
+   "B1-P08/SI_FIG_P20_19/auto-frame-01",
+   "B1-P09/SI_FIG_P13_15/auto-frame-01",
+   "B1-P18/SI_FIG_P50_43/auto-frame-01"
+  ],
+  "classification": "B (ticks inside the saved figure crop; downstream not calibrated)",
+  "class_a_ruled_out": true,
+  "extension_probe": [
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "inside_30pt_numeric": 6,
+    "below_15pt_numeric": 0,
+    "below_25pt_numeric": 0,
+    "below_15pt_text_only": []
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "inside_30pt_numeric": 9,
+    "below_15pt_numeric": 0,
+    "below_25pt_numeric": 0,
+    "below_15pt_text_only": [
+     "(a) Comnarison of voltage nrofiles and ("
+    ]
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P13_15",
+    "inside_30pt_numeric": 5,
+    "below_15pt_numeric": 0,
+    "below_25pt_numeric": 0,
+    "below_15pt_text_only": [
+     "5 CE ofthe asymmetric bare Zn//Ti and Ri"
+    ]
+   },
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "SI_FIG_P50_43",
+    "inside_30pt_numeric": 6,
+    "below_15pt_numeric": 0,
+    "below_25pt_numeric": 0,
+    "below_15pt_text_only": [
+     "S43 Comnaricens of averaae coulombic eff"
+    ]
+   }
+  ],
+  "panel_rows": [
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "panel_id": "auto-frame-01",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     204,
+     224
+    ],
+    "plot_box_pixels": [
+     95.0,
+     8.0,
+     178.0,
+     188.0
+    ],
+    "x_band": [
+     148.4,
+     227.6
+    ],
+    "x_fallback_band": [
+     116.0,
+     227.6
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 2,
+    "ocr_numeric_tokens": [
+     {
+      "text": "100",
+      "x": 62.5,
+      "y": 55.5
+     },
+     {
+      "text": "98",
+      "x": 69.0,
+      "y": 120.5
+     },
+     {
+      "text": "96",
+      "x": 69.0,
+      "y": 186.0
+     }
+    ],
+    "x_tick_row_y_figure_px": 374,
+    "x_tick_row_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     40.0,
+     50.0
+    ],
+    "x_tick_row_y_panel_px": 374.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": false,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "panel_id": "auto-frame-03",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     357,
+     85
+    ],
+    "plot_box_pixels": [
+     61.0,
+     18.0,
+     105.0,
+     67.0
+    ],
+    "x_band": [
+     56.2,
+     77.8
+    ],
+    "x_fallback_band": [
+     47.4,
+     77.8
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 0,
+    "ocr_numeric_tokens": [
+     {
+      "text": "96",
+      "x": 69.0,
+      "y": 3.0
+     },
+     {
+      "text": "94",
+      "x": 69.0,
+      "y": 68.0
+     }
+    ],
+    "x_tick_row_y_figure_px": 374,
+    "x_tick_row_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     40.0,
+     50.0
+    ],
+    "x_tick_row_y_panel_px": 191.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": false,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "panel_id": "auto-frame-04",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     278,
+     146
+    ],
+    "plot_box_pixels": [
+     176.0,
+     21.0,
+     261.0,
+     125.0
+    ],
+    "x_band": [
+     102.1,
+     147.9
+    ],
+    "x_fallback_band": [
+     83.4,
+     147.9
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 0,
+    "ocr_numeric_tokens": [
+     {
+      "text": "-2",
+      "x": 227.5,
+      "y": 95.0
+     }
+    ],
+    "x_tick_row_y_figure_px": 374,
+    "x_tick_row_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     40.0,
+     50.0
+    ],
+    "x_tick_row_y_panel_px": 149.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": false,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "panel_id": "auto-frame-02",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     183,
+     239
+    ],
+    "plot_box_pixels": [
+     18.0,
+     28.0,
+     110.0,
+     204.0
+    ],
+    "x_band": [
+     165.3,
+     242.7
+    ],
+    "x_fallback_band": [
+     133.6,
+     242.7
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 0,
+    "ocr_numeric_tokens": [],
+    "x_tick_row_y_figure_px": 366,
+    "x_tick_row_values": [
+     20.0,
+     20.0,
+     40.0,
+     40.0,
+     60.0,
+     60.0,
+     80.0
+    ],
+    "x_tick_row_y_panel_px": 366.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": false,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "panel_id": "auto-frame-04",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     247,
+     246
+    ],
+    "plot_box_pixels": [
+     73.0,
+     30.0,
+     216.0,
+     210.0
+    ],
+    "x_band": [
+     170.4,
+     249.6
+    ],
+    "x_fallback_band": [
+     138.0,
+     249.6
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 0,
+    "ocr_numeric_tokens": [
+     {
+      "text": "100",
+      "x": 38.0,
+      "y": 115.5
+     },
+     {
+      "text": "50",
+      "x": 45.8,
+      "y": 218.5
+     },
+     {
+      "text": "3",
+      "x": 210.0,
+      "y": 245.5
+     }
+    ],
+    "x_tick_row_y_figure_px": 366,
+    "x_tick_row_values": [
+     20.0,
+     20.0,
+     40.0,
+     40.0,
+     60.0,
+     60.0,
+     80.0
+    ],
+    "x_tick_row_y_panel_px": 366.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": false,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "panel_id": "auto-frame-07",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     481,
+     229
+    ],
+    "plot_box_pixels": [
+     73.0,
+     33.0,
+     463.0,
+     196.0
+    ],
+    "x_band": [
+     160.1,
+     231.9
+    ],
+    "x_fallback_band": [
+     130.8,
+     231.9
+    ],
+    "x_cal_status": "CALIBRATED_NUMERIC",
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "x_anchor_count": 4,
+    "y_anchor_count": 0,
+    "ocr_numeric_tokens": [
+     {
+      "text": "50",
+      "x": 45.8,
+      "y": 69.5
+     },
+     {
+      "text": "3",
+      "x": 423.5,
+      "y": 89.5
+     },
+     {
+      "text": "10",
+      "x": 309.0,
+      "y": 92.0
+     },
+     {
+      "text": "5",
+      "x": 360.0,
+      "y": 93.0
+     },
+     {
+      "text": "5",
+      "x": 263.5,
+      "y": 95.5
+     },
+     {
+      "text": "3",
+      "x": 210.0,
+      "y": 96.5
+     },
+     {
+      "text": "2",
+      "x": 160.0,
+      "y": 98.0
+     },
+     {
+      "text": "1",
+      "x": 99.5,
+      "y": 99.0
+     },
+     {
+      "text": "0",
+      "x": 55.0,
+      "y": 175.5
+     },
+     {
+      "text": "20",
+      "x": 152.5,
+      "y": 216.5
+     },
+     {
+      "text": "40",
+      "x": 255.5,
+      "y": 216.5
+     },
+     {
+      "text": "60",
+      "x": 359.0,
+      "y": 216.5
+     },
+     {
+      "text": "80",
+      "x": 461.0,
+      "y": 216.5
+     }
+    ],
+    "x_tick_row_y_figure_px": 366,
+    "x_tick_row_values": [
+     20.0,
+     20.0,
+     40.0,
+     40.0,
+     60.0,
+     60.0,
+     80.0
+    ],
+    "x_tick_row_y_panel_px": 217.0,
+    "x_tick_row_inside_panel_bbox": true,
+    "x_tick_row_inside_x_band": true,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P13_15",
+    "panel_id": "auto-frame-01",
+    "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+    "saved_crop_wh": [
+     987,
+     336
+    ],
+    "plot_box_pixels": [
+     116.0,
+     14.0,
+     932.0,
+     336.0
+    ],
+    "x_band": [
+     265.2,
+     406.8
+    ],
+    "x_fallback_band": [
+     207.2,
+     406.8
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 2,
+    "ocr_numeric_tokens": [
+     {
+      "text": "8",
+      "x": 151.0,
+      "y": 54.0
+     },
+     {
+      "text": "0",
+      "x": 23.5,
+      "y": 151.5
+     },
+     {
+      "text": "50",
+      "x": 82.5,
+      "y": 172.0
+     },
+     {
+      "text": "-2",
+      "x": 560.0,
+      "y": 278.0
+     },
+     {
+      "text": "0",
+      "x": 92.0,
+      "y": 279.5
+     }
+    ],
+    "x_tick_row_y_figure_px": 366,
+    "x_tick_row_values": [
+     0.0,
+     300.0,
+     600.0,
+     1500.0
+    ],
+    "x_tick_row_y_panel_px": 366.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": true,
+    "classification": "B"
+   },
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "SI_FIG_P50_43",
+    "panel_id": "auto-frame-01",
+    "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+    "saved_crop_wh": [
+     505,
+     223
+    ],
+    "plot_box_pixels": [
+     87.0,
+     12.0,
+     284.0,
+     188.0
+    ],
+    "x_band": [
+     149.3,
+     226.7
+    ],
+    "x_fallback_band": [
+     117.6,
+     226.7
+    ],
+    "x_cal_status": "None",
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "x_anchor_count": 0,
+    "y_anchor_count": 3,
+    "ocr_numeric_tokens": [
+     {
+      "text": "100",
+      "x": 59.0,
+      "y": 29.0
+     },
+     {
+      "text": "99.85",
+      "x": 336.0,
+      "y": 59.5
+     },
+     {
+      "text": "99.86",
+      "x": 461.5,
+      "y": 60.0
+     },
+     {
+      "text": "99",
+      "x": 179.0,
+      "y": 70.5
+     },
+     {
+      "text": "99.5",
+      "x": 396.5,
+      "y": 75.5
+     },
+     {
+      "text": "00",
+      "x": 18.2,
+      "y": 84.5
+     },
+     {
+      "text": "98.1",
+      "x": 186.5,
+      "y": 105.5
+     },
+     {
+      "text": "98",
+      "x": 64.0,
+      "y": 108.0
+     },
+     {
+      "text": "96",
+      "x": 64.5,
+      "y": 185.5
+     }
+    ],
+    "x_tick_row_y_figure_px": 324,
+    "x_tick_row_values": [
+     0.0,
+     300.0,
+     900.0,
+     1200.0,
+     1500.0
+    ],
+    "x_tick_row_y_panel_px": 324.0,
+    "x_tick_row_inside_panel_bbox": false,
+    "x_tick_row_inside_x_band": false,
+    "classification": "B"
+   }
+  ],
+  "code_chain": [
+   "src/scientific_figure_data/panel_segmentation.py:1674 panel bbox = plot frame box",
+   "src/scientific_figure_data/panel_segmentation.py:1712 vertical_margin = 20% frame height",
+   "src/scientific_figure_data/panel_segmentation.py:1759-1762 OCR row must be within frame +/- margin",
+   "src/scientific_figure_data/panel_segmentation.py:1805-1811 only left/right bbox expansion; bottom never grows",
+   "src/scientific_figure_data/pipeline.py:5226 y0 <= center_y < y1 drops rows below the panel",
+   "src/scientific_figure_data/axis_text.py:1067 margin_y = max(8, height*0.22)",
+   "src/scientific_figure_data/axis_text.py:1086 in_bottom_band = y1 - margin_y <= cy <= y1 + margin_y",
+   "src/scientific_figure_data/axis_text.py:1212-1223 T65 fallback widens upward only"
+  ],
+  "fix_recommendations": [
+   "Extend the panel bbox bottom to the lowest same-band OCR tick row (or +25% of frame height) before cropping.",
+   "Make the X band reach the figure bottom when the panel is the lowest frame, not only 0.22 of plot height.",
+   "Let numeric rows below the panel bbox into ocr_evidence for the band test instead of dropping them at pipeline.py:5226."
+  ]
+ },
+ "target2_b1_p11_merge": {
+  "upstream_si_entries": 27,
+  "layout_si_entries": 27,
+  "merged_by_caption_equality": [
+   "SI_FIG_P2_01",
+   "SI_FIG_P3_02",
+   "SI_FIG_P4_03",
+   "SI_FIG_P5_04",
+   "SI_FIG_P22_21"
+  ],
+  "merged_count": 5,
+  "unmerged_count": 22,
+  "target_entries": [
+   {
+    "upstream_figure_id": "SI_FIG_P13_12",
+    "layout_figure_id": "SI_01_FIG_P0013_001",
+    "same_page": true,
+    "iou": 0.0187,
+    "caption_equal": false,
+    "layout_caption_present": false
+   },
+   {
+    "upstream_figure_id": "SI_FIG_P16_15",
+    "layout_figure_id": "SI_01_FIG_P0016_001",
+    "same_page": true,
+    "iou": 0.019,
+    "caption_equal": false,
+    "layout_caption_present": false
+   },
+   {
+    "upstream_figure_id": "SI_FIG_P18_17",
+    "layout_figure_id": "SI_01_FIG_P0018_001",
+    "same_page": true,
+    "iou": 0.0355,
+    "caption_equal": false,
+    "layout_caption_present": false
+   },
+   {
+    "upstream_figure_id": "SI_FIG_P19_18",
+    "layout_figure_id": "SI_01_FIG_P0019_001",
+    "same_page": true,
+    "iou": 0.0173,
+    "caption_equal": false,
+    "layout_caption_present": false
+   },
+   {
+    "upstream_figure_id": "SI_FIG_P21_20",
+    "layout_figure_id": "SI_01_FIG_P0021_001",
+    "same_page": true,
+    "iou": 0.0221,
+    "caption_equal": false,
+    "layout_caption_present": false
+   },
+   {
+    "upstream_figure_id": "SI_FIG_P28_27",
+    "layout_figure_id": "SI_01_FIG_P0028_001",
+    "same_page": true,
+    "iou": 0.0265,
+    "caption_equal": false,
+    "layout_caption_present": false
+   }
+  ],
+  "root_cause": "same page passes, but upstream bbox vs layout media bbox IoU < 0.10 and layout captions are empty",
+  "iou_range_unmerged": [
+   0.0024,
+   0.0355
+  ],
+  "code_lines": [
+   "src/scientific_figure_data/pipeline.py:4238-4284 _merge_layout_si_figures",
+   "src/scientific_figure_data/pipeline.py:4257 page equality gate",
+   "src/scientific_figure_data/pipeline.py:4259-4262 IoU ranking",
+   "src/scientific_figure_data/pipeline.py:4266 overlap >= 0.10 or caption equality",
+   "src/scientific_figure_data/pipeline.py:4283 append unmatched as new figure"
+  ],
+  "suggested_generic_key": "page_number + figure number S\\d+ from both captions; if layout caption is empty, pair same-page entries by bbox top-y..."
+ },
+ "target3_doclayout_weights": {
+  "from_pretrained_error": [
+   "No config.json in the weights-only HF repo, so YOLOv10() uses model='yolov10n.pt'.",
+   "doclayout_yolo/nn/tasks.py torch_safe_load -> torch.load('yolov10n.pt')",
+   "FileNotFoundError: [Errno 2] No such file or directory: 'yolov10n.pt'"
+  ],
+  "verified_fix": {
+   "repo_id": "juliozhao/DocLayout-YOLO-DocStructBench",
+   "filename": "doclayout_yolo_docstructbench_imgsz1024.pt",
+   "call": "YOLOv10(hf_hub_download(repo_id, filename))",
+   "pyproject_extra_dependency": "huggingface-hub",
+   "note": "doclayout_yolo imports huggingface_hub but does not declare it"
+  }
+ },
+ "verdict": {
+  "target1": "all 8 panels with crops are class B; X tick row exists but the panel bbox/band/localization exclude it",
+  "target2": "merge relies on caption equality for 5/27 entries; 22/27 have empty layout captions and IoU < 0.10",
+  "target3": "weights-only repo needs hf_hub_download + YOLOv10(path); add huggingface-hub dependency"
+ }
+}
