@@ -436,6 +436,7 @@ class DoclingBackend:
             options = pipeline_options_class()
             options.images_scale = self.dpi / 72.0
             options.generate_page_images = True
+            options.generate_picture_images = True
             self.converter = converter_class(format_options={
                 input_format.PDF: pdf_format_option(pipeline_options=options),
             })
