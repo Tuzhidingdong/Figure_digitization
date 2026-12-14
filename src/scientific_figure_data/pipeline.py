@@ -4044,6 +4044,42 @@ def _resolve_layout_pdf_sources(
         if associated is not None:
             si_candidates.append(associated.resolve())
 
+    # A zero-SI-figure inventory may still carry a document-level SI reference.
+    # Inspect only indexed metadata already inside the paper package.
+    explicit_si_fields = (
+        "si_pdf_path", "supplementary_pdf_path", "supplement_pdf_path",
+    )
+    for artifact in snapshot.artifacts:
+        if artifact.role not in {"figure_inventory", "evidence_index"}:
+            continue
+        candidate = _safe_local_file(
+            paper_dir, _paper_relative_artifact(artifact.path, snapshot.source_dir).as_posix(),
+        )
+        if candidate is None:
+            continue
+        try:
+            payload = _json_file(candidate)
+        except (OSError, ValueError):
+            continue
+        references = []
+        if isinstance(payload, dict):
+            references.extend(payload.get(field) for field in explicit_si_fields)
+            documents = payload.get("source_documents")
+            if isinstance(documents, list):
+                references.extend(
+                    item for item in documents
+                    if isinstance(item, dict)
+                    and str(item.get("source_role") or item.get("role") or "").casefold()
+                    in {"si_pdf", "supplement", "supplementary"}
+                )
+        for reference in references:
+            associated = _resolve_si_pdf_path(
+                paper_dir, input_root, {"si_pdf_path": reference},
+                snapshot, main_path,
+            )
+            if associated is not None:
+                si_candidates.append(associated.resolve())
+
     si_paths = []
     for path in sorted(set(si_candidates), key=lambda item: item.as_posix().casefold()):
         if path == main_path or not path.is_file():
@@ -4800,6 +4836,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             "source_asset_status": source_figure.get("image_asset_status"),
             "source_pdf_integrity_status": target_pdf_integrity_status,
             "source_image_asset_path": source_figure.get("image_path"),
+            **({"_layout_image_source": source_figure.get("_layout_image_source")} if source_figure.get("_layout_image_source") else {}),
             "source_image_asset_sha256": source_figure.get("image_asset_sha256"),
             "source_image_asset_id": source_figure.get("image_asset_id"),
             "source_media_asset_metadata": source_figure.get("media_asset_metadata"),
@@ -5930,7 +5967,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 source_image = Path(raw_image).resolve()
                 source_image.relative_to(layout_temp_root.resolve())
                 if not source_image.is_file():
-                    continue
+                    raise FileNotFoundError("Temporary PDF layout image is missing")
                 suffix = source_image.suffix.lower() if source_image.suffix else ".png"
                 safe_figure_id = safe_id(str(figure.get("figure_id") or "figure"))
                 destination = evidence_root / f"{safe_figure_id}_layout{suffix}"
@@ -5945,7 +5982,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 figure["source_image_asset_sha256"] = figure["image_asset_sha256"]
             except (OSError, RuntimeError, ValueError):
                 figure["image_path"] = None
+                figure["source_image_asset_path"] = None
+                figure["source_image_asset_sha256"] = None
                 figure["image_asset_status"] = "LAYOUT_ASSET_PERSISTENCE_FAILED"
+                figure["source_asset_status"] = "LAYOUT_ASSET_PERSISTENCE_FAILED"
         layout_temp_owner.cleanup()
         layout_temp_owner = None
         layout_temp_root = None

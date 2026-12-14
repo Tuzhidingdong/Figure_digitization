@@ -635,43 +635,71 @@ def _layout_requires_deferred_profile_filter(
     snapshot: PaperSnapshot,
     options: dict,
 ) -> bool:
-    """Defer pre-filtering until optional PDF extraction can provide missing SI figures."""
+    """Defer pre-filtering when opt-in PDF layout can create or repair SI assets."""
     if options.get("layout_backend", "none") == "none":
         return False
-    paper_dir = _filesystem_path(input_root / paper_relative, force=True).resolve()
-    si_pdfs = [
+    root = Path(input_root).resolve()
+    paper_dir = _filesystem_path(root / paper_relative, force=True).resolve()
+    pdf_artifacts = [
         item for item in snapshot.artifacts
-        if item.path.lower().endswith(".pdf")
-        and (
+        if str(item.path).lower().endswith(".pdf")
+    ]
+
+    def artifact_path(value: str) -> Path | None:
+        raw = Path(value)
+        candidates = (raw,) if raw.is_absolute() else (root / raw, paper_dir / raw)
+        for item in candidates:
+            try:
+                resolved = item.resolve()
+                resolved.relative_to(root)
+            except (OSError, RuntimeError, ValueError):
+                continue
+            if resolved.is_file() and resolved.suffix.lower() == ".pdf":
+                return resolved
+        return None
+
+    si_pdf_paths = {
+        resolved
+        for item in pdf_artifacts
+        if (
             item.role == "si_pdf"
-            or Path(item.path).name.casefold().startswith(("si.", "si_", "si-", "esi.", "esi_", "esi-", "supporting", "supplement"))
+            or Path(item.path).name.casefold().startswith(
+                ("si.", "si_", "si-", "esi.", "esi_", "esi-",
+                 "supporting", "supplement")
+            )
             or "/si/" in item.path.replace("\\", "/").casefold()
         )
-    ]
+        for resolved in [artifact_path(item.path)]
+        if resolved is not None
+    }
     inventory_candidates = sorted(
         (
             item for item in snapshot.artifacts
             if item.role in {"figure_inventory", "evidence_index"}
             and Path(item.path).suffix.lower() == ".json"
         ),
-        key=lambda item: (0 if item.role == "figure_inventory" else 1, item.path.casefold()),
+        key=lambda item: (
+            0 if item.role == "figure_inventory" else 1,
+            item.path.casefold(),
+        ),
     )
     if not inventory_candidates:
-        # No upstream inventory is the raw-PDF path even when only the Main PDF exists.
-        return any(
-            item.path.lower().endswith(".pdf")
-            for item in snapshot.artifacts
-        )
-    if not si_pdfs:
-        return False
-    inventory_path = paper_dir / Path(inventory_candidates[0].path).relative_to(
-        Path(snapshot.source_dir)
-    ) if Path(inventory_candidates[0].path).is_relative_to(Path(snapshot.source_dir)) else paper_dir / Path(inventory_candidates[0].path).name
+        # Any local PDF in a raw-PDF-only paper must be laid out before profile filtering.
+        return bool(pdf_artifacts)
+
+    inventory_item = inventory_candidates[0]
+    raw_inventory_path = Path(inventory_item.path)
+    try:
+        relative = raw_inventory_path.relative_to(Path(snapshot.source_dir))
+        inventory_path = paper_dir / relative
+    except ValueError:
+        inventory_path = paper_dir / raw_inventory_path.name
     try:
         with inventory_path.open("r", encoding="utf-8-sig") as stream:
             payload = json.load(stream)
     except (OSError, ValueError, TypeError):
         return True
+
     figures = payload if isinstance(payload, list) else None
     if isinstance(payload, dict):
         for key in ("figures", "items", "figure_inventory", "figure_index"):
@@ -684,32 +712,139 @@ def _layout_requires_deferred_profile_filter(
                 break
     if not isinstance(figures, list):
         return True
+
+    explicit_pdf_fields = (
+        "si_pdf_path", "supplementary_pdf_path", "supplement_pdf_path",
+        "source_pdf_path", "source_document_pdf_path", "document_pdf_path",
+        "pdf_path", "pdf_file", "source_pdf", "supplementary_pdf", "pdf",
+    )
+
+    def resolve_associated_pdf(value, *, assume_si: bool = False) -> Path | None:
+        if isinstance(value, dict):
+            values = [
+                value.get(key) for key in (
+                    "path", "pdf_path", "file_path", "relative_path", "source_path",
+                )
+            ]
+        elif isinstance(value, (list, tuple)):
+            values = list(value)
+        else:
+            values = [value]
+        for raw_value in values:
+            if not isinstance(raw_value, (str, Path)) or not str(raw_value).strip():
+                continue
+            raw = Path(raw_value).expanduser()
+            if raw.suffix.lower() != ".pdf":
+                continue
+            candidates = (raw,) if raw.is_absolute() else (paper_dir / raw, root / raw)
+            for candidate in candidates:
+                try:
+                    resolved = candidate.resolve()
+                    resolved.relative_to(root)
+                except (OSError, RuntimeError, ValueError):
+                    continue
+                if not resolved.is_file():
+                    continue
+                if resolved in si_pdf_paths:
+                    return resolved
+                if assume_si or (
+                    str(raw_value).strip()
+                    and any(
+                        token in str(raw_value).replace("\\", "/").casefold()
+                        for token in ("si", "supplement", "supporting")
+                    )
+                ):
+                    return resolved
+        return None
+
+    for field in ("si_pdf_path", "supplementary_pdf_path", "supplement_pdf_path"):
+        if isinstance(payload, dict):
+            resolved = resolve_associated_pdf(payload.get(field), assume_si=True)
+            if resolved is not None:
+                si_pdf_paths.add(resolved)
+
     si_figures = [
         item for item in figures
         if isinstance(item, dict)
-        and str(item.get("doc_type") or "MAIN").upper() in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
+        and str(item.get("doc_type") or "MAIN").upper()
+        in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
     ]
+    for figure in si_figures:
+        for field in explicit_pdf_fields:
+            resolved = resolve_associated_pdf(figure.get(field), assume_si=True)
+            if resolved is not None:
+                si_pdf_paths.add(resolved)
+
+    # A generic local PDF referenced by an SI figure is authoritative even if the
+    # manifest classified it as "other" and its filename is not conventional.
+    if not si_pdf_paths:
+        return False
     if not si_figures:
         return True
+
+    media_assets = payload.get("media_assets", []) if isinstance(payload, dict) else []
+    assets_by_figure: dict[tuple[str, str], list[dict]] = {}
+    if isinstance(media_assets, list):
+        for asset in media_assets:
+            if not isinstance(asset, dict) or asset.get("asset_type") != "figure":
+                continue
+            key = (
+                str(asset.get("figure_id") or "").strip(),
+                str(asset.get("doc_type") or "MAIN").upper(),
+            )
+            assets_by_figure.setdefault(key, []).append(asset)
+
+    from .hashing import sha256_file
+
+    source_prefix = (
+        "" if snapshot.source_dir in {"", ".", "root-paper"}
+        else snapshot.source_dir.replace("\\", "/").strip("/")
+    )
+    artifacts_by_path = {item.path.replace("\\", "/"): item for item in snapshot.artifacts}
     for figure in si_figures:
-        image_path = figure.get("image_path")
-        if not isinstance(image_path, str) or not image_path:
+        status = str(figure.get("image_asset_status") or "").upper()
+        if status and status not in {
+            "VERIFIED", "LOCAL_PATH_VERIFIED", "LOCAL_PATH_HASH_VERIFIED",
+        }:
             return True
-        candidate = (paper_dir / image_path).resolve()
+        figure_id = str(figure.get("figure_id") or figure.get("id") or "").strip()
+        matching_assets = assets_by_figure.get((figure_id, "SI"), [])
+        if len({
+            (item.get("relative_path"), item.get("sha256"))
+            for item in matching_assets
+        }) > 1:
+            return True
+        asset = matching_assets[0] if matching_assets else {}
+        raw_image = figure.get("image_path") or asset.get("relative_path")
+        if not isinstance(raw_image, str) or not raw_image:
+            return True
+        image_path = Path(raw_image)
+        if image_path.is_absolute():
+            return True
         try:
+            candidate = (paper_dir / image_path).resolve()
             candidate.relative_to(paper_dir)
-        except ValueError:
+        except (OSError, RuntimeError, ValueError):
             return True
         if not candidate.is_file():
             return True
-        expected = str(figure.get("image_asset_sha256") or "").strip().lower()
-        if expected:
-            try:
-                from .hashing import sha256_file
-                if sha256_file(candidate) != expected:
-                    return True
-            except OSError:
+        expected = str(
+            figure.get("image_asset_sha256") or asset.get("sha256") or ""
+        ).strip().lower()
+        if not expected:
+            source_relative = candidate.relative_to(paper_dir).as_posix()
+            snapshot_path = "/".join(
+                part for part in (source_prefix, source_relative) if part
+            )
+            artifact = artifacts_by_path.get(snapshot_path)
+            expected = str(artifact.sha256 or "").strip().lower() if artifact else ""
+        if not expected:
+            return True
+        try:
+            if sha256_file(candidate) != expected:
                 return True
+        except OSError:
+            return True
     return False
 
 

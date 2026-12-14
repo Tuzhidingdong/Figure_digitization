@@ -88,7 +88,7 @@ def _record_inventory(output_dir: Path, *, include_main: bool = True) -> dict:
         "figure_count": len(figures),
         "figures": figures,
         "media_assets": media_assets,
-        "source_documents": sources,
+        "source_documents": [],
     }
     (output_dir / "figure_inventory.json").write_text(
         json.dumps(payload), encoding="utf-8"
@@ -303,6 +303,33 @@ def test_preprocessed_si_missing_image_extracts_only_si_and_preserves_main(
         assert inventory_path is not None and inventory_path.is_file()
     finally:
         owner.cleanup()
+
+
+def test_scheduler_defers_for_generic_associated_si_pdf_and_zero_si_figures(
+    tmp_path: Path,
+):
+    paper = tmp_path / "paper"
+    paper.mkdir()
+    main_pdf = paper / "main.pdf"
+    associated_pdf = paper / "attachment.pdf"
+    main_pdf.write_bytes(b"%PDF-main")
+    associated_pdf.write_bytes(b"%PDF-associated-si")
+    inventory = paper / "figure_inventory.json"
+    inventory.write_text(json.dumps({
+        "figures": [],
+        "si_pdf_path": "attachment.pdf",
+    }), encoding="utf-8")
+    snapshot = _snapshot(
+        "paper",
+        [
+            _artifact(main_pdf, "main_pdf", tmp_path),
+            _artifact(associated_pdf, "other", tmp_path),
+            _artifact(inventory, "figure_inventory", tmp_path),
+        ],
+    )
+    assert scheduler._layout_requires_deferred_profile_filter(
+        tmp_path, "paper", snapshot, {"layout_backend": "yolo"},
+    )
 
 
 def test_scheduler_defers_profile_filter_for_raw_pdf_and_missing_si_assets(tmp_path: Path):
