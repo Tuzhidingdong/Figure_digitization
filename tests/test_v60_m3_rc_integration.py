@@ -10,6 +10,9 @@ import pytest
 from scientific_figure_data import adapter, cli, pipeline, scheduler
 from scientific_figure_data.models import SeriesRecord
 from scientific_figure_data.pdf_layout_adapter import PdfFigureRecord
+from scientific_figure_data.panel_segmentation import (
+    _expand_auto_frame_bottom_y1,
+)
 from scientific_figure_data.semantic_provider import (
     OpenAICompatibleSemanticProvider,
     SemanticConditionAttribution,
@@ -330,6 +333,120 @@ def test_preprocessed_si_missing_image_extracts_only_si_and_preserves_main(
         assert inventory_path is not None and inventory_path.is_file()
     finally:
         owner.cleanup()
+
+
+
+def test_auto_frame_bottom_bbox_includes_x_ticks_but_stops_before_lower_sibling():
+    upper = {"panel_id": "upper"}
+    lower = {"panel_id": "lower"}
+    frame_geometry = [
+        (upper, 40, 30, 240, 130),
+        (lower, 45, 190, 235, 290),
+    ]
+
+    expanded_y1 = _expand_auto_frame_bottom_y1(
+        150,
+        (40, 30, 240, 130),
+        [(140, 155)],
+        frame_geometry,
+        400,
+    )
+
+    assert expanded_y1 >= 155
+    assert expanded_y1 <= 160  # midpoint of upper frame bottom and lower sibling top
+    assert expanded_y1 < 190
+
+    image_limited_y1 = _expand_auto_frame_bottom_y1(
+        330,
+        (0, 100, 200, 300),
+        [(315, 345)],
+        [],
+        360,
+    )
+    assert image_limited_y1 == 353 or image_limited_y1 == 360
+    assert image_limited_y1 <= 360
+
+
+def test_layout_si_merge_uses_number_tokens_then_same_page_top_edge_pairing(
+    tmp_path: Path,
+):
+    paper_dir = tmp_path / "paper"
+    layout_temp_root = tmp_path / "layout-temp"
+    paper_dir.mkdir()
+    layout_temp_root.mkdir()
+
+    existing = [
+        {
+            "figure_id": "SI_01_UPSTREAM",
+            "doc_type": "SI",
+            "page": 1,
+            "bbox": [10.0, 10.0, 20.0, 20.0],
+            "caption": "Figure S1. Complete upstream caption must remain intact.",
+            "image_path": None,
+        },
+        {
+            "figure_id": "B1-P11-alpha",
+            "doc_type": "SI",
+            "page": 2,
+            "bbox": [10.0, 20.0, 20.0, 30.0],
+            "caption": "Complete upstream caption alpha.",
+            "image_path": None,
+        },
+        {
+            "figure_id": "B1-P11-beta",
+            "doc_type": "SI",
+            "page": 2,
+            "bbox": [10.0, 300.0, 20.0, 310.0],
+            "caption": "Complete upstream caption beta.",
+            "image_path": None,
+        },
+    ]
+    candidates = [
+        {
+            "figure_id": "SI_01_LAYOUT",
+            "doc_type": "SI",
+            "page_number": 1,
+            "bbox": [400.0, 400.0, 450.0, 450.0],
+            "caption": None,
+            "image_path": "layout/s1.png",
+            "saved_crop": "layout/s1.png",
+        },
+        {
+            "figure_id": "layout-generated-bottom",
+            "doc_type": "SI",
+            "page_number": 2,
+            "bbox": [400.0, 400.0, 450.0, 450.0],
+            "caption": None,
+            "image_path": "layout/page2-bottom.png",
+            "saved_crop": "layout/page2-bottom.png",
+        },
+        {
+            "figure_id": "layout-generated-top",
+            "doc_type": "SI",
+            "page_number": 2,
+            "bbox": [400.0, 30.0, 450.0, 80.0],
+            "caption": None,
+            "image_path": "layout/page2-top.png",
+            "saved_crop": "layout/page2-top.png",
+        },
+    ]
+
+    merged = pipeline._merge_layout_si_figures(
+        paper_dir, existing, candidates, layout_temp_root,
+    )
+
+    assert len(merged) == 3
+    by_id = {item["figure_id"]: item for item in merged}
+    assert by_id["SI_01_UPSTREAM"]["image_path"] == "layout/s1.png"
+    assert by_id["SI_01_UPSTREAM"]["caption"] == (
+        "Figure S1. Complete upstream caption must remain intact."
+    )
+    assert by_id["SI_01_UPSTREAM"]["figure_id"] == "SI_01_UPSTREAM"
+    assert by_id["B1-P11-alpha"]["image_path"] == "layout/page2-top.png"
+    assert by_id["B1-P11-alpha"]["saved_crop"] == "layout/page2-top.png"
+    assert by_id["B1-P11-alpha"]["caption"] == "Complete upstream caption alpha."
+    assert by_id["B1-P11-beta"]["image_path"] == "layout/page2-bottom.png"
+    assert by_id["B1-P11-beta"]["caption"] == "Complete upstream caption beta."
 
 
 def test_scheduler_defers_for_hash_verified_external_main_pdf(tmp_path: Path):

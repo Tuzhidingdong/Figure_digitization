@@ -4235,26 +4235,97 @@ def _layout_records_with_temp_sources(
     return records
 
 
+def _si_figure_reference_tokens(figure: dict) -> set[str]:
+    """Extract generic SI/Figure numbering tokens without relying on subject matter."""
+    tokens: set[str] = set()
+    texts = (
+        figure.get("caption"),
+        figure.get("title"),
+        figure.get("figure_id"),
+        figure.get("id"),
+    )
+
+    def add_token(prefix: str, number_text: str) -> None:
+        parts = re.findall(r"\d+", number_text)
+        if parts:
+            tokens.add(prefix + ".".join(str(int(part)) for part in parts))
+
+    for raw_text in texts:
+        value = str(raw_text or "")
+        for match in re.finditer(
+            r"(?i)(?<![A-Z0-9])S\s*0*(\d+(?:[.-]\d+)*)", value
+        ):
+            add_token("S", match.group(1))
+        for match in re.finditer(
+            r"(?i)(?<![A-Z0-9])SI[_ -]?0*(\d+)(?=$|[_ -])", value
+        ):
+            add_token("S", match.group(1))
+        for match in re.finditer(
+            r"(?i)(?<![A-Z0-9])fig(?:ure)?\.?\s*(S?\s*0*\d+(?:[.-]\d+)*)",
+            value,
+        ):
+            number_text = match.group(1).strip()
+            prefix = "S" if number_text[:1].casefold() == "s" else "F"
+            add_token(prefix, number_text)
+    return tokens
+
+
+def _layout_figure_top_edge(figure: dict) -> float:
+    for key in ("bbox", "bounding_box", "bbox_pdf_pt"):
+        bbox = figure.get(key)
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            continue
+        try:
+            return float(bbox[1])
+        except (TypeError, ValueError, OverflowError):
+            continue
+    return float("inf")
+
+
 def _merge_layout_si_figures(
     paper_dir: Path,
     existing_figures: list[dict],
     extracted_si_figures: list[dict],
     layout_temp_root: Path,
 ) -> list[dict]:
-    """Fill missing SI image assets; never rewrite an existing MAIN inventory record."""
+    """Fill missing SI image assets using same-page evidence and conservative 1:1 pairing."""
     merged = [dict(item) for item in existing_figures if isinstance(item, dict)]
-    used: set[int] = set()
-    for candidate in extracted_si_figures:
-        page = candidate.get("page") or candidate.get("page_number")
-        figure_id = str(candidate.get("figure_id") or "")
+    used_existing: set[int] = set()
+    matched_candidates: set[int] = set()
+
+    def is_si(figure: dict) -> bool:
+        return str(figure.get("doc_type") or "MAIN").upper() in {
+            "SI", "SUPPLEMENT", "SUPPLEMENTARY",
+        }
+
+    def page_key(figure: dict) -> str | None:
+        value = figure.get("page") or figure.get("page_number")
+        return str(value) if value is not None else None
+
+    def attach(existing_index: int, candidate: dict) -> None:
+        current = merged[existing_index]
+        used_existing.add(existing_index)
+        if not _source_figure_image_is_valid(paper_dir, current, layout_temp_root):
+            for key in (
+                "image_path", "saved_crop", "image_asset_status",
+                "image_asset_sha256", "image_asset_id", "media_asset_metadata",
+                "_layout_image_source", "layout_backend", "si_pdf_path",
+            ):
+                if candidate.get(key) is not None:
+                    current[key] = candidate[key]
+        # Upstream identifiers and complete captions remain authoritative.
+        if not (current.get("caption") or current.get("title")) and candidate.get("caption"):
+            current["caption"] = candidate["caption"]
+
+    # Priority 1: coordinate overlap or normalized caption equality.
+    for candidate_index, candidate in enumerate(extracted_si_figures):
+        candidate_page = page_key(candidate)
         caption = " ".join(str(candidate.get("caption") or "").split()).casefold()
         ranked: list[tuple[float, int]] = []
-        for index, current in enumerate(merged):
-            if index in used:
+        for existing_index, current in enumerate(merged):
+            if existing_index in used_existing or not is_si(current):
                 continue
-            if str(current.get("doc_type") or "MAIN").upper() not in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}:
-                continue
-            if str(current.get("page") or current.get("page_number")) != str(page):
+            if page_key(current) != candidate_page:
                 continue
             overlap = _layout_bbox_iou(
                 current.get("bbox") or current.get("bounding_box") or current.get("bbox_pdf_pt"),
@@ -4264,25 +4335,76 @@ def _merge_layout_si_figures(
                 str(current.get("caption") or current.get("title") or "").split()
             ).casefold()
             if overlap >= 0.10 or (caption and caption == current_caption):
-                ranked.append((overlap + (0.25 if caption and caption == current_caption else 0.0), index))
+                ranked.append((
+                    overlap + (0.25 if caption and caption == current_caption else 0.0),
+                    existing_index,
+                ))
         match_index = max(ranked, default=(0.0, -1))[1]
         if match_index >= 0:
-            used.add(match_index)
-            current = merged[match_index]
-            if not _source_figure_image_is_valid(paper_dir, current, layout_temp_root):
-                for key in (
-                    "image_path", "image_asset_status", "image_asset_sha256",
-                    "image_asset_id", "media_asset_metadata", "_layout_image_source",
-                    "layout_backend", "si_pdf_path",
-                ):
-                    if candidate.get(key) is not None:
-                        current[key] = candidate[key]
-            if not (current.get("caption") or current.get("title")) and candidate.get("caption"):
-                current["caption"] = candidate["caption"]
-            continue
-        merged.append(dict(candidate))
-    return merged
+            attach(match_index, candidate)
+            matched_candidates.add(candidate_index)
 
+    # Priority 2: a generic, same-page S-number or Fig/Figure-number match.
+    for candidate_index, candidate in enumerate(extracted_si_figures):
+        if candidate_index in matched_candidates:
+            continue
+        candidate_tokens = _si_figure_reference_tokens(candidate)
+        if not candidate_tokens:
+            continue
+        candidate_page = page_key(candidate)
+        ranked_matches: list[tuple[int, int]] = []
+        for existing_index, current in enumerate(merged):
+            if existing_index in used_existing or not is_si(current):
+                continue
+            if page_key(current) != candidate_page:
+                continue
+            shared = candidate_tokens & _si_figure_reference_tokens(current)
+            if shared:
+                ranked_matches.append((len(shared), existing_index))
+        if ranked_matches:
+            best_score = max(score for score, _index in ranked_matches)
+            best_indices = [
+                index for score, index in ranked_matches if score == best_score
+            ]
+            if len(best_indices) == 1:
+                attach(best_indices[0], candidate)
+                matched_candidates.add(candidate_index)
+
+    # Priority 3: only when each remaining same-page upstream image gap has
+    # exactly one layout counterpart per item, pair in top-edge reading order.
+    remaining_pages = {
+        page_key(candidate)
+        for index, candidate in enumerate(extracted_si_figures)
+        if index not in matched_candidates and page_key(candidate) is not None
+    }
+    for candidate_page in remaining_pages:
+        candidate_indices = [
+            index for index, candidate in enumerate(extracted_si_figures)
+            if index not in matched_candidates and page_key(candidate) == candidate_page
+        ]
+        existing_indices = [
+            index for index, current in enumerate(merged)
+            if index not in used_existing
+            and is_si(current)
+            and page_key(current) == candidate_page
+            and not _source_figure_image_is_valid(paper_dir, current, layout_temp_root)
+        ]
+        if len(candidate_indices) != len(existing_indices):
+            continue
+        candidate_indices.sort(
+            key=lambda index: _layout_figure_top_edge(extracted_si_figures[index])
+        )
+        existing_indices.sort(
+            key=lambda index: _layout_figure_top_edge(merged[index])
+        )
+        for existing_index, candidate_index in zip(existing_indices, candidate_indices):
+            attach(existing_index, extracted_si_figures[candidate_index])
+            matched_candidates.add(candidate_index)
+
+    for candidate_index, candidate in enumerate(extracted_si_figures):
+        if candidate_index not in matched_candidates:
+            merged.append(dict(candidate))
+    return merged
 
 def _create_pdf_layout_backend(name: str, dpi: int):
     from .pdf_layout_adapter import DocLayoutYoloPyMuPdfBackend, DoclingBackend
