@@ -4053,7 +4053,7 @@ def _resolve_layout_pdf_sources(
         if artifact.role not in {"figure_inventory", "evidence_index"}:
             continue
         candidate = _safe_local_file(
-            paper_dir, _paper_relative_artifact(artifact.path, snapshot.source_dir).as_posix(),
+            paper_dir, _paper_relative_artifact(artifact.path, snapshot.source_dir),
         )
         if candidate is None:
             continue

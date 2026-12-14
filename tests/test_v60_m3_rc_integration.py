@@ -221,6 +221,33 @@ def test_raw_main_and_si_pdfs_create_a_verified_inventory(monkeypatch, tmp_path:
         owner.cleanup()
 
 
+def test_layout_pdf_source_resolution_uses_document_level_si_reference(tmp_path: Path):
+    paper = tmp_path / "paper"
+    paper.mkdir()
+    main_pdf = paper / "main.pdf"
+    associated_pdf = paper / "attached-document.pdf"
+    inventory = paper / "figure_inventory.json"
+    main_pdf.write_bytes(b"%PDF-main")
+    associated_pdf.write_bytes(b"%PDF-associated")
+    inventory.write_text(json.dumps({
+        "figures": [],
+        "si_pdf_path": "attached-document.pdf",
+    }), encoding="utf-8")
+    snapshot = _snapshot(
+        "paper",
+        [
+            _artifact(main_pdf, "main_pdf", tmp_path),
+            _artifact(associated_pdf, "other", tmp_path),
+            _artifact(inventory, "figure_inventory", tmp_path),
+        ],
+    )
+    selected_main, selected_si = pipeline._resolve_layout_pdf_sources(
+        paper, tmp_path, snapshot, [],
+    )
+    assert selected_main == main_pdf
+    assert selected_si == [associated_pdf]
+
+
 def test_preprocessed_si_missing_image_extracts_only_si_and_preserves_main(
     monkeypatch, tmp_path: Path,
 ):
