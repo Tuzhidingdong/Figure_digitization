@@ -542,7 +542,7 @@ def test_semantic_provider_is_not_called_when_deterministic_binding_is_reported(
         record, profile, _contexts("Temperature: 25 °C."), provider,
     )
     assert bindings["preparation_temperature"]["status"] == "REPORTED"
-    assert bindings["preparation_temperature"]["value"] == "25"
+    assert bindings["preparation_temperature"]["value"] == 25
     assert provider.calls == []
     assert record.conditions == []
 

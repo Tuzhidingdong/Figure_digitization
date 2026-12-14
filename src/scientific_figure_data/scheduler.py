@@ -638,7 +638,7 @@ def _layout_requires_deferred_profile_filter(
     """Defer pre-filtering when opt-in PDF layout can create or repair SI assets."""
     if options.get("layout_backend", "none") == "none":
         return False
-    root = Path(input_root).resolve()
+    root = _filesystem_path(input_root, force=True).resolve()
     paper_dir = _filesystem_path(root / paper_relative, force=True).resolve()
     pdf_artifacts = [
         item for item in snapshot.artifacts
