@@ -9,9 +9,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .hashing import atomic_write_json, sha256_file, sha256_json
+from .taxonomy import load_domain_taxonomy
 
-SAMPLE_RE = re.compile(r"\b(?:sample|specimen|electrode|catalyst|material)\s*[-_ ]?[A-Za-z0-9][A-Za-z0-9_.-]{0,40}\b", re.IGNORECASE)
-REFERENCE_RE = re.compile(r"\b(?:vs\.?|versus)\s+(?:Ag/AgCl|SCE|SHE|RHE|Hg/HgO|Hg/Hg2SO4|Li/Li\+|Na/Na\+|Zn/Zn2+)\b", re.IGNORECASE)
 ERROR_RE = re.compile(r"\b(?:mean\s*[±+/-]\s*(?:SD|SEM)|standard deviation|standard error|95%\s*(?:CI|confidence interval)|n\s*=\s*\d+)\b", re.IGNORECASE)
 FIGURE_ANCHOR_RE = re.compile(r"\b(?:fig(?:ure)?s?\.?)\s*(?:no\.?\s*)?(\d{1,4})\b", re.IGNORECASE)
 PANEL_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])(?:\(\s*([A-H])\s*\)|\[\s*([A-H])\s*\])", re.IGNORECASE)
@@ -106,8 +105,20 @@ class PaperContextIndex:
         self.db_path = db_path
 
     @classmethod
-    def build(cls, paper_dir: Path, output_dir: Path, memory_budget_bytes: int = 500_000):
+    def build(
+        cls, paper_dir: Path, output_dir: Path,
+        memory_budget_bytes: int = 500_000, taxonomy=None,
+    ):
         output_dir.mkdir(parents=True, exist_ok=True)
+        taxonomy_config = load_domain_taxonomy(taxonomy)
+        pattern_specs = taxonomy_config.get("context_index", {}).get("patterns", {})
+        compiled_patterns = []
+        for pattern_name, spec in pattern_specs.items():
+            if not isinstance(spec, dict) or not spec.get("kind") or not spec.get("pattern"):
+                raise ValueError(f"Invalid external context pattern definition: {pattern_name}")
+            compiled_patterns.append((
+                str(spec["kind"]), re.compile(str(spec["pattern"]), re.IGNORECASE),
+            ))
         index_path = output_dir / "paper_context_index.json"
         db_path = output_dir / "paper_context.sqlite"
         sources = list(_iter_context_sources(paper_dir))
@@ -117,6 +128,7 @@ class PaperContextIndex:
                 source_fingerprints.append((relative, sha256_file(path)))
             except OSError as exc:
                 source_fingerprints.append((relative, f"UNREADABLE:{type(exc).__name__}"))
+        source_fingerprints.append(("__context_pattern_registry__", sha256_json(pattern_specs)))
         fingerprint = _source_fingerprint(source_fingerprints)
 
         cached = _cached_index(index_path, db_path, fingerprint, memory_budget_bytes)
@@ -175,8 +187,8 @@ class PaperContextIndex:
                                     ("figure_panel_label", label)
                                     for label in caption_evidence["panel_labels"]
                                 )
-                            found.extend(("sample_alias", match.group(0)) for match in SAMPLE_RE.finditer(text))
-                            found.extend(("reference_electrode", match.group(0)) for match in REFERENCE_RE.finditer(text))
+                            for kind, pattern in compiled_patterns:
+                                found.extend((kind, match.group(0)) for match in pattern.finditer(text))
                             found.extend(("statistics", match.group(0)) for match in ERROR_RE.finditer(text))
                             for kind, value in found:
                                 persist(ContextEntry(kind, value, relative, line_number, text[:500]))
