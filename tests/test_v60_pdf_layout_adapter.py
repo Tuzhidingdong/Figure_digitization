@@ -116,7 +116,7 @@ def test_adapter_exposes_opt_in_raw_pdf_entry_point_without_changing_defaults(
 
 def test_caption_nearest_neighbor_accepts_at_most_35_points():
     figure = (10.0, 20.0, 110.0, 120.0)
-    close_caption = {"text": "Fig. 1. Close caption", "bbox": (10, 150, 110, 165)}
+    close_caption = {"text": "Fig. 1. Close caption", "bbox": (10, 155, 110, 170)}
     distant_caption = {"text": "Figure 2. Distant caption", "bbox": (10, 156, 110, 171)}
 
     matches = _pair_captions_to_figures(
@@ -125,7 +125,7 @@ def test_caption_nearest_neighbor_accepts_at_most_35_points():
         max_distance_pt=35.0,
     )
 
-    assert matches[0] == ("Fig. 1. Close caption", 30.0)
+    assert matches[0] == ("Fig. 1. Close caption", 35.0)
     assert matches[1] == (None, None)
 
 
