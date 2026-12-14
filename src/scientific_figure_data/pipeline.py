@@ -4692,7 +4692,7 @@ def _semantic_profile_signal(assessment: Any) -> dict[str, Any]:
 def _create_semantic_provider(
     semantic_mode: str,
     task_profile: Any,
-    options: Mapping[str, Any],
+    options: dict,
 ):
     """Construct the explicitly selected optional semantic provider."""
     if semantic_mode == "none":

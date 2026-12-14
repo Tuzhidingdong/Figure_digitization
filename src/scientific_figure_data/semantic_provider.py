@@ -601,7 +601,7 @@ def _assistant_event_text(event: Any) -> str:
 def _parse_json_document(text: str) -> Any:
     """Parse JSON returned directly or inside a Markdown JSON code fence."""
     candidate = text.strip()
-    fenced = re.search(r"\x60{3}(?:json)?\\s*(.*?)\x60{3}", candidate, flags=re.IGNORECASE | re.DOTALL)
+    fenced = re.search(r"\x60{3}(?:json)?\s*(.*?)\x60{3}", candidate, flags=re.IGNORECASE | re.DOTALL)
     if fenced:
         candidate = fenced.group(1).strip()
     decoded = json.loads(candidate)
