@@ -629,16 +629,110 @@ def _task_profile_pre_filter(
     return overlay_root, filtered_snapshot, audit
 
 
+def _layout_requires_deferred_profile_filter(
+    input_root: Path,
+    paper_relative: str,
+    snapshot: PaperSnapshot,
+    options: dict,
+) -> bool:
+    """Defer pre-filtering until optional PDF extraction can provide missing SI figures."""
+    if options.get("layout_backend", "none") == "none":
+        return False
+    paper_dir = _filesystem_path(input_root / paper_relative, force=True).resolve()
+    si_pdfs = [
+        item for item in snapshot.artifacts
+        if item.path.lower().endswith(".pdf")
+        and (
+            item.role == "si_pdf"
+            or Path(item.path).name.casefold().startswith(("si.", "si_", "si-", "esi.", "esi_", "esi-", "supporting", "supplement"))
+            or "/si/" in item.path.replace("\\", "/").casefold()
+        )
+    ]
+    inventory_candidates = sorted(
+        (
+            item for item in snapshot.artifacts
+            if item.role in {"figure_inventory", "evidence_index"}
+            and Path(item.path).suffix.lower() == ".json"
+        ),
+        key=lambda item: (0 if item.role == "figure_inventory" else 1, item.path.casefold()),
+    )
+    if not inventory_candidates:
+        # No upstream inventory is the raw-PDF path even when only the Main PDF exists.
+        return any(
+            item.path.lower().endswith(".pdf")
+            for item in snapshot.artifacts
+        )
+    if not si_pdfs:
+        return False
+    inventory_path = paper_dir / Path(inventory_candidates[0].path).relative_to(
+        Path(snapshot.source_dir)
+    ) if Path(inventory_candidates[0].path).is_relative_to(Path(snapshot.source_dir)) else paper_dir / Path(inventory_candidates[0].path).name
+    try:
+        with inventory_path.open("r", encoding="utf-8-sig") as stream:
+            payload = json.load(stream)
+    except (OSError, ValueError, TypeError):
+        return True
+    figures = payload if isinstance(payload, list) else None
+    if isinstance(payload, dict):
+        for key in ("figures", "items", "figure_inventory", "figure_index"):
+            candidate = payload.get(key)
+            if isinstance(candidate, list):
+                figures = candidate
+                break
+            if isinstance(candidate, dict) and isinstance(candidate.get("figures"), list):
+                figures = candidate["figures"]
+                break
+    if not isinstance(figures, list):
+        return True
+    si_figures = [
+        item for item in figures
+        if isinstance(item, dict)
+        and str(item.get("doc_type") or "MAIN").upper() in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
+    ]
+    if not si_figures:
+        return True
+    for figure in si_figures:
+        image_path = figure.get("image_path")
+        if not isinstance(image_path, str) or not image_path:
+            return True
+        candidate = (paper_dir / image_path).resolve()
+        try:
+            candidate.relative_to(paper_dir)
+        except ValueError:
+            return True
+        if not candidate.is_file():
+            return True
+        expected = str(figure.get("image_asset_sha256") or "").strip().lower()
+        if expected:
+            try:
+                from .hashing import sha256_file
+                if sha256_file(candidate) != expected:
+                    return True
+            except OSError:
+                return True
+    return False
+
+
 def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
                         options: dict, input_snapshot: PaperSnapshot) -> dict:
     from .pipeline import process_paper
     cpu_started = time.process_time()
     profile = options.get("task_profile")
-    if not profile:
+    defer_profile_filter = bool(profile) and _layout_requires_deferred_profile_filter(
+        Path(input_root), paper_relative, input_snapshot, options,
+    )
+    if not profile or defer_profile_filter:
         result = process_paper(
             Path(input_root), Path(paper_relative), Path(output_root), options,
             input_snapshot=input_snapshot,
         )
+        if defer_profile_filter:
+            result["profile_prefilter_audit"] = {
+                "schema_version": "1.0",
+                "status": "DEFERRED_UNTIL_PDF_LAYOUT_EXTRACTION",
+                "profile_id": profile.get("profile_id"),
+                "reason": "An SI PDF requires native figure extraction before the available figure set can be filtered.",
+            }
     else:
         overlay_root, filtered_snapshot, audit = _task_profile_pre_filter(
             Path(input_root), paper_relative, input_snapshot, profile,
