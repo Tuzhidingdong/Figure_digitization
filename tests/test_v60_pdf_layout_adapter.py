@@ -19,11 +19,41 @@ from scientific_figure_data.pdf_layout_adapter import (
 
 
 def _write_pdf(path: Path, label: str) -> Path:
+    """Write a minimal, valid one-page PDF without external PDF dependencies."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(
-        b"%PDF-1.4\n% synthetic fixture: " + label.encode("ascii")
-        + b"\n%%EOF\n"
+    content = f"BT /F1 12 Tf 72 720 Td ({label}) Tj ET".encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>"
+        ),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        (
+            f"<< /Length {len(content)} >>\nstream\n".encode("ascii")
+            + content + b"\nendstream"
+        ),
+    ]
+    payload = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for number, obj in enumerate(objects, start=1):
+        offsets.append(len(payload))
+        payload.extend(f"{number} 0 obj\n".encode("ascii"))
+        payload.extend(obj)
+        payload.extend(b"\nendobj\n")
+    xref_offset = len(payload)
+    payload.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    payload.extend(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        payload.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
+    payload.extend(
+        (
+            f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+            f"startxref\n{xref_offset}\n%%EOF\n"
+        ).encode("ascii")
     )
+    path.write_bytes(payload)
     return path
 
 
