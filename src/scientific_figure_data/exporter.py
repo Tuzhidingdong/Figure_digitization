@@ -50,7 +50,7 @@ def _decode_json(value: Any, fallback: Any):
 
 def _merge_verified_semantic_bindings(bound_conditions: dict, metadata: dict) -> dict:
     """Supplement unresolved rule bindings with independently verified semantic values."""
-    merged = copy.deepcopy(bound_conditions)
+    merged = dict(bound_conditions)
     semantic_bindings = (
         metadata.get("condition_bindings") if isinstance(metadata, dict) else None
     )
