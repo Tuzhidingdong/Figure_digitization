@@ -94,6 +94,8 @@ def test_verified_bindings_replace_only_unresolved_slots_and_are_deep_copied():
     assert merged["conflicting"]["evidence"] is not verified_conflict["evidence"]
     assert merged["reported"] == bound_conditions["reported"]
     assert merged["absent"] == bound_conditions["absent"]
+    assert merged["reported"] is bound_conditions["reported"]
+    assert merged["absent"] is bound_conditions["absent"]
     assert bound_conditions["conflicting"]["status"] == "CONFLICTING_EVIDENCE"
     assert bound_conditions["missing"]["status"] == "NOT_REPORTED"
 
