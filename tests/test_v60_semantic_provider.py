@@ -452,6 +452,48 @@ def test_opencode_cli_extracts_and_aggregates_step_finish_usage(monkeypatch):
 
 
 
+
+
+
+def test_opencode_cli_extracts_nested_step_finish_tokens_and_sibling_cost(monkeypatch):
+    payload_text = json.dumps(_condition_payload(), ensure_ascii=False)
+    stdout = "\n".join([
+        json.dumps({"type": "text", "part": {"text": payload_text}}),
+        json.dumps({
+            "type": "step_finish",
+            "part": {
+                "cost": 0.0,
+                "tokens": {
+                    "input": 5283,
+                    "output": 20,
+                    "reasoning": 38,
+                    "cache": {"read": 768, "write": 0},
+                },
+            },
+        }),
+    ])
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+    )
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: _cli_result(stdout),
+    )
+    provider = OpencodeCliSemanticProvider()
+    result = provider.attribute_conditions(
+        _profile(), "The sample temperature was 25 °C.",
+    )
+    assert result[0].status == "REPORTED"
+    assert provider.last_usage == {
+        "input": 5283,
+        "output": 20,
+        "reasoning": 38,
+        "cache_read": 768,
+        "cache_write": 0,
+        "cost": 0.0,
+    }
+    assert provider.usage_calls == 1
 def test_opencode_cli_usage_is_not_carried_across_failed_prompt_build(monkeypatch):
     provider = OpencodeCliSemanticProvider()
     provider.last_usage = {"input": 900, "output": 90}

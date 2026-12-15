@@ -19,6 +19,7 @@ from scientific_figure_data.semantic_provider import (
     OpencodeCliSemanticProvider,
     SemanticConditionAttribution,
     SemanticFigureAssessment,
+    verify_semantic_evidence,
 )
 
 
@@ -770,11 +771,13 @@ def test_opencode_cli_is_available_through_cli_and_pipeline_factory():
         "--semantic-provider", "opencode-cli",
         "--semantic-model", "local-opencode-model",
         "--semantic-timeout-s", "12.5",
+        "--semantic-max-figure-calls-per-paper", "2",
         "--profile", "example_azib_ce",
     ])
     assert args.semantic_provider == "opencode-cli"
     assert args.semantic_model == "local-opencode-model"
     assert args.semantic_timeout_s == 12.5
+    assert args.semantic_max_figure_calls_per_paper == 2
 
     provider = pipeline._create_semantic_provider(
         "opencode-cli",
@@ -906,6 +909,106 @@ def test_panel_semantic_condition_fallback_skips_without_physical_curves():
         )
         assert record.metadata["semantic_condition_attributions"] == []
         assert record.conditions == []
+
+
+
+
+
+def test_panel_semantic_condition_fallback_excerpts_long_paper_text_verbatim():
+    quote = "Preparation temperature was 25 °C."
+    paper_text = (
+        "Background narrative contains no matching profile terms. " * 350
+        + "\n\n" + quote + "\n\n"
+        + "Additional background narrative remains unchanged. " * 330
+    )
+    assert len(paper_text) >= 30000
+
+    record = _calibrated_physical_series(91)
+    record.metadata["condition_contexts"]["PAPER"] = paper_text
+    attribution = SemanticConditionAttribution(
+        slot_name="preparation_temperature",
+        value=25,
+        unit="°C",
+        scope="PAPER",
+        evidence_quote=quote,
+        status="REPORTED",
+        confidence=0.96,
+    )
+    provider = _StaticConditionProvider([attribution])
+    provider.attribute_conditions = Mock(wraps=provider.attribute_conditions)
+
+    pipeline._apply_panel_semantic_condition_fallback_for_mode(
+        "opencode-cli", [record], _profile(), provider,
+    )
+
+    paper_block = next(
+        block for block in provider.calls[0][1] if block["scope"] == "PAPER"
+    )
+    assert len(paper_block["text"]) <= 6000
+    assert quote in paper_block["text"]
+    assert record.metadata["condition_contexts"]["PAPER"] == paper_text
+    excerpt_parts = paper_block["text"].split("\n...\n")
+    assert all(part in paper_text for part in excerpt_parts)
+    verified = verify_semantic_evidence(
+        [attribution], _profile(), [paper_block],
+    )
+    assert verified[0].status == "REPORTED"
+    assert record.conditions[0]["evidence"]["quote"] == quote
+
+
+def test_semantic_figure_budget_prioritizes_text_evidence_and_caps_assessments(
+    monkeypatch, tmp_path: Path,
+):
+    figures_raw = []
+    for index in range(1, 6):
+        image_path = tmp_path / f"figure-{index}.png"
+        image_path.write_bytes(b"image")
+        source = {"figure_id": f"figure-{index}", "image_path": image_path.name}
+        if index in {2, 5}:
+            source["caption"] = f"Figure {index} caption"
+        if index == 3:
+            source["ocr_text"] = "Axis text"
+        figures_raw.append(source)
+
+    monkeypatch.setattr(
+        pipeline, "match_target_figure",
+        lambda caption, axis_hints, profile: {"status": "UNMATCHED"},
+    )
+    monkeypatch.setattr(
+        pipeline, "_source_figure_image_path",
+        lambda paper_dir, source_figure, layout_temp_root: (
+            Path(paper_dir) / source_figure["image_path"]
+        ),
+    )
+    _, eligible, selected = pipeline._semantic_figure_budget_selection(
+        figures_raw, _profile(), tmp_path, None, 2,
+    )
+    assert eligible == {1, 2, 3, 4, 5}
+    assert selected == {2, 3}
+
+    provider = Mock()
+    provider.assess_figure.return_value = SemanticFigureAssessment.abstain()
+    call_state = {"calls": 0}
+    skipped = []
+    for index in range(1, 6):
+        if index not in selected:
+            skipped.append(index)
+            continue
+        _, attempted = pipeline._assess_semantic_figure_with_budget(
+            provider,
+            _profile(),
+            str(figures_raw[index - 1].get("caption") or ""),
+            str(figures_raw[index - 1].get("ocr_text") or ""),
+            semantic_mode="opencode-cli",
+            image_path=tmp_path / figures_raw[index - 1]["image_path"],
+            image_bytes=None,
+            call_state=call_state,
+            max_calls=2,
+        )
+        assert attempted
+    assert provider.assess_figure.call_count == 2
+    assert call_state["calls"] == 2
+    assert skipped == [1, 4, 5]
 
 
 def test_semantic_panel_metadata_is_additive_and_preserves_deterministic_signals():

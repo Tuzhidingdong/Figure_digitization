@@ -4515,14 +4515,121 @@ def _extract_optional_pdf_layout(
         raise
 
 
+def _excerpt_context_for_pending_slots(
+    text: str,
+    pending_slots: list[dict],
+    *,
+    max_chars: int = 6000,
+) -> str:
+    """Select exact source-text windows relevant to unresolved Profile slots."""
+    if max_chars <= 0:
+        return ""
+    if len(text) <= max_chars:
+        return text
+
+    keywords: list[str] = []
+    patterns: list[Any] = []
+    for slot in pending_slots:
+        if not isinstance(slot, dict):
+            continue
+        raw_keywords = slot.get("keywords", [])
+        if isinstance(raw_keywords, str):
+            raw_keywords = [raw_keywords]
+        if isinstance(raw_keywords, (list, tuple, set)):
+            keywords.extend(
+                value.strip() for value in raw_keywords
+                if isinstance(value, str) and value.strip()
+            )
+        slot_name = slot.get("slot_name")
+        if isinstance(slot_name, str) and slot_name.strip():
+            separated = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", slot_name)
+            keywords.extend(re.findall(r"[^\W_]+", separated, flags=re.UNICODE))
+        for pattern_key in ("unit_patterns", "patterns"):
+            raw_patterns = slot.get(pattern_key, [])
+            if isinstance(raw_patterns, str):
+                raw_patterns = [raw_patterns]
+            if isinstance(raw_patterns, (list, tuple)):
+                for pattern in raw_patterns:
+                    if not isinstance(pattern, str) or not pattern:
+                        continue
+                    try:
+                        patterns.append(re.compile(pattern, re.IGNORECASE))
+                    except re.error:
+                        continue
+
+    hits: list[tuple[int, int]] = []
+    seen_keywords: set[str] = set()
+    for keyword in keywords:
+        normalized = keyword.casefold()
+        if normalized in seen_keywords:
+            continue
+        seen_keywords.add(normalized)
+        try:
+            hits.extend(
+                (match.start(), match.end())
+                for match in re.finditer(re.escape(keyword), text, flags=re.IGNORECASE)
+            )
+        except re.error:
+            continue
+    for pattern in patterns:
+        hits.extend(
+            (match.start(), match.end())
+            for match in pattern.finditer(text)
+            if match.end() > match.start()
+        )
+
+    windows: list[tuple[int, int]] = []
+    for start, end in hits:
+        paragraph_start = text.rfind("\n\n", 0, start)
+        paragraph_start = 0 if paragraph_start < 0 else paragraph_start + 2
+        paragraph_end = text.find("\n\n", end)
+        paragraph_end = len(text) if paragraph_end < 0 else paragraph_end
+        if paragraph_end - paragraph_start <= 900:
+            window = (paragraph_start, paragraph_end)
+        else:
+            window = (max(0, start - 300), min(len(text), end + 300))
+        windows.append(window)
+
+    windows.sort()
+    merged: list[tuple[int, int]] = []
+    for start, end in windows:
+        if (
+            merged
+            and start <= merged[-1][1]
+            and max(merged[-1][1], end) - merged[-1][0] <= max_chars
+        ):
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+
+    separator = "\n...\n"
+    excerpts: list[str] = []
+    used = 0
+    for start, end in merged:
+        piece = text[start:end]
+        cost = len(piece) + (len(separator) if excerpts else 0)
+        if used + cost <= max_chars:
+            excerpts.append(piece)
+            used += cost
+
+    if excerpts:
+        return separator.join(excerpts)
+    if max_chars <= len(separator):
+        return text[:max_chars]
+    first_chars = (max_chars - len(separator)) // 2
+    last_chars = max_chars - len(separator) - first_chars
+    return text[:first_chars] + separator + text[-last_chars:]
+
+
 def _semantic_condition_blocks(contexts: dict[str, Any]) -> list[dict[str, str]]:
     blocks = []
     for key, scope in (("PAPER", "PAPER"), ("FIGURE", "FIGURE"),
                        ("PANEL", "PANEL"), ("PANEL_OCR", "PANEL"),
                        ("SERIES", "SERIES")):
         value = contexts.get(key)
-        text = str(value or "").strip()
-        if text:
+        raw_text = str(value or "")
+        text = raw_text if key == "PAPER" else raw_text.strip()
+        if text.strip():
             blocks.append({"scope": scope, "text": text})
     return blocks
 
@@ -4530,10 +4637,15 @@ def _semantic_condition_blocks(contexts: dict[str, Any]) -> list[dict[str, str]]
 def _semantic_usage_metadata(provider: Any) -> dict[str, Any] | None:
     """Return sanitized, machine-reported OpenCode usage for artifact metadata."""
     last_usage = getattr(provider, "last_usage", None)
-    if not isinstance(last_usage, dict) or not last_usage:
-        return None
-    result = {"provider": "opencode-cli", "last_call": dict(last_usage)}
+    if not isinstance(last_usage, dict):
+        last_usage = {}
+    calls = int(getattr(provider, "usage_calls", 0))
     totals = getattr(provider, "usage_totals", None)
+    if not last_usage and not (isinstance(totals, dict) and totals) and calls <= 0:
+        return None
+    result: dict[str, Any] = {"provider": "opencode-cli", "calls": calls}
+    if last_usage:
+        result["last_call"] = dict(last_usage)
     if isinstance(totals, dict) and totals:
         result["totals"] = dict(totals)
     return result
@@ -4554,6 +4666,129 @@ def _should_assess_semantic_figure(
     if match.get("reason") == "EXCLUDED_BY_PROFILE_PATTERN":
         return False
     return True
+
+
+def _has_figure_ocr_text(value: Any) -> bool:
+    """Return whether nested OCR evidence contains any non-empty text."""
+    if isinstance(value, str):
+        return bool(value.strip())
+    if isinstance(value, dict):
+        for key in ("text", "txt", "label", "value"):
+            if _has_figure_ocr_text(value.get(key)):
+                return True
+        return any(
+            _has_figure_ocr_text(nested)
+            for key, nested in value.items()
+            if isinstance(key, str)
+            and ("ocr" in key.casefold() or key.casefold() in {"panels", "panel_sources"})
+        )
+    if isinstance(value, (list, tuple)):
+        return any(_has_figure_ocr_text(item) for item in value)
+    return False
+
+
+def _has_figure_text_evidence(source_figure: dict) -> bool:
+    """Prioritize figures with captions or pre-existing OCR text, without domain rules."""
+    caption = source_figure.get("caption") or source_figure.get("title")
+    if isinstance(caption, str) and caption.strip():
+        return True
+    return any(
+        _has_figure_ocr_text(value)
+        for key, value in source_figure.items()
+        if isinstance(key, str)
+        and ("ocr" in key.casefold() or key.casefold() in {"panels", "panel_sources"})
+    )
+
+
+def _semantic_figure_budget_selection(
+    figures_raw: list[Any],
+    task_profile: Any,
+    paper_dir: Path,
+    layout_temp_root: Path | None,
+    max_calls: int,
+) -> tuple[dict[int, dict[str, Any]], set[int], set[int]]:
+    """Preselect call-eligible figures by caption/OCR evidence, then source order."""
+    profile_matches: dict[int, dict[str, Any]] = {}
+    candidates: list[tuple[int, int]] = []
+    if not isinstance(task_profile, dict):
+        return profile_matches, set(), set()
+
+    for figure_index, source_figure in enumerate(figures_raw, 1):
+        if not isinstance(source_figure, dict):
+            continue
+        axis_hints: dict[str, Any] = {}
+        if isinstance(source_figure.get("axis_hints"), dict):
+            axis_hints.update(source_figure["axis_hints"])
+        if isinstance(source_figure.get("axes"), dict):
+            axis_hints.update(source_figure["axes"])
+        for axis_key in (
+            "x_label", "x_axis_label", "x_axis_title", "x_axis",
+            "y_label", "y_axis_label", "y_axis_title", "y_axis",
+        ):
+            if source_figure.get(axis_key) not in (None, ""):
+                axis_hints[axis_key] = source_figure[axis_key]
+        caption = str(source_figure.get("caption") or source_figure.get("title") or "")
+        profile_match = match_target_figure(caption, axis_hints, task_profile)
+        profile_matches[figure_index] = profile_match
+        image_path = _source_figure_image_path(
+            paper_dir, source_figure, layout_temp_root,
+        )
+        try:
+            image_available = image_path is not None and image_path.is_file()
+        except OSError:
+            image_available = False
+        if _should_assess_semantic_figure(
+            task_profile, profile_match, image_available=image_available,
+        ):
+            priority = 0 if _has_figure_text_evidence(source_figure) else 1
+            candidates.append((priority, figure_index))
+
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    eligible = {index for _, index in candidates}
+    selected = eligible if max_calls == 0 else {
+        index for _, index in candidates[:max_calls]
+    }
+    return profile_matches, eligible, selected
+
+
+def _claim_semantic_figure_call(
+    call_state: dict[str, int],
+    max_calls: int,
+) -> bool:
+    """Atomically claim one per-paper figure assessment slot."""
+    calls = int(call_state.get("calls", 0))
+    if max_calls > 0 and calls >= max_calls:
+        return False
+    call_state["calls"] = calls + 1
+    return True
+
+
+def _assess_semantic_figure_with_budget(
+    provider: Any,
+    task_profile: dict,
+    caption: str,
+    ocr_text: str,
+    *,
+    semantic_mode: str,
+    image_path: Path,
+    image_bytes: bytes | None,
+    call_state: dict[str, int],
+    max_calls: int,
+) -> tuple[Any, bool]:
+    """Call the selected semantic provider only after claiming a per-paper slot."""
+    if not _claim_semantic_figure_call(call_state, max_calls):
+        return None, False
+    try:
+        if semantic_mode == "opencode-cli":
+            return provider.assess_figure(
+                task_profile, caption, ocr_text, image_path=image_path,
+            ), True
+        return provider.assess_figure(
+            task_profile, caption, ocr_text,
+            image_bytes=image_bytes, image_mime_type="image/png",
+        ), True
+    except Exception:
+        return None, True
 
 
 def _attach_semantic_panel_metadata(
@@ -4781,6 +5016,15 @@ def _apply_panel_semantic_condition_fallback_for_mode(
             key: contexts.get(key)
             for key in ("PAPER", "FIGURE", "PANEL", "PANEL_OCR")
         }
+        paper_text = public_contexts.get("PAPER")
+        if isinstance(paper_text, str) and paper_text:
+            pending_slots = [
+                slot for slot in task_profile.get("condition_slots", [])
+                if isinstance(slot, dict) and slot.get("slot_name") in pending
+            ]
+            public_contexts["PAPER"] = _excerpt_context_for_pending_slots(
+                paper_text, pending_slots,
+            )
         context_blocks = _semantic_condition_blocks(public_contexts)
         normalized_context_blocks = tuple(
             (block["scope"], normalize_condition_text(block["text"]))
@@ -4966,6 +5210,12 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     semantic_provider = _create_semantic_provider(
         semantic_mode, task_profile, options,
     )
+    semantic_figure_call_limit = int(
+        options.get("semantic_max_figure_calls_per_paper", 8)
+    )
+    if semantic_figure_call_limit < 0:
+        raise ValueError("semantic_max_figure_calls_per_paper must be non-negative")
+    semantic_figure_call_state = {"calls": 0}
 
     layout_backend = str(options.get("layout_backend", "none"))
     layout_dpi = int(options.get("layout_dpi", 200))
@@ -5091,6 +5341,17 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         figures_raw, inventory_path = _inventory(paper_dir, snapshot)
     else:
         figures_raw, inventory_path = preloaded_figures, preloaded_inventory_path
+    (
+        semantic_figure_profile_matches,
+        semantic_figure_eligible_indices,
+        semantic_figure_selected_indices,
+    ) = _semantic_figure_budget_selection(
+        figures_raw,
+        task_profile,
+        paper_dir,
+        layout_temp_root,
+        semantic_figure_call_limit,
+    )
     semantic_figures_for_pass1 = [
         {
             "figure_id": safe_id(str(item.get("figure_id") or item.get("id") or f"Figure{index}")),
@@ -5248,22 +5509,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         "status": "NATIVE_EVIDENCE_UNAVAILABLE",
                         "error": f"{type(exc).__name__}: {exc}",
                     }
-        figure_profile_match = {}
-        if isinstance(task_profile, dict):
-            figure_axis_hints = {}
-            if isinstance(source_figure.get("axis_hints"), dict):
-                figure_axis_hints.update(source_figure["axis_hints"])
-            if isinstance(source_figure.get("axes"), dict):
-                figure_axis_hints.update(source_figure["axes"])
-            for axis_key in (
-                "x_label", "x_axis_label", "x_axis_title", "x_axis",
-                "y_label", "y_axis_label", "y_axis_title", "y_axis",
-            ):
-                if source_figure.get(axis_key) not in (None, ""):
-                    figure_axis_hints[axis_key] = source_figure[axis_key]
-            figure_profile_match = match_target_figure(
-                figure.get("caption") or "", figure_axis_hints, task_profile,
-            )
+        figure_profile_match = semantic_figure_profile_matches.get(
+            figure_index, {},
+        )
         profile_matched_panel_labels = {
             str(value).strip().upper()
             for value in figure_profile_match.get("matched_panel_labels", [])
@@ -5370,6 +5618,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     }
 
         figure_semantic_assessment = None
+        figure_semantic_budget_exhausted = False
         semantic_image_path = None
         if semantic_mode in {"openai-compatible", "opencode-cli"} and isinstance(task_profile, dict):
             semantic_image_path = _source_figure_image_path(
@@ -5400,72 +5649,94 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         str(row.get("text") or row.get("txt") or row.get("label") or "")
                         for row in figure_layout_ocr_evidence if isinstance(row, dict)
                     )
-                    try:
-                        if semantic_mode == "opencode-cli":
-                            figure_semantic_assessment = semantic_provider.assess_figure(
-                                task_profile,
-                                str(figure.get("caption") or ""),
-                                semantic_ocr_text,
-                                image_path=semantic_image_path,
-                            )
-                        else:
-                            figure_semantic_assessment = semantic_provider.assess_figure(
-                                task_profile,
-                                str(figure.get("caption") or ""),
-                                semantic_ocr_text,
-                                image_bytes=image_bytes,
-                                image_mime_type="image/png",
-                            )
-                    except Exception:
-                        # Optional semantic errors never block deterministic extraction.
-                        figure_semantic_assessment = None
-
-                    usage_metadata = _semantic_usage_metadata(semantic_provider)
-                    if usage_metadata is not None:
-                        figure["semantic_usage"] = usage_metadata
-
-                    if figure_semantic_assessment is not None:
-                        assessment_payload = (
-                            figure_semantic_assessment.to_dict()
-                            if hasattr(figure_semantic_assessment, "to_dict")
-                            else dict(figure_semantic_assessment)
-                            if isinstance(figure_semantic_assessment, dict) else None
-                        )
-                        if assessment_payload is not None:
-                            figure["semantic_assessment"] = assessment_payload
-                        if getattr(figure_semantic_assessment, "status", None) == "ASSESSED":
-                            positive_panel_assessments = [
-                                item for item in getattr(figure_semantic_assessment, "panels", ())
-                                if getattr(item, "matches_target", False)
-                            ]
-                            if (
-                                getattr(figure_semantic_assessment, "matches_target", None) is False
-                                and not positive_panel_assessments
-                            ):
-                                figure["semantic_decision"] = "REJECTED_NON_TARGET"
-                                snapshot.warnings.append(
-                                    f"SEMANTIC_FIGURE_REJECTED:{figure_id}"
-                                )
-                                continue
+                    budget_selected = (
+                        semantic_figure_call_limit == 0
+                        or figure_index not in semantic_figure_eligible_indices
+                        or figure_index in semantic_figure_selected_indices
+                    )
+                    if not budget_selected:
+                        figure_semantic_budget_exhausted = True
                     else:
+                        figure_semantic_assessment, attempted = (
+                            _assess_semantic_figure_with_budget(
+                                semantic_provider,
+                                task_profile,
+                                str(figure.get("caption") or ""),
+                                semantic_ocr_text,
+                                semantic_mode=semantic_mode,
+                                image_path=semantic_image_path,
+                                image_bytes=image_bytes,
+                                call_state=semantic_figure_call_state,
+                                max_calls=semantic_figure_call_limit,
+                            )
+                        )
+                        figure_semantic_budget_exhausted = not attempted
+
+                    if figure_semantic_budget_exhausted:
                         figure["semantic_assessment"] = {
-                            "status": "ABSTAIN",
-                            "reason_code": "PROVIDER_FAILURE",
+                            "status": "SKIPPED",
+                            "reason_code": "SEMANTIC_FIGURE_BUDGET_EXHAUSTED",
+                            "max_figure_calls_per_paper": semantic_figure_call_limit,
                         }
+                        figure["semantic_decision"] = "SKIPPED_SEMANTIC_FIGURE_BUDGET"
+                        snapshot.warnings.append(
+                            f"SEMANTIC_FIGURE_BUDGET_EXHAUSTED:{figure_id}:"
+                            f"{semantic_figure_call_limit}"
+                        )
+                    else:
+                        usage_metadata = _semantic_usage_metadata(semantic_provider)
+                        if usage_metadata is not None:
+                            figure["semantic_usage"] = usage_metadata
+
+                        if figure_semantic_assessment is not None:
+                            assessment_payload = (
+                                figure_semantic_assessment.to_dict()
+                                if hasattr(figure_semantic_assessment, "to_dict")
+                                else dict(figure_semantic_assessment)
+                                if isinstance(figure_semantic_assessment, dict) else None
+                            )
+                            if assessment_payload is not None:
+                                figure["semantic_assessment"] = assessment_payload
+                            if getattr(figure_semantic_assessment, "status", None) == "ASSESSED":
+                                positive_panel_assessments = [
+                                    item for item in getattr(figure_semantic_assessment, "panels", ())
+                                    if getattr(item, "matches_target", False)
+                                ]
+                                if (
+                                    getattr(figure_semantic_assessment, "matches_target", None) is False
+                                    and not positive_panel_assessments
+                                ):
+                                    figure["semantic_decision"] = "REJECTED_NON_TARGET"
+                                    snapshot.warnings.append(
+                                        f"SEMANTIC_FIGURE_REJECTED:{figure_id}"
+                                    )
+                                    continue
+                        else:
+                            figure["semantic_assessment"] = {
+                                "status": "ABSTAIN",
+                                "reason_code": "PROVIDER_FAILURE",
+                            }
 
         if layout_temp_root is not None and isinstance(task_profile, dict):
             semantic_decided = (
                 figure_semantic_assessment is not None
                 and getattr(figure_semantic_assessment, "status", None) == "ASSESSED"
             )
-            if not semantic_decided and figure_profile_match.get("status") != "MATCHED":
+            if (
+                not semantic_decided
+                and figure_profile_match.get("status") != "MATCHED"
+                and not figure_semantic_budget_exhausted
+            ):
                 figure["profile_layout_decision"] = "REJECTED_BY_TASK_PROFILE"
                 snapshot.warnings.append(
                     f"PDF_LAYOUT_FIGURE_OUT_OF_PROFILE_SCOPE:{figure_id}"
                 )
                 continue
             figure["profile_layout_decision"] = (
-                "SEMANTIC_MATCH" if semantic_decided else "DETERMINISTIC_PROFILE_MATCH"
+                "SEMANTIC_BUDGET_SKIPPED_DETERMINISTIC_FALLBACK"
+                if figure_semantic_budget_exhausted
+                else "SEMANTIC_MATCH" if semantic_decided
+                else "DETERMINISTIC_PROFILE_MATCH"
             )
 
         for panel_index, source_panel in enumerate(panel_sources, 1):

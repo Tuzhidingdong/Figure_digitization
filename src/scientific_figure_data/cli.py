@@ -91,6 +91,10 @@ def build_parser() -> argparse.ArgumentParser:
                      help="optional OpenAI-compatible endpoint override")
     run.add_argument("--semantic-timeout-s", type=float, default=None,
                      help="optional semantic request timeout in seconds")
+    run.add_argument(
+        "--semantic-max-figure-calls-per-paper", type=int, default=8,
+        help="maximum semantic figure assessments per paper; 0 disables the limit",
+    )
     run.add_argument("--qc-thresholds", type=Path,
                      help="Optional JSON/YAML QC thresholds; calibrated values must be evidence-backed")
     run.add_argument("--ocr", action="store_true")
@@ -317,6 +321,7 @@ def _run(args) -> int:
         "semantic_model": args.semantic_model,
         "semantic_base_url": args.semantic_base_url,
         "semantic_timeout_s": args.semantic_timeout_s,
+        "semantic_max_figure_calls_per_paper": args.semantic_max_figure_calls_per_paper,
         "force_recompute_reviewed": args.force_recompute_reviewed,
         "resume_cached_skipped": 0,
         "discovered_papers": len(source_papers),

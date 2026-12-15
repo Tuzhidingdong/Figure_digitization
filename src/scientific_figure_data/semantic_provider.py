@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import mimetypes
 import os
 import re
@@ -678,38 +679,81 @@ class OpencodeCliSemanticProvider:
 
     @staticmethod
     def _extract_usage(events: Sequence[Any]) -> dict[str, int | float]:
-        """Aggregate whitelisted numeric usage fields from step-finish events."""
+        """Aggregate safe usage fields from legacy envelopes and OpenCode step events."""
         totals: dict[str, int | float] = {}
-        allowed = ("input", "output", "reasoning", "cache_read", "cost")
+        allowed = ("input", "output", "reasoning", "cache_read", "cache_write", "cost")
         for event in events:
             if not isinstance(event, Mapping):
                 continue
             event_type = str(event.get("type") or event.get("event") or "").casefold()
             normalized_type = event_type.replace("_", "-").replace(".", "-")
-            candidates = [event.get("usage")]
-            for container_key in ("properties", "part", "data", "result"):
-                nested = event.get(container_key)
-                if isinstance(nested, Mapping):
-                    candidates.append(nested.get("usage"))
-            usage = next(
-                (candidate for candidate in candidates if isinstance(candidate, Mapping)),
-                None,
-            )
-            if usage is None:
-                continue
-            # Explicit usage envelopes are accepted directly; event streams are
-            # restricted to completed-step events to avoid counting partial updates.
+            # Explicit usage envelopes remain backward compatible. Event streams are
+            # restricted to completed steps so partial token updates are not counted.
             if event_type and not (
                 "step" in normalized_type and "finish" in normalized_type
             ):
                 continue
+
+            containers: list[Mapping[str, Any]] = [event]
+            for container_key in ("properties", "part", "data", "result"):
+                nested = event.get(container_key)
+                if isinstance(nested, Mapping):
+                    containers.append(nested)
+
+            usage = next(
+                (container.get("usage") for container in containers
+                 if isinstance(container.get("usage"), Mapping)),
+                None,
+            )
+            token_owner = next(
+                (container for container in containers
+                 if isinstance(container.get("tokens"), Mapping)),
+                None,
+            )
+            tokens = token_owner.get("tokens") if token_owner is not None else None
+
+            # Prefer the established flat usage envelope when a field is present,
+            # while allowing the newer step_finish.part.tokens representation.
+            values: dict[str, Any] = {}
+            if isinstance(tokens, Mapping):
+                values.update(tokens)
+                cache = tokens.get("cache")
+                if isinstance(cache, Mapping):
+                    if "cache_read" not in values and "read" in cache:
+                        values["cache_read"] = cache.get("read")
+                    if "cache_write" not in values and "write" in cache:
+                        values["cache_write"] = cache.get("write")
+            if isinstance(usage, Mapping):
+                values.update(usage)
+                cache = usage.get("cache")
+                if isinstance(cache, Mapping):
+                    if "cache_read" not in usage and "cache_read" not in values:
+                        values["cache_read"] = cache.get("read")
+                    if "cache_write" not in usage and "cache_write" not in values:
+                        values["cache_write"] = cache.get("write")
+
+            cost_containers = ([token_owner] if token_owner is not None else []) + containers
+            event_cost = next(
+                (
+                    container.get("cost") for container in cost_containers
+                    if isinstance(container.get("cost"), (int, float))
+                    and not isinstance(container.get("cost"), bool)
+                    and (
+                        isinstance(container.get("cost"), int)
+                        or math.isfinite(container.get("cost"))
+                    )
+                ),
+                None,
+            )
+            if event_cost is not None:
+                values["cost"] = event_cost
+
             for key in allowed:
-                value = usage.get(key)
+                value = values.get(key)
                 if (
                     isinstance(value, (int, float))
                     and not isinstance(value, bool)
-                    and value == value
-                    and value not in (float("inf"), float("-inf"))
+                    and (isinstance(value, int) or math.isfinite(value))
                 ):
                     totals[key] = totals.get(key, 0) + value
         return totals
@@ -777,6 +821,7 @@ class OpencodeCliSemanticProvider:
             if not image.is_file():
                 raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
             command.extend(["--file", str(image)])
+        self.usage_calls += 1
         try:
             completed = subprocess.run(
                 command,
@@ -808,7 +853,6 @@ class OpencodeCliSemanticProvider:
             payload, usage = self._parse_output_with_usage(stdout)
             self.last_usage = usage
             if usage:
-                self.usage_calls += 1
                 for key, value in usage.items():
                     self.usage_totals[key] = self.usage_totals.get(key, 0) + value
             return payload
