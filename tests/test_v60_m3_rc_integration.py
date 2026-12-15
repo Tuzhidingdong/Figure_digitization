@@ -4,11 +4,12 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
 from scientific_figure_data import adapter, cli, pipeline, scheduler
-from scientific_figure_data.models import SeriesRecord
+from scientific_figure_data.models import SeriesPoint, SeriesRecord
 from scientific_figure_data.pdf_layout_adapter import PdfFigureRecord
 from scientific_figure_data.panel_segmentation import (
     _expand_auto_frame_bottom_y1,
@@ -813,6 +814,98 @@ def test_opencode_cli_mode_runs_condition_fallback_only_after_verification(
         assert record.metadata["semantic_condition_attributions"][0][
             "verification_reason"
         ] == "VERIFICATION_FAILED"
+
+
+def _calibrated_physical_series(index: int) -> SeriesRecord:
+    record = _series_record()
+    record.series_id = f"series-{index}"
+    record.label = f"Series {index}"
+    record.points = [
+        SeriesPoint(point_index=0, x=0.0, y=1.0),
+        SeriesPoint(point_index=1, x=1.0, y=2.0),
+    ]
+    record.metadata.update({
+        "x_calibration": {"status": "CALIBRATED_NUMERIC"},
+        "y_calibration": {"status": "CALIBRATED_NUMERIC"},
+        "condition_contexts": {
+            **_contexts(),
+            "SERIES": f"Series {index}",
+        },
+    })
+    return record
+
+
+def test_panel_semantic_condition_fallback_deduplicates_calibrated_series():
+    attribution = SemanticConditionAttribution(
+        slot_name="preparation_temperature",
+        value=25,
+        unit="°C",
+        scope="PAPER",
+        evidence_quote="prepared at 25 °C",
+        status="REPORTED",
+        confidence=0.96,
+    )
+    provider = _StaticConditionProvider([attribution])
+    provider.attribute_conditions = Mock(wraps=provider.attribute_conditions)
+    records = [_calibrated_physical_series(index) for index in range(3)]
+    for record in records:
+        pipeline._prepare_semantic_condition_bindings(
+            record, _profile(), record.metadata["condition_contexts"],
+        )
+
+    pipeline._apply_panel_semantic_condition_fallback_for_mode(
+        "opencode-cli", records, _profile(), provider,
+    )
+
+    assert provider.attribute_conditions.call_count == 1
+    assert len(provider.calls) == 1
+    for record in records:
+        binding = record.metadata["condition_bindings"]["preparation_temperature"]
+        assert binding["status"] == "REPORTED"
+        assert binding["source"] == "semantic_provider_verified"
+        assert record.conditions[0]["source"] == "semantic_provider_verified"
+        assert record.metadata["semantic_condition_attributions"][0]["status"] == "REPORTED"
+
+
+def test_panel_semantic_condition_fallback_skips_without_physical_curves():
+    provider = _StaticConditionProvider([
+        SemanticConditionAttribution(
+            slot_name="preparation_temperature",
+            value=25,
+            unit="°C",
+            scope="PAPER",
+            evidence_quote="prepared at 25 °C",
+            status="REPORTED",
+            confidence=0.96,
+        )
+    ])
+    provider.attribute_conditions = Mock(wraps=provider.attribute_conditions)
+    records = [_series_record() for _ in range(3)]
+    for index, record in enumerate(records):
+        record.metadata["condition_contexts"] = {
+            **_contexts(),
+            "SERIES": f"Series {index}",
+        }
+        # Even nominally calibrated axes are insufficient without physical x/y points.
+        record.metadata["x_calibration"] = {"status": "CALIBRATED_NUMERIC"}
+        record.metadata["y_calibration"] = {"status": "CALIBRATED_NUMERIC"}
+        pipeline._prepare_semantic_condition_bindings(
+            record, _profile(), record.metadata["condition_contexts"],
+        )
+
+    pipeline._apply_panel_semantic_condition_fallback_for_mode(
+        "opencode-cli", records, _profile(), provider,
+    )
+
+    assert provider.attribute_conditions.call_count == 0
+    assert provider.calls == []
+    for record in records:
+        assert (
+            record.metadata["condition_bindings"]["preparation_temperature"]["status"]
+            == "NOT_REPORTED"
+        )
+        assert record.metadata["semantic_condition_attributions"] == []
+        assert record.conditions == []
 
 
 def test_semantic_panel_metadata_is_additive_and_preserves_deterministic_signals():
