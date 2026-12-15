@@ -4,19 +4,22 @@ import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
 from scientific_figure_data import adapter, cli, pipeline, scheduler
-from scientific_figure_data.models import SeriesRecord
+from scientific_figure_data.models import SeriesPoint, SeriesRecord
 from scientific_figure_data.pdf_layout_adapter import PdfFigureRecord
 from scientific_figure_data.panel_segmentation import (
     _expand_auto_frame_bottom_y1,
 )
 from scientific_figure_data.semantic_provider import (
     OpenAICompatibleSemanticProvider,
+    OpencodeCliSemanticProvider,
     SemanticConditionAttribution,
     SemanticFigureAssessment,
+    verify_semantic_evidence,
 )
 
 
@@ -760,3 +763,644 @@ def test_semantic_condition_abstention_does_not_change_points():
     )
     assert record.points == []
     assert record.conditions == []
+
+
+def test_opencode_cli_is_available_through_cli_and_pipeline_factory():
+    args = cli.build_parser().parse_args([
+        "run", "--input-root", "input", "--output-root", "output", "--all",
+        "--semantic-provider", "opencode-cli",
+        "--semantic-model", "local-opencode-model",
+        "--semantic-timeout-s", "12.5",
+        "--semantic-max-figure-calls-per-paper", "2",
+        "--profile", "example_azib_ce",
+    ])
+    assert args.semantic_provider == "opencode-cli"
+    assert args.semantic_model == "local-opencode-model"
+    assert args.semantic_timeout_s == 12.5
+    assert args.semantic_max_figure_calls_per_paper == 2
+
+    provider = pipeline._create_semantic_provider(
+        "opencode-cli",
+        {"profile_id": "external-profile", "condition_slots": []},
+        {"semantic_model": "local-opencode-model", "semantic_timeout_s": 12.5},
+    )
+    assert isinstance(provider, OpencodeCliSemanticProvider)
+    assert provider.model == "local-opencode-model"
+    assert provider.timeout_s == 12.5
+
+
+
+@pytest.mark.parametrize("evidence_quote, expected_status", [
+    ("prepared at 25 °C", "REPORTED"),
+    ("prepared at 999 °C", "NOT_REPORTED"),
+])
+def test_opencode_cli_mode_runs_condition_fallback_only_after_verification(
+    evidence_quote, expected_status,
+):
+    provider = _StaticConditionProvider([
+        SemanticConditionAttribution(
+            slot_name="preparation_temperature", value=25, unit="°C",
+            scope="PAPER", evidence_quote=evidence_quote,
+            status="REPORTED", confidence=0.96,
+        )
+    ])
+    record = _series_record()
+    bindings = pipeline._apply_semantic_condition_fallback_for_mode(
+        "opencode-cli", record, _profile(), _contexts(), provider,
+    )
+    assert len(provider.calls) == 1
+    assert bindings["preparation_temperature"]["status"] == expected_status
+    if expected_status == "REPORTED":
+        assert record.conditions[0]["source"] == "semantic_provider_verified"
+    else:
+        assert record.conditions == []
+        assert record.metadata["semantic_condition_attributions"][0][
+            "verification_reason"
+        ] == "VERIFICATION_FAILED"
+
+
+def _calibrated_physical_series(index: int) -> SeriesRecord:
+    record = _series_record()
+    record.series_id = f"series-{index}"
+    record.label = f"Series {index}"
+    record.points = [
+        SeriesPoint(point_index=0, x=0.0, y=1.0),
+        SeriesPoint(point_index=1, x=1.0, y=2.0),
+    ]
+    record.metadata.update({
+        "x_calibration": {"status": "CALIBRATED_NUMERIC"},
+        "y_calibration": {"status": "CALIBRATED_NUMERIC"},
+        "condition_contexts": {
+            **_contexts(),
+            "SERIES": f"Series {index}",
+        },
+    })
+    return record
+
+
+def test_panel_semantic_condition_fallback_deduplicates_calibrated_series():
+    attribution = SemanticConditionAttribution(
+        slot_name="preparation_temperature",
+        value=25,
+        unit="°C",
+        scope="PAPER",
+        evidence_quote="prepared at 25 °C",
+        status="REPORTED",
+        confidence=0.96,
+    )
+    provider = _StaticConditionProvider([attribution])
+    provider.attribute_conditions = Mock(wraps=provider.attribute_conditions)
+    records = [_calibrated_physical_series(index) for index in range(3)]
+    for record in records:
+        pipeline._prepare_semantic_condition_bindings(
+            record, _profile(), record.metadata["condition_contexts"],
+        )
+
+    pipeline._apply_panel_semantic_condition_fallback_for_mode(
+        "opencode-cli", records, _profile(), provider,
+    )
+
+    assert provider.attribute_conditions.call_count == 1
+    assert len(provider.calls) == 1
+    for record in records:
+        binding = record.metadata["condition_bindings"]["preparation_temperature"]
+        assert binding["status"] == "REPORTED"
+        assert binding["source"] == "semantic_provider_verified"
+        assert record.conditions[0]["source"] == "semantic_provider_verified"
+        assert record.metadata["semantic_condition_attributions"][0]["status"] == "REPORTED"
+
+
+def test_panel_semantic_condition_fallback_skips_without_physical_curves():
+    provider = _StaticConditionProvider([
+        SemanticConditionAttribution(
+            slot_name="preparation_temperature",
+            value=25,
+            unit="°C",
+            scope="PAPER",
+            evidence_quote="prepared at 25 °C",
+            status="REPORTED",
+            confidence=0.96,
+        )
+    ])
+    provider.attribute_conditions = Mock(wraps=provider.attribute_conditions)
+    records = [_series_record() for _ in range(3)]
+    for index, record in enumerate(records):
+        record.metadata["condition_contexts"] = {
+            **_contexts(),
+            "SERIES": f"Series {index}",
+        }
+        # Even nominally calibrated axes are insufficient without physical x/y points.
+        record.metadata["x_calibration"] = {"status": "CALIBRATED_NUMERIC"}
+        record.metadata["y_calibration"] = {"status": "CALIBRATED_NUMERIC"}
+        pipeline._prepare_semantic_condition_bindings(
+            record, _profile(), record.metadata["condition_contexts"],
+        )
+
+    pipeline._apply_panel_semantic_condition_fallback_for_mode(
+        "opencode-cli", records, _profile(), provider,
+    )
+
+    assert provider.attribute_conditions.call_count == 0
+    assert provider.calls == []
+    for record in records:
+        assert (
+            record.metadata["condition_bindings"]["preparation_temperature"]["status"]
+            == "NOT_REPORTED"
+        )
+        assert record.metadata["semantic_condition_attributions"] == []
+        assert record.conditions == []
+
+
+
+
+
+def test_panel_semantic_condition_fallback_excerpts_long_paper_text_verbatim():
+    quote = "Preparation temperature was 25 °C."
+    paper_text = (
+        "Background narrative contains no matching profile terms. " * 350
+        + "\n\n" + quote + "\n\n"
+        + "Additional background narrative remains unchanged. " * 330
+    )
+    assert len(paper_text) >= 30000
+
+    record = _calibrated_physical_series(91)
+    record.metadata["condition_contexts"]["PAPER"] = paper_text
+    attribution = SemanticConditionAttribution(
+        slot_name="preparation_temperature",
+        value=25,
+        unit="°C",
+        scope="PAPER",
+        evidence_quote=quote,
+        status="REPORTED",
+        confidence=0.96,
+    )
+    provider = _StaticConditionProvider([attribution])
+    provider.attribute_conditions = Mock(wraps=provider.attribute_conditions)
+
+    pipeline._apply_panel_semantic_condition_fallback_for_mode(
+        "opencode-cli", [record], _profile(), provider,
+    )
+
+    paper_block = next(
+        block for block in provider.calls[0][1] if block["scope"] == "PAPER"
+    )
+    assert len(paper_block["text"]) <= 6000
+    assert quote in paper_block["text"]
+    assert record.metadata["condition_contexts"]["PAPER"] == paper_text
+    excerpt_parts = paper_block["text"].split("\n...\n")
+    assert all(part in paper_text for part in excerpt_parts)
+    verified = verify_semantic_evidence(
+        [attribution], _profile(), [paper_block],
+    )
+    assert verified[0].status == "REPORTED"
+    assert record.conditions[0]["evidence"]["quote"] == quote
+
+
+def test_semantic_figure_budget_prioritizes_text_evidence_and_caps_assessments(
+    monkeypatch, tmp_path: Path,
+):
+    figures_raw = []
+    for index in range(1, 6):
+        image_path = tmp_path / f"figure-{index}.png"
+        image_path.write_bytes(b"image")
+        source = {"figure_id": f"figure-{index}", "image_path": image_path.name}
+        if index in {2, 5}:
+            source["caption"] = f"Figure {index} caption"
+        if index == 3:
+            source["ocr_text"] = "Axis text"
+        figures_raw.append(source)
+
+    monkeypatch.setattr(
+        pipeline, "match_target_figure",
+        lambda caption, axis_hints, profile: {"status": "UNMATCHED"},
+    )
+    monkeypatch.setattr(
+        pipeline, "_source_figure_image_path",
+        lambda paper_dir, source_figure, layout_temp_root: (
+            Path(paper_dir) / source_figure["image_path"]
+        ),
+    )
+    _, eligible, selected = pipeline._semantic_figure_budget_selection(
+        figures_raw, _profile(), tmp_path, None, 2,
+    )
+    assert eligible == {1, 2, 3, 4, 5}
+    assert selected == {2, 3}
+
+    provider = Mock()
+    provider.assess_figure.return_value = SemanticFigureAssessment.abstain()
+    call_state = {"calls": 0}
+    skipped = []
+    for index in range(1, 6):
+        if index not in selected:
+            skipped.append(index)
+            continue
+        _, attempted = pipeline._assess_semantic_figure_with_budget(
+            provider,
+            _profile(),
+            str(figures_raw[index - 1].get("caption") or ""),
+            str(figures_raw[index - 1].get("ocr_text") or ""),
+            semantic_mode="opencode-cli",
+            image_path=tmp_path / figures_raw[index - 1]["image_path"],
+            image_bytes=None,
+            call_state=call_state,
+            max_calls=2,
+        )
+        assert attempted
+    assert provider.assess_figure.call_count == 2
+    assert call_state["calls"] == 2
+    assert skipped == [1, 4, 5]
+
+
+def test_semantic_panel_metadata_is_additive_and_preserves_deterministic_signals():
+    deterministic_ocr = {
+        "status": "MATCHED", "positive_match": True,
+        "normalized_text": "time (s) current density (mA cm-2)",
+    }
+    deterministic_binding = {
+        "status": "REPORTED", "value": 25, "unit": "°C",
+        "source": "deterministic_ocr",
+    }
+    contexts = {"PANEL_OCR": "raw OCR axis text"}
+    metadata = {
+        "profile_ocr_evidence": deterministic_ocr,
+        "reported_condition_slot_count": 1,
+        "condition_bindings": {"preparation_temperature": deterministic_binding},
+        "condition_contexts": contexts,
+    }
+    assessment = SemanticFigureAssessment.from_dict({
+        "status": "ASSESSED",
+        "matches_target": True,
+        "confidence": 0.9,
+        "reason_code": "TARGET_MATCH",
+        "reason": "The figure is a target.",
+        "panels": [{
+            "label": "a",
+            "matches_target": False,
+            "confidence": 0.9,
+            "reason_code": "PANEL_AXIS_MISMATCH",
+            "reason": "Alternate panel interpretation.",
+        }],
+    }).panels[0]
+    pipeline._attach_semantic_panel_metadata(metadata, assessment)
+    assert metadata["semantic_panel_assessment"]["matches_target"] is False
+    assert metadata["profile_ocr_evidence"] is deterministic_ocr
+    assert metadata["reported_condition_slot_count"] == 1
+    assert metadata["condition_bindings"]["preparation_temperature"] == deterministic_binding
+    assert metadata["condition_contexts"] is contexts
+    assert metadata["condition_contexts"]["PANEL_OCR"] == "raw OCR axis text"
+
+
+def test_semantic_figure_funnel_skips_deterministic_and_profile_excluded_images():
+    profile = {
+        "profile_id": "domain-neutral-test",
+        "condition_slots": [],
+        "target_selection": {
+            "caption_include_patterns": [r"target response"],
+            "caption_exclude_patterns": [r"non-target morphology"],
+        },
+    }
+    deterministic_match = pipeline.match_target_figure(
+        "Figure 1. Target response under applied conditions.", {}, profile,
+    )
+    explicitly_excluded = pipeline.match_target_figure(
+        "Figure 2. Non-target morphology characterization.", {}, profile,
+    )
+    assert deterministic_match["status"] == "MATCHED"
+    assert explicitly_excluded["reason"] == "EXCLUDED_BY_PROFILE_PATTERN"
+
+    class _AssessmentSpy:
+        def __init__(self):
+            self.calls = 0
+
+        def assess_figure(self, *args, **kwargs):
+            self.calls += 1
+            return SemanticFigureAssessment.abstain()
+
+    provider = _AssessmentSpy()
+    for match, image_available in (
+        (deterministic_match, True),
+        (explicitly_excluded, True),
+        ({"status": "SKIPPED_OUT_OF_PROFILE_SCOPE"}, False),
+    ):
+        if pipeline._should_assess_semantic_figure(
+            profile, match, image_available=image_available,
+        ):
+            provider.assess_figure(profile, "caption", "OCR", image_path="figure.png")
+    assert provider.calls == 0
+
+    unresolved = {
+        "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+        "reason": "NO_POSITIVE_PATTERN_MATCHED",
+    }
+    assert pipeline._should_assess_semantic_figure(
+        profile, unresolved, image_available=True,
+    )
+    if pipeline._should_assess_semantic_figure(
+        profile, unresolved, image_available=True,
+    ):
+        provider.assess_figure(profile, "candidate caption", "OCR", image_path="figure.png")
+    assert provider.calls == 1
+
+
+@pytest.mark.parametrize("deterministic_match_present", [False, True])
+def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
+    monkeypatch, tmp_path: Path, deterministic_match_present: bool,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    output_root = tmp_path / "output"
+    layout_image = tmp_path / "layout-figure.png"
+    layout_image.write_bytes(b"layout figure image")
+    layout_temp_root = tmp_path / "layout-temp"
+    layout_temp_root.mkdir()
+    layout_temp_owner = SimpleNamespace(
+        name=str(layout_temp_root), cleanup=lambda: None,
+    )
+    inventory_path = tmp_path / "figure_inventory.json"
+    source_figure = {
+        "figure_id": "figure-over-budget",
+        "page": None,
+        "image_path": "layout-figure.png",
+        "caption": "A figure without a deterministic Profile match.",
+    }
+    deterministic_figure = {
+        "figure_id": "figure-deterministic-match",
+        "page": None,
+        "image_path": "layout-figure.png",
+        "caption": "A deterministic Profile match.",
+    }
+    layout_figures = (
+        [deterministic_figure, source_figure]
+        if deterministic_match_present else [source_figure]
+    )
+    snapshot = SimpleNamespace(
+        paper_id="paper",
+        source_dir="paper",
+        artifacts=[],
+        missing_roles=[],
+        warnings=[],
+        resolved_main_pdf=None,
+        external_sources=[],
+        input_fingerprint="input-fingerprint",
+        to_dict=lambda: {"paper_id": "paper", "warnings": snapshot.warnings},
+    )
+    context = SimpleNamespace(
+        fingerprint="context-fingerprint",
+        search=lambda *args, **kwargs: [],
+    )
+    panel_extractions = []
+
+    monkeypatch.setattr(
+        pipeline, "processing_stage_state",
+        lambda *args, **kwargs: {
+            "overrides": {},
+            "qc_thresholds": {"status": "TEST"},
+            "stage_fingerprint": "stage-fingerprint",
+            "algorithm_implementation_fingerprint": "implementation-fingerprint",
+            "profile_config_fingerprint": "profile-fingerprint",
+        },
+    )
+    monkeypatch.setattr(
+        pipeline, "_inventory",
+        lambda *args, **kwargs: ([source_figure], inventory_path),
+    )
+    monkeypatch.setattr(
+        pipeline, "_extract_optional_pdf_layout",
+        lambda *args, **kwargs: (
+            layout_figures, None, layout_temp_owner, None, [], "mock-layout",
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline, "_semantic_figure_budget_selection",
+        lambda *args, **kwargs: (
+            (
+                {1: {"status": "MATCHED"}, 2: {"status": "UNMATCHED"}},
+                {2},
+                set(),
+            )
+            if deterministic_match_present else (
+                {1: {"status": "UNMATCHED"}},
+                {1},
+                {1},
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline, "_source_figure_image_path",
+        lambda *args, **kwargs: layout_image,
+    )
+    monkeypatch.setattr(
+        pipeline, "_figure_panels",
+        lambda source_figure: (
+            []
+            if source_figure.get("figure_id") == "figure-deterministic-match"
+            else [{
+                "panel_id": "panel-must-not-be-extracted",
+                "plot_box": [0, 0, 10, 10],
+            }]
+        ),
+    )
+    semantic_provider = Mock()
+    semantic_provider.assess_figure.return_value = SemanticFigureAssessment.abstain()
+    monkeypatch.setattr(
+        pipeline, "_create_semantic_provider",
+        lambda *args, **kwargs: semantic_provider,
+    )
+    assessment_spy = (
+        Mock(wraps=pipeline._assess_semantic_figure_with_budget)
+        if deterministic_match_present else Mock(return_value=(None, False))
+    )
+    monkeypatch.setattr(
+        pipeline, "_assess_semantic_figure_with_budget", assessment_spy,
+    )
+
+    def unexpected_panel_extraction(*args, **kwargs):
+        panel_extractions.append((args, kwargs))
+        return []
+
+    monkeypatch.setattr(pipeline, "_extract_panel", unexpected_panel_extraction)
+    monkeypatch.setattr(
+        pipeline.PaperContextIndex, "build",
+        lambda *args, **kwargs: context,
+    )
+    monkeypatch.setattr(
+        pipeline, "build_semantic_pass1",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(
+        pipeline, "build_semantic_package",
+        lambda *args, **kwargs: {
+            "cross_validation": {"status": "NOT_APPLICABLE"},
+        },
+    )
+    monkeypatch.setattr(
+        pipeline, "_check_memory_budget",
+        lambda *args, **kwargs: {
+            "rss_bytes": 0, "soft_limit_exceeded": False,
+        },
+    )
+    monkeypatch.setattr(pipeline, "_directory_size", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(
+        pipeline, "_paper_disk_usage",
+        lambda *args, **kwargs: {
+            "evidence_bytes": 0,
+            "context_index_bytes": 0,
+            "budgeted_storage_bytes": 0,
+        },
+    )
+    monkeypatch.setattr(
+        pipeline, "write_paper_artifacts",
+        lambda *args, **kwargs: {
+            "paper_root": output_root / "papers" / "paper",
+        },
+    )
+
+    result = pipeline.process_paper(
+        input_root,
+        Path("paper"),
+        output_root,
+        options={
+            "layout_backend": "yolo",
+            "semantic_provider": "opencode-cli",
+            "semantic_max_figure_calls_per_paper": 1,
+            "task_profile": {
+                "profile_id": "domain-neutral-test",
+                "condition_slots": [],
+            },
+        },
+        input_snapshot=snapshot,
+    )
+
+    figure = result["figures"][-1]
+    if deterministic_match_present:
+        assert figure["semantic_assessment"] == {
+            "status": "SKIPPED",
+            "reason_code": (
+                "SEMANTIC_FIGURE_FALLBACK_SKIPPED_DETERMINISTIC_MATCH_PRESENT"
+            ),
+        }
+        assert figure["semantic_decision"] == "SKIPPED_DETERMINISTIC_MATCH_PRESENT"
+        assert assessment_spy.call_count == 0
+        assert semantic_provider.assess_figure.call_count == 0
+        assert not any(
+            warning.startswith("SEMANTIC_FIGURE_BUDGET_EXHAUSTED:")
+            for warning in result["snapshot"]["warnings"]
+        )
+    else:
+        assert figure["semantic_assessment"] == {
+            "status": "SKIPPED",
+            "reason_code": "SEMANTIC_FIGURE_BUDGET_EXHAUSTED",
+            "max_figure_calls_per_paper": 1,
+        }
+        assert figure["semantic_decision"] == "SKIPPED_SEMANTIC_FIGURE_BUDGET"
+        assert assessment_spy.call_count == 1
+        assert (
+            "SEMANTIC_FIGURE_BUDGET_EXHAUSTED:figure-over-budget:1"
+            in result["snapshot"]["warnings"]
+        )
+    assert figure["profile_layout_decision"] == "REJECTED_BY_TASK_PROFILE"
+    assert (
+        "PDF_LAYOUT_FIGURE_OUT_OF_PROFILE_SCOPE:figure-over-budget"
+        in result["snapshot"]["warnings"]
+    )
+    assert result["panels"] == []
+    assert result["panel_count"] == 0
+    assert panel_extractions == []
+
+
+
+@pytest.mark.parametrize(
+    "fallback_policy,match_statuses,max_calls,expected_selected",
+    [
+        ("zero-match-only", ["UNMATCHED", "UNMATCHED", "UNMATCHED"], 2, {1, 2}),
+        ("zero-match-only", ["MATCHED", "UNMATCHED", "UNMATCHED"], 1, set()),
+        ("always", ["MATCHED", "UNMATCHED", "UNMATCHED"], 1, {2}),
+    ],
+)
+def test_semantic_figure_fallback_policy_selection_and_call_budget(
+    monkeypatch, tmp_path: Path, fallback_policy, match_statuses, max_calls,
+    expected_selected,
+):
+    figures_raw = []
+    for index, status in enumerate(match_statuses, 1):
+        image_path = tmp_path / f"policy-figure-{index}.png"
+        image_path.write_bytes(b"image")
+        figures_raw.append({
+            "figure_id": f"figure-{index}",
+            "image_path": image_path.name,
+            "caption": status,
+        })
+
+    monkeypatch.setattr(
+        pipeline, "match_target_figure",
+        lambda caption, axis_hints, profile: {"status": caption},
+    )
+    monkeypatch.setattr(
+        pipeline, "_source_figure_image_path",
+        lambda paper_dir, source_figure, layout_temp_root: (
+            Path(paper_dir) / source_figure["image_path"]
+        ),
+    )
+    _, eligible, selected = pipeline._semantic_figure_budget_selection(
+        figures_raw, _profile(), tmp_path, None, max_calls,
+        fallback_policy=fallback_policy,
+    )
+    assert selected == expected_selected
+    assert len(selected) <= max_calls
+    assert eligible == {
+        index for index, status in enumerate(match_statuses, 1)
+        if status == "UNMATCHED"
+    }
+
+    provider = Mock()
+    provider.assess_figure.return_value = SemanticFigureAssessment.abstain()
+    call_state = {"calls": 0}
+    for index in sorted(selected):
+        assessment, attempted = pipeline._assess_semantic_figure_with_budget(
+            provider, _profile(), "caption", "OCR",
+            semantic_mode="opencode-cli",
+            image_path=tmp_path / figures_raw[index - 1]["image_path"],
+            image_bytes=None,
+            call_state=call_state,
+            max_calls=max_calls,
+        )
+        assert attempted
+        assert assessment is not None
+    assert provider.assess_figure.call_count == len(expected_selected)
+    assert call_state["calls"] == len(expected_selected)
+
+
+def test_cli_semantic_figure_fallback_policy_defaults_and_can_be_overridden():
+    parser = cli.build_parser()
+    base_args = [
+        "run", "--input-root", "input", "--output-root", "output", "--all",
+    ]
+    default_args = parser.parse_args(base_args)
+    assert default_args.semantic_figure_fallback_policy == "zero-match-only"
+
+    always_args = parser.parse_args([
+        *base_args, "--semantic-figure-fallback-policy", "always",
+    ])
+    assert always_args.semantic_figure_fallback_policy == "always"
+
+
+@pytest.mark.parametrize(
+    "usage_totals,usage_calls,expected_totals",
+    [
+        ({"input_tokens": 125, "calls": 1}, 3, {"input_tokens": 125, "calls": 3}),
+        ({}, 2, {"calls": 2}),
+    ],
+)
+def test_semantic_usage_metadata_exposes_calls_at_both_levels(
+    usage_totals, usage_calls, expected_totals,
+):
+    provider = SimpleNamespace(
+        last_usage={"input_tokens": 10},
+        usage_totals=usage_totals,
+        usage_calls=usage_calls,
+    )
+    result = pipeline._semantic_usage_metadata(provider)
+    assert result["calls"] == usage_calls
+    assert result["totals"] == expected_totals
+    assert result["totals"]["calls"] == usage_calls
