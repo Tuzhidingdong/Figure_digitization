@@ -649,6 +649,9 @@ def processing_stage_state(
     semantic_provider_mode = str(options.get("semantic_provider", "none"))
     if semantic_provider_mode != "none":
         relevant_options["semantic_provider"] = semantic_provider_mode
+        relevant_options["semantic_max_figure_calls_per_paper"] = int(
+            options.get("semantic_max_figure_calls_per_paper", 8)
+        )
         from .semantic_provider import (
             SemanticProviderConfig,
             __file__ as semantic_provider_path,
@@ -4676,12 +4679,7 @@ def _has_figure_ocr_text(value: Any) -> bool:
         for key in ("text", "txt", "label", "value"):
             if _has_figure_ocr_text(value.get(key)):
                 return True
-        return any(
-            _has_figure_ocr_text(nested)
-            for key, nested in value.items()
-            if isinstance(key, str)
-            and ("ocr" in key.casefold() or key.casefold() in {"panels", "panel_sources"})
-        )
+        return any(_has_figure_ocr_text(nested) for nested in value.values())
     if isinstance(value, (list, tuple)):
         return any(_has_figure_ocr_text(item) for item in value)
     return False
@@ -5343,7 +5341,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         figures_raw, inventory_path = preloaded_figures, preloaded_inventory_path
     (
         semantic_figure_profile_matches,
-        semantic_figure_eligible_indices,
+        _semantic_figure_eligible_indices,
         semantic_figure_selected_indices,
     ) = _semantic_figure_budget_selection(
         figures_raw,
@@ -5651,7 +5649,6 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     )
                     budget_selected = (
                         semantic_figure_call_limit == 0
-                        or figure_index not in semantic_figure_eligible_indices
                         or figure_index in semantic_figure_selected_indices
                     )
                     if not budget_selected:
