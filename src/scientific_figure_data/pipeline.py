@@ -652,6 +652,9 @@ def processing_stage_state(
         relevant_options["semantic_max_figure_calls_per_paper"] = int(
             options.get("semantic_max_figure_calls_per_paper", 8)
         )
+        relevant_options["semantic_figure_fallback_policy"] = str(
+            options.get("semantic_figure_fallback_policy", "zero-match-only")
+        )
         from .semantic_provider import (
             SemanticProviderConfig,
             __file__ as semantic_provider_path,
@@ -4650,7 +4653,9 @@ def _semantic_usage_metadata(provider: Any) -> dict[str, Any] | None:
     if last_usage:
         result["last_call"] = dict(last_usage)
     if isinstance(totals, dict) and totals:
-        result["totals"] = dict(totals)
+        result["totals"] = {**totals, "calls": calls}
+    elif calls > 0:
+        result["totals"] = {"calls": calls}
     return result
 
 
@@ -4704,8 +4709,11 @@ def _semantic_figure_budget_selection(
     paper_dir: Path,
     layout_temp_root: Path | None,
     max_calls: int,
+    fallback_policy: str = "zero-match-only",
 ) -> tuple[dict[int, dict[str, Any]], set[int], set[int]]:
     """Preselect call-eligible figures by caption/OCR evidence, then source order."""
+    if fallback_policy not in {"zero-match-only", "always"}:
+        raise ValueError("semantic_figure_fallback_policy must be zero-match-only or always")
     profile_matches: dict[int, dict[str, Any]] = {}
     candidates: list[tuple[int, int]] = []
     if not isinstance(task_profile, dict):
@@ -4743,9 +4751,16 @@ def _semantic_figure_budget_selection(
 
     candidates.sort(key=lambda item: (item[0], item[1]))
     eligible = {index for _, index in candidates}
-    selected = eligible if max_calls == 0 else {
-        index for _, index in candidates[:max_calls]
-    }
+    deterministic_match_present = any(
+        isinstance(match, dict) and match.get("status") == "MATCHED"
+        for match in profile_matches.values()
+    )
+    if fallback_policy == "zero-match-only" and deterministic_match_present:
+        selected: set[int] = set()
+    else:
+        selected = eligible if max_calls == 0 else {
+            index for _, index in candidates[:max_calls]
+        }
     return profile_matches, eligible, selected
 
 
@@ -5213,6 +5228,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     )
     if semantic_figure_call_limit < 0:
         raise ValueError("semantic_max_figure_calls_per_paper must be non-negative")
+    semantic_figure_fallback_policy = str(
+        options.get("semantic_figure_fallback_policy", "zero-match-only")
+    )
+    if semantic_figure_fallback_policy not in {"zero-match-only", "always"}:
+        raise ValueError(
+            "semantic_figure_fallback_policy must be zero-match-only or always"
+        )
     semantic_figure_call_state = {"calls": 0}
 
     layout_backend = str(options.get("layout_backend", "none"))
@@ -5349,6 +5371,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         paper_dir,
         layout_temp_root,
         semantic_figure_call_limit,
+        fallback_policy=semantic_figure_fallback_policy,
+    )
+    semantic_figure_fallback_skipped = (
+        semantic_figure_fallback_policy == "zero-match-only"
+        and any(
+            isinstance(match, dict) and match.get("status") == "MATCHED"
+            for match in semantic_figure_profile_matches.values()
+        )
     )
     semantic_figures_for_pass1 = [
         {
@@ -5630,10 +5660,19 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             except OSError:
                 image_available = False
 
-            if _should_assess_semantic_figure(
+            should_assess_figure = _should_assess_semantic_figure(
                 task_profile, figure_profile_match,
                 image_available=image_available,
-            ):
+            )
+            if should_assess_figure and semantic_figure_fallback_skipped:
+                figure["semantic_assessment"] = {
+                    "status": "SKIPPED",
+                    "reason_code": (
+                        "SEMANTIC_FIGURE_FALLBACK_SKIPPED_DETERMINISTIC_MATCH_PRESENT"
+                    ),
+                }
+                figure["semantic_decision"] = "SKIPPED_DETERMINISTIC_MATCH_PRESENT"
+            elif should_assess_figure:
                 image_bytes = None
                 if semantic_mode == "openai-compatible":
                     try:
