@@ -831,11 +831,21 @@ def test_semantic_panel_metadata_is_additive_and_preserves_deterministic_signals
         "condition_bindings": {"preparation_temperature": deterministic_binding},
         "condition_contexts": contexts,
     }
-    pipeline._attach_semantic_panel_metadata(metadata, {
-        "matches_target": False,
-        "reason_code": "PANEL_AXIS_MISMATCH",
-        "normalized_text": "semantic model's alternate axis interpretation",
-    })
+    assessment = SemanticFigureAssessment.from_dict({
+        "status": "ASSESSED",
+        "matches_target": True,
+        "confidence": 0.9,
+        "reason_code": "TARGET_MATCH",
+        "reason": "The figure is a target.",
+        "panels": [{
+            "label": "a",
+            "matches_target": False,
+            "confidence": 0.9,
+            "reason_code": "PANEL_AXIS_MISMATCH",
+            "reason": "Alternate panel interpretation.",
+        }],
+    }).panels[0]
+    pipeline._attach_semantic_panel_metadata(metadata, assessment)
     assert metadata["semantic_panel_assessment"]["matches_target"] is False
     assert metadata["profile_ocr_evidence"] is deterministic_ocr
     assert metadata["reported_condition_slot_count"] == 1

@@ -4567,6 +4567,8 @@ def _attach_semantic_panel_metadata(
         payload = semantic_panel_assessment.to_dict()
     elif isinstance(semantic_panel_assessment, dict):
         payload = dict(semantic_panel_assessment)
+    elif hasattr(semantic_panel_assessment, "__dataclass_fields__"):
+        payload = asdict(semantic_panel_assessment)
     else:
         payload = None
     if isinstance(payload, dict) and payload:
@@ -6036,7 +6038,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 "figure_id": figure_id, "panel_id": panel_id,
                 "panel_label": panel_label,
                 "matched_panel_labels": panel_matched_labels,
-                "profile_ocr_evidence": panel_profile_ocr_match,
+                "profile_ocr_evidence": next(
+                    (
+                        item.metadata.get("profile_ocr_evidence")
+                        for item in extracted
+                        if item.metadata.get("profile_ocr_evidence") is not None
+                    ),
+                    panel_profile_ocr_match,
+                ),
                 **({
                     "semantic_assessment": asdict(semantic_panel_assessment)
                     if semantic_panel_assessment is not None else None
