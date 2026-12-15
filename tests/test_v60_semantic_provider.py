@@ -407,7 +407,7 @@ def test_opencode_cli_preserves_protocol_image_bytes_via_temporary_file(
 
 def test_opencode_cli_extracts_and_aggregates_step_finish_usage(monkeypatch):
     payload_text = json.dumps(_condition_payload(), ensure_ascii=False)
-    stdout = "\\n".join([
+    stdout = "\n".join([
         json.dumps({"type": "text", "part": {"text": payload_text}}),
         json.dumps({
             "type": "step-finish",
