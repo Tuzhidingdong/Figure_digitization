@@ -4575,13 +4575,12 @@ def _attach_semantic_panel_metadata(
         metadata.setdefault("semantic_panel_assessment", payload)
 
 
-def _apply_semantic_condition_fallback(
+def _prepare_semantic_condition_bindings(
     record: SeriesRecord,
     task_profile: dict,
     contexts: dict[str, Any],
-    provider: Any,
-) -> dict[str, Any]:
-    """Supplement only deterministically unresolved/conflicting Profile slots."""
+) -> tuple[dict[str, Any], set[str]]:
+    """Bind deterministic evidence for one Series before any panel-level VLM call."""
     deterministic = bind_conditions(task_profile.get("condition_slots", []), contexts)
     existing_bindings = record.metadata.get("condition_bindings")
     if isinstance(existing_bindings, dict):
@@ -4599,36 +4598,22 @@ def _apply_semantic_condition_fallback(
     }
     if not pending:
         record.metadata.setdefault("semantic_condition_attributions", [])
-        return deterministic
+    return deterministic, pending
 
-    subset_profile = dict(task_profile)
-    subset_profile["condition_slots"] = [
-        slot for slot in task_profile.get("condition_slots", [])
-        if isinstance(slot, dict) and slot.get("slot_name") in pending
-    ]
-    context_blocks = _semantic_condition_blocks(contexts)
-    verification_rows = []
-    try:
-        raw = provider.attribute_conditions(subset_profile, context_blocks)
-        usage_metadata = _semantic_usage_metadata(provider)
-        if usage_metadata is not None:
-            record.metadata["semantic_usage"] = usage_metadata
-        from .semantic_provider import verify_semantic_evidence
-        verified = verify_semantic_evidence(raw or [], task_profile, context_blocks)
-    except Exception as exc:
-        usage_metadata = _semantic_usage_metadata(provider)
-        if usage_metadata is not None:
-            record.metadata["semantic_usage"] = usage_metadata
-        record.metadata["semantic_condition_attributions"] = [{
-            "status": "ABSTAIN", "reason_code": type(exc).__name__,
-        }]
-        return deterministic
 
+def _apply_verified_semantic_condition_attributions(
+    record: SeriesRecord,
+    deterministic: dict[str, Any],
+    pending: set[str],
+    verified: list[Any],
+) -> dict[str, Any]:
+    """Apply already-verified attributions without repeating provider or verifier work."""
     grouped: dict[str, list[Any]] = {}
     for item in verified:
         name = getattr(item, "slot_name", "")
         if name in pending:
             grouped.setdefault(name, []).append(item)
+    verification_rows = []
     for slot_name, candidates in grouped.items():
         reported = [
             item for item in candidates
@@ -4701,6 +4686,159 @@ def _apply_semantic_condition_fallback(
     record.metadata["semantic_condition_attributions"] = verification_rows
     return deterministic
 
+
+def _apply_semantic_condition_fallback(
+    record: SeriesRecord,
+    task_profile: dict,
+    contexts: dict[str, Any],
+    provider: Any,
+) -> dict[str, Any]:
+    """Supplement only deterministically unresolved/conflicting Profile slots."""
+    deterministic, pending = _prepare_semantic_condition_bindings(
+        record, task_profile, contexts,
+    )
+    if not pending:
+        return deterministic
+
+    subset_profile = dict(task_profile)
+    subset_profile["condition_slots"] = [
+        slot for slot in task_profile.get("condition_slots", [])
+        if isinstance(slot, dict) and slot.get("slot_name") in pending
+    ]
+    context_blocks = _semantic_condition_blocks(contexts)
+    try:
+        raw = provider.attribute_conditions(subset_profile, context_blocks)
+        usage_metadata = _semantic_usage_metadata(provider)
+        if usage_metadata is not None:
+            record.metadata["semantic_usage"] = usage_metadata
+        from .semantic_provider import verify_semantic_evidence
+        verified = verify_semantic_evidence(raw or [], task_profile, context_blocks)
+    except Exception as exc:
+        usage_metadata = _semantic_usage_metadata(provider)
+        if usage_metadata is not None:
+            record.metadata["semantic_usage"] = usage_metadata
+        record.metadata["semantic_condition_attributions"] = [{
+            "status": "ABSTAIN", "reason_code": type(exc).__name__,
+        }]
+        return deterministic
+    return _apply_verified_semantic_condition_attributions(
+        record, deterministic, pending, verified,
+    )
+
+
+def _has_calibrated_physical_xy(record: SeriesRecord) -> bool:
+    """Return true only for a series with finite numeric x/y points and both calibrated axes."""
+    metadata = record.metadata if isinstance(record.metadata, dict) else {}
+    for axis in ("x", "y"):
+        calibration = metadata.get(f"{axis}_calibration")
+        if not isinstance(calibration, dict) or calibration.get("status") != "CALIBRATED_NUMERIC":
+            return False
+
+    for point in record.points or []:
+        x_value = getattr(point, "x", None)
+        y_value = getattr(point, "y", None)
+        if (
+            isinstance(x_value, (int, float)) and not isinstance(x_value, bool)
+            and isinstance(y_value, (int, float)) and not isinstance(y_value, bool)
+            and math.isfinite(float(x_value)) and math.isfinite(float(y_value))
+        ):
+            return True
+    return False
+
+
+def _apply_panel_semantic_condition_fallback_for_mode(
+    semantic_mode: str,
+    records: list[SeriesRecord],
+    task_profile: dict,
+    provider: Any,
+) -> None:
+    """Run one verified attribution per pending-slot/public-context group in a Panel."""
+    if semantic_mode not in {"openai-compatible", "opencode-cli"} or not records:
+        return
+
+    groups: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        deterministic = metadata.get("condition_bindings")
+        if not isinstance(deterministic, dict):
+            contexts = metadata.get("condition_contexts")
+            deterministic, pending = _prepare_semantic_condition_bindings(
+                record, task_profile,
+                contexts if isinstance(contexts, dict) else {},
+            )
+        else:
+            pending = {
+                name for name, binding in deterministic.items()
+                if isinstance(binding, dict)
+                and binding.get("status") in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
+            }
+        if not pending:
+            continue
+
+        contexts = metadata.get("condition_contexts")
+        contexts = contexts if isinstance(contexts, dict) else {}
+        public_contexts = {
+            key: contexts.get(key)
+            for key in ("PAPER", "FIGURE", "PANEL", "PANEL_OCR")
+        }
+        context_blocks = _semantic_condition_blocks(public_contexts)
+        normalized_context_blocks = tuple(
+            (block["scope"], normalize_condition_text(block["text"]))
+            for block in context_blocks
+        )
+        pending_key = tuple(sorted(pending))
+        group_key = (pending_key, normalized_context_blocks)
+        group = groups.setdefault(group_key, {
+            "pending": set(pending),
+            "context_blocks": context_blocks,
+            "records": [],
+        })
+        group["records"].append(record)
+
+    # Do not spend VLM time on a Panel that cannot yield a calibrated physical curve.
+    if not any(_has_calibrated_physical_xy(record) for record in records):
+        return
+
+    for group in groups.values():
+        pending = group["pending"]
+        subset_profile = dict(task_profile)
+        subset_profile["condition_slots"] = [
+            slot for slot in task_profile.get("condition_slots", [])
+            if isinstance(slot, dict) and slot.get("slot_name") in pending
+        ]
+        context_blocks = group["context_blocks"]
+        usage_metadata = None
+        try:
+            raw = provider.attribute_conditions(subset_profile, context_blocks)
+            usage_metadata = _semantic_usage_metadata(provider)
+            from .semantic_provider import verify_semantic_evidence
+            verified = verify_semantic_evidence(raw or [], task_profile, context_blocks)
+        except Exception as exc:
+            usage_metadata = _semantic_usage_metadata(provider)
+            for record in group["records"]:
+                if usage_metadata is not None:
+                    record.metadata["semantic_usage"] = usage_metadata
+                record.metadata["semantic_condition_attributions"] = [{
+                    "status": "ABSTAIN", "reason_code": type(exc).__name__,
+                }]
+            continue
+
+        for record in group["records"]:
+            if usage_metadata is not None:
+                record.metadata["semantic_usage"] = usage_metadata
+            deterministic = record.metadata.get("condition_bindings")
+            if not isinstance(deterministic, dict):
+                deterministic, _ = _prepare_semantic_condition_bindings(
+                    record, task_profile, record.metadata.get("condition_contexts", {}),
+                )
+            record_pending = {
+                name for name, binding in deterministic.items()
+                if isinstance(binding, dict)
+                and binding.get("status") in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
+            }
+            _apply_verified_semantic_condition_attributions(
+                record, deterministic, record_pending, verified,
+            )
 
 def _apply_semantic_condition_fallback_for_mode(
     semantic_mode: str,
@@ -5631,10 +5769,15 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         if condition_contexts.get(context_key) in (None, ""):
                             condition_contexts[context_key] = context_value
                     item.metadata["condition_contexts"] = condition_contexts
-                    _apply_semantic_condition_fallback_for_mode(
-                        semantic_mode, item, task_profile, condition_contexts,
-                        semantic_provider,
-                    )
+                    if semantic_mode in {"openai-compatible", "opencode-cli"}:
+                        _prepare_semantic_condition_bindings(
+                            item, task_profile, condition_contexts,
+                        )
+
+            if isinstance(task_profile, dict):
+                _apply_panel_semantic_condition_fallback_for_mode(
+                    semantic_mode, extracted, task_profile, semantic_provider,
+                )
 
             legend_context_result = None
             if saved_crop is not None and isinstance(task_profile, dict):
