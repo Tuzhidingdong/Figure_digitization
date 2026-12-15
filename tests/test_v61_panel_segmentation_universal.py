@@ -1,0 +1,123 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from scientific_figure_data.panel_segmentation import (
+    _expand_auto_frame_bottom_y1,
+    detect_panel_regions,
+)
+
+
+def test_wide_enclosing_frame_splits_only_with_two_independent_axis_systems(
+    tmp_path: Path,
+) -> None:
+    image = Image.new("RGB", (1000, 450), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((25, 35, 975, 410), outline="black", width=4)
+
+    # Two independent L-shaped axis systems share one enclosing raster frame.
+    draw.line((80, 80, 80, 345), fill="black", width=4)
+    draw.line((80, 345, 470, 345), fill="black", width=4)
+    draw.line((530, 80, 530, 345), fill="black", width=4)
+    draw.line((530, 345, 930, 345), fill="black", width=4)
+    draw.line(
+        ((95, 275), (150, 230), (210, 255), (280, 170), (350, 205), (455, 120)),
+        fill="black",
+        width=3,
+    )
+    draw.line(
+        ((545, 250), (610, 205), (680, 245), (745, 160), (820, 200), (915, 125)),
+        fill="black",
+        width=3,
+    )
+    path = tmp_path / "two-independent-frames.png"
+    image.save(path)
+
+    result = detect_panel_regions(path)
+
+    assert result["status"] == "PROVISIONAL_PANELS_DETECTED", result
+    assert result["panel_count"] == 2, result
+    panels = sorted(result["panels"], key=lambda item: item["bbox"][0])
+    assert len(panels) == 2, result
+    assert panels[0]["bbox"][2] <= panels[1]["bbox"][0], panels
+    assert all(panel.get("plot_box") for panel in panels), panels
+    assert all(
+        panel.get("segmentation_provenance") == "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION"
+        for panel in panels
+    )
+
+
+def test_wide_single_plot_without_a_vertical_gutter_is_not_split(
+    tmp_path: Path,
+) -> None:
+    image = Image.new("RGB", (1000, 450), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((35, 55, 965, 390), outline="black", width=4)
+    draw.line((85, 85, 85, 350), fill="black", width=4)
+    draw.line((85, 350, 930, 350), fill="black", width=4)
+    draw.line(
+        (
+            (90, 275), (175, 170), (260, 245), (345, 130),
+            (430, 240), (515, 145), (600, 255), (685, 155),
+            (770, 245), (855, 165), (940, 215),
+        ),
+        fill="black",
+        width=5,
+    )
+    path = tmp_path / "one-wide-plot.png"
+    image.save(path)
+
+    result = detect_panel_regions(path)
+
+    assert result["status"] == "SINGLE_PLOT_FRAME_DETECTED", result
+    assert result.get("panels") == [], result
+
+
+def test_bottom_row_tick_rows_receive_expanded_crop_and_pixel_buffer() -> None:
+    frame = (100, 80, 500, 280)
+    tick_rows = [
+        (frame[3] + 72, frame[3] + 82),
+        (frame[3] + 85, frame[3] + 95),
+    ]
+
+    expanded = _expand_auto_frame_bottom_y1(
+        current_y1=frame[3] + 30,
+        frame_bbox=frame,
+        ocr_row_y_bounds=tick_rows,
+        frame_geometry=[],
+        image_height=500,
+    )
+
+    assert expanded >= tick_rows[-1][1] + 12
+    assert expanded <= 500
+
+
+def test_bottom_expansion_stops_before_a_lower_sibling_panel() -> None:
+    frame = (100, 80, 500, 280)
+    lower_sibling = ({"panel_id": "synthetic-lower"}, 100, 330, 500, 480)
+
+    expanded = _expand_auto_frame_bottom_y1(
+        current_y1=frame[3] + 20,
+        frame_bbox=frame,
+        ocr_row_y_bounds=[(290, 298), (310, 318)],
+        frame_geometry=[lower_sibling],
+        image_height=500,
+    )
+
+    assert expanded <= (frame[3] + lower_sibling[2]) // 2
+    assert expanded == 305
+
+
+def test_bottom_expansion_is_clipped_to_image_height() -> None:
+    frame = (100, 80, 500, 300)
+    expanded = _expand_auto_frame_bottom_y1(
+        current_y1=frame[3] + 20,
+        frame_bbox=frame,
+        ocr_row_y_bounds=[(350, 360)],
+        frame_geometry=[],
+        image_height=365,
+    )
+
+    assert expanded == 365

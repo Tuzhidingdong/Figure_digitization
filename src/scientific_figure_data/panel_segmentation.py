@@ -127,6 +127,7 @@ def _auto_frame_bottom_limit(
         int(image_height),
         fy1 + max(8, round(frame_height * 0.35)),
     )
+    has_lower_blocker = False
     for _other_panel, ox0, oy0, ox1, oy1 in frame_geometry:
         if oy0 < fy1:
             continue
@@ -134,8 +135,14 @@ def _auto_frame_bottom_limit(
         minimum_width = max(1, min(frame_width, ox1 - ox0))
         if overlap_x < 0.30 * minimum_width:
             continue
+        has_lower_blocker = True
         # The gutter midpoint leaves the lower sibling's plot and labels alone.
         limit = min(limit, (fy1 + oy0) // 2)
+    if not has_lower_blocker:
+        # A bottom-row frame has no sibling boundary to protect. Permit the
+        # complete numeric tick row below the plot, plus a fixed pixel buffer.
+        bottom_row_margin = max(12, round(frame_height * 0.55) + 12)
+        limit = min(int(image_height), fy1 + bottom_row_margin)
     return max(fy1, limit)
 
 
@@ -157,7 +164,7 @@ def _expand_auto_frame_bottom_y1(
         if fy1 < center_y <= limit:
             expanded_y1 = max(
                 expanded_y1,
-                min(limit, int(row_y1) + 8),
+                min(limit, int(row_y1) + 12),
             )
     return min(limit, max(fy1, expanded_y1))
 
@@ -1442,6 +1449,18 @@ def detect_panel_regions(
     # panel occupies the same x/y projection elsewhere in the image.
     refined_frames = []
     for candidate in deduplicated:
+        side_by_side_children = []
+        if caption_panel_count_exact != 1 and max_panels >= 2:
+            side_by_side_children = _split_wide_merged_frame_candidate(
+                image_path, candidate, (width, height)
+            )
+        if len(side_by_side_children) == 2:
+            refined_frames.extend(side_by_side_children)
+            panel_budget = min(max_panels, max(panel_budget, 2))
+            if panel_budget_source == "ONE_COMPLETE_OUTER_PLOT_FRAME":
+                panel_budget_source = "WIDE_FRAME_INDEPENDENT_SIDE_AXES"
+            continue
+
         x0, y0, x1, y1 = candidate["pixel_bbox"]
         box_width, box_height = x1 - x0, y1 - y0
         if (
@@ -1758,11 +1777,11 @@ def detect_panel_regions(
         for panel, fx0, fy0, fx1, fy1 in frame_geometry:
             panel_height = fy1 - fy0
             vertical_margin = max(8, round(panel_height * 0.20))
-            bottom_vertical_margin = max(
-                vertical_margin, round(panel_height * 0.35)
-            )
             bottom_boundary = _auto_frame_bottom_limit(
                 (fx0, fy0, fx1, fy1), frame_geometry, height
+            )
+            bottom_vertical_margin = max(
+                vertical_margin, bottom_boundary - fy1
             )
             left_boundary = max(0, fx0 - round(width * 0.45))
             right_boundary = min(width, fx1 + round(width * 0.45))
