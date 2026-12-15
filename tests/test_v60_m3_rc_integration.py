@@ -1132,7 +1132,7 @@ def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
         resolved_main_pdf=None,
         external_sources=[],
         input_fingerprint="input-fingerprint",
-        to_dict=lambda: {"paper_id": "paper"},
+        to_dict=lambda: {"paper_id": "paper", "warnings": snapshot.warnings},
     )
     context = SimpleNamespace(
         fingerprint="context-fingerprint",
