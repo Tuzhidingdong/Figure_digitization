@@ -1,0 +1,939 @@
+{
+ "schema_version": "1.0",
+ "task": "V6.1-F1 uncalibrated panel classification and verified-binding forensics",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "e9df4401a8cf82a22c5c1f495887c969e36b9fa9"
+ },
+ "data_sources": [
+  "B6 20-paper output (read-only)",
+  "B8 v2 Stage 1 smoke output (read-only)",
+  "B8 v3 Stage 1 smoke output (read-only)"
+ ],
+ "read_only": true,
+ "vlm_calls": 0,
+ "pipeline_reruns": 0,
+ "target1_uncalibrated_panels": {
+  "definition": "raw trace series > 0 and dual-axis physical series = 0",
+  "panel_count": 24,
+  "classification_counts": {
+   "G1": 7,
+   "G2": 10,
+   "G5": 7
+  },
+  "failing_axis_counts": {
+   "X": 17,
+   "Y": 6,
+   "BOTH": 1
+  },
+  "class_definitions": {
+   "G1": "merged multi-subplot tick row (duplicate or non-monotonic values)",
+   "G2": "X tick row outside the panel bbox or the X search band",
+   "G3": "OCR found no multi-token numeric row",
+   "G4": "row/linear-consensus rejection after in-band candidates",
+   "G5": "other: Y-axis failure after X calibration, or no panel image"
+  },
+  "code_references": [
+   "panel_segmentation.py:1722 panel bbox from plot frame",
+   "panel_segmentation.py:1760-1766 bottom margin 35% of frame height and bottom boundary",
+   "panel_segmentation.py:1814-1819 OCR row must be inside frame +/- bottom margin",
+   "panel_segmentation.py:1863-1874 only left/right expansion plus bounded bottom expansion",
+   "pipeline.py:5917 y0 <= center_y < y1 drops OCR rows below the panel",
+   "axis_text.py:1067 X band margin = max(8, 0.22 * plot height)",
+   "axis_text.py:1086 in_bottom_band = y1 - margin_y <= cy <= y1 + margin_y",
+   "axis_text.py:1201-1207 robust monotonic subset -> NO_ROBUST_LINEAR_CONSENSUS",
+   "axis_text.py:1220-1224 T65 fallback widens upward only"
+  ],
+  "panels": [
+   {
+    "paper_id": "B1-P01",
+    "figure_id": "SI_FIG_P14_07",
+    "panel_id": "auto-frame-01",
+    "raw_series": 5,
+    "raw_points": 522,
+    "x_status": {
+     "None": 6
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 4,
+     "None": 2
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     268.8,
+     405.2
+    ],
+    "tick_y_panel": 356.0,
+    "panel_height": 375.0,
+    "gap_below_bbox": -19.0,
+    "gap_below_band": -49.2,
+    "tick_values": [
+     0.0,
+     30.0,
+     60.0,
+     90.0,
+     120.0,
+     150.0,
+     180.0,
+     0.0,
+     30.0,
+     60.0,
+     6.0,
+     120.0,
+     150.0,
+     180.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "panel_id": "auto-frame-03",
+    "raw_series": 1,
+    "raw_points": 19,
+    "x_status": {
+     "None": 2
+    },
+    "y_status": {
+     "None": 2
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     56.2,
+     77.8
+    ],
+    "tick_y_panel": 191.0,
+    "panel_height": 84.0,
+    "gap_below_bbox": 107.0,
+    "gap_below_band": 113.2,
+    "tick_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     40.0,
+     50.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "panel_id": "auto-frame-04",
+    "raw_series": 1,
+    "raw_points": 23,
+    "x_status": {
+     "None": 2
+    },
+    "y_status": {
+     "None": 2
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     102.1,
+     147.9
+    ],
+    "tick_y_panel": 149.0,
+    "panel_height": 161.0,
+    "gap_below_bbox": -12.0,
+    "gap_below_band": 1.1,
+    "tick_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     40.0,
+     50.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "panel_id": "auto-frame-02",
+    "raw_series": 4,
+    "raw_points": 169,
+    "x_status": {
+     "None": 5
+    },
+    "y_status": {
+     "None": 5
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     165.3,
+     242.7
+    ],
+    "tick_y_panel": 366.0,
+    "panel_height": 239.0,
+    "gap_below_bbox": 127.0,
+    "gap_below_band": 123.3,
+    "tick_values": [
+     20.0,
+     40.0,
+     60.0,
+     20.0,
+     40.0,
+     60.0,
+     80.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "panel_id": "auto-frame-04",
+    "raw_series": 6,
+    "raw_points": 296,
+    "x_status": {
+     "None": 7
+    },
+    "y_status": {
+     "None": 7
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     170.4,
+     249.6
+    ],
+    "tick_y_panel": 366.0,
+    "panel_height": 265.0,
+    "gap_below_bbox": 101.0,
+    "gap_below_band": 116.4,
+    "tick_values": [
+     20.0,
+     40.0,
+     60.0,
+     20.0,
+     40.0,
+     60.0,
+     80.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P12_14",
+    "panel_id": "auto-frame-07",
+    "raw_series": 1,
+    "raw_points": 1,
+    "x_status": {
+     "CALIBRATED_NUMERIC": 1,
+     "None": 2
+    },
+    "y_status": {
+     "None": 3
+    },
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "y_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "failing_axis": "Y",
+    "class": "G5",
+    "band": [
+     160.1,
+     231.9
+    ],
+    "tick_y_panel": null,
+    "panel_height": 253.0,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": [
+     "y: ValueError: At least two numeric anchors are required for linear calibration"
+    ]
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P13_15",
+    "panel_id": "auto-frame-01",
+    "raw_series": 7,
+    "raw_points": 306,
+    "x_status": {
+     "None": 8
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 5,
+     "None": 3
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     265.2,
+     406.8
+    ],
+    "tick_y_panel": 366.0,
+    "panel_height": 336.0,
+    "gap_below_bbox": 30.0,
+    "gap_below_band": -40.8,
+    "tick_values": [
+     0.0,
+     300.0,
+     600.0,
+     1500.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P13_12",
+    "panel_id": "auto-frame-02",
+    "raw_series": 4,
+    "raw_points": 907,
+    "x_status": {
+     "CALIBRATED_NUMERIC": 4,
+     "None": 1
+    },
+    "y_status": {
+     "None": 5
+    },
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "y_failure_code": "AMBIGUOUS_SLOPE_SCALE_COMPETITION",
+    "failing_axis": "Y",
+    "class": "G5",
+    "band": [
+     561.8,
+     848.2
+    ],
+    "tick_y_panel": null,
+    "panel_height": 807.0,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": [
+     "y: ValueError: At least two numeric anchors are required for linear calibration"
+    ]
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P16_15",
+    "panel_id": "auto-frame-01",
+    "raw_series": 4,
+    "raw_points": 271,
+    "x_status": {
+     "CALIBRATED_NUMERIC": 4,
+     "None": 1
+    },
+    "y_status": {
+     "None": 5
+    },
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "y_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "failing_axis": "Y",
+    "class": "G5",
+    "band": [
+     137.2,
+     198.8
+    ],
+    "tick_y_panel": null,
+    "panel_height": 217.0,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P16_15",
+    "panel_id": "auto-frame-03",
+    "raw_series": 1,
+    "raw_points": 236,
+    "x_status": {
+     "None": 2
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 1,
+     "None": 1
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     219.7,
+     318.3
+    ],
+    "tick_y_panel": 324.0,
+    "panel_height": 347.0,
+    "gap_below_bbox": -23.0,
+    "gap_below_band": 5.7,
+    "tick_values": [
+     0.0,
+     500.0,
+     1500.0,
+     2000.0,
+     0.0,
+     500.0,
+     2000.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P18_17",
+    "panel_id": "auto-02",
+    "raw_series": 2,
+    "raw_points": 412,
+    "x_status": {
+     "CALIBRATED_NUMERIC": 3,
+     "None": 1
+    },
+    "y_status": {
+     "None": 4
+    },
+    "x_failure_code": null,
+    "y_failure_code": null,
+    "failing_axis": "BOTH",
+    "class": "G5",
+    "band": null,
+    "tick_y_panel": null,
+    "panel_height": null,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": [
+     "y: AMBIGUOUS_DUAL_Y_AXIS_SERIES_ASSOCIATION"
+    ]
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P21_20",
+    "panel_id": "auto-frame-03",
+    "raw_series": 1,
+    "raw_points": 21,
+    "x_status": {
+     "None": 2
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 1,
+     "None": 1
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     303.8,
+     440.2
+    ],
+    "tick_y_panel": 779.0,
+    "panel_height": 372.0,
+    "gap_below_bbox": 407.0,
+    "gap_below_band": 338.8,
+    "tick_values": [
+     0.0,
+     120.0,
+     150.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P28_27",
+    "panel_id": "auto-frame-04",
+    "raw_series": 3,
+    "raw_points": 63,
+    "x_status": {
+     "None": 4
+    },
+    "y_status": {
+     "None": 4
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     109.4,
+     158.6
+    ],
+    "tick_y_panel": 442.0,
+    "panel_height": 138.0,
+    "gap_below_bbox": 304.0,
+    "gap_below_band": 283.4,
+    "tick_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     50.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P28_27",
+    "panel_id": "auto-frame-07",
+    "raw_series": 2,
+    "raw_points": 21,
+    "x_status": {
+     "None": 3
+    },
+    "y_status": {
+     "None": 3
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     62.6,
+     93.4
+    ],
+    "tick_y_panel": 308.0,
+    "panel_height": 102.0,
+    "gap_below_bbox": 206.0,
+    "gap_below_band": 214.6,
+    "tick_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     50.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P28_27",
+    "panel_id": "auto-frame-09",
+    "raw_series": 2,
+    "raw_points": 20,
+    "x_status": {
+     "None": 3
+    },
+    "y_status": {
+     "None": 3
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     94.7,
+     137.3
+    ],
+    "tick_y_panel": 259.0,
+    "panel_height": 150.0,
+    "gap_below_bbox": 109.0,
+    "gap_below_band": 121.7,
+    "tick_values": [
+     0.0,
+     10.0,
+     20.0,
+     30.0,
+     50.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P15",
+    "figure_id": "MAIN_FIG_P4_03",
+    "panel_id": "auto-frame-01",
+    "raw_series": 7,
+    "raw_points": 342,
+    "x_status": {
+     "None": 8
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 6,
+     "None": 2
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     191.9,
+     278.1
+    ],
+    "tick_y_panel": 261.0,
+    "panel_height": 241.0,
+    "gap_below_bbox": 20.0,
+    "gap_below_band": -17.1,
+    "tick_values": [
+     1200.0,
+     1800.0,
+     2400.0,
+     0.0,
+     200.0,
+     400.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P15",
+    "figure_id": "MAIN_FIG_P4_03",
+    "panel_id": "auto-frame-02",
+    "raw_series": 1,
+    "raw_points": 65,
+    "x_status": {
+     "None": 2
+    },
+    "y_status": {
+     "None": 2
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     231.1,
+     334.9
+    ],
+    "tick_y_panel": 863.0,
+    "panel_height": 314.0,
+    "gap_below_bbox": 549.0,
+    "gap_below_band": 528.1,
+    "tick_values": [
+     0.0,
+     20.0,
+     40.0,
+     60.0,
+     80.0,
+     100.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P17",
+    "figure_id": "MAIN_FIG_P5_02",
+    "panel_id": "auto-frame-01",
+    "raw_series": 8,
+    "raw_points": 1115,
+    "x_status": {
+     "None": 10
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 6,
+     "None": 4
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     234.4,
+     339.6
+    ],
+    "tick_y_panel": 695.0,
+    "panel_height": 343.0,
+    "gap_below_bbox": 352.0,
+    "gap_below_band": 355.4,
+    "tick_values": [
+     0.0,
+     50.0,
+     100.0,
+     150.0,
+     200.0,
+     50.0,
+     100.0,
+     150.0
+    ],
+    "calibration_errors": [
+     "x: ValueError: At least two numeric anchors are required for linear calibration"
+    ]
+   },
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "MAIN_FIG_P10_04",
+    "panel_id": "auto-frame-02",
+    "raw_series": 8,
+    "raw_points": 371,
+    "x_status": {
+     "None": 9
+    },
+    "y_status": {
+     "None": 9
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G1",
+    "band": [
+     88.2,
+     127.8
+    ],
+    "tick_y_panel": 268.0,
+    "panel_height": 139.0,
+    "gap_below_bbox": 129.0,
+    "gap_below_band": 140.2,
+    "tick_values": [
+     0.0,
+     500.0,
+     1000.0,
+     1500.0,
+     2000.0,
+     2500.0,
+     3000.0,
+     400.0,
+     800.0,
+     1200.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "MAIN_FIG_P66_48",
+    "panel_id": "auto-frame-01",
+    "raw_series": 7,
+    "raw_points": 178,
+    "x_status": {
+     "None": 8
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 7,
+     "None": 1
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     157.6,
+     236.4
+    ],
+    "tick_y_panel": 330.0,
+    "panel_height": 229.0,
+    "gap_below_bbox": 101.0,
+    "gap_below_band": 93.6,
+    "tick_values": [
+     300.0,
+     600.0,
+     900.0,
+     1200.0,
+     1500.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "SI_FIG_P50_43",
+    "panel_id": "auto-frame-01",
+    "raw_series": 7,
+    "raw_points": 178,
+    "x_status": {
+     "None": 8
+    },
+    "y_status": {
+     "CALIBRATED_NUMERIC": 7,
+     "None": 1
+    },
+    "x_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "y_failure_code": null,
+    "failing_axis": "X",
+    "class": "G2",
+    "band": [
+     149.3,
+     226.7
+    ],
+    "tick_y_panel": 324.0,
+    "panel_height": 220.0,
+    "gap_below_bbox": 104.0,
+    "gap_below_band": 97.3,
+    "tick_values": [
+     0.0,
+     300.0,
+     900.0,
+     1200.0,
+     1500.0
+    ],
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P19",
+    "figure_id": "MAIN_FIG_P8_05",
+    "panel_id": "auto-frame-01",
+    "raw_series": 2,
+    "raw_points": 752,
+    "x_status": {
+     "None": 9
+    },
+    "y_status": {
+     "None": 9
+    },
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "y_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "failing_axis": "Y",
+    "class": "G5",
+    "band": [
+     593.9,
+     886.1
+    ],
+    "tick_y_panel": null,
+    "panel_height": 865.0,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": [
+     "x: ValueError: At least two numeric anchors are required for linear calibration",
+     "y: ValueError: At least two numeric anchors are required for linear calibration"
+    ]
+   },
+   {
+    "paper_id": "B1-P19",
+    "figure_id": "MAIN_FIG_P8_05",
+    "panel_id": "auto-frame-03",
+    "raw_series": 12,
+    "raw_points": 488,
+    "x_status": {
+     "CALIBRATED_NUMERIC": 12,
+     "None": 1
+    },
+    "y_status": {
+     "None": 13
+    },
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "y_failure_code": "NO_ROBUST_LINEAR_CONSENSUS",
+    "failing_axis": "Y",
+    "class": "G5",
+    "band": [
+     174.7,
+     273.3
+    ],
+    "tick_y_panel": null,
+    "panel_height": 270.0,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": []
+   },
+   {
+    "paper_id": "B1-P19",
+    "figure_id": "MAIN_FIG_P8_05",
+    "panel_id": "auto-frame-08",
+    "raw_series": 1,
+    "raw_points": 819,
+    "x_status": {
+     "CALIBRATED_NUMERIC": 2,
+     "None": 1
+    },
+    "y_status": {
+     "None": 3
+    },
+    "x_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "y_failure_code": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+    "failing_axis": "Y",
+    "class": "G5",
+    "band": [
+     231.1,
+     334.9
+    ],
+    "tick_y_panel": null,
+    "panel_height": 347.0,
+    "gap_below_bbox": null,
+    "gap_below_band": null,
+    "tick_values": null,
+    "calibration_errors": [
+     "y: AMBIGUOUS_DUAL_Y_AXIS_SERIES_ASSOCIATION"
+    ]
+   }
+  ]
+ },
+ "target2_verified_unbound": {
+  "v2": {
+   "verified_reported_rows": 10,
+   "verified_reported_groups": 1,
+   "bound_groups": 0,
+   "groups": [
+    {
+     "paper_id": "B1-P19",
+     "panel_id": "auto-frame-02",
+     "slot": "cell_configuration",
+     "candidate_count": 10,
+     "distinct_values": [
+      [
+       "Zn||BC@Cu",
+       "",
+       "FIGURE"
+      ]
+     ],
+     "evidence_quote_chars": [
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64,
+      64
+     ],
+     "final_binding_source": null,
+     "drop_rule": "SINGLE_DISTINCT_SHOULD_BIND"
+    }
+   ]
+  },
+  "v3": {
+   "verified_reported_rows": 2,
+   "verified_reported_groups": 1,
+   "bound_groups": 0,
+   "groups": [
+    {
+     "paper_id": "B1-P11",
+     "panel_id": "auto-single-frame",
+     "slot": "voltage_window",
+     "candidate_count": 2,
+     "distinct_values": [
+      [
+       "0.6–1.5",
+       "V",
+       "FIGURE"
+      ],
+      [
+       "1.5–1.8",
+       "V",
+       "FIGURE"
+      ]
+     ],
+     "evidence_quote_chars": [
+      26,
+      24
+     ],
+     "final_binding_source": null,
+     "drop_rule": "MULTIPLE_DISTINCT_CANDIDATES (pipeline.py:4877)"
+    }
+   ]
+  },
+  "root_causes": [
+   {
+    "rule": "MULTIPLE_DISTINCT_CANDIDATES",
+    "code": "pipeline.py:4877",
+    "case": "v3 voltage_window has two distinct values, none is adopted"
+   },
+   {
+    "rule": "EXPORT_RECOMPUTES_DETERMINISTIC_BINDINGS",
+    "code": "exporter.py:1018 and exporter.py:1345",
+    "case": "v2 cell_configuration is semantic in metadata but exported as CONFLICTING_EVIDENCE"
+   }
+  ],
+  "metadata_vs_export_v2": {
+   "metadata_binding_source": "semantic_provider_verified",
+   "metadata_binding_status": "REPORTED",
+   "exported_binding_status": "CONFLICTING_EVIDENCE",
+   "exported_binding_source": null
+  }
+ },
+ "conclusions": {
+  "target1": "17 of 24 panels fail on X: 7 merged subplots and 10 X tick rows outside panel/band",
+  "target1_y": "6 panels fail on Y (4 no consensus, 1 ambiguous slope, 2 consensus not finalized)",
+  "target1_other": "1 panel has no panel image",
+  "target2": "the two drop points are the distinct-candidate rule and the deterministic export recomputation"
+ }
+}
