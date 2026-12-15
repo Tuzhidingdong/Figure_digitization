@@ -95,6 +95,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--semantic-max-figure-calls-per-paper", type=int, default=8,
         help="maximum semantic figure assessments per paper; 0 disables the limit",
     )
+    run.add_argument(
+        "--semantic-figure-fallback-policy",
+        choices=("zero-match-only", "always"),
+        default="zero-match-only",
+        help=(
+            "run figure-level semantic fallback only when deterministic matching "
+            "finds no target, or always"
+        ),
+    )
     run.add_argument("--qc-thresholds", type=Path,
                      help="Optional JSON/YAML QC thresholds; calibrated values must be evidence-backed")
     run.add_argument("--ocr", action="store_true")
@@ -322,6 +331,7 @@ def _run(args) -> int:
         "semantic_base_url": args.semantic_base_url,
         "semantic_timeout_s": args.semantic_timeout_s,
         "semantic_max_figure_calls_per_paper": args.semantic_max_figure_calls_per_paper,
+        "semantic_figure_fallback_policy": args.semantic_figure_fallback_policy,
         "force_recompute_reviewed": args.force_recompute_reviewed,
         "resume_cached_skipped": 0,
         "discovered_papers": len(source_papers),
