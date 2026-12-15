@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import csv
 import json
 import math
@@ -44,6 +45,43 @@ def _decode_json(value: Any, fallback: Any):
         return json.loads(value)
     except (TypeError, ValueError):
         return fallback
+
+
+
+def _merge_verified_semantic_bindings(bound_conditions: dict, metadata: dict) -> dict:
+    """Supplement unresolved rule bindings with independently verified semantic values."""
+    merged = copy.deepcopy(bound_conditions)
+    semantic_bindings = (
+        metadata.get("condition_bindings") if isinstance(metadata, dict) else None
+    )
+    if not isinstance(semantic_bindings, dict):
+        return merged
+
+    for slot_name, deterministic in merged.items():
+        if (
+            not isinstance(deterministic, dict)
+            or deterministic.get("status") not in {
+                "NOT_REPORTED", "CONFLICTING_EVIDENCE",
+            }
+        ):
+            continue
+        verified = semantic_bindings.get(slot_name)
+        if (
+            not isinstance(verified, dict)
+            or verified.get("status") != "REPORTED"
+            or verified.get("source") != "semantic_provider_verified"
+        ):
+            continue
+        value = verified.get("value")
+        if (
+            value is None
+            or (isinstance(value, str) and not value.strip())
+            or (isinstance(value, (dict, list, tuple, set)) and not value)
+        ):
+            continue
+        merged[slot_name] = copy.deepcopy(verified)
+
+    return merged
 
 
 def _normalized_associations(associations: dict) -> dict:
@@ -1003,6 +1041,20 @@ def export_causal_ready_bundle(
                 "diagnostics": candidate.get("diagnostics", {}),
                 "audit_image": candidate.get("audit_image"),
             }
+            candidate_semantic_metadata = candidate.get("metadata")
+            if not isinstance(candidate_semantic_metadata, dict):
+                candidate_semantic_metadata = candidate_trace.get("metadata")
+            candidate_condition_bindings = candidate.get("condition_bindings")
+            if not isinstance(candidate_condition_bindings, dict):
+                candidate_condition_bindings = candidate_trace.get("condition_bindings")
+            if (
+                not isinstance(candidate_condition_bindings, dict)
+                and isinstance(candidate_semantic_metadata, dict)
+            ):
+                candidate_condition_bindings = candidate_semantic_metadata.get(
+                    "condition_bindings"
+                )
+            candidate_metadata["condition_bindings"] = candidate_condition_bindings
             marker_record = {
                 "paper_id": paper_id,
                 "figure_id": figure_id,
@@ -1016,6 +1068,9 @@ def export_causal_ready_bundle(
                 marker_record, candidate_metadata, contexts_by_series
             )
             bound_conditions = bind_conditions(condition_slots or [], contexts)
+            bound_conditions = _merge_verified_semantic_bindings(
+                bound_conditions, candidate_metadata
+            )
             marker_points = []
             source_image = candidate.get("source_image")
             source_file = f"papers/{paper_id}/{source_image}" if source_image else None
@@ -1343,6 +1398,7 @@ def export_causal_ready_bundle(
             associations = _normalized_associations(catalog.series_associations(series_id))
             contexts = _causal_contexts_for_series(record, metadata, contexts_by_series)
             bound_conditions = bind_conditions(condition_slots or [], contexts)
+            bound_conditions = _merge_verified_semantic_bindings(bound_conditions, metadata)
             points, source_file, curve_status = _read_causal_curve(output_root, record)
             point_count += len(points)
             if curve_status != "AVAILABLE":
