@@ -842,6 +842,7 @@ class OpencodeCliSemanticProvider:
         image_mime_type: str = "image/png",
         image_path: str | Path | None = None,
     ) -> SemanticFigureAssessment:
+        self.last_usage = {}
         try:
             prompt = build_figure_assessment_prompt(task_profile, caption, ocr_text)
             if image_path is not None:
@@ -869,6 +870,7 @@ class OpencodeCliSemanticProvider:
         task_profile: Mapping[str, Any],
         context_blocks: Any,
     ) -> list[SemanticConditionAttribution]:
+        self.last_usage = {}
         try:
             prompt = build_condition_attribution_prompt(task_profile, context_blocks)
             payload = self._run_prompt(prompt)

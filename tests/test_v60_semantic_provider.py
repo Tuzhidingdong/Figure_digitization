@@ -449,3 +449,16 @@ def test_opencode_cli_extracts_and_aggregates_step_finish_usage(monkeypatch):
     assert provider.usage_calls == 1
     assert "api_key" not in json.dumps(provider.usage_totals)
     assert "must-not-be-recorded" not in json.dumps(provider.usage_totals)
+
+
+
+def test_opencode_cli_usage_is_not_carried_across_failed_prompt_build(monkeypatch):
+    provider = OpencodeCliSemanticProvider()
+    provider.last_usage = {"input": 900, "output": 90}
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.build_figure_assessment_prompt",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("invalid profile")),
+    )
+    result = provider.assess_figure({}, "Caption", "OCR text")
+    assert result.status == "ABSTAIN"
+    assert provider.last_usage == {}
