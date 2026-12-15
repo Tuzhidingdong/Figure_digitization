@@ -855,26 +855,52 @@ def test_semantic_panel_metadata_is_additive_and_preserves_deterministic_signals
 
 
 def test_semantic_figure_funnel_skips_deterministic_and_profile_excluded_images():
-    profile = {"profile_id": "neutral", "condition_slots": []}
-    assert not pipeline._should_assess_semantic_figure(
-        profile, {"status": "MATCHED", "reason": "POSITIVE_PATTERN_MATCH"},
-        image_available=True,
-    )
-    assert not pipeline._should_assess_semantic_figure(
-        profile, {
-            "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
-            "reason": "EXCLUDED_BY_PROFILE_PATTERN",
+    profile = {
+        "profile_id": "domain-neutral-test",
+        "condition_slots": [],
+        "target_selection": {
+            "caption_include_patterns": [r"target response"],
+            "caption_exclude_patterns": [r"non-target morphology"],
         },
-        image_available=True,
+    }
+    deterministic_match = pipeline.match_target_figure(
+        "Figure 1. Target response under applied conditions.", {}, profile,
     )
-    assert not pipeline._should_assess_semantic_figure(
-        profile, {"status": "SKIPPED_OUT_OF_PROFILE_SCOPE"},
-        image_available=False,
+    explicitly_excluded = pipeline.match_target_figure(
+        "Figure 2. Non-target morphology characterization.", {}, profile,
     )
+    assert deterministic_match["status"] == "MATCHED"
+    assert explicitly_excluded["reason"] == "EXCLUDED_BY_PROFILE_PATTERN"
+
+    class _AssessmentSpy:
+        def __init__(self):
+            self.calls = 0
+
+        def assess_figure(self, *args, **kwargs):
+            self.calls += 1
+            return SemanticFigureAssessment.abstain()
+
+    provider = _AssessmentSpy()
+    for match, image_available in (
+        (deterministic_match, True),
+        (explicitly_excluded, True),
+        ({"status": "SKIPPED_OUT_OF_PROFILE_SCOPE"}, False),
+    ):
+        if pipeline._should_assess_semantic_figure(
+            profile, match, image_available=image_available,
+        ):
+            provider.assess_figure(profile, "caption", "OCR", image_path="figure.png")
+    assert provider.calls == 0
+
+    unresolved = {
+        "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+        "reason": "NO_POSITIVE_PATTERN_MATCHED",
+    }
     assert pipeline._should_assess_semantic_figure(
-        profile, {
-            "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
-            "reason": "NO_POSITIVE_PATTERN_MATCHED",
-        },
-        image_available=True,
+        profile, unresolved, image_available=True,
     )
+    if pipeline._should_assess_semantic_figure(
+        profile, unresolved, image_available=True,
+    ):
+        provider.assess_figure(profile, "candidate caption", "OCR", image_path="figure.png")
+    assert provider.calls == 1
