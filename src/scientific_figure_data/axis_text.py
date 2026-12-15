@@ -979,6 +979,141 @@ def _select_horizontal_tick_row(
     return best, rejected
 
 
+def _guard_monotonic_reset_segments(
+    items: list[dict],
+    *,
+    x_min: float,
+    x_max: float,
+    plot_width: float,
+) -> tuple[list[dict], dict]:
+    """Fail closed when a horizontal tick row contains a clear scale reset.
+
+    The current panel's horizontal bounds are applied before reset detection so
+    labels belonging to a neighbouring subplot cannot make two independent
+    monotonic segments look like one scale. A reset segment is retained only
+    when exactly one strictly increasing segment has at least three anchors and
+    spans at least 60% of the current plot width.
+    """
+    ordered = sorted(
+        (
+            item for item in items
+            if x_min <= float(item["pixel"]) <= x_max
+        ),
+        key=lambda item: float(item["pixel"]),
+    )
+    if len(ordered) < 3:
+        return ordered, {
+            "applied": False,
+            "reason": "INSUFFICIENT_ANCHORS_FOR_RESET_CHECK",
+            "input_count": len(items),
+            "filtered_count": len(ordered),
+        }
+
+    values = [float(item["value"]) for item in ordered]
+    positive_steps = sorted(
+        right - left
+        for left, right in zip(values, values[1:])
+        if right - left > 1e-9
+    )
+    if not positive_steps:
+        return ordered, {
+            "applied": False,
+            "reason": "NO_INCREASING_RUN_TO_RESET",
+            "input_count": len(items),
+            "filtered_count": len(ordered),
+        }
+    middle = len(positive_steps) // 2
+    median_positive_step = (
+        positive_steps[middle]
+        if len(positive_steps) % 2
+        else (positive_steps[middle - 1] + positive_steps[middle]) / 2.0
+    )
+    reset_threshold = max(1e-6, median_positive_step * 1.5)
+    reset_indices = [
+        index
+        for index, (left, right) in enumerate(zip(values, values[1:]), start=1)
+        if left - right >= reset_threshold
+    ]
+    if not reset_indices:
+        return ordered, {
+            "applied": False,
+            "reason": "NO_SIGNIFICANT_MONOTONIC_RESET",
+            "input_count": len(items),
+            "filtered_count": len(ordered),
+        }
+
+    segments = []
+    start = 0
+    for reset_index in reset_indices:
+        segments.append(ordered[start:reset_index])
+        start = reset_index
+    segments.append(ordered[start:])
+
+    required_coverage = max(1e-9, float(plot_width) * 0.60)
+    qualifying = []
+    segment_diagnostics = []
+    for segment in segments:
+        segment_values = [float(item["value"]) for item in segment]
+        pixel_span = (
+            float(segment[-1]["pixel"]) - float(segment[0]["pixel"])
+            if len(segment) >= 2 else 0.0
+        )
+        strictly_increasing = (
+            len(segment_values) >= 3
+            and all(
+                right > left + 1e-9
+                for left, right in zip(segment_values, segment_values[1:])
+            )
+        )
+        accepted = (
+            len(segment) >= 3
+            and strictly_increasing
+            and pixel_span >= required_coverage
+        )
+        segment_diagnostics.append({
+            "count": len(segment),
+            "pixel_span": pixel_span,
+            "coverage_fraction": (
+                pixel_span / float(plot_width) if plot_width > 0 else 0.0
+            ),
+            "strictly_increasing": strictly_increasing,
+            "qualifies": accepted,
+        })
+        if accepted:
+            qualifying.append(segment)
+
+    if len(qualifying) == 1:
+        selected = qualifying[0]
+        return selected, {
+            "applied": True,
+            "accepted": True,
+            "reason": "UNIQUE_PANEL_SPANNING_MONOTONIC_SEGMENT",
+            "input_count": len(items),
+            "filtered_count": len(ordered),
+            "reset_count": len(reset_indices),
+            "reset_threshold": reset_threshold,
+            "required_pixel_coverage": required_coverage,
+            "segments": segment_diagnostics,
+            "selected_count": len(selected),
+        }
+
+    return [], {
+        "applied": True,
+        "accepted": False,
+        "reason": (
+            "NO_PANEL_SPANNING_MONOTONIC_SEGMENT"
+            if not qualifying else "AMBIGUOUS_MONOTONIC_RESET_SEGMENTS"
+        ),
+        "input_count": len(items),
+        "filtered_count": len(ordered),
+        "reset_count": len(reset_indices),
+        "reset_threshold": reset_threshold,
+        "required_pixel_coverage": required_coverage,
+        "segments": segment_diagnostics,
+        "selected_count": 0,
+    }
+
+
 def _monotonic_anchors(anchors: list[dict]) -> bool:
     """Compatibility predicate backed by the robust monotonic line selector."""
     selected, _ = _robust_monotonic_subset(
@@ -1148,6 +1283,12 @@ def extract_numeric_axis_anchors(
         x_values, plot_width=x1 - x0, plot_height=y1 - y0,
         min_confidence=min_confidence,
     )
+    x_values, x_reset_guard_diagnostics = _guard_monotonic_reset_segments(
+        x_values,
+        x_min=x0 - margin_x,
+        x_max=x1 + margin_x,
+        plot_width=x1 - x0,
+    )
     for rejected in rejected_x_rows:
         evidence = rejected.get("evidence") or {}
         center_x = evidence.get("pixel_x", evidence.get("center_x_pdf"))
@@ -1205,6 +1346,7 @@ def extract_numeric_axis_anchors(
         spine_pixel=y1,
         expected_value_range=expected_x_range,
     )
+    x_diagnostics["monotonic_reset_guard"] = x_reset_guard_diagnostics
 
     # T65: preserve the calibrated narrow-band path exactly. Only when it
     # yields no X anchors, and the caller did not explicitly override the
@@ -1281,6 +1423,14 @@ def extract_numeric_axis_anchors(
             plot_height=y1 - y0,
             min_confidence=min_confidence,
         )
+        fallback_values, fallback_reset_guard_diagnostics = (
+            _guard_monotonic_reset_segments(
+                fallback_values,
+                x_min=x0 - margin_x,
+                x_max=x1 + margin_x,
+                plot_width=x1 - x0,
+            )
+        )
         # Preserve the existing edge-candidate handoff: numeric items rejected
         # as an X row remain eligible for the established Y-column validator.
         for rejected in fallback_rejected_rows:
@@ -1315,6 +1465,9 @@ def extract_numeric_axis_anchors(
             axis_span_pixels=x1 - x0,
             spine_pixel=y1,
             expected_value_range=expected_x_range,
+        )
+        fallback_diagnostics["monotonic_reset_guard"] = (
+            fallback_reset_guard_diagnostics
         )
         strictly_increasing = (
             len(fallback_selected) >= 3
@@ -1354,6 +1507,7 @@ def extract_numeric_axis_anchors(
             x_duplicate_diagnostics = fallback_duplicate_diagnostics
             x_diagnostics = {
                 **fallback_diagnostics,
+                "monotonic_reset_guard": fallback_reset_guard_diagnostics,
                 "band_fallback": {
                     "applied": True,
                     "accepted": True,
@@ -1365,6 +1519,7 @@ def extract_numeric_axis_anchors(
         else:
             x_diagnostics = {
                 **fallback_diagnostics,
+                "monotonic_reset_guard": fallback_reset_guard_diagnostics,
                 "status": "NO_ROBUST_LINEAR_CONSENSUS",
                 "selected_count": 0,
                 "band_fallback": {
@@ -1377,6 +1532,234 @@ def extract_numeric_axis_anchors(
                     "reason": fallback_reason,
                 },
             }
+    # V6.1-T3: only after the normal band and T65 upward widening fail,
+    # inspect a bounded band below the plot. OCR polygons themselves are
+    # image-bounded; their greatest observed Y coordinate provides a safe
+    # conservative image-bottom cap when the caller does not supply dimensions.
+    if (
+        not selected_x
+        and margin_fraction is None
+        and x_diagnostics.get("status") == "NO_ROBUST_LINEAR_CONSENSUS"
+    ):
+        downward_lower = y1 + margin_y
+        downward_limit = y1 + max(48.0, (y1 - y0) * 0.55)
+        observed_bottoms = []
+        for row in ocr_rows:
+            for point in row.get("polygon") or []:
+                try:
+                    observed_bottoms.append(float(point[1]))
+                except (TypeError, ValueError, IndexError):
+                    continue
+        if observed_bottoms:
+            downward_limit = min(downward_limit, max(observed_bottoms))
+
+        downward_candidates = []
+        if downward_lower <= downward_limit:
+            for row in ocr_rows:
+                confidence = float(row.get("confidence", 0.0) or 0.0)
+                text = str(row.get("text", "")).strip()
+                value = _parse_numeric(text)
+                center = _box_center(row.get("polygon"))
+                if center is None:
+                    continue
+                cx, cy = center
+                if not (
+                    x0 - margin_x <= cx <= x1 + margin_x
+                    and downward_lower <= cy <= downward_limit
+                ):
+                    continue
+
+                split_items = _split_horizontal_numeric_ocr_row(
+                    text, row.get("polygon"), confidence,
+                )
+                if split_items:
+                    for split_item in split_items:
+                        split_x = float(split_item["pixel_x"])
+                        if x0 - margin_x <= split_x <= x1 + margin_x:
+                            downward_candidates.append({
+                                "pixel": split_x,
+                                "value": float(split_item["value"]),
+                                "evidence": split_item,
+                            })
+                elif value is not None:
+                    evidence = {
+                        "text": text,
+                        "value": value,
+                        "pixel_x": cx,
+                        "pixel_y": cy,
+                        "confidence": confidence,
+                        "polygon": row.get("polygon"),
+                    }
+                    downward_candidates.append({
+                        "pixel": cx,
+                        "value": value,
+                        "evidence": evidence,
+                    })
+
+        downward_values = normalize(downward_candidates)
+        downward_values, downward_duplicate_diagnostics = (
+            _disambiguate_duplicate_x_values(
+                downward_values, y_left_values
+            )
+        )
+
+        row_tolerance = max(8.0, (y1 - y0) * 0.04)
+        ordered_downward = sorted(
+            downward_values,
+            key=lambda item: float(
+                (item.get("evidence") or {}).get("pixel_y", float("inf"))
+            ),
+        )
+        downward_rows = []
+        for item in ordered_downward:
+            evidence = item.get("evidence") or {}
+            row_y = evidence.get("pixel_y", evidence.get("center_y_pdf"))
+            if row_y is None:
+                continue
+            row_y = float(row_y)
+            group = next(
+                (
+                    candidate for candidate in downward_rows
+                    if abs(row_y - candidate["anchor_y"]) <= row_tolerance
+                ),
+                None,
+            )
+            if group is None:
+                group = {"anchor_y": row_y, "items": []}
+                downward_rows.append(group)
+            group["items"].append(item)
+
+        downward_rows.sort(key=lambda group: group["anchor_y"])
+        downward_reason = "NO_NUMERIC_CANDIDATES"
+        downward_selected = []
+        downward_fit_diagnostics = None
+        downward_reset_diagnostics = None
+        downward_row_y = None
+        for group in downward_rows:
+            row_values, _ = _select_horizontal_tick_row(
+                group["items"],
+                plot_width=x1 - x0,
+                plot_height=y1 - y0,
+                min_confidence=min_confidence,
+            )
+            row_values, reset_diagnostics = _guard_monotonic_reset_segments(
+                row_values,
+                x_min=x0 - margin_x,
+                x_max=x1 + margin_x,
+                plot_width=x1 - x0,
+            )
+            row_aligned = _horizontal_row_aligned(
+                row_values,
+                plot_width=x1 - x0,
+                plot_height=y1 - y0,
+                min_confidence=min_confidence,
+            )
+            if not row_aligned:
+                downward_reason = "NO_HORIZONTAL_ROW_ALIGNMENT"
+                continue
+
+            row_selected, row_diagnostics = _robust_monotonic_subset(
+                row_values,
+                min_confidence=min_confidence,
+                axis_span_pixels=x1 - x0,
+                spine_pixel=y1,
+                expected_value_range=expected_x_range,
+            )
+            fit = row_diagnostics.get("fit") or {}
+            residual_tolerance = row_diagnostics.get("residual_tolerance")
+            strict_increase = (
+                len(row_selected) >= 3
+                and all(
+                    float(right["value"]) > float(left["value"])
+                    for left, right in zip(row_selected, row_selected[1:])
+                )
+            )
+            coordinates_in_range = all(
+                x0 - margin_x <= float(item["pixel"]) <= x1 + margin_x
+                for item in row_selected
+            )
+            try:
+                rmse_ok = (
+                    residual_tolerance is not None
+                    and float(fit["rmse"]) <= float(residual_tolerance)
+                    and float(fit["max_abs_residual"])
+                    <= float(residual_tolerance)
+                )
+            except (KeyError, TypeError, ValueError, OverflowError):
+                rmse_ok = False
+
+            if len(row_selected) < 3:
+                downward_reason = "FEWER_THAN_THREE_LINEAR_ANCHORS"
+                continue
+            if not strict_increase:
+                downward_reason = "X_VALUES_NOT_STRICTLY_INCREASING"
+                continue
+            if not coordinates_in_range:
+                downward_reason = "X_COORDINATE_OUTSIDE_PLOT_MARGIN"
+                continue
+            if row_diagnostics.get("status") != "ROBUST_LINEAR_CONSENSUS_SELECTED":
+                downward_reason = row_diagnostics.get(
+                    "status", "NO_ROBUST_LINEAR_CONSENSUS"
+                )
+                continue
+            if not rmse_ok:
+                downward_reason = "FIT_RESIDUAL_EXCEEDS_ROBUST_THRESHOLD"
+                continue
+            if reset_diagnostics.get("applied") and not reset_diagnostics.get(
+                "accepted"
+            ):
+                downward_reason = reset_diagnostics.get(
+                    "reason", "MONOTONIC_RESET_REJECTED"
+                )
+                continue
+
+            # Rows are ordered by distance from the plot bottom, so the first
+            # valid consensus is the nearest usable X tick row.
+            downward_selected = row_selected
+            downward_fit_diagnostics = row_diagnostics
+            downward_reset_diagnostics = reset_diagnostics
+            downward_row_y = group["anchor_y"]
+            downward_values = row_values
+            downward_reason = "SELECTED_NEAREST_VALID_ROW"
+            break
+
+        downward_accepted = len(downward_selected) >= 3
+        downward_diagnostics = {
+            "applied": True,
+            "accepted": downward_accepted,
+            "lower_y": downward_lower,
+            "upper_y": downward_limit,
+            "candidate_count": len(downward_candidates),
+            "row_count": len(downward_rows),
+            "selected_count": len(downward_selected),
+            "selected_row_y": downward_row_y,
+            "reason": downward_reason,
+            "duplicate_disambiguation": downward_duplicate_diagnostics,
+            "monotonic_reset_guard": downward_reset_diagnostics,
+            "fit": downward_fit_diagnostics,
+        }
+        if downward_accepted:
+            selected_x = downward_selected
+            x_values = downward_values
+            x_row_aligned = True
+            x_duplicate_diagnostics = downward_duplicate_diagnostics
+            x_reset_guard_diagnostics = downward_reset_diagnostics or {}
+            x_diagnostics = {
+                **downward_fit_diagnostics,
+                "status": "ROBUST_LINEAR_CONSENSUS_SELECTED",
+                "selected_count": len(selected_x),
+                "monotonic_reset_guard": x_reset_guard_diagnostics,
+                "downward_band_fallback": downward_diagnostics,
+            }
+        else:
+            x_diagnostics = {
+                **x_diagnostics,
+                "status": "NO_ROBUST_LINEAR_CONSENSUS",
+                "selected_count": 0,
+                "monotonic_reset_guard": x_reset_guard_diagnostics,
+                "downward_band_fallback": downward_diagnostics,
+            }
+
     selected_left, left_diagnostics = _robust_monotonic_subset(
         y_left,
         min_confidence=min_confidence,
