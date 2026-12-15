@@ -1102,8 +1102,9 @@ def test_semantic_figure_funnel_skips_deterministic_and_profile_excluded_images(
     assert provider.calls == 1
 
 
+@pytest.mark.parametrize("deterministic_match_present", [False, True])
 def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
-    monkeypatch, tmp_path: Path,
+    monkeypatch, tmp_path: Path, deterministic_match_present: bool,
 ):
     input_root = tmp_path / "input"
     paper_dir = input_root / "paper"
@@ -1123,6 +1124,16 @@ def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
         "image_path": "layout-figure.png",
         "caption": "A figure without a deterministic Profile match.",
     }
+    deterministic_figure = {
+        "figure_id": "figure-deterministic-match",
+        "page": None,
+        "image_path": "layout-figure.png",
+        "caption": "A deterministic Profile match.",
+    }
+    layout_figures = (
+        [deterministic_figure, source_figure]
+        if deterministic_match_present else [source_figure]
+    )
     snapshot = SimpleNamespace(
         paper_id="paper",
         source_dir="paper",
@@ -1157,15 +1168,22 @@ def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
     monkeypatch.setattr(
         pipeline, "_extract_optional_pdf_layout",
         lambda *args, **kwargs: (
-            [source_figure], None, layout_temp_owner, None, [], "mock-layout",
+            layout_figures, None, layout_temp_owner, None, [], "mock-layout",
         ),
     )
     monkeypatch.setattr(
         pipeline, "_semantic_figure_budget_selection",
         lambda *args, **kwargs: (
-            {1: {"status": "UNMATCHED"}},
-            {1},
-            {1},
+            (
+                {1: {"status": "MATCHED"}, 2: {"status": "UNMATCHED"}},
+                {2},
+                set(),
+            )
+            if deterministic_match_present else (
+                {1: {"status": "UNMATCHED"}},
+                {1},
+                {1},
+            )
         ),
     )
     monkeypatch.setattr(
@@ -1174,18 +1192,27 @@ def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
     )
     monkeypatch.setattr(
         pipeline, "_figure_panels",
-        lambda *args, **kwargs: [{
-            "panel_id": "panel-must-not-be-extracted",
-            "plot_box": [0, 0, 10, 10],
-        }],
+        lambda source_figure: (
+            []
+            if source_figure.get("figure_id") == "figure-deterministic-match"
+            else [{
+                "panel_id": "panel-must-not-be-extracted",
+                "plot_box": [0, 0, 10, 10],
+            }]
+        ),
     )
+    semantic_provider = Mock()
+    semantic_provider.assess_figure.return_value = SemanticFigureAssessment.abstain()
     monkeypatch.setattr(
         pipeline, "_create_semantic_provider",
-        lambda *args, **kwargs: Mock(),
+        lambda *args, **kwargs: semantic_provider,
+    )
+    assessment_spy = (
+        Mock(wraps=pipeline._assess_semantic_figure_with_budget)
+        if deterministic_match_present else Mock(return_value=(None, False))
     )
     monkeypatch.setattr(
-        pipeline, "_assess_semantic_figure_with_budget",
-        lambda *args, **kwargs: (None, False),
+        pipeline, "_assess_semantic_figure_with_budget", assessment_spy,
     )
 
     def unexpected_panel_extraction(*args, **kwargs):
@@ -1245,18 +1272,34 @@ def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
         input_snapshot=snapshot,
     )
 
-    figure = result["figures"][0]
-    assert figure["semantic_assessment"] == {
-        "status": "SKIPPED",
-        "reason_code": "SEMANTIC_FIGURE_BUDGET_EXHAUSTED",
-        "max_figure_calls_per_paper": 1,
-    }
-    assert figure["semantic_decision"] == "SKIPPED_SEMANTIC_FIGURE_BUDGET"
+    figure = result["figures"][-1]
+    if deterministic_match_present:
+        assert figure["semantic_assessment"] == {
+            "status": "SKIPPED",
+            "reason_code": (
+                "SEMANTIC_FIGURE_FALLBACK_SKIPPED_DETERMINISTIC_MATCH_PRESENT"
+            ),
+        }
+        assert figure["semantic_decision"] == "SKIPPED_DETERMINISTIC_MATCH_PRESENT"
+        assert assessment_spy.call_count == 0
+        assert semantic_provider.assess_figure.call_count == 0
+        assert not any(
+            warning.startswith("SEMANTIC_FIGURE_BUDGET_EXHAUSTED:")
+            for warning in result["snapshot"]["warnings"]
+        )
+    else:
+        assert figure["semantic_assessment"] == {
+            "status": "SKIPPED",
+            "reason_code": "SEMANTIC_FIGURE_BUDGET_EXHAUSTED",
+            "max_figure_calls_per_paper": 1,
+        }
+        assert figure["semantic_decision"] == "SKIPPED_SEMANTIC_FIGURE_BUDGET"
+        assert assessment_spy.call_count == 1
+        assert (
+            "SEMANTIC_FIGURE_BUDGET_EXHAUSTED:figure-over-budget:1"
+            in result["snapshot"]["warnings"]
+        )
     assert figure["profile_layout_decision"] == "REJECTED_BY_TASK_PROFILE"
-    assert (
-        "SEMANTIC_FIGURE_BUDGET_EXHAUSTED:figure-over-budget:1"
-        in result["snapshot"]["warnings"]
-    )
     assert (
         "PDF_LAYOUT_FIGURE_OUT_OF_PROFILE_SCOPE:figure-over-budget"
         in result["snapshot"]["warnings"]
@@ -1264,3 +1307,100 @@ def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
     assert result["panels"] == []
     assert result["panel_count"] == 0
     assert panel_extractions == []
+
+
+
+@pytest.mark.parametrize(
+    "fallback_policy,match_statuses,max_calls,expected_selected",
+    [
+        ("zero-match-only", ["UNMATCHED", "UNMATCHED", "UNMATCHED"], 2, {1, 2}),
+        ("zero-match-only", ["MATCHED", "UNMATCHED", "UNMATCHED"], 1, set()),
+        ("always", ["MATCHED", "UNMATCHED", "UNMATCHED"], 1, {2}),
+    ],
+)
+def test_semantic_figure_fallback_policy_selection_and_call_budget(
+    monkeypatch, tmp_path: Path, fallback_policy, match_statuses, max_calls,
+    expected_selected,
+):
+    figures_raw = []
+    for index, status in enumerate(match_statuses, 1):
+        image_path = tmp_path / f"policy-figure-{index}.png"
+        image_path.write_bytes(b"image")
+        figures_raw.append({
+            "figure_id": f"figure-{index}",
+            "image_path": image_path.name,
+            "caption": status,
+        })
+
+    monkeypatch.setattr(
+        pipeline, "match_target_figure",
+        lambda caption, axis_hints, profile: {"status": caption},
+    )
+    monkeypatch.setattr(
+        pipeline, "_source_figure_image_path",
+        lambda paper_dir, source_figure, layout_temp_root: (
+            Path(paper_dir) / source_figure["image_path"]
+        ),
+    )
+    _, eligible, selected = pipeline._semantic_figure_budget_selection(
+        figures_raw, _profile(), tmp_path, None, max_calls,
+        fallback_policy=fallback_policy,
+    )
+    assert selected == expected_selected
+    assert len(selected) <= max_calls
+    assert eligible == {
+        index for index, status in enumerate(match_statuses, 1)
+        if status == "UNMATCHED"
+    }
+
+    provider = Mock()
+    provider.assess_figure.return_value = SemanticFigureAssessment.abstain()
+    call_state = {"calls": 0}
+    for index in sorted(selected):
+        assessment, attempted = pipeline._assess_semantic_figure_with_budget(
+            provider, _profile(), "caption", "OCR",
+            semantic_mode="opencode-cli",
+            image_path=tmp_path / figures_raw[index - 1]["image_path"],
+            image_bytes=None,
+            call_state=call_state,
+            max_calls=max_calls,
+        )
+        assert attempted
+        assert assessment is not None
+    assert provider.assess_figure.call_count == len(expected_selected)
+    assert call_state["calls"] == len(expected_selected)
+
+
+def test_cli_semantic_figure_fallback_policy_defaults_and_can_be_overridden():
+    parser = cli.build_parser()
+    base_args = [
+        "run", "--input-root", "input", "--output-root", "output", "--all",
+    ]
+    default_args = parser.parse_args(base_args)
+    assert default_args.semantic_figure_fallback_policy == "zero-match-only"
+
+    always_args = parser.parse_args([
+        *base_args, "--semantic-figure-fallback-policy", "always",
+    ])
+    assert always_args.semantic_figure_fallback_policy == "always"
+
+
+@pytest.mark.parametrize(
+    "usage_totals,usage_calls,expected_totals",
+    [
+        ({"input_tokens": 125, "calls": 1}, 3, {"input_tokens": 125, "calls": 3}),
+        ({}, 2, {"calls": 2}),
+    ],
+)
+def test_semantic_usage_metadata_exposes_calls_at_both_levels(
+    usage_totals, usage_calls, expected_totals,
+):
+    provider = SimpleNamespace(
+        last_usage={"input_tokens": 10},
+        usage_totals=usage_totals,
+        usage_calls=usage_calls,
+    )
+    result = pipeline._semantic_usage_metadata(provider)
+    assert result["calls"] == usage_calls
+    assert result["totals"] == expected_totals
+    assert result["totals"]["calls"] == usage_calls
