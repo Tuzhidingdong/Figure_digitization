@@ -4797,6 +4797,9 @@ def _apply_panel_semantic_condition_fallback_for_mode(
 
     # Do not spend VLM time on a Panel that cannot yield a calibrated physical curve.
     if not any(_has_calibrated_physical_xy(record) for record in records):
+        for record in records:
+            if isinstance(record.metadata, dict):
+                record.metadata.setdefault("semantic_condition_attributions", [])
         return
 
     for group in groups.values():
