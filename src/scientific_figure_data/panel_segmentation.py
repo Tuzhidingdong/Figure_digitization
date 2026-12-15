@@ -169,6 +169,174 @@ def _expand_auto_frame_bottom_y1(
     return min(limit, max(fy1, expanded_y1))
 
 
+def _split_wide_merged_frame_candidate(
+    image_path: Path,
+    candidate: dict,
+    image_size: tuple[int, int],
+) -> list[dict]:
+    """Split a wide enclosing frame only when a blank gutter and two axis systems agree."""
+    import numpy as np
+    from PIL import Image
+
+    bbox = candidate.get("pixel_bbox")
+    if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+        return []
+    try:
+        x0, y0, x1, y1 = [int(value) for value in bbox]
+    except (TypeError, ValueError, OverflowError):
+        return []
+
+    image_width, image_height = [int(value) for value in image_size]
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(image_width, x1), min(image_height, y1)
+    frame_width, frame_height = x1 - x0, y1 - y0
+    if (
+        frame_width < 180
+        or frame_height < 80
+        or frame_width / float(max(1, frame_height)) < 2.2
+    ):
+        return []
+
+    with Image.open(image_path) as source:
+        crop = source.crop((x0, y0, x1, y1))
+        ink = _ink_mask(crop)
+        crop.close()
+
+    crop_height, crop_width = ink.shape
+    band_y0 = max(1, round(crop_height * 0.10))
+    band_y1 = min(crop_height - 1, round(crop_height * 0.90))
+    if band_y1 - band_y0 < 40:
+        return []
+
+    column_counts = ink[band_y0:band_y1].sum(axis=0)
+    blank_threshold = max(1, round((band_y1 - band_y0) * 0.003))
+    minimum_gap = max(5, round(crop_width * 0.008))
+    central_gutters = [
+        (start, end)
+        for start, end in _runs(column_counts <= blank_threshold)
+        if (
+            end - start >= minimum_gap
+            and start >= crop_width * 0.25
+            and end <= crop_width * 0.75
+        )
+    ]
+    if not central_gutters:
+        return []
+
+    def independent_axis_evidence(region) -> dict | None:
+        region_height, region_width = region.shape
+        if (
+            region_width < max(90, round(frame_width * 0.30))
+            or region_height < max(70, round(frame_height * 0.55))
+        ):
+            return None
+
+        vertical_y0 = max(1, round(region_height * 0.08))
+        vertical_y1 = min(region_height - 1, round(region_height * 0.95))
+        vertical_x0 = max(1, round(region_width * 0.03))
+        vertical_x1 = max(vertical_x0 + 1, round(region_width * 0.45))
+        if vertical_y1 <= vertical_y0 or vertical_x1 <= vertical_x0:
+            return None
+
+        vertical_profile = region[
+            vertical_y0:vertical_y1, vertical_x0:vertical_x1
+        ].mean(axis=0)
+        axis_x = vertical_x0 + int(np.argmax(vertical_profile))
+        vertical_support = float(np.max(vertical_profile))
+
+        horizontal_y0 = max(1, round(region_height * 0.55))
+        horizontal_y1 = min(region_height - 1, round(region_height * 0.97))
+        horizontal_x0 = max(1, round(region_width * 0.05))
+        horizontal_x1 = min(
+            region_width - 1, round(region_width * 0.95)
+        )
+        if horizontal_y1 <= horizontal_y0 or horizontal_x1 <= horizontal_x0:
+            return None
+
+        horizontal_profile = region[
+            horizontal_y0:horizontal_y1, horizontal_x0:horizontal_x1
+        ].mean(axis=1)
+        axis_y = horizontal_y0 + int(np.argmax(horizontal_profile))
+        horizontal_support = float(np.max(horizontal_profile))
+
+        vertical_neighborhood = region[
+            vertical_y0:axis_y,
+            max(0, axis_x - 1):min(region_width, axis_x + 2),
+        ]
+        horizontal_neighborhood = region[
+            max(0, axis_y - 1):min(region_height, axis_y + 2),
+            horizontal_x0:horizontal_x1,
+        ]
+        vertical_coverage = (
+            float(np.any(vertical_neighborhood, axis=1).mean())
+            if vertical_neighborhood.size else 0.0
+        )
+        horizontal_coverage = (
+            float(np.any(horizontal_neighborhood, axis=0).mean())
+            if horizontal_neighborhood.size else 0.0
+        )
+        intersection = region[
+            max(0, axis_y - 1):min(region_height, axis_y + 2),
+            max(0, axis_x - 1):min(region_width, axis_x + 2),
+        ].any()
+        if not (
+            vertical_support >= 0.58
+            and horizontal_support >= 0.58
+            and vertical_coverage >= 0.58
+            and horizontal_coverage >= 0.58
+            and intersection
+        ):
+            return None
+        return {
+            "vertical_axis_x": int(axis_x),
+            "horizontal_axis_y": int(axis_y),
+            "vertical_support": round(vertical_support, 4),
+            "horizontal_support": round(horizontal_support, 4),
+            "vertical_coverage": round(vertical_coverage, 4),
+            "horizontal_coverage": round(horizontal_coverage, 4),
+        }
+
+    gutter_start, gutter_end = max(
+        central_gutters,
+        key=lambda run: (
+            run[1] - run[0],
+            -abs((run[0] + run[1]) / 2.0 - crop_width / 2.0),
+        ),
+    )
+    split_x = (gutter_start + gutter_end) // 2
+    left_evidence = independent_axis_evidence(ink[:, :split_x])
+    right_evidence = independent_axis_evidence(ink[:, split_x:])
+    if left_evidence is None or right_evidence is None:
+        return []
+
+    split_global_x = x0 + split_x
+    common = {
+        "candidate_type": "WIDE_FRAME_SPLIT_BY_INDEPENDENT_SIDE_AXES",
+        "parent_plot_frame_bbox": [x0, y0, x1, y1],
+        "split_gutter_bbox": [
+            x0 + gutter_start, y0, x0 + gutter_end, y1
+        ],
+        "split_axis": "VERTICAL",
+    }
+    score = float(candidate.get("score") or 0.0)
+    return [
+        {
+            **candidate,
+            **common,
+            "pixel_bbox": [x0, y0, split_global_x, y1],
+            "side_axis_evidence": left_evidence,
+            "score": score,
+        },
+        {
+            **candidate,
+            **common,
+            "pixel_bbox": [split_global_x, y0, x1, y1],
+            "side_axis_evidence": right_evidence,
+            "score": score,
+        },
+    ]
+
+
 def _runs(mask) -> list[tuple[int, int]]:
     values = [bool(value) for value in mask]
     output: list[tuple[int, int]] = []
