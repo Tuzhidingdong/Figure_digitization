@@ -5253,7 +5253,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     image_available = image_bytes is not None
 
                 if image_available:
-                    semantic_ocr_text = "\\n".join(
+                    semantic_ocr_text = "\n".join(
                         str(row.get("text") or row.get("txt") or row.get("label") or "")
                         for row in figure_layout_ocr_evidence if isinstance(row, dict)
                     )
@@ -5608,10 +5608,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     proposed_contexts = {
                         "PAPER": paper_condition_text,
                         "FIGURE": figure_caption,
-                        "PANEL": "\\n".join(
+                        "PANEL": "\n".join(
                             str(value) for value in panel_axis_text if value
                         ),
-                        "PANEL_OCR": "\\n".join(
+                        "PANEL_OCR": "\n".join(
                             str(value) for value in panel_ocr_texts if value
                         ),
                         "SERIES": str(
