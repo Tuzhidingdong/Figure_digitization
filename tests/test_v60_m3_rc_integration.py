@@ -1100,3 +1100,167 @@ def test_semantic_figure_funnel_skips_deterministic_and_profile_excluded_images(
     ):
         provider.assess_figure(profile, "candidate caption", "OCR", image_path="figure.png")
     assert provider.calls == 1
+
+
+def test_layout_figure_is_rejected_when_semantic_figure_budget_is_exhausted(
+    monkeypatch, tmp_path: Path,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    output_root = tmp_path / "output"
+    layout_image = tmp_path / "layout-figure.png"
+    layout_image.write_bytes(b"layout figure image")
+    layout_temp_root = tmp_path / "layout-temp"
+    layout_temp_root.mkdir()
+    layout_temp_owner = SimpleNamespace(
+        name=str(layout_temp_root), cleanup=lambda: None,
+    )
+    inventory_path = tmp_path / "figure_inventory.json"
+    source_figure = {
+        "figure_id": "figure-over-budget",
+        "page": None,
+        "image_path": "layout-figure.png",
+        "caption": "A figure without a deterministic Profile match.",
+    }
+    snapshot = SimpleNamespace(
+        paper_id="paper",
+        source_dir="paper",
+        artifacts=[],
+        missing_roles=[],
+        warnings=[],
+        resolved_main_pdf=None,
+        external_sources=[],
+        input_fingerprint="input-fingerprint",
+        to_dict=lambda: {"paper_id": "paper"},
+    )
+    context = SimpleNamespace(
+        fingerprint="context-fingerprint",
+        search=lambda *args, **kwargs: [],
+    )
+    panel_extractions = []
+
+    monkeypatch.setattr(
+        pipeline, "processing_stage_state",
+        lambda *args, **kwargs: {
+            "overrides": {},
+            "qc_thresholds": {"status": "TEST"},
+            "stage_fingerprint": "stage-fingerprint",
+            "algorithm_implementation_fingerprint": "implementation-fingerprint",
+            "profile_config_fingerprint": "profile-fingerprint",
+        },
+    )
+    monkeypatch.setattr(
+        pipeline, "_inventory",
+        lambda *args, **kwargs: ([source_figure], inventory_path),
+    )
+    monkeypatch.setattr(
+        pipeline, "_extract_optional_pdf_layout",
+        lambda *args, **kwargs: (
+            [source_figure], None, layout_temp_owner, None, [], "mock-layout",
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline, "_semantic_figure_budget_selection",
+        lambda *args, **kwargs: (
+            {1: {"status": "UNMATCHED"}},
+            {1},
+            {1},
+        ),
+    )
+    monkeypatch.setattr(
+        pipeline, "_source_figure_image_path",
+        lambda *args, **kwargs: layout_image,
+    )
+    monkeypatch.setattr(
+        pipeline, "_figure_panels",
+        lambda *args, **kwargs: [{
+            "panel_id": "panel-must-not-be-extracted",
+            "plot_box": [0, 0, 10, 10],
+        }],
+    )
+    monkeypatch.setattr(
+        pipeline, "_create_semantic_provider",
+        lambda *args, **kwargs: Mock(),
+    )
+    monkeypatch.setattr(
+        pipeline, "_assess_semantic_figure_with_budget",
+        lambda *args, **kwargs: (None, False),
+    )
+
+    def unexpected_panel_extraction(*args, **kwargs):
+        panel_extractions.append((args, kwargs))
+        return []
+
+    monkeypatch.setattr(pipeline, "_extract_panel", unexpected_panel_extraction)
+    monkeypatch.setattr(
+        pipeline.PaperContextIndex, "build",
+        lambda *args, **kwargs: context,
+    )
+    monkeypatch.setattr(
+        pipeline, "build_semantic_pass1",
+        lambda *args, **kwargs: None,
+    )
+    monkeypatch.setattr(
+        pipeline, "build_semantic_package",
+        lambda *args, **kwargs: {
+            "cross_validation": {"status": "NOT_APPLICABLE"},
+        },
+    )
+    monkeypatch.setattr(
+        pipeline, "_check_memory_budget",
+        lambda *args, **kwargs: {
+            "rss_bytes": 0, "soft_limit_exceeded": False,
+        },
+    )
+    monkeypatch.setattr(pipeline, "_directory_size", lambda *args, **kwargs: 0)
+    monkeypatch.setattr(
+        pipeline, "_paper_disk_usage",
+        lambda *args, **kwargs: {
+            "evidence_bytes": 0,
+            "context_index_bytes": 0,
+            "budgeted_storage_bytes": 0,
+        },
+    )
+    monkeypatch.setattr(
+        pipeline, "write_paper_artifacts",
+        lambda *args, **kwargs: {
+            "paper_root": output_root / "papers" / "paper",
+        },
+    )
+
+    result = pipeline.process_paper(
+        input_root,
+        Path("paper"),
+        output_root,
+        options={
+            "layout_backend": "yolo",
+            "semantic_provider": "opencode-cli",
+            "semantic_max_figure_calls_per_paper": 1,
+            "task_profile": {
+                "profile_id": "domain-neutral-test",
+                "condition_slots": [],
+            },
+        },
+        input_snapshot=snapshot,
+    )
+
+    figure = result["figures"][0]
+    assert figure["semantic_assessment"] == {
+        "status": "SKIPPED",
+        "reason_code": "SEMANTIC_FIGURE_BUDGET_EXHAUSTED",
+        "max_figure_calls_per_paper": 1,
+    }
+    assert figure["semantic_decision"] == "SKIPPED_SEMANTIC_FIGURE_BUDGET"
+    assert figure["profile_layout_decision"] == "REJECTED_BY_TASK_PROFILE"
+    assert (
+        "SEMANTIC_FIGURE_BUDGET_EXHAUSTED:figure-over-budget:1"
+        in result["snapshot"]["warnings"]
+    )
+    assert (
+        "PDF_LAYOUT_FIGURE_OUT_OF_PROFILE_SCOPE:figure-over-budget"
+        in result["snapshot"]["warnings"]
+    )
+    assert result["panels"] == []
+    assert result["panel_count"] == 0
+    assert panel_extractions == []
