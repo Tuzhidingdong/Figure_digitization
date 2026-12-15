@@ -5722,7 +5722,6 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             if (
                 not semantic_decided
                 and figure_profile_match.get("status") != "MATCHED"
-                and not figure_semantic_budget_exhausted
             ):
                 figure["profile_layout_decision"] = "REJECTED_BY_TASK_PROFILE"
                 snapshot.warnings.append(
