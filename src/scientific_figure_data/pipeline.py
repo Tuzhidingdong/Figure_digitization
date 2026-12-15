@@ -4527,6 +4527,52 @@ def _semantic_condition_blocks(contexts: dict[str, Any]) -> list[dict[str, str]]
     return blocks
 
 
+def _semantic_usage_metadata(provider: Any) -> dict[str, Any] | None:
+    """Return sanitized, machine-reported OpenCode usage for artifact metadata."""
+    last_usage = getattr(provider, "last_usage", None)
+    if not isinstance(last_usage, dict) or not last_usage:
+        return None
+    result = {"provider": "opencode-cli", "last_call": dict(last_usage)}
+    totals = getattr(provider, "usage_totals", None)
+    if isinstance(totals, dict) and totals:
+        result["totals"] = dict(totals)
+    return result
+
+
+def _should_assess_semantic_figure(
+    task_profile: Any,
+    figure_profile_match: Any,
+    *,
+    image_available: bool,
+) -> bool:
+    """Gate figure-level VLM calls behind deterministic Profile and asset checks."""
+    if not isinstance(task_profile, dict) or not image_available:
+        return False
+    match = figure_profile_match if isinstance(figure_profile_match, dict) else {}
+    if match.get("status") == "MATCHED":
+        return False
+    if match.get("reason") == "EXCLUDED_BY_PROFILE_PATTERN":
+        return False
+    return True
+
+
+def _attach_semantic_panel_metadata(
+    metadata: dict[str, Any],
+    semantic_panel_assessment: Any,
+) -> None:
+    """Add VLM panel metadata without replacing deterministic extraction signals."""
+    if semantic_panel_assessment is None:
+        return
+    if hasattr(semantic_panel_assessment, "to_dict"):
+        payload = semantic_panel_assessment.to_dict()
+    elif isinstance(semantic_panel_assessment, dict):
+        payload = dict(semantic_panel_assessment)
+    else:
+        payload = None
+    if isinstance(payload, dict) and payload:
+        metadata.setdefault("semantic_panel_assessment", payload)
+
+
 def _apply_semantic_condition_fallback(
     record: SeriesRecord,
     task_profile: dict,
@@ -4535,13 +4581,22 @@ def _apply_semantic_condition_fallback(
 ) -> dict[str, Any]:
     """Supplement only deterministically unresolved/conflicting Profile slots."""
     deterministic = bind_conditions(task_profile.get("condition_slots", []), contexts)
+    existing_bindings = record.metadata.get("condition_bindings")
+    if isinstance(existing_bindings, dict):
+        for slot_name, binding in existing_bindings.items():
+            if (
+                isinstance(binding, dict)
+                and binding.get("status") == "REPORTED"
+                and deterministic.get(slot_name, {}).get("status") != "REPORTED"
+            ):
+                deterministic[slot_name] = dict(binding)
     record.metadata["condition_bindings"] = deterministic
     pending = {
         name for name, binding in deterministic.items()
         if binding.get("status") in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
     }
     if not pending:
-        record.metadata["semantic_condition_attributions"] = []
+        record.metadata.setdefault("semantic_condition_attributions", [])
         return deterministic
 
     subset_profile = dict(task_profile)
@@ -4553,9 +4608,15 @@ def _apply_semantic_condition_fallback(
     verification_rows = []
     try:
         raw = provider.attribute_conditions(subset_profile, context_blocks)
+        usage_metadata = _semantic_usage_metadata(provider)
+        if usage_metadata is not None:
+            record.metadata["semantic_usage"] = usage_metadata
         from .semantic_provider import verify_semantic_evidence
         verified = verify_semantic_evidence(raw or [], task_profile, context_blocks)
     except Exception as exc:
+        usage_metadata = _semantic_usage_metadata(provider)
+        if usage_metadata is not None:
+            record.metadata["semantic_usage"] = usage_metadata
         record.metadata["semantic_condition_attributions"] = [{
             "status": "ABSTAIN", "reason_code": type(exc).__name__,
         }]
@@ -4637,6 +4698,22 @@ def _apply_semantic_condition_fallback(
     record.metadata["condition_bindings"] = deterministic
     record.metadata["semantic_condition_attributions"] = verification_rows
     return deterministic
+
+
+def _apply_semantic_condition_fallback_for_mode(
+    semantic_mode: str,
+    record: SeriesRecord,
+    task_profile: dict,
+    contexts: dict[str, Any],
+    provider: Any,
+) -> dict[str, Any]:
+    """Run the verified fallback for every explicitly enabled semantic backend."""
+    if semantic_mode not in {"openai-compatible", "opencode-cli"}:
+        existing = record.metadata.get("condition_bindings")
+        return existing if isinstance(existing, dict) else {}
+    return _apply_semantic_condition_fallback(
+        record, task_profile, contexts, provider,
+    )
 
 
 def _semantic_panel_for_label(
@@ -5150,67 +5227,88 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     }
 
         figure_semantic_assessment = None
+        semantic_image_path = None
         if semantic_mode in {"openai-compatible", "opencode-cli"} and isinstance(task_profile, dict):
             semantic_image_path = _source_figure_image_path(
                 paper_dir, source_figure, layout_temp_root,
             )
-            image_bytes = None
-            if semantic_mode == "openai-compatible" and semantic_image_path is not None:
-                try:
-                    image_bytes = semantic_image_path.read_bytes()
-                except OSError:
-                    image_bytes = None
-            semantic_ocr_text = "\n".join(
-                str(row.get("text") or row.get("txt") or row.get("label") or "")
-                for row in figure_layout_ocr_evidence if isinstance(row, dict)
-            )
+            image_available = False
             try:
-                if semantic_mode == "opencode-cli":
-                    figure_semantic_assessment = semantic_provider.assess_figure(
-                        task_profile,
-                        str(figure.get("caption") or ""),
-                        semantic_ocr_text,
-                        image_path=semantic_image_path,
-                    )
-                else:
-                    figure_semantic_assessment = semantic_provider.assess_figure(
-                        task_profile,
-                        str(figure.get("caption") or ""),
-                        semantic_ocr_text,
-                        image_bytes=image_bytes,
-                        image_mime_type="image/png",
-                    )
-            except Exception:
-                # Optional semantic errors never block the deterministic extraction path.
-                figure_semantic_assessment = None
-            if figure_semantic_assessment is not None:
-                assessment_payload = (
-                    figure_semantic_assessment.to_dict()
-                    if hasattr(figure_semantic_assessment, "to_dict")
-                    else dict(figure_semantic_assessment)
-                    if isinstance(figure_semantic_assessment, dict) else None
+                image_available = (
+                    semantic_image_path is not None and semantic_image_path.is_file()
                 )
-                if assessment_payload is not None:
-                    figure["semantic_assessment"] = assessment_payload
-                if getattr(figure_semantic_assessment, "status", None) == "ASSESSED":
-                    positive_panel_assessments = [
-                        item for item in getattr(figure_semantic_assessment, "panels", ())
-                        if getattr(item, "matches_target", False)
-                    ]
-                    if (
-                        getattr(figure_semantic_assessment, "matches_target", None) is False
-                        and not positive_panel_assessments
-                    ):
-                        figure["semantic_decision"] = "REJECTED_NON_TARGET"
-                        snapshot.warnings.append(
-                            f"SEMANTIC_FIGURE_REJECTED:{figure_id}"
+            except OSError:
+                image_available = False
+
+            if _should_assess_semantic_figure(
+                task_profile, figure_profile_match,
+                image_available=image_available,
+            ):
+                image_bytes = None
+                if semantic_mode == "openai-compatible":
+                    try:
+                        image_bytes = semantic_image_path.read_bytes()
+                    except OSError:
+                        image_bytes = None
+                    image_available = image_bytes is not None
+
+                if image_available:
+                    semantic_ocr_text = "\\n".join(
+                        str(row.get("text") or row.get("txt") or row.get("label") or "")
+                        for row in figure_layout_ocr_evidence if isinstance(row, dict)
+                    )
+                    try:
+                        if semantic_mode == "opencode-cli":
+                            figure_semantic_assessment = semantic_provider.assess_figure(
+                                task_profile,
+                                str(figure.get("caption") or ""),
+                                semantic_ocr_text,
+                                image_path=semantic_image_path,
+                            )
+                        else:
+                            figure_semantic_assessment = semantic_provider.assess_figure(
+                                task_profile,
+                                str(figure.get("caption") or ""),
+                                semantic_ocr_text,
+                                image_bytes=image_bytes,
+                                image_mime_type="image/png",
+                            )
+                    except Exception:
+                        # Optional semantic errors never block deterministic extraction.
+                        figure_semantic_assessment = None
+
+                    usage_metadata = _semantic_usage_metadata(semantic_provider)
+                    if usage_metadata is not None:
+                        figure["semantic_usage"] = usage_metadata
+
+                    if figure_semantic_assessment is not None:
+                        assessment_payload = (
+                            figure_semantic_assessment.to_dict()
+                            if hasattr(figure_semantic_assessment, "to_dict")
+                            else dict(figure_semantic_assessment)
+                            if isinstance(figure_semantic_assessment, dict) else None
                         )
-                        continue
-            elif figure_semantic_assessment is None:
-                figure["semantic_assessment"] = {
-                    "status": "ABSTAIN",
-                    "reason_code": "PROVIDER_FAILURE",
-                }
+                        if assessment_payload is not None:
+                            figure["semantic_assessment"] = assessment_payload
+                        if getattr(figure_semantic_assessment, "status", None) == "ASSESSED":
+                            positive_panel_assessments = [
+                                item for item in getattr(figure_semantic_assessment, "panels", ())
+                                if getattr(item, "matches_target", False)
+                            ]
+                            if (
+                                getattr(figure_semantic_assessment, "matches_target", None) is False
+                                and not positive_panel_assessments
+                            ):
+                                figure["semantic_decision"] = "REJECTED_NON_TARGET"
+                                snapshot.warnings.append(
+                                    f"SEMANTIC_FIGURE_REJECTED:{figure_id}"
+                                )
+                                continue
+                    else:
+                        figure["semantic_assessment"] = {
+                            "status": "ABSTAIN",
+                            "reason_code": "PROVIDER_FAILURE",
+                        }
 
         if layout_temp_root is not None and isinstance(task_profile, dict):
             semantic_decided = (
@@ -5420,30 +5518,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 )
                 if figure_semantic_assessment is not None else None
             )
-            if (
-                semantic_mode == "openai-compatible"
-                and semantic_panel_assessment is not None
-                and getattr(semantic_panel_assessment, "matches_target", None) is False
-            ):
-                snapshot.warnings.append(
-                    f"SEMANTIC_PANEL_REJECTED:{figure_id}/{panel_id}"
-                )
-                continue
+            # Panel-level semantic assessments are metadata only. Deterministic
+            # OCR matching remains the sole source of profile_ocr_evidence.
             panel_profile_ocr_match = None
-            if semantic_panel_assessment is not None:
-                panel_profile_ocr_match = _semantic_profile_signal(
-                    semantic_panel_assessment,
-                )
-            elif (
-                semantic_mode == "openai-compatible"
-                and figure_semantic_assessment is not None
-                and len(panel_sources) == 1
-                and getattr(figure_semantic_assessment, "status", None) == "ASSESSED"
-            ):
-                panel_profile_ocr_match = _semantic_profile_signal(
-                    figure_semantic_assessment,
-                )
-            elif (
+            if (
                 isinstance(task_profile, dict)
                 and len(panel_sources) > 1
                 and options.get("ocr")
@@ -5455,6 +5533,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     ],
                     task_profile,
                 )
+            panel_semantic_profile_signal = (
+                _semantic_profile_signal(semantic_panel_assessment)
+                if semantic_panel_assessment is not None else None
+            )
             panel_matched_labels = sorted(
                 profile_matched_panel_labels
                 | {
@@ -5494,8 +5576,18 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             for item in extracted:
                 item.metadata["ocr_status"] = ocr_status
-                if panel_profile_ocr_match is not None:
+                if (
+                    panel_profile_ocr_match is not None
+                    and item.metadata.get("profile_ocr_evidence") is None
+                ):
                     item.metadata["profile_ocr_evidence"] = panel_profile_ocr_match
+                if panel_semantic_profile_signal is not None:
+                    item.metadata.setdefault(
+                        "semantic_profile_assessment", panel_semantic_profile_signal,
+                    )
+                _attach_semantic_panel_metadata(
+                    item.metadata, semantic_panel_assessment,
+                )
                 item.metadata["panel_caption_clause"] = panel_caption_clause
                 item.metadata["panel_caption_clause_provenance"] = (
                     panel_caption_clause_provenance
@@ -5513,16 +5605,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
                         panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
                     ]
-                    item.metadata["condition_contexts"] = {
+                    proposed_contexts = {
                         "PAPER": paper_condition_text,
                         "FIGURE": figure_caption,
-                        "PANEL": "\n".join(
+                        "PANEL": "\\n".join(
                             str(value) for value in panel_axis_text if value
                         ),
-                        "PANEL_OCR": (
-                            "\n".join(panel_ocr_texts)
-                            if semantic_mode == "openai-compatible"
-                            else str((panel_profile_ocr_match or {}).get("normalized_text") or "")
+                        "PANEL_OCR": "\\n".join(
+                            str(value) for value in panel_ocr_texts if value
                         ),
                         "SERIES": str(
                             item.metadata.get("legend_label")
@@ -5531,11 +5621,18 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         ),
                         "FIGURE_ID": str(figure_id),
                     }
-                    if semantic_mode == "openai-compatible":
-                        _apply_semantic_condition_fallback(
-                            item, task_profile, item.metadata["condition_contexts"],
-                            semantic_provider,
-                        )
+                    existing_contexts = item.metadata.get("condition_contexts")
+                    condition_contexts = (
+                        dict(existing_contexts) if isinstance(existing_contexts, dict) else {}
+                    )
+                    for context_key, context_value in proposed_contexts.items():
+                        if condition_contexts.get(context_key) in (None, ""):
+                            condition_contexts[context_key] = context_value
+                    item.metadata["condition_contexts"] = condition_contexts
+                    _apply_semantic_condition_fallback_for_mode(
+                        semantic_mode, item, task_profile, condition_contexts,
+                        semantic_provider,
+                    )
 
             legend_context_result = None
             if saved_crop is not None and isinstance(task_profile, dict):
@@ -5943,7 +6040,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 **({
                     "semantic_assessment": asdict(semantic_panel_assessment)
                     if semantic_panel_assessment is not None else None
-                } if semantic_mode == "openai-compatible" else {}),
+                } if semantic_mode in {"openai-compatible", "opencode-cli"} else {}),
                 "bbox": bbox,
                 "source_bbox": source_bbox,
                 "normalized_bbox": normalized_bbox,

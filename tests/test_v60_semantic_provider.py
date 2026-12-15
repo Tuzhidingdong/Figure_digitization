@@ -402,3 +402,50 @@ def test_opencode_cli_preserves_protocol_image_bytes_via_temporary_file(
     assert captured["image_bytes"] == b"temporary image bytes"
     assert captured["image_path"].suffix == ".png"
     assert not captured["image_path"].exists()
+
+
+
+def test_opencode_cli_extracts_and_aggregates_step_finish_usage(monkeypatch):
+    payload_text = json.dumps(_condition_payload(), ensure_ascii=False)
+    stdout = "\\n".join([
+        json.dumps({"type": "text", "part": {"text": payload_text}}),
+        json.dumps({
+            "type": "step-finish",
+            "properties": {"usage": {
+                "input": 120, "output": 24, "reasoning": 8,
+                "cache_read": 40, "cost": 0.012,
+                "api_key": "must-not-be-recorded",
+            }},
+        }),
+        json.dumps({
+            "type": "step_finish",
+            "part": {"usage": {
+                "input": 30, "output": 6, "reasoning": 2,
+                "cache_read": 10, "cost": 0.003,
+            }},
+        }),
+    ])
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.shutil.which",
+        lambda name: "/usr/bin/opencode" if name == "opencode" else None,
+    )
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.subprocess.run",
+        lambda command, **kwargs: _cli_result(stdout),
+    )
+    provider = OpencodeCliSemanticProvider()
+    result = provider.attribute_conditions(
+        _profile(), "The sample temperature was 25 °C.",
+    )
+    assert result[0].status == "REPORTED"
+    assert provider.last_usage == {
+        "input": 150,
+        "output": 30,
+        "reasoning": 10,
+        "cache_read": 50,
+        "cost": pytest.approx(0.015),
+    }
+    assert provider.usage_totals == provider.last_usage
+    assert provider.usage_calls == 1
+    assert "api_key" not in json.dumps(provider.usage_totals)
+    assert "must-not-be-recorded" not in json.dumps(provider.usage_totals)

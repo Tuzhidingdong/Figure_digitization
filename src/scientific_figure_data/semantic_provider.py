@@ -640,6 +640,9 @@ class OpencodeCliSemanticProvider:
         except (TypeError, ValueError) as exc:
             raise ValueError("OpenCode semantic timeout configuration is invalid") from exc
         self.timeout_s = float(configured_timeout)
+        self.last_usage: dict[str, int | float] = {}
+        self.usage_totals: dict[str, int | float] = {}
+        self.usage_calls = 0
 
     def _resolve_command(self) -> list[str]:
         requested = self.executable or os.environ.get("SFD_SEMANTIC_CLI_BIN")
@@ -674,8 +677,48 @@ class OpencodeCliSemanticProvider:
         return [resolved]
 
     @staticmethod
-    def _parse_output(stdout: str) -> Any:
-        """Accept a JSON object or OpenCode's NDJSON assistant event stream."""
+    def _extract_usage(events: Sequence[Any]) -> dict[str, int | float]:
+        """Aggregate whitelisted numeric usage fields from step-finish events."""
+        totals: dict[str, int | float] = {}
+        allowed = ("input", "output", "reasoning", "cache_read", "cost")
+        for event in events:
+            if not isinstance(event, Mapping):
+                continue
+            event_type = str(event.get("type") or event.get("event") or "").casefold()
+            normalized_type = event_type.replace("_", "-").replace(".", "-")
+            candidates = [event.get("usage")]
+            for container_key in ("properties", "part", "data", "result"):
+                nested = event.get(container_key)
+                if isinstance(nested, Mapping):
+                    candidates.append(nested.get("usage"))
+            usage = next(
+                (candidate for candidate in candidates if isinstance(candidate, Mapping)),
+                None,
+            )
+            if usage is None:
+                continue
+            # Explicit usage envelopes are accepted directly; event streams are
+            # restricted to completed-step events to avoid counting partial updates.
+            if event_type and not (
+                "step" in normalized_type and "finish" in normalized_type
+            ):
+                continue
+            for key in allowed:
+                value = usage.get(key)
+                if (
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and value == value
+                    and value not in (float("inf"), float("-inf"))
+                ):
+                    totals[key] = totals.get(key, 0) + value
+        return totals
+
+    @staticmethod
+    def _parse_output_with_usage(
+        stdout: str,
+    ) -> tuple[Any, dict[str, int | float]]:
+        """Parse the response and independently extract safe usage telemetry."""
         try:
             decoded = json.loads(stdout)
         except json.JSONDecodeError:
@@ -683,13 +726,13 @@ class OpencodeCliSemanticProvider:
         if isinstance(decoded, Mapping) and (
             "status" in decoded or "attributions" in decoded
         ):
-            return decoded
+            return decoded, OpencodeCliSemanticProvider._extract_usage([decoded])
         if isinstance(decoded, Mapping):
             result = decoded.get("result")
             if isinstance(result, Mapping) and (
                 "status" in result or "attributions" in result
             ):
-                return result
+                return result, OpencodeCliSemanticProvider._extract_usage([decoded])
         events: list[Any]
         if decoded is not None:
             events = decoded if isinstance(decoded, list) else [decoded]
@@ -708,9 +751,15 @@ class OpencodeCliSemanticProvider:
         if not assistant_text:
             raise _OpencodeCliFailure("INVALID_JSON")
         try:
-            return _parse_json_document(assistant_text)
+            payload = _parse_json_document(assistant_text)
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             raise _OpencodeCliFailure("INVALID_JSON") from exc
+        return payload, OpencodeCliSemanticProvider._extract_usage(events)
+
+    @staticmethod
+    def _parse_output(stdout: str) -> Any:
+        """Backward-compatible response-only parser."""
+        return OpencodeCliSemanticProvider._parse_output_with_usage(stdout)[0]
 
     def _run_prompt(
         self,
@@ -718,6 +767,7 @@ class OpencodeCliSemanticProvider:
         *,
         image_path: str | Path | None = None,
     ) -> Any:
+        self.last_usage = {}
         command = self._resolve_command()
         command.extend(["run", "--format", "json"])
         if self.model:
@@ -755,7 +805,13 @@ class OpencodeCliSemanticProvider:
         else:
             raise _OpencodeCliFailure("INVALID_JSON")
         try:
-            return self._parse_output(stdout)
+            payload, usage = self._parse_output_with_usage(stdout)
+            self.last_usage = usage
+            if usage:
+                self.usage_calls += 1
+                for key, value in usage.items():
+                    self.usage_totals[key] = self.usage_totals.get(key, 0) + value
+            return payload
         except _OpencodeCliFailure:
             raise
         except Exception as exc:

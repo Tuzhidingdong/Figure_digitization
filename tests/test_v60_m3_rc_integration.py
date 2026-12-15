@@ -783,3 +783,88 @@ def test_opencode_cli_is_available_through_cli_and_pipeline_factory():
     assert isinstance(provider, OpencodeCliSemanticProvider)
     assert provider.model == "local-opencode-model"
     assert provider.timeout_s == 12.5
+
+
+
+@pytest.mark.parametrize("evidence_quote, expected_status", [
+    ("prepared at 25 °C", "REPORTED"),
+    ("prepared at 999 °C", "NOT_REPORTED"),
+])
+def test_opencode_cli_mode_runs_condition_fallback_only_after_verification(
+    evidence_quote, expected_status,
+):
+    provider = _StaticConditionProvider([
+        SemanticConditionAttribution(
+            slot_name="preparation_temperature", value=25, unit="°C",
+            scope="PAPER", evidence_quote=evidence_quote,
+            status="REPORTED", confidence=0.96,
+        )
+    ])
+    record = _series_record()
+    bindings = pipeline._apply_semantic_condition_fallback_for_mode(
+        "opencode-cli", record, _profile(), _contexts(), provider,
+    )
+    assert len(provider.calls) == 1
+    assert bindings["preparation_temperature"]["status"] == expected_status
+    if expected_status == "REPORTED":
+        assert record.conditions[0]["source"] == "semantic_provider_verified"
+    else:
+        assert record.conditions == []
+        assert record.metadata["semantic_condition_attributions"][0][
+            "verification_reason"
+        ] == "VERIFICATION_FAILED"
+
+
+def test_semantic_panel_metadata_is_additive_and_preserves_deterministic_signals():
+    deterministic_ocr = {
+        "status": "MATCHED", "positive_match": True,
+        "normalized_text": "time (s) current density (mA cm-2)",
+    }
+    deterministic_binding = {
+        "status": "REPORTED", "value": 25, "unit": "°C",
+        "source": "deterministic_ocr",
+    }
+    contexts = {"PANEL_OCR": "raw OCR axis text"}
+    metadata = {
+        "profile_ocr_evidence": deterministic_ocr,
+        "reported_condition_slot_count": 1,
+        "condition_bindings": {"preparation_temperature": deterministic_binding},
+        "condition_contexts": contexts,
+    }
+    pipeline._attach_semantic_panel_metadata(metadata, {
+        "matches_target": False,
+        "reason_code": "PANEL_AXIS_MISMATCH",
+        "normalized_text": "semantic model's alternate axis interpretation",
+    })
+    assert metadata["semantic_panel_assessment"]["matches_target"] is False
+    assert metadata["profile_ocr_evidence"] is deterministic_ocr
+    assert metadata["reported_condition_slot_count"] == 1
+    assert metadata["condition_bindings"]["preparation_temperature"] == deterministic_binding
+    assert metadata["condition_contexts"] is contexts
+    assert metadata["condition_contexts"]["PANEL_OCR"] == "raw OCR axis text"
+
+
+def test_semantic_figure_funnel_skips_deterministic_and_profile_excluded_images():
+    profile = {"profile_id": "neutral", "condition_slots": []}
+    assert not pipeline._should_assess_semantic_figure(
+        profile, {"status": "MATCHED", "reason": "POSITIVE_PATTERN_MATCH"},
+        image_available=True,
+    )
+    assert not pipeline._should_assess_semantic_figure(
+        profile, {
+            "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+            "reason": "EXCLUDED_BY_PROFILE_PATTERN",
+        },
+        image_available=True,
+    )
+    assert not pipeline._should_assess_semantic_figure(
+        profile, {"status": "SKIPPED_OUT_OF_PROFILE_SCOPE"},
+        image_available=False,
+    )
+    assert pipeline._should_assess_semantic_figure(
+        profile, {
+            "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+            "reason": "NO_POSITIVE_PATTERN_MATCHED",
+        },
+        image_available=True,
+    )
