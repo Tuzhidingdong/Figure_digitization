@@ -771,7 +771,7 @@ class OpencodeCliSemanticProvider:
             raise ValueError("OpenCode semantic timeout configuration is invalid") from exc
         self.timeout_s = float(configured_timeout)
         self.last_usage: dict[str, int | float] = {}
-        self._usage_totals: dict[str, int | float] = {"calls": 0}
+        self._usage_totals: dict[str, int | float] = {}
         # Keep the established public attribute as an alias for compatibility.
         self.usage_totals = self._usage_totals
         self.usage_calls = 0
@@ -987,7 +987,6 @@ class OpencodeCliSemanticProvider:
                 raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
             command.extend(["--file", str(image)])
         self.usage_calls += 1
-        self._usage_totals["calls"] = self._usage_totals.get("calls", 0) + 1
         try:
             completed = subprocess.run(
                 command,
