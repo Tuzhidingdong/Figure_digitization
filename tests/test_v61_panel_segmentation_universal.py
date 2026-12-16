@@ -195,8 +195,8 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
     assert top_panel["plot_frame_refinement"] == (
         "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
     )
-    assert top_panel["bbox"][0] <= 972
-    assert top_panel["bbox"][2] >= 1307
+    assert top_panel["bbox"][0] <= actual_frame[0]
+    assert top_panel["bbox"][2] >= actual_frame[2]
     # Once the correct X extent is known, the lower-left plot is not a blocker;
     # the upper crop can retain the Cycle Numbers row through y=410.
     assert _auto_frame_bottom_limit(refined[0][1:], refined, 807) >= 410
