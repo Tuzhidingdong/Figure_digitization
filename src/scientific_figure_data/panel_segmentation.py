@@ -321,10 +321,38 @@ def _refine_weak_panel_frame_geometries(
             if panel_x1 <= panel_x0 or panel_y1 <= panel_y0:
                 continue
 
-            crop = source.crop((panel_x0, panel_y0, panel_x1, panel_y1))
+            panel_height = max(1, _fy1 - _fy0)
+            left_boundary = max(0, _fx0 - round(source.size[0] * 0.45))
+            right_boundary = min(
+                source.size[0], _fx1 + round(source.size[0] * 0.45)
+            )
+            for other_panel, ox0, oy0, ox1, oy1 in refined_geometry:
+                if other_panel is panel:
+                    continue
+                vertical_overlap = max(
+                    0, min(_fy1, oy1) - max(_fy0, oy0)
+                )
+                minimum_height = max(1, min(panel_height, oy1 - oy0))
+                if vertical_overlap / float(minimum_height) < 0.30:
+                    continue
+                if ox1 <= _fx0:
+                    left_boundary = max(left_boundary, ox1)
+                elif ox0 >= _fx1:
+                    right_boundary = min(right_boundary, ox0)
+
+            # The initial panel box is only a small margin around its weak
+            # candidate. Expand the temporary detector crop to the same
+            # sibling-clipped horizontal search limits used by OCR assignment.
+            crop_x0 = min(panel_x0, left_boundary)
+            crop_x1 = max(panel_x1, right_boundary)
+            crop = source.crop((crop_x0, panel_y0, crop_x1, panel_y1))
+            crop_plot_box = [
+                _fx0 - crop_x0, _fy0 - panel_y0,
+                _fx1 - crop_x0, _fy1 - panel_y0,
+            ]
             try:
                 stronger = _select_stronger_complete_panel_frame(
-                    image_path, crop, current_plot_box
+                    image_path, crop, crop_plot_box
                 )
             finally:
                 crop.close()
@@ -340,12 +368,17 @@ def _refine_weak_panel_frame_geometries(
             if sx1 <= sx0 or sy1 <= sy0:
                 continue
 
-            panel["plot_box"] = [sx0, sy0, sx1, sy1]
             global_frame = [
-                panel_x0 + sx0,
+                crop_x0 + sx0,
                 panel_y0 + sy0,
-                panel_x0 + sx1,
+                crop_x0 + sx1,
                 panel_y0 + sy1,
+            ]
+            panel["plot_box"] = [
+                global_frame[0] - panel_x0,
+                global_frame[1] - panel_y0,
+                global_frame[2] - panel_x0,
+                global_frame[3] - panel_y0,
             ]
             panel["plot_frame_bbox_pixels"] = global_frame
             panel["plot_frame_side_coverage"] = dict(

@@ -138,16 +138,20 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
 
     top_panel = {
         "panel_id": "upper-right",
-        "bbox": [838, 0, 1393, 357],
+        "bbox": [838, 0, 1086, 357],
         "plot_box": [30, 34, 218, 334],
         "plot_frame_bbox_pixels": [868, 34, 1056, 334],
         "plot_frame_side_coverage": {
             "top": 0.0, "bottom": 1.0, "left": 1.0, "right": 0.28
         },
     }
+    left_panel = {"panel_id": "upper-middle"}
+    left_frame = (left_panel, 526, 155, 817, 334)
     lower_panel = {"panel_id": "lower-left"}
     lower_frame = (lower_panel, 34, 381, 922, 493)
-    geometry = [(top_panel, 868, 34, 1056, 334), lower_frame]
+    geometry = [
+        (top_panel, 868, 34, 1056, 334), left_frame, lower_frame
+    ]
 
     # Before refinement, the false 54 px overlap truncates the OCR crop at y=357.
     assert _auto_frame_bottom_limit(
@@ -163,6 +167,13 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
     # Once the correct X extent is known, the lower-left plot is not a blocker;
     # the upper crop can retain the Cycle Numbers row through y=410.
     assert _auto_frame_bottom_limit(refined[0][1:], refined, 807) >= 410
+    assert _expand_auto_frame_bottom_y1(
+        current_y1=357,
+        frame_bbox=refined[0][1:],
+        ocr_row_y_bounds=[(367, 398)],
+        frame_geometry=refined,
+        image_height=807,
+    ) == 410
 
 
 def test_bottom_row_tick_rows_receive_expanded_crop_and_pixel_buffer() -> None:
