@@ -6,7 +6,9 @@ from PIL import Image, ImageDraw
 
 from scientific_figure_data.panel_segmentation import (
     _auto_frame_bottom_limit,
+    _auto_frame_bottom_ocr_vertical_margin,
     _expand_auto_frame_bottom_y1,
+    _is_auto_frame_x_axis_ocr_row,
     _refine_weak_panel_frame_geometries,
     _select_stronger_complete_panel_frame,
     detect_panel_regions,
@@ -176,6 +178,19 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
         frame_geometry=refined,
         image_height=807,
     ) == 410
+
+
+
+def test_bottom_ocr_association_stays_in_the_axis_band() -> None:
+    frame = (972, 82, 1307, 334)
+
+    # The plot-aligned "Cycle Numbers" title sits just below the frame. A
+    # neighboring lower-panel marker and its first Y tick do not belong here.
+    assert _is_auto_frame_x_axis_ocr_row(1140.0, frame)
+    assert not _is_auto_frame_x_axis_ocr_row(928.0, frame)
+    assert _auto_frame_bottom_ocr_vertical_margin(frame, 485) == 88
+    assert _auto_frame_bottom_ocr_vertical_margin(frame, 357) == 50
+    assert (425.0 - frame[3]) > _auto_frame_bottom_ocr_vertical_margin(frame, 485)
 
 
 def test_bottom_row_tick_rows_receive_expanded_crop_and_pixel_buffer() -> None:

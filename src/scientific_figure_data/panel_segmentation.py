@@ -149,6 +149,30 @@ def _auto_frame_bottom_limit(
     return max(fy1, limit)
 
 
+
+def _auto_frame_bottom_ocr_vertical_margin(
+    frame_bbox: tuple[int, int, int, int],
+    bottom_boundary: int,
+) -> int:
+    """Keep OCR association near the X-axis while respecting sibling limits."""
+    _fx0, fy0, _fx1, fy1 = [int(value) for value in frame_bbox]
+    frame_height = max(1, fy1 - fy0)
+    minimum_margin = max(8, round(frame_height * 0.20))
+    available_margin = max(minimum_margin, int(bottom_boundary) - fy1)
+    axis_label_cap = max(minimum_margin, round(frame_height * 0.35))
+    return min(available_margin, axis_label_cap)
+
+
+def _is_auto_frame_x_axis_ocr_row(
+    center_x: float,
+    frame_bbox: tuple[int, int, int, int],
+) -> bool:
+    """Accept below-frame OCR only when horizontally aligned with the plot."""
+    fx0, _fy0, fx1, _fy1 = [int(value) for value in frame_bbox]
+    horizontal_margin = max(8, round((fx1 - fx0) * 0.05))
+    return fx0 - horizontal_margin <= float(center_x) <= fx1 + horizontal_margin
+
+
 def _expand_auto_frame_bottom_y1(
     current_y1: int,
     frame_bbox: tuple[int, int, int, int],
@@ -2181,8 +2205,10 @@ def detect_panel_regions(
             bottom_boundary = _auto_frame_bottom_limit(
                 (fx0, fy0, fx1, fy1), frame_geometry, height
             )
-            bottom_vertical_margin = max(
-                vertical_margin, bottom_boundary - fy1
+            bottom_vertical_margin = (
+                _auto_frame_bottom_ocr_vertical_margin(
+                    (fx0, fy0, fx1, fy1), bottom_boundary
+                )
             )
             left_boundary = max(0, fx0 - round(width * 0.45))
             right_boundary = min(width, fx1 + round(width * 0.45))
@@ -2267,7 +2293,12 @@ def detect_panel_regions(
                         expanded_left, max(left_boundary, row_x0 - 8)
                     )
                 expanded_right = max(expanded_right, min(row_x1, right_boundary))
-                if center_y > fy1:
+                if (
+                    center_y > fy1
+                    and _is_auto_frame_x_axis_ocr_row(
+                        center_x, (fx0, fy0, fx1, fy1)
+                    )
+                ):
                     bottom_ocr_rows.append((row_y0, row_y1))
                 normalized_text = (
                     str(row.get("text") or "").strip()
