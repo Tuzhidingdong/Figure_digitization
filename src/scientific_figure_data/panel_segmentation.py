@@ -398,15 +398,31 @@ def _refine_weak_panel_frame_geometries(
                 crop_x0 + sx1,
                 panel_y0 + sy1,
             ]
-            panel["plot_box"] = [
-                global_frame[0] - panel_x0,
-                global_frame[1] - panel_y0,
-                global_frame[2] - panel_x0,
-                global_frame[3] - panel_y0,
-            ]
             panel["plot_frame_bbox_pixels"] = global_frame
             panel["bbox"][0] = min(panel_x0, global_frame[0])
             panel["bbox"][2] = max(panel_x1, global_frame[2])
+
+            # Frame coordinates describe the closed border. Raster extraction
+            # uses half-open image crops, so retain a small, scale-aware edge
+            # allowance for curve pixels that touch the frame boundary.
+            frame_width = max(1, global_frame[2] - global_frame[0])
+            frame_height = max(1, global_frame[3] - global_frame[1])
+            pad_x = max(1, int(round(frame_width * 0.01)))
+            pad_y = max(1, int(round(frame_height * 0.01)))
+            panel_width = max(1, panel["bbox"][2] - panel["bbox"][0])
+            panel_height = max(1, panel["bbox"][3] - panel["bbox"][1])
+            panel["plot_box"] = [
+                max(0, global_frame[0] - panel_x0 - pad_x),
+                max(0, global_frame[1] - panel_y0 - pad_y),
+                min(
+                    panel_width,
+                    global_frame[2] - panel_x0 + pad_x,
+                ),
+                min(
+                    panel_height,
+                    global_frame[3] - panel_y0 + pad_y,
+                ),
+            ]
             panel["plot_frame_side_coverage"] = dict(
                 stronger.get("side_coverage") or {}
             )

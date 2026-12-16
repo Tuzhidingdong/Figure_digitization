@@ -163,6 +163,10 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
     refined = _refine_weak_panel_frame_geometries(path, geometry)
 
     assert refined[0][1:] == (972, 82, 1307, 334)
+    # The closed frame remains exact for segmentation, while the downstream
+    # half-open raster crop receives a small, clipped edge allowance.
+    assert top_panel["plot_box"] == [131, 80, 472, 336]
+    assert top_panel["plot_frame_bbox_pixels"] == [972, 82, 1307, 334]
     assert top_panel["plot_frame_refinement"] == (
         "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
     )
