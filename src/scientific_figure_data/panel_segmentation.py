@@ -304,6 +304,27 @@ def _select_stronger_complete_panel_frame(
 
 
 
+
+def _panel_relative_plot_box_with_raster_edge_padding(
+    frame_bbox: tuple[int, int, int, int],
+    panel_bbox: tuple[int, int, int, int] | list[int],
+) -> list[int]:
+    """Convert a closed frame to a panel-relative half-open raster crop."""
+    fx0, fy0, fx1, fy1 = [int(value) for value in frame_bbox]
+    px0, py0, px1, py1 = [int(value) for value in panel_bbox]
+    frame_width = max(1, fx1 - fx0)
+    frame_height = max(1, fy1 - fy0)
+    pad_x = max(1, round(frame_width * 0.01))
+    pad_y = max(1, round(frame_height * 0.01))
+    panel_width = max(1, px1 - px0)
+    panel_height = max(1, py1 - py0)
+    return [
+        max(0, fx0 - px0 - pad_x),
+        max(0, fy0 - py0 - pad_y),
+        min(panel_width, fx1 - px0 + pad_x),
+        min(panel_height, fy1 - py0 + pad_y),
+    ]
+
 def _refine_weak_panel_frame_geometries(
     image_path: Path,
     frame_geometry: list[tuple],
@@ -402,27 +423,6 @@ def _refine_weak_panel_frame_geometries(
             panel["bbox"][0] = min(panel_x0, global_frame[0])
             panel["bbox"][2] = max(panel_x1, global_frame[2])
 
-            # Frame coordinates describe the closed border. Raster extraction
-            # uses half-open image crops, so retain a small, scale-aware edge
-            # allowance for curve pixels that touch the frame boundary.
-            frame_width = max(1, global_frame[2] - global_frame[0])
-            frame_height = max(1, global_frame[3] - global_frame[1])
-            pad_x = max(1, round(frame_width * 0.01))
-            pad_y = max(1, round(frame_height * 0.01))
-            panel_width = max(1, panel["bbox"][2] - panel["bbox"][0])
-            panel_height = max(1, panel["bbox"][3] - panel["bbox"][1])
-            panel["plot_box"] = [
-                max(0, global_frame[0] - panel_x0 - pad_x),
-                max(0, global_frame[1] - panel_y0 - pad_y),
-                min(
-                    panel_width,
-                    global_frame[2] - panel_x0 + pad_x,
-                ),
-                min(
-                    panel_height,
-                    global_frame[3] - panel_y0 + pad_y,
-                ),
-            ]
             panel["plot_frame_side_coverage"] = dict(
                 stronger.get("side_coverage") or {}
             )
@@ -2343,10 +2343,11 @@ def detect_panel_regions(
             )
             # plot_box is panel-relative; moving the crop origin left must move
             # the local plot geometry by the same amount.
-            panel["plot_box"] = [
-                fx0 - panel["bbox"][0], fy0 - panel["bbox"][1],
-                fx1 - panel["bbox"][0], fy1 - panel["bbox"][1],
-            ]
+            panel["plot_box"] = (
+                _panel_relative_plot_box_with_raster_edge_padding(
+                    (fx0, fy0, fx1, fy1), panel["bbox"]
+                )
+            )
 
             panel["ocr_tick_labels_included"] = assigned_tick_count
 

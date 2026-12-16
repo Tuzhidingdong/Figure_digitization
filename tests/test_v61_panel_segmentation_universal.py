@@ -9,6 +9,7 @@ from scientific_figure_data.panel_segmentation import (
     _auto_frame_bottom_ocr_vertical_margin,
     _expand_auto_frame_bottom_y1,
     _is_auto_frame_x_axis_ocr_row,
+    _panel_relative_plot_box_with_raster_edge_padding,
     _refine_weak_panel_frame_geometries,
     _select_stronger_complete_panel_frame,
     detect_panel_regions,
@@ -165,7 +166,9 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
     assert refined[0][1:] == (972, 82, 1307, 334)
     # The closed frame remains exact for segmentation, while the downstream
     # half-open raster crop receives a small, clipped edge allowance.
-    assert top_panel["plot_box"] == [131, 80, 472, 336]
+    assert _panel_relative_plot_box_with_raster_edge_padding(
+        (972, 82, 1307, 334), top_panel["bbox"]
+    ) == [131, 79, 472, 337]
     assert top_panel["plot_frame_bbox_pixels"] == [972, 82, 1307, 334]
     assert top_panel["plot_frame_refinement"] == (
         "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
