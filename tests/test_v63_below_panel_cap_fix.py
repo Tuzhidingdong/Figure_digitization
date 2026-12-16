@@ -44,17 +44,21 @@ def test_flush_sibling_crop_uses_plot_frame_cap_and_calibrates_only_upper_ticks(
         "bbox": [10.0, 120.0, 110.0, 250.0],
         "plot_frame_bbox_pixels": [10.0, 180.0, 110.0, 240.0],
     }
-    sibling_bboxes = _sibling_panel_axis_boundary_bboxes(
+    sibling_bboxes, plot_frame_bboxes = _sibling_panel_axis_boundary_bboxes(
         [source_panel, lower_panel], source_panel,
     )
     assert sibling_bboxes == [lower_panel["plot_frame_bbox_pixels"]]
+    assert plot_frame_bboxes == [lower_panel["plot_frame_bbox_pixels"]]
 
     figure_rows = _numeric_tick_rows(135.0) + [
         _ocr_row("999", 70.0, 190.0),
     ]
     original_rows = deepcopy(figure_rows)
     localized = _collect_below_panel_axis_ocr_rows(
-        figure_rows, panel_bbox, sibling_bboxes,
+        figure_rows,
+        panel_bbox,
+        sibling_bboxes,
+        plot_frame_sibling_bboxes=plot_frame_bboxes,
     )
 
     assert [row["text"] for row in localized] == ["0", "1", "2", "3"]
@@ -71,7 +75,11 @@ def test_flush_sibling_crop_uses_plot_frame_cap_and_calibrates_only_upper_ticks(
 def test_no_sibling_uses_bounded_window_and_keeps_axis_ocr_out_of_profile_evidence() -> None:
     panel_bbox = [10.0, 20.0, 110.0, 90.0]
     source_panel = {"bbox": panel_bbox}
-    assert _sibling_panel_axis_boundary_bboxes([source_panel], source_panel) == []
+    sibling_bboxes, plot_frame_bboxes = _sibling_panel_axis_boundary_bboxes(
+        [source_panel], source_panel,
+    )
+    assert sibling_bboxes == []
+    assert plot_frame_bboxes == []
 
     # The tick row sits 60% of the crop height below its bottom boundary.
     figure_rows = _numeric_tick_rows(132.0)
