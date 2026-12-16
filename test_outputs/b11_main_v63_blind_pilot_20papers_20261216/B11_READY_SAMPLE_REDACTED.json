@@ -1,0 +1,368 @@
+{
+ "schema_version": "1.0",
+ "note": "Redacted READY panel sample; no caption, title, paper text or local path.",
+ "ready_panels": [
+  {
+   "paper_id": "B1-P01",
+   "figure_id": "MAIN_FIG_P5_03",
+   "panel_id": "auto-frame-01",
+   "si_panel": false,
+   "reported_condition_slots": 3,
+   "series": 3,
+   "calibrated_series": 2,
+   "x_monotonic_series": "2/2",
+   "x_range": [
+    545.896,
+    783.744
+   ],
+   "y_range": [
+    10.232,
+    76.355
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "current_density": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "cell_configuration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "REPORTED",
+     "value": 0.5,
+     "unit": "M"
+    },
+    "additive_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P09",
+   "figure_id": "SI_FIG_P13_15",
+   "panel_id": "auto-frame-01",
+   "si_panel": true,
+   "reported_condition_slots": 4,
+   "series": 2,
+   "calibrated_series": 1,
+   "x_monotonic_series": "1/1",
+   "x_range": [
+    72.189,
+    381.227
+   ],
+   "y_range": [
+    95.581,
+    98.372
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "current_density": {
+     "status": "REPORTED",
+     "value": 10,
+     "unit": "mA cm-2"
+    },
+    "cell_configuration": {
+     "status": "CONFLICTING_EVIDENCE",
+     "value": null,
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "REPORTED",
+     "value": 2,
+     "unit": "M"
+    },
+    "additive_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P11",
+   "figure_id": "SI_FIG_P16_15",
+   "panel_id": "auto-frame-02",
+   "si_panel": true,
+   "reported_condition_slots": 8,
+   "series": 4,
+   "calibrated_series": 3,
+   "x_monotonic_series": "3/3",
+   "x_range": [
+    153.423,
+    407.871
+   ],
+   "y_range": [
+    41.359,
+    97.282
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "current_density": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "cell_configuration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "REPORTED",
+     "value": 0.3,
+     "unit": "M"
+    },
+    "additive_concentration": {
+     "status": "REPORTED",
+     "value": 0.3,
+     "unit": "M"
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P11",
+   "figure_id": "SI_FIG_P16_15",
+   "panel_id": "auto-frame-03",
+   "si_panel": true,
+   "reported_condition_slots": 10,
+   "series": 5,
+   "calibrated_series": 4,
+   "x_monotonic_series": "4/4",
+   "x_range": [
+    16.775,
+    2192.882
+   ],
+   "y_range": [
+    0.13,
+    97.216
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "current_density": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "cell_configuration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "REPORTED",
+     "value": 0.4,
+     "unit": "M"
+    },
+    "additive_concentration": {
+     "status": "REPORTED",
+     "value": 0.4,
+     "unit": "M"
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P11",
+   "figure_id": "SI_FIG_P19_18",
+   "panel_id": "auto-single-frame",
+   "si_panel": true,
+   "reported_condition_slots": 2,
+   "series": 2,
+   "calibrated_series": 1,
+   "x_monotonic_series": "1/1",
+   "x_range": [
+    1.886,
+    1000.522
+   ],
+   "y_range": [
+    10.055,
+    90.163
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "current_density": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "cell_configuration": {
+     "status": "REPORTED",
+     "value": "Zn/Zn2",
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "CONFLICTING_EVIDENCE",
+     "value": null,
+     "unit": null
+    },
+    "additive_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P18",
+   "figure_id": "MAIN_FIG_P10_04",
+   "panel_id": "auto-frame-03",
+   "si_panel": false,
+   "reported_condition_slots": 24,
+   "series": 8,
+   "calibrated_series": 6,
+   "x_monotonic_series": "6/6",
+   "x_range": [
+    252.767,
+    1388.971
+   ],
+   "y_range": [
+    25.474,
+    108.0
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "REPORTED",
+     "value": 10,
+     "unit": "mAh cm-2"
+    },
+    "current_density": {
+     "status": "REPORTED",
+     "value": 10,
+     "unit": "mA cm-2"
+    },
+    "cell_configuration": {
+     "status": "REPORTED",
+     "value": "Zn//Zn",
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "additive_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P18",
+   "figure_id": "MAIN_FIG_P10_04",
+   "panel_id": "auto-frame-05",
+   "si_panel": false,
+   "reported_condition_slots": 7,
+   "series": 7,
+   "calibrated_series": 2,
+   "x_monotonic_series": "2/2",
+   "x_range": [
+    1108.097,
+    1440.411
+   ],
+   "y_range": [
+    2.069,
+    37.011
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "CONFLICTING_EVIDENCE",
+     "value": null,
+     "unit": null
+    },
+    "current_density": {
+     "status": "CONFLICTING_EVIDENCE",
+     "value": null,
+     "unit": null
+    },
+    "cell_configuration": {
+     "status": "REPORTED",
+     "value": "Zn//Zn",
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    },
+    "additive_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    }
+   }
+  },
+  {
+   "paper_id": "B1-P19",
+   "figure_id": "MAIN_FIG_P8_05",
+   "panel_id": "auto-frame-02",
+   "si_panel": false,
+   "reported_condition_slots": 22,
+   "series": 11,
+   "calibrated_series": 10,
+   "x_monotonic_series": "10/10",
+   "x_range": [
+    150.286,
+    1179.135
+   ],
+   "y_range": [
+    24.497,
+    103.012
+   ],
+   "sample_series_conditions": {
+    "areal_capacity": {
+     "status": "REPORTED",
+     "value": 0.5,
+     "unit": "mAh cm-2"
+    },
+    "current_density": {
+     "status": "REPORTED",
+     "value": 0.5,
+     "unit": "mA cm-2"
+    },
+    "cell_configuration": {
+     "status": "CONFLICTING_EVIDENCE",
+     "value": null,
+     "unit": null
+    },
+    "electrolyte_concentration": {
+     "status": "CONFLICTING_EVIDENCE",
+     "value": null,
+     "unit": null
+    },
+    "additive_concentration": {
+     "status": "NOT_REPORTED",
+     "value": null,
+     "unit": null
+    }
+   }
+  }
+ ],
+ "ready_panel_count": 8,
+ "all_ready_panels_reported_at_least_one": true
+}
