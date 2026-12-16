@@ -178,7 +178,7 @@ def _select_stronger_complete_panel_frame(
     current_plot_box: list[int] | tuple[int, int, int, int],
 ) -> dict | None:
     """Replace a weak local frame only when one clearly stronger closed frame exists."""
-    from .plot_region import detect_plot_box_candidates
+    from .plot_region import detect_plot_box, detect_plot_box_candidates
 
     try:
         current_x0, current_y0, current_x1, current_y1 = [
@@ -191,6 +191,33 @@ def _select_stronger_complete_panel_frame(
     )
     if current_area <= 0:
         return None
+
+    # Reuse the strict single-frame detector first. It explicitly declines
+    # ambiguous multi-frame crops, which is safer than selecting one of several
+    # competing local rectangles.
+    with TemporaryDirectory(prefix="sfd-panel-frame-refine-") as temp_root:
+        crop_path = Path(temp_root) / "panel-crop.png"
+        crop.save(crop_path, format="PNG")
+        strict_detection = detect_plot_box(crop_path)
+    if strict_detection.get("status") == "PROVISIONAL_PLOT_BOX":
+        strict_box = strict_detection.get("pixel_bbox")
+        strict_coverage = strict_detection.get("side_coverage")
+        if (
+            isinstance(strict_box, (list, tuple))
+            and len(strict_box) == 4
+            and isinstance(strict_coverage, dict)
+            and all(
+                float(strict_coverage.get(side, 0.0)) >= 0.85
+                for side in ("top", "bottom", "left", "right")
+            )
+        ):
+            sx0, sy0, sx1, sy1 = [int(value) for value in strict_box]
+            strict_area = max(0, sx1 - sx0) * max(0, sy1 - sy0)
+            if strict_area >= current_area * 1.20:
+                return {
+                    **strict_detection,
+                    "pixel_bbox": [sx0, sy0, sx1, sy1],
+                }
 
     result = detect_plot_box_candidates(
         image_path,
@@ -2165,11 +2192,12 @@ def detect_panel_regions(
                 # axis candidate. Re-check that complete crop before locking
                 # the panel-relative plot_box to the weaker candidate.
                 with Image.open(image_path) as source:
-                    crop = source.crop(tuple(int(value) for value in panel["bbox"]))
-                    stronger = _select_stronger_complete_panel_frame(
-                        image_path, crop, panel["plot_box"]
-                    )
-                    crop.close()
+                    with source.crop(
+                        tuple(int(value) for value in panel["bbox"])
+                    ) as crop:
+                        stronger = _select_stronger_complete_panel_frame(
+                            image_path, crop, panel["plot_box"]
+                        )
                 if stronger is not None:
                     sx0, sy0, sx1, sy1 = [
                         int(value) for value in stronger["pixel_bbox"]
