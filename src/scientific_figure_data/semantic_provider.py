@@ -341,6 +341,8 @@ def _compact_opencode_context(
                     continue
                 is_text = key_text.casefold() in _CONDITION_CONTEXT_TEXT_FIELDS
                 child_budget = paper_remaining if key_scope == "PAPER" else None
+                if key_scope == "PAPER" and child_budget is None:
+                    child_budget = [paper_limit]
                 compacted = compact(
                     child,
                     key_scope,
