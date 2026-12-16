@@ -1,0 +1,208 @@
+{
+ "schema_version": "1.0",
+ "task": "B10 main V6.2 (T1 below-panel OCR + T2 compact condition retry) blind pilot",
+ "source": {
+  "branch": "main",
+  "sha": "f954ee692c93d0fd9a6c6dc77f56a3e1ea465763"
+ },
+ "input_lock": {
+  "papers": 20,
+  "main_pdf_sha256_matching_b6_b9_manifest": 20,
+  "papers_with_si_pdf": 12,
+  "si_pdf_sha256_matching_b6_b9_manifest": 12
+ },
+ "part_a_run": {
+  "completed": 12,
+  "completed_with_review": 8,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 0,
+  "workers": 1,
+  "elapsed_seconds": 4261.051,
+  "seconds_per_paper": 213.1,
+  "peak_rss_mb": 1168.3,
+  "broken_process_pool": false,
+  "read_only_cleanup_errors": false,
+  "parameters": "layout-backend yolo, layout-dpi 200, semantic-provider none"
+ },
+ "part_b_run": {
+  "completed": 0,
+  "completed_with_review": 1,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 19,
+  "workers": 1,
+  "elapsed_seconds": 733.781,
+  "peak_rss_mb": 546.4
+ },
+ "funnel_b6_b9_b10": {
+  "papers_with_physical_series": {
+   "b6": 4,
+   "b9": 4,
+   "b10": 5
+  },
+  "papers_with_ready_panel": {
+   "b6": 4,
+   "b9": 4,
+   "b10": 4
+  },
+  "ready_panels": {
+   "b6": 5,
+   "b9": 7,
+   "b10": 7
+  },
+  "physical_series": {
+   "b6": 29,
+   "b9": 32,
+   "b10": 39
+  },
+  "physical_points": {
+   "b6": 2899,
+   "b9": 3697,
+   "b10": 4039
+  },
+  "flagged_series": {
+   "b6": 0,
+   "b9": 0,
+   "b10": 0
+  },
+  "si_series_x_calibrated": {
+   "b6": 18,
+   "b9": 22,
+   "b10": 22
+  },
+  "si_series_both_calibrated": {
+   "b6": 6,
+   "b9": 10,
+   "b10": 10
+  },
+  "si_ready_panels": {
+   "b6": 1,
+   "b9": 3,
+   "b10": 3
+  },
+  "ce_candidate_papers": {
+   "b6": 8,
+   "b9": 8,
+   "b10": 8
+  },
+  "fake_ready": {
+   "b6": 0,
+   "b9": 0,
+   "b10": 0
+  }
+ },
+ "t1_below_panel_fallback": {
+  "x_axis_anchor_sources": {
+   "UNRESOLVED": 150,
+   "OCR": 17
+  },
+  "below_panel_fallback_series": 0,
+  "below_panel_fallback_papers": {},
+  "below_panel_fallback_diagnostics": 0,
+  "finding": "the T1 fallback never fired in Part A; B1-P15 recovered X through the regular OCR path"
+ },
+ "f1_target_recovery": {
+  "targets": 24,
+  "exact_panel_present": 23,
+  "recovered_x": 8,
+  "recovered_both": 2,
+  "recovered_ready": 1,
+  "by_class": {
+   "G1": {
+    "targets": 7,
+    "recovered_x": 2,
+    "recovered_both": 2,
+    "recovered_ready": 1
+   },
+   "G2": {
+    "targets": 10,
+    "recovered_x": 0,
+    "recovered_both": 0,
+    "recovered_ready": 0
+   },
+   "G5": {
+    "targets": 7,
+    "recovered_x": 6,
+    "recovered_both": 0,
+    "recovered_ready": 0
+   }
+  },
+  "note": "for G5 targets X was already calibrated in B6; the meaningful gain there is both/READY = 0"
+ },
+ "part_a_extra": {
+  "dual_axis_series": 36,
+  "x_monotonic_series": 36,
+  "x_non_monotonic_series": 0,
+  "x_anchor_counts": {
+   "5": 6,
+   "2": 3,
+   "6": 1,
+   "4": 8,
+   "3": 18
+  },
+  "two_anchor_calibrations": 3,
+  "two_anchor_note": "3 series in B1-P11/auto-frame-02 share anchors 40 and 200; no new 2-point fit"
+ },
+ "regression": {
+  "b9_ready_panels_total": 7,
+  "b9_ready_panels_retained": 7,
+  "a_class_zero_recall": true,
+  "a_class_ready_papers": [],
+  "ready_panels_now": 7,
+  "b1_p15_gain": {
+   "physical_series": 7,
+   "physical_points": 342,
+   "x_calibrated_series": 6,
+   "x_anchors": 6
+  }
+ },
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "ready_reported_ge_1": "7/7",
+  "insufficient_physical_points": 89,
+  "blocking_reasons": {
+   "CURVES_MISSING_OR_UNCALIBRATED": 23,
+   "NO_REPORTED_CONDITIONS": 5,
+   "NON_TARGET_PANEL_AXIS_MISMATCH": 1
+  },
+  "vlm_created_points": 0
+ },
+ "part_b_t1_t2": {
+  "gate1_p19_ready": true,
+  "gate1_reported": 22,
+  "gate1_physical_points": 1395,
+  "gate2_attribution_rows": 80,
+  "gate2_abstain_cli_failure_rows": 80,
+  "gate2_reported_verified_rows": 0,
+  "gate2_usage_calls_max": 2,
+  "gate2_pass": false,
+  "gate3_semantic_bindings": 0,
+  "gate3_deterministic_overrides": 0,
+  "gate3_pass": false,
+  "gate4_usage_totals": {
+   "input": 12462,
+   "output": 738,
+   "reasoning": 13890,
+   "cache_read": 1536,
+   "cache_write": 0,
+   "cost": 0,
+   "calls": 2
+  },
+  "gate4_missing_fields": [],
+  "gate4_pass": true,
+  "assessment": "two CLI calls (initial + retry) produced real token usage but no parseable attribution, so no verified binding could ..."
+ },
+ "verdict": "CONDITIONAL GO",
+ "verdict_reasons": [
+  "Part A clean: 0 failed / 0 retried / 0 skipped, no BrokenProcessPool",
+  "7/7 B9 READY panels retained; physical series 32 -> 39; points 3,697 -> 4,039",
+  "A-class 10/10 zero READY; 0 flagged; 0 fake READY; 36/36 dual-axis series X monotonic",
+  "F1 G1 recovery 2/7 (B1-P15 X restored with 6 anchors); F1 G2 recovery 0/10",
+  "T1 below-panel fallback fired 0 times in Part A",
+  "Part B: 80/80 attribution rows still OPENCODE_CLI_FAILURE; 0 semantic bindings exported",
+  "Part B usage totals now carry calls=2 plus real input/output/reasoning/cache_read/cost",
+  "one 2-anchor X fit remains (3 series, B1-P11/auto-frame-02, anchors 40/200)"
+ ]
+}
