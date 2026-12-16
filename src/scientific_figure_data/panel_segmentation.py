@@ -193,6 +193,11 @@ def _expand_auto_frame_bottom_y1(
                 expanded_y1,
                 min(limit, int(row_y1) + 12),
             )
+    # On an unblocked bottom row, a tick row that lands within a few
+    # pixels of the image edge is safer to retain through the edge than to
+    # stop at an arbitrary 12 px interior margin.
+    if limit == int(image_height) and limit - expanded_y1 <= 8:
+        expanded_y1 = limit
     return min(limit, max(fy1, expanded_y1))
 
 
