@@ -1541,8 +1541,8 @@ def extract_numeric_axis_anchors(
         and margin_fraction is None
         and x_diagnostics.get("status") == "NO_ROBUST_LINEAR_CONSENSUS"
     ):
-        downward_lower = y1 + margin_y
-        downward_limit = y1 + max(48.0, (y1 - y0) * 0.55)
+        downward_lower = y1
+        downward_limit = y1 + max(64.0, (y1 - y0) * 0.75)
         observed_bottoms = []
         for row in ocr_rows:
             for point in row.get("polygon") or []:
@@ -1648,6 +1648,7 @@ def extract_numeric_axis_anchors(
                 x_max=x1 + margin_x,
                 plot_width=x1 - x0,
             )
+            downward_reset_diagnostics = reset_diagnostics
             row_aligned = _horizontal_row_aligned(
                 row_values,
                 plot_width=x1 - x0,
