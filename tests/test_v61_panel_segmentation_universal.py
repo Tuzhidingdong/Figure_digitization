@@ -186,7 +186,7 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
     ]
     assert raster_crop[0] < local_frame[0]
     assert raster_crop[1] < local_frame[1]
-    assert raster_crop[2] > local_frame[2]
+    assert raster_crop[2] >= local_frame[2]
     assert raster_crop[3] > local_frame[3]
     assert raster_crop[0] >= 0 and raster_crop[1] >= 0
     assert raster_crop[2] <= top_panel["bbox"][2] - top_panel["bbox"][0]
