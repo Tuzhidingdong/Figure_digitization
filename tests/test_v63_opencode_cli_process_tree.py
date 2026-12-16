@@ -96,7 +96,7 @@ def test_timeout_salvages_complete_ndjson_payload_without_retry(monkeypatch):
         "sys.stdout.flush()\n"
         "time.sleep(30)\n"
     )
-    provider = semantic_provider.OpencodeCliSemanticProvider(timeout_s=0.2)
+    provider = semantic_provider.OpencodeCliSemanticProvider(timeout_s=0.75)
     monkeypatch.setattr(
         provider, "_resolve_command", lambda: _command_for_script(script),
     )
@@ -192,7 +192,7 @@ def test_timeout_with_partial_stdout_records_usage_and_retries_once(monkeypatch)
         "sys.stdout.flush()\n"
         "time.sleep(30)\n"
     )
-    provider = semantic_provider.OpencodeCliSemanticProvider(timeout_s=0.15)
+    provider = semantic_provider.OpencodeCliSemanticProvider(timeout_s=0.75)
     monkeypatch.setattr(
         provider, "_resolve_command", lambda: _command_for_script(script),
     )
