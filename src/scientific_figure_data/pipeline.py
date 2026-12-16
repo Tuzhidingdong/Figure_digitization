@@ -2401,10 +2401,44 @@ def _v5_multitrack_series_records(
     return produced
 
 
+def _sibling_panel_axis_boundary_bboxes(
+    panel_sources: list[dict[str, Any]] | None,
+    source_panel: dict[str, Any],
+) -> tuple[
+    list[tuple[float, float, float, float] | list[float]],
+    list[tuple[float, float, float, float] | list[float]],
+]:
+    """Return sibling boundaries and identify which ones are actual plot frames."""
+    sibling_bboxes = []
+    plot_frame_bboxes = []
+    for other_panel in panel_sources or []:
+        if other_panel is source_panel or not isinstance(other_panel, dict):
+            continue
+        plot_frame_bbox = other_panel.get("plot_frame_bbox_pixels")
+        if (
+            isinstance(plot_frame_bbox, (list, tuple))
+            and len(plot_frame_bbox) == 4
+        ):
+            sibling_bboxes.append(plot_frame_bbox)
+            plot_frame_bboxes.append(plot_frame_bbox)
+            continue
+        other_bbox = (
+            other_panel.get("bbox")
+            or other_panel.get("bounding_box")
+        )
+        if isinstance(other_bbox, (list, tuple)) and len(other_bbox) == 4:
+            sibling_bboxes.append(other_bbox)
+    return sibling_bboxes, plot_frame_bboxes
+
+
 def _collect_below_panel_axis_ocr_rows(
     figure_ocr_rows: list[dict[str, Any]] | None,
     panel_bbox: tuple[float, float, float, float] | list[float],
     sibling_bboxes: list[tuple[float, float, float, float] | list[float]] | None = None,
+    *,
+    plot_frame_sibling_bboxes: list[
+        tuple[float, float, float, float] | list[float]
+    ] | None = None,
 ) -> list[dict[str, Any]]:
     """Localize nearby below-panel OCR for axis calibration without widening panel OCR."""
     if not isinstance(figure_ocr_rows, list):
@@ -2416,30 +2450,45 @@ def _collect_below_panel_axis_ocr_rows(
     if x1 <= x0 or y1 <= y0:
         return []
 
+    panel_height = y1 - y0
     margin_x = max(12.0, (x1 - x0) * 0.15)
-    lower_sibling_tops = []
-    for sibling_bbox in sibling_bboxes or []:
+    plot_frame_bounds = set()
+    for sibling_bbox in plot_frame_sibling_bboxes or []:
         try:
-            other_x0, other_y0, other_x1, _other_y1 = [
-                float(value) for value in sibling_bbox
-            ]
+            frame_bounds = tuple(float(value) for value in sibling_bbox)
         except (TypeError, ValueError, OverflowError):
             continue
-        if other_x1 <= other_x0 or other_y0 < y1:
+        if len(frame_bounds) == 4:
+            plot_frame_bounds.add(frame_bounds)
+
+    lower_boundary_caps = []
+    for sibling_bbox in sibling_bboxes or []:
+        try:
+            sibling_bounds = tuple(float(value) for value in sibling_bbox)
+            other_x0, other_y0, other_x1, _other_y1 = sibling_bounds
+        except (TypeError, ValueError, OverflowError):
+            continue
+        # A crop that merely touches this panel is not a useful OCR-band cap.
+        if other_x1 <= other_x0 or other_y0 <= y1 + 4.0:
             continue
         horizontal_overlap = max(
             0.0, min(x1, other_x1) - max(x0, other_x0)
         )
         narrower_width = min(x1 - x0, other_x1 - other_x0)
         if horizontal_overlap >= 0.25 * narrower_width:
-            lower_sibling_tops.append(other_y0)
+            if sibling_bounds in plot_frame_bounds:
+                # A real plot-frame top is the edge of the lower drawing area.
+                lower_boundary_caps.append(other_y0 - 2.0)
+            else:
+                # A crop boundary includes the inter-panel gutter; keep the legacy
+                # midpoint cap when no true plot-frame boundary was supplied.
+                lower_boundary_caps.append((y1 + other_y0) / 2.0)
 
-    if lower_sibling_tops:
-        downward_cap = min(
-            (y1 + other_y0) / 2.0 for other_y0 in lower_sibling_tops
-        )
+    if lower_boundary_caps:
+        downward_cap = min(lower_boundary_caps)
     else:
-        downward_cap = y1 + max(48.0, (y1 - y0) * 0.55)
+        # Keep the fallback bounded even when panel crops are flush or absent.
+        downward_cap = y1 + max(64.0, panel_height * 0.75)
 
     localized_rows = []
     for row in figure_ocr_rows:
@@ -6040,23 +6089,17 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 for point in points
                             ]
                             ocr_evidence.append(localized)
-                    sibling_panel_bboxes = []
-                    for other_panel in panel_sources:
-                        if other_panel is source_panel or not isinstance(other_panel, dict):
-                            continue
-                        other_bbox = (
-                            other_panel.get("bbox")
-                            or other_panel.get("bounding_box")
-                        )
-                        if (
-                            isinstance(other_bbox, (list, tuple))
-                            and len(other_bbox) == 4
-                        ):
-                            sibling_panel_bboxes.append(other_bbox)
+                    (
+                        sibling_panel_bboxes,
+                        sibling_plot_frame_bboxes,
+                    ) = _sibling_panel_axis_boundary_bboxes(
+                        panel_sources, source_panel,
+                    )
                     below_panel_axis_ocr = _collect_below_panel_axis_ocr_rows(
                         figure_layout_ocr_evidence,
                         bbox,
                         sibling_panel_bboxes,
+                        plot_frame_sibling_bboxes=sibling_plot_frame_bboxes,
                     )
                     ocr_status = {
                         "status": "FIGURE_OCR_REUSED" if ocr_evidence else "FIGURE_OCR_EMPTY_FOR_PANEL",
