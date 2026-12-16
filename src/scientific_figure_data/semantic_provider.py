@@ -270,7 +270,134 @@ def build_condition_attribution_prompt(task_profile: Mapping[str, Any], context_
 
 def _normalize_whitespace(value: str) -> str:
     """Collapse whitespace only; all other source characters remain exact."""
-    return re.sub('\\s+', ' ', value).strip()
+    return re.sub(r'\s+', ' ', value).strip()
+
+
+_CONDITION_PROMPT_SLOT_FIELDS = (
+    "slot_name", "description", "allowed_units", "inheritance_scope",
+)
+_CONDITION_CONTEXT_TEXT_FIELDS = {
+    "text", "content", "body", "caption", "ocr_text",
+}
+
+
+def _opencode_condition_profile_view(
+    task_profile: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Keep only compact, model-relevant metadata for CLI condition attribution."""
+    if not isinstance(task_profile, Mapping):
+        raise TypeError("task_profile must be a mapping")
+    view = {
+        key: task_profile[key]
+        for key in ("profile_id", "version", "description")
+        if key in task_profile
+    }
+    slots = task_profile.get("condition_slots", [])
+    view["condition_slots"] = [
+        {
+            key: slot[key]
+            for key in _CONDITION_PROMPT_SLOT_FIELDS
+            if key in slot
+        }
+        for slot in slots
+        if isinstance(slots, list) and isinstance(slot, Mapping)
+    ] if isinstance(slots, list) else []
+    return view
+
+
+def _compact_opencode_context(
+    context_blocks: Any,
+    *,
+    paper_limit: int,
+    allowed_scopes: set[str] | None = None,
+) -> Any:
+    """Normalize CLI context text and enforce per-PAPER-block character budgets."""
+    drop = object()
+
+    def compact(
+        value: Any,
+        inherited_scope: str | None = None,
+        paper_remaining: list[int] | None = None,
+        text_field: bool = False,
+    ) -> Any:
+        if isinstance(value, Mapping):
+            raw_scope = value.get("scope", value.get("level"))
+            declared_scope = str(raw_scope).strip().upper() if raw_scope is not None else None
+            scope = declared_scope if declared_scope in _SCOPES else inherited_scope
+            if allowed_scopes is not None and declared_scope is not None:
+                if declared_scope not in allowed_scopes:
+                    return drop
+            if scope == "PAPER" and inherited_scope != "PAPER":
+                paper_remaining = [paper_limit]
+            result: dict[str, Any] = {}
+            for key, child in value.items():
+                key_text = str(key)
+                key_scope = key_text.upper() if key_text.upper() in _SCOPES else scope
+                if allowed_scopes is not None and key_text.upper() in _SCOPES:
+                    if key_text.upper() not in allowed_scopes:
+                        continue
+                if key in {"scope", "level"}:
+                    result[key] = child
+                    continue
+                is_text = key_text.casefold() in _CONDITION_CONTEXT_TEXT_FIELDS
+                child_budget = paper_remaining if key_scope == "PAPER" else None
+                compacted = compact(
+                    child,
+                    key_scope,
+                    child_budget,
+                    is_text or (key_text.upper() in _SCOPES and isinstance(child, str)),
+                )
+                if compacted is not drop:
+                    result[key] = compacted
+            return result
+        if isinstance(value, (list, tuple)):
+            output = []
+            for child in value:
+                compacted = compact(child, inherited_scope, paper_remaining, text_field)
+                if compacted is not drop:
+                    output.append(compacted)
+            return output if isinstance(value, list) else tuple(output)
+        if isinstance(value, str):
+            normalized = _normalize_whitespace(value)
+            if inherited_scope == "PAPER" and text_field and paper_remaining is not None:
+                kept = normalized[:max(0, paper_remaining[0])]
+                paper_remaining[0] -= len(kept)
+                return kept
+            return normalized
+        return value
+
+    compacted = compact(context_blocks)
+    return [] if compacted is drop else compacted
+
+
+def _build_opencode_condition_prompt(
+    task_profile: Mapping[str, Any],
+    context_blocks: Any,
+) -> str:
+    """Build a compact JSON-only prompt for OpenCode CLI condition attribution."""
+    profile_view = _opencode_condition_profile_view(task_profile)
+    profile_json = json.dumps(
+        profile_view, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str,
+    )
+    context_json = json.dumps(
+        context_blocks, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str,
+    )
+    return (
+        "Attribute only condition slots defined below. Emit one compact JSON object only: "
+        "no prose, Markdown, explanation, or repetition of source text. "
+        "Include a slot only when the supplied text gives conclusive evidence; otherwise "
+        "omit it or emit status ABSTAIN. Never guess, infer, or invent evidence. "
+        "Every non-abstaining claim must carry the shortest exact verbatim evidence_quote "
+        "from one supplied block. Preserve the declared scope and allowed units. "
+        "Return semantic metadata only; never output numeric curve data or coordinates.\n\n"
+        f"TASK_PROFILE:\n{profile_json}\n\n"
+        f"CONTEXT_BLOCKS:\n{context_json}\n\n"
+        'Required compact JSON: {"attributions":[{"slot_name":"...","value":null,'
+        '"unit":null,"scope":"PAPER|FIGURE|PANEL|SERIES",'
+        '"evidence_quote":"exact source text","status":"REPORTED|EXPLICIT_ABSENT|'
+        'AMBIGUOUS|ABSTAIN","confidence":0.0}]}'
+    )
+
 
 def _context_sources(context_blocks: Any) -> list[tuple[str | None, str]]:
     """Collect text blocks while retaining optional declared evidence scope."""
@@ -642,7 +769,9 @@ class OpencodeCliSemanticProvider:
             raise ValueError("OpenCode semantic timeout configuration is invalid") from exc
         self.timeout_s = float(configured_timeout)
         self.last_usage: dict[str, int | float] = {}
-        self.usage_totals: dict[str, int | float] = {}
+        self._usage_totals: dict[str, int | float] = {"calls": 0}
+        # Keep the established public attribute as an alias for compatibility.
+        self.usage_totals = self._usage_totals
         self.usage_calls = 0
 
     def _resolve_command(self) -> list[str]:
@@ -805,6 +934,40 @@ class OpencodeCliSemanticProvider:
         """Backward-compatible response-only parser."""
         return OpencodeCliSemanticProvider._parse_output_with_usage(stdout)[0]
 
+    @staticmethod
+    def _extract_partial_usage(output: Any) -> dict[str, int | float]:
+        """Extract completed-step telemetry from any output captured before timeout."""
+        if isinstance(output, bytes):
+            try:
+                text = output.decode("utf-8")
+            except UnicodeDecodeError:
+                return {}
+        elif isinstance(output, str):
+            text = output
+        else:
+            return {}
+        if not text.strip():
+            return {}
+        try:
+            decoded = json.loads(text)
+            events = decoded if isinstance(decoded, list) else [decoded]
+        except json.JSONDecodeError:
+            events = []
+            for line in text.splitlines():
+                if not line.strip():
+                    continue
+                try:
+                    events.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+        return OpencodeCliSemanticProvider._extract_usage(events)
+
+    def _record_usage(self, usage: Mapping[str, int | float]) -> None:
+        """Accumulate parsed token/cost telemetry without exposing process output."""
+        self.last_usage = dict(usage)
+        for key, value in usage.items():
+            self._usage_totals[key] = self._usage_totals.get(key, 0) + value
+
     def _run_prompt(
         self,
         prompt: str,
@@ -822,6 +985,7 @@ class OpencodeCliSemanticProvider:
                 raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
             command.extend(["--file", str(image)])
         self.usage_calls += 1
+        self._usage_totals["calls"] = self._usage_totals.get("calls", 0) + 1
         try:
             completed = subprocess.run(
                 command,
@@ -831,7 +995,14 @@ class OpencodeCliSemanticProvider:
                 timeout=self.timeout_s,
                 check=False,
             )
-        except (subprocess.TimeoutExpired, TimeoutError) as exc:
+        except subprocess.TimeoutExpired as exc:
+            partial_usage = self._extract_partial_usage(
+                exc.stdout if exc.stdout is not None else exc.output
+            )
+            if partial_usage:
+                self._record_usage(partial_usage)
+            raise _OpencodeCliFailure("TIMEOUT_EXPIRED") from exc
+        except TimeoutError as exc:
             raise _OpencodeCliFailure("TIMEOUT") from exc
         except FileNotFoundError as exc:
             raise _OpencodeCliFailure("CLI_NOT_FOUND") from exc
@@ -851,10 +1022,7 @@ class OpencodeCliSemanticProvider:
             raise _OpencodeCliFailure("INVALID_JSON")
         try:
             payload, usage = self._parse_output_with_usage(stdout)
-            self.last_usage = usage
-            if usage:
-                for key, value in usage.items():
-                    self.usage_totals[key] = self.usage_totals.get(key, 0) + value
+            self._record_usage(usage)
             return payload
         except _OpencodeCliFailure:
             raise
@@ -916,8 +1084,26 @@ class OpencodeCliSemanticProvider:
     ) -> list[SemanticConditionAttribution]:
         self.last_usage = {}
         try:
-            prompt = build_condition_attribution_prompt(task_profile, context_blocks)
-            payload = self._run_prompt(prompt)
+            cli_context = _compact_opencode_context(
+                context_blocks, paper_limit=3000,
+            )
+            prompt = _build_opencode_condition_prompt(task_profile, cli_context)
+            try:
+                payload = self._run_prompt(prompt)
+            except _OpencodeCliFailure as exc:
+                if exc.code != "TIMEOUT_EXPIRED":
+                    raise
+                retry_context = _compact_opencode_context(
+                    context_blocks,
+                    paper_limit=1200,
+                    allowed_scopes={"SERIES", "PANEL", "FIGURE", "PAPER"},
+                )
+                retry_prompt = _build_opencode_condition_prompt(
+                    task_profile, retry_context,
+                )
+                # Exactly one timeout-only degradation retry; all other failures stay closed.
+                payload = self._run_prompt(retry_prompt)
+
             forbidden = _contains_forbidden_output_key(payload)
             if forbidden:
                 raise ValueError("numeric payload field is forbidden")
@@ -935,6 +1121,7 @@ class OpencodeCliSemanticProvider:
                         slot_name if isinstance(slot_name, str) else "",
                         details=("INVALID_PROVIDER_SCHEMA",),
                     ))
+            # Always verify against the complete original evidence, never the CLI-truncated view.
             return verify_semantic_evidence(parsed, task_profile, context_blocks)
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
