@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw
 
 from scientific_figure_data.panel_segmentation import (
     _expand_auto_frame_bottom_y1,
+    _select_stronger_complete_panel_frame,
     detect_panel_regions,
 )
 
@@ -73,6 +74,41 @@ def test_wide_single_plot_without_a_vertical_gutter_is_not_split(
 
     assert result["status"] == "SINGLE_PLOT_FRAME_DETECTED", result
     assert result.get("panels") == [], result
+
+
+def test_weak_partial_frame_is_replaced_by_one_stronger_complete_frame(
+    tmp_path: Path,
+) -> None:
+    image = Image.new("RGB", (560, 360), "white")
+    draw = ImageDraw.Draw(image)
+
+    # A weak local frame candidate: only a vertical side and bottom side.
+    draw.line((35, 35, 35, 325), fill="black", width=4)
+    draw.line((35, 325, 220, 325), fill="black", width=4)
+
+    # The actual plotting area is a larger, independent complete rectangle.
+    draw.rectangle((145, 75, 510, 325), outline="black", width=4)
+    draw.line(
+        ((155, 260), (220, 210), (285, 240), (350, 150), (430, 190), (500, 115)),
+        fill="black",
+        width=3,
+    )
+    path = tmp_path / "weak-plus-strong-frame.png"
+    image.save(path)
+
+    with Image.open(path) as crop:
+        stronger = _select_stronger_complete_panel_frame(
+            path,
+            crop,
+            current_plot_box=(35, 35, 220, 325),
+        )
+
+    assert stronger is not None
+    assert stronger["pixel_bbox"] == [145, 75, 510, 325]
+    assert all(
+        stronger["side_coverage"][side] >= 0.85
+        for side in ("top", "bottom", "left", "right")
+    )
 
 
 def test_bottom_row_tick_rows_receive_expanded_crop_and_pixel_buffer() -> None:
