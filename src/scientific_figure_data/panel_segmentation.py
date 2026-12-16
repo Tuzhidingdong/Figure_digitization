@@ -407,8 +407,8 @@ def _refine_weak_panel_frame_geometries(
             # allowance for curve pixels that touch the frame boundary.
             frame_width = max(1, global_frame[2] - global_frame[0])
             frame_height = max(1, global_frame[3] - global_frame[1])
-            pad_x = max(1, int(round(frame_width * 0.01)))
-            pad_y = max(1, int(round(frame_height * 0.01)))
+            pad_x = max(1, round(frame_width * 0.01))
+            pad_y = max(1, round(frame_height * 0.01))
             panel_width = max(1, panel["bbox"][2] - panel["bbox"][0])
             panel_height = max(1, panel["bbox"][3] - panel["bbox"][1])
             panel["plot_box"] = [
