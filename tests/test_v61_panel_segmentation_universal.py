@@ -110,6 +110,24 @@ def test_bottom_expansion_stops_before_a_lower_sibling_panel() -> None:
     assert expanded == 305
 
 
+def test_partial_horizontal_overlap_still_blocks_lower_panel_expansion() -> None:
+    # P3 has a staggered lower plot whose 54 px overlap is 28.7% of the
+    # narrower frame. It must not be classified as an unblocked bottom row.
+    frame = (868, 34, 1056, 334)
+    lower_sibling = ({"panel_id": "staggered-lower"}, 34, 381, 922, 493)
+
+    expanded = _expand_auto_frame_bottom_y1(
+        current_y1=frame[3] + 30,
+        frame_bbox=frame,
+        ocr_row_y_bounds=[(350, 365), (390, 405)],
+        frame_geometry=[lower_sibling],
+        image_height=800,
+    )
+
+    assert expanded == (frame[3] + lower_sibling[2]) // 2
+    assert expanded < lower_sibling[2]
+
+
 def test_bottom_expansion_is_clipped_to_image_height() -> None:
     frame = (100, 80, 500, 300)
     expanded = _expand_auto_frame_bottom_y1(

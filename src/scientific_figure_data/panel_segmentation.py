@@ -133,7 +133,10 @@ def _auto_frame_bottom_limit(
             continue
         overlap_x = max(0, min(fx1, ox1) - max(fx0, ox0))
         minimum_width = max(1, min(frame_width, ox1 - ox0))
-        if overlap_x < 0.30 * minimum_width:
+        # A partial horizontal overlap still denotes a lower sibling:
+        # 25% catches staggered layouts without treating a distant panel as
+        # a blocker. In particular, avoid losing a blocker to rounding at 30%.
+        if overlap_x < 0.25 * minimum_width:
             continue
         has_lower_blocker = True
         # The gutter midpoint leaves the lower sibling's plot and labels alone.
