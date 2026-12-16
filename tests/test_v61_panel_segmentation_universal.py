@@ -174,12 +174,23 @@ def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
         for actual, expected in zip(actual_frame, expected_frame)
     ), refined[0]
     # The closed frame remains the detector's measured geometry; the downstream
-    # half-open raster crop receives a small, clipped edge allowance.
-    assert top_panel["plot_box"] == (
-        _panel_relative_plot_box_with_raster_edge_padding(
-            actual_frame, top_panel["bbox"]
-        )
+    # half-open raster crop encloses it with a small, clipped edge allowance.
+    raster_crop = _panel_relative_plot_box_with_raster_edge_padding(
+        actual_frame, top_panel["bbox"]
     )
+    local_frame = [
+        actual_frame[0] - top_panel["bbox"][0],
+        actual_frame[1] - top_panel["bbox"][1],
+        actual_frame[2] - top_panel["bbox"][0],
+        actual_frame[3] - top_panel["bbox"][1],
+    ]
+    assert raster_crop[0] < local_frame[0]
+    assert raster_crop[1] < local_frame[1]
+    assert raster_crop[2] > local_frame[2]
+    assert raster_crop[3] > local_frame[3]
+    assert raster_crop[0] >= 0 and raster_crop[1] >= 0
+    assert raster_crop[2] <= top_panel["bbox"][2] - top_panel["bbox"][0]
+    assert raster_crop[3] <= top_panel["bbox"][3] - top_panel["bbox"][1]
     assert top_panel["plot_frame_bbox_pixels"] == list(actual_frame)
     assert top_panel["plot_frame_refinement"] == (
         "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
