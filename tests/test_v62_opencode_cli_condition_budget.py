@@ -197,7 +197,7 @@ def test_timeout_retries_once_with_degraded_context_and_accumulates_usage(
     }
 
     assert provider.usage_calls == 2
-    assert provider.usage_totals["calls"] == 2
+    assert "calls" not in provider.usage_totals
     assert provider.usage_totals["input"] == 44
     assert provider.usage_totals["output"] == 15
     assert provider.usage_totals["reasoning"] == 7
@@ -219,7 +219,7 @@ def test_two_timeouts_fail_closed_without_a_third_attempt(
 
     assert len(calls) == 2
     assert provider.usage_calls == 2
-    assert provider.usage_totals["calls"] == 2
+    assert "calls" not in provider.usage_totals
     assert len(results) == 1
     assert results[0].status == "ABSTAIN"
     assert results[0].verification_reason == "OPENCODE_CLI_FAILURE"
