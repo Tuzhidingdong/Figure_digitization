@@ -2191,13 +2191,12 @@ def detect_panel_regions(
                 # OCR may have widened the panel crop beyond a partial local
                 # axis candidate. Re-check that complete crop before locking
                 # the panel-relative plot_box to the weaker candidate.
-                with Image.open(image_path) as source:
-                    with source.crop(
-                        tuple(int(value) for value in panel["bbox"])
-                    ) as crop:
-                        stronger = _select_stronger_complete_panel_frame(
-                            image_path, crop, panel["plot_box"]
-                        )
+                with Image.open(image_path) as source, source.crop(
+                    tuple(int(value) for value in panel["bbox"])
+                ) as crop:
+                    stronger = _select_stronger_complete_panel_frame(
+                        image_path, crop, panel["plot_box"]
+                    )
                 if stronger is not None:
                     sx0, sy0, sx1, sy1 = [
                         int(value) for value in stronger["pixel_bbox"]
