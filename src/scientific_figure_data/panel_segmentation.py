@@ -127,16 +127,50 @@ def _auto_frame_bottom_limit(
         int(image_height),
         fy1 + max(8, round(frame_height * 0.35)),
     )
+    has_lower_blocker = False
     for _other_panel, ox0, oy0, ox1, oy1 in frame_geometry:
         if oy0 < fy1:
             continue
         overlap_x = max(0, min(fx1, ox1) - max(fx0, ox0))
         minimum_width = max(1, min(frame_width, ox1 - ox0))
-        if overlap_x < 0.30 * minimum_width:
+        # A partial horizontal overlap still denotes a lower sibling:
+        # 25% catches staggered layouts without treating a distant panel as
+        # a blocker. In particular, avoid losing a blocker to rounding at 30%.
+        if overlap_x < 0.25 * minimum_width:
             continue
+        has_lower_blocker = True
         # The gutter midpoint leaves the lower sibling's plot and labels alone.
         limit = min(limit, (fy1 + oy0) // 2)
+    if not has_lower_blocker:
+        # A bottom-row frame has no sibling boundary to protect. Permit the
+        # complete numeric tick row below the plot, plus a fixed pixel buffer.
+        bottom_row_margin = max(12, round(frame_height * 0.55) + 12)
+        limit = min(int(image_height), fy1 + bottom_row_margin)
     return max(fy1, limit)
+
+
+
+def _auto_frame_bottom_ocr_vertical_margin(
+    frame_bbox: tuple[int, int, int, int],
+    bottom_boundary: int,
+) -> int:
+    """Keep OCR association near the X-axis while respecting sibling limits."""
+    _fx0, fy0, _fx1, fy1 = [int(value) for value in frame_bbox]
+    frame_height = max(1, fy1 - fy0)
+    minimum_margin = max(8, round(frame_height * 0.20))
+    available_margin = max(minimum_margin, int(bottom_boundary) - fy1)
+    axis_label_cap = max(minimum_margin, round(frame_height * 0.35))
+    return min(available_margin, axis_label_cap)
+
+
+def _is_auto_frame_x_axis_ocr_row(
+    center_x: float,
+    frame_bbox: tuple[int, int, int, int],
+) -> bool:
+    """Accept below-frame OCR only when horizontally aligned with the plot."""
+    fx0, _fy0, fx1, _fy1 = [int(value) for value in frame_bbox]
+    horizontal_margin = max(8, round((fx1 - fx0) * 0.05))
+    return fx0 - horizontal_margin <= float(center_x) <= fx1 + horizontal_margin
 
 
 def _expand_auto_frame_bottom_y1(
@@ -157,9 +191,420 @@ def _expand_auto_frame_bottom_y1(
         if fy1 < center_y <= limit:
             expanded_y1 = max(
                 expanded_y1,
-                min(limit, int(row_y1) + 8),
+                min(limit, int(row_y1) + 12),
             )
+    # On an unblocked bottom row, a tick row that lands within a few
+    # pixels of the image edge is safer to retain through the edge than to
+    # stop at an arbitrary 12 px interior margin.
+    if limit == int(image_height) and limit - expanded_y1 <= 8:
+        expanded_y1 = limit
     return min(limit, max(fy1, expanded_y1))
+
+
+def _select_stronger_complete_panel_frame(
+    image_path: Path,
+    crop,
+    current_plot_box: list[int] | tuple[int, int, int, int],
+) -> dict | None:
+    """Replace a weak local frame only when one clearly stronger closed frame exists."""
+    from .plot_region import detect_plot_box, detect_plot_box_candidates
+
+    try:
+        current_x0, current_y0, current_x1, current_y1 = [
+            int(value) for value in current_plot_box
+        ]
+    except (TypeError, ValueError, OverflowError):
+        return None
+    current_area = max(0, current_x1 - current_x0) * max(
+        0, current_y1 - current_y0
+    )
+    if current_area <= 0:
+        return None
+
+    # Reuse the strict single-frame detector first. It explicitly declines
+    # ambiguous multi-frame crops, which is safer than selecting one of several
+    # competing local rectangles.
+    with TemporaryDirectory(prefix="sfd-panel-frame-refine-") as temp_root:
+        crop_path = Path(temp_root) / "panel-crop.png"
+        crop.save(crop_path, format="PNG")
+        strict_detection = detect_plot_box(crop_path)
+    if strict_detection.get("status") == "PROVISIONAL_PLOT_BOX":
+        strict_box = strict_detection.get("pixel_bbox")
+        strict_coverage = strict_detection.get("side_coverage")
+        if (
+            isinstance(strict_box, (list, tuple))
+            and len(strict_box) == 4
+            and isinstance(strict_coverage, dict)
+            and all(
+                float(strict_coverage.get(side, 0.0)) >= 0.85
+                for side in ("top", "bottom", "left", "right")
+            )
+        ):
+            sx0, sy0, sx1, sy1 = [int(value) for value in strict_box]
+            strict_area = max(0, sx1 - sx0) * max(0, sy1 - sy0)
+            if strict_area >= current_area * 1.20:
+                return {
+                    **strict_detection,
+                    "pixel_bbox": [sx0, sy0, sx1, sy1],
+                }
+
+    result = detect_plot_box_candidates(
+        image_path,
+        max_candidates=16,
+        minimum_line_fraction=0.12,
+        minimum_adjacent_coverage=0.50,
+        max_axis_lines=32,
+        _source_image=crop,
+        _suppress_enclosing_frames=False,
+    )
+    raw_candidates = result.get("candidates", [])
+    if not isinstance(raw_candidates, list):
+        return None
+
+    candidates = []
+    for candidate in raw_candidates:
+        if not isinstance(candidate, dict) or not _has_complete_plot_frame(
+            candidate, minimum_side_coverage=0.85
+        ):
+            continue
+        bbox = candidate.get("pixel_bbox")
+        if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+            continue
+        try:
+            x0, y0, x1, y1 = [int(value) for value in bbox]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        area = max(0, x1 - x0) * max(0, y1 - y0)
+        if area < current_area * 1.20:
+            continue
+        candidates.append((candidate, area))
+
+    # Different luminance passes can report the same frame more than once.
+    # Collapse those duplicates, but do not guess when two distinct strong
+    # frames are present in the crop.
+    distinct = []
+    for candidate, area in sorted(
+        candidates,
+        key=lambda item: (
+            float(item[0].get("score") or 0.0),
+            item[1],
+        ),
+        reverse=True,
+    ):
+        x0, y0, x1, y1 = [int(value) for value in candidate["pixel_bbox"]]
+        duplicate = False
+        for prior, _prior_area in distinct:
+            px0, py0, px1, py1 = [int(value) for value in prior["pixel_bbox"]]
+            ix0, iy0 = max(x0, px0), max(y0, py0)
+            ix1, iy1 = min(x1, px1), min(y1, py1)
+            intersection = max(0, ix1 - ix0) * max(0, iy1 - iy0)
+            union = area + _prior_area - intersection
+            if union > 0 and intersection / float(union) >= 0.50:
+                duplicate = True
+                break
+        if not duplicate:
+            distinct.append((candidate, area))
+
+    return distinct[0][0] if len(distinct) == 1 else None
+
+
+
+
+def _panel_relative_plot_box_with_raster_edge_padding(
+    frame_bbox: tuple[int, int, int, int],
+    panel_bbox: tuple[int, int, int, int] | list[int],
+) -> list[int]:
+    """Convert a closed frame to a panel-relative half-open raster crop."""
+    fx0, fy0, fx1, fy1 = [int(value) for value in frame_bbox]
+    px0, py0, px1, py1 = [int(value) for value in panel_bbox]
+    frame_width = max(1, fx1 - fx0)
+    frame_height = max(1, fy1 - fy0)
+    pad_x = max(1, round(frame_width * 0.01))
+    pad_y = max(1, round(frame_height * 0.01))
+    panel_width = max(1, px1 - px0)
+    panel_height = max(1, py1 - py0)
+    return [
+        max(0, fx0 - px0 - pad_x),
+        max(0, fy0 - py0 - pad_y),
+        min(panel_width, fx1 - px0 + pad_x),
+        min(panel_height, fy1 - py0 + pad_y),
+    ]
+
+def _refine_weak_panel_frame_geometries(
+    image_path: Path,
+    frame_geometry: list[tuple],
+) -> list[tuple]:
+    """Resolve weak frames before they determine sibling blockers and OCR crop bounds."""
+    from PIL import Image
+
+    refined_geometry = list(frame_geometry)
+    with Image.open(image_path) as source:
+        for geometry_index, (panel, _fx0, _fy0, _fx1, _fy1) in enumerate(
+            refined_geometry
+        ):
+            coverage = panel.get("plot_frame_side_coverage")
+            try:
+                weak_frame = not isinstance(coverage, dict) or sum(
+                    float(coverage.get(side, 0.0)) >= 0.85
+                    for side in ("top", "bottom", "left", "right")
+                ) < 3
+            except (TypeError, ValueError, OverflowError):
+                weak_frame = True
+            if not weak_frame:
+                continue
+
+            panel_bbox = panel.get("bbox")
+            current_plot_box = panel.get("plot_box")
+            if (
+                not isinstance(panel_bbox, (list, tuple))
+                or len(panel_bbox) != 4
+                or not isinstance(current_plot_box, (list, tuple))
+                or len(current_plot_box) != 4
+            ):
+                continue
+            try:
+                panel_x0, panel_y0, panel_x1, panel_y1 = [
+                    int(value) for value in panel_bbox
+                ]
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if panel_x1 <= panel_x0 or panel_y1 <= panel_y0:
+                continue
+
+            panel_height = max(1, _fy1 - _fy0)
+            left_boundary = max(0, _fx0 - round(source.size[0] * 0.45))
+            right_boundary = min(
+                source.size[0], _fx1 + round(source.size[0] * 0.45)
+            )
+            for other_panel, ox0, oy0, ox1, oy1 in refined_geometry:
+                if other_panel is panel:
+                    continue
+                vertical_overlap = max(
+                    0, min(_fy1, oy1) - max(_fy0, oy0)
+                )
+                minimum_height = max(1, min(panel_height, oy1 - oy0))
+                if vertical_overlap / float(minimum_height) < 0.30:
+                    continue
+                if ox1 <= _fx0:
+                    left_boundary = max(left_boundary, ox1)
+                elif ox0 >= _fx1:
+                    right_boundary = min(right_boundary, ox0)
+
+            # The initial panel box is only a small margin around its weak
+            # candidate. Expand the temporary detector crop to the same
+            # sibling-clipped horizontal search limits used by OCR assignment.
+            crop_x0 = min(panel_x0, left_boundary)
+            crop_x1 = max(panel_x1, right_boundary)
+            crop = source.crop((crop_x0, panel_y0, crop_x1, panel_y1))
+            crop_plot_box = [
+                _fx0 - crop_x0, _fy0 - panel_y0,
+                _fx1 - crop_x0, _fy1 - panel_y0,
+            ]
+            try:
+                stronger = _select_stronger_complete_panel_frame(
+                    image_path, crop, crop_plot_box
+                )
+            finally:
+                crop.close()
+            if stronger is None:
+                continue
+
+            try:
+                sx0, sy0, sx1, sy1 = [
+                    int(value) for value in stronger["pixel_bbox"]
+                ]
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            if sx1 <= sx0 or sy1 <= sy0:
+                continue
+
+            global_frame = [
+                crop_x0 + sx0,
+                panel_y0 + sy0,
+                crop_x0 + sx1,
+                panel_y0 + sy1,
+            ]
+            panel["plot_frame_bbox_pixels"] = global_frame
+            panel["bbox"][0] = min(panel_x0, global_frame[0])
+            panel["bbox"][2] = max(panel_x1, global_frame[2])
+
+            panel["plot_frame_side_coverage"] = dict(
+                stronger.get("side_coverage") or {}
+            )
+            panel["plot_frame_score"] = stronger.get("score")
+            panel["plot_frame_refinement"] = (
+                "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
+            )
+            refined_geometry[geometry_index] = (panel, *global_frame)
+
+    return refined_geometry
+
+def _split_wide_merged_frame_candidate(
+    image_path: Path,
+    candidate: dict,
+    image_size: tuple[int, int],
+) -> list[dict]:
+    """Split a wide enclosing frame only when a blank gutter and two axis systems agree."""
+    import numpy as np
+    from PIL import Image
+
+    bbox = candidate.get("pixel_bbox")
+    if not isinstance(bbox, (list, tuple)) or len(bbox) != 4:
+        return []
+    try:
+        x0, y0, x1, y1 = [int(value) for value in bbox]
+    except (TypeError, ValueError, OverflowError):
+        return []
+
+    image_width, image_height = [int(value) for value in image_size]
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(image_width, x1), min(image_height, y1)
+    frame_width, frame_height = x1 - x0, y1 - y0
+    if (
+        frame_width < 180
+        or frame_height < 80
+        or frame_width / float(max(1, frame_height)) < 2.2
+    ):
+        return []
+
+    with Image.open(image_path) as source:
+        crop = source.crop((x0, y0, x1, y1))
+        ink = _ink_mask(crop)
+        crop.close()
+
+    crop_height, crop_width = ink.shape
+    band_y0 = max(1, round(crop_height * 0.10))
+    band_y1 = min(crop_height - 1, round(crop_height * 0.90))
+    if band_y1 - band_y0 < 40:
+        return []
+
+    column_counts = ink[band_y0:band_y1].sum(axis=0)
+    blank_threshold = max(1, round((band_y1 - band_y0) * 0.003))
+    minimum_gap = max(5, round(crop_width * 0.008))
+    central_gutters = [
+        (start, end)
+        for start, end in _runs(column_counts <= blank_threshold)
+        if (
+            end - start >= minimum_gap
+            and start >= crop_width * 0.25
+            and end <= crop_width * 0.75
+        )
+    ]
+    if not central_gutters:
+        return []
+
+    def independent_axis_evidence(region) -> dict | None:
+        region_height, region_width = region.shape
+        if (
+            region_width < max(90, round(frame_width * 0.30))
+            or region_height < max(70, round(frame_height * 0.55))
+        ):
+            return None
+
+        vertical_y0 = max(1, round(region_height * 0.08))
+        vertical_y1 = min(region_height - 1, round(region_height * 0.95))
+        vertical_x0 = max(1, round(region_width * 0.03))
+        vertical_x1 = max(vertical_x0 + 1, round(region_width * 0.45))
+        if vertical_y1 <= vertical_y0 or vertical_x1 <= vertical_x0:
+            return None
+
+        vertical_profile = region[
+            vertical_y0:vertical_y1, vertical_x0:vertical_x1
+        ].mean(axis=0)
+        axis_x = vertical_x0 + int(np.argmax(vertical_profile))
+        vertical_support = float(np.max(vertical_profile))
+
+        horizontal_y0 = max(1, round(region_height * 0.55))
+        horizontal_y1 = min(region_height - 1, round(region_height * 0.97))
+        horizontal_x0 = max(1, round(region_width * 0.05))
+        horizontal_x1 = min(
+            region_width - 1, round(region_width * 0.95)
+        )
+        if horizontal_y1 <= horizontal_y0 or horizontal_x1 <= horizontal_x0:
+            return None
+
+        horizontal_profile = region[
+            horizontal_y0:horizontal_y1, horizontal_x0:horizontal_x1
+        ].mean(axis=1)
+        axis_y = horizontal_y0 + int(np.argmax(horizontal_profile))
+        horizontal_support = float(np.max(horizontal_profile))
+
+        vertical_neighborhood = region[
+            vertical_y0:axis_y,
+            max(0, axis_x - 1):min(region_width, axis_x + 2),
+        ]
+        horizontal_neighborhood = region[
+            max(0, axis_y - 1):min(region_height, axis_y + 2),
+            horizontal_x0:horizontal_x1,
+        ]
+        vertical_coverage = (
+            float(np.any(vertical_neighborhood, axis=1).mean())
+            if vertical_neighborhood.size else 0.0
+        )
+        horizontal_coverage = (
+            float(np.any(horizontal_neighborhood, axis=0).mean())
+            if horizontal_neighborhood.size else 0.0
+        )
+        intersection = region[
+            max(0, axis_y - 1):min(region_height, axis_y + 2),
+            max(0, axis_x - 1):min(region_width, axis_x + 2),
+        ].any()
+        if not (
+            vertical_support >= 0.58
+            and horizontal_support >= 0.58
+            and vertical_coverage >= 0.58
+            and horizontal_coverage >= 0.58
+            and intersection
+        ):
+            return None
+        return {
+            "vertical_axis_x": int(axis_x),
+            "horizontal_axis_y": int(axis_y),
+            "vertical_support": round(vertical_support, 4),
+            "horizontal_support": round(horizontal_support, 4),
+            "vertical_coverage": round(vertical_coverage, 4),
+            "horizontal_coverage": round(horizontal_coverage, 4),
+        }
+
+    gutter_start, gutter_end = max(
+        central_gutters,
+        key=lambda run: (
+            run[1] - run[0],
+            -abs((run[0] + run[1]) / 2.0 - crop_width / 2.0),
+        ),
+    )
+    split_x = (gutter_start + gutter_end) // 2
+    left_evidence = independent_axis_evidence(ink[:, :split_x])
+    right_evidence = independent_axis_evidence(ink[:, split_x:])
+    if left_evidence is None or right_evidence is None:
+        return []
+
+    split_global_x = x0 + split_x
+    common = {
+        "candidate_type": "WIDE_FRAME_SPLIT_BY_INDEPENDENT_SIDE_AXES",
+        "parent_plot_frame_bbox": [x0, y0, x1, y1],
+        "split_gutter_bbox": [
+            x0 + gutter_start, y0, x0 + gutter_end, y1
+        ],
+        "split_axis": "VERTICAL",
+    }
+    score = float(candidate.get("score") or 0.0)
+    return [
+        {
+            **candidate,
+            **common,
+            "pixel_bbox": [x0, y0, split_global_x, y1],
+            "side_axis_evidence": left_evidence,
+            "score": score,
+        },
+        {
+            **candidate,
+            **common,
+            "pixel_bbox": [split_global_x, y0, x1, y1],
+            "side_axis_evidence": right_evidence,
+            "score": score,
+        },
+    ]
 
 
 def _runs(mask) -> list[tuple[int, int]]:
@@ -1442,6 +1887,18 @@ def detect_panel_regions(
     # panel occupies the same x/y projection elsewhere in the image.
     refined_frames = []
     for candidate in deduplicated:
+        side_by_side_children = []
+        if caption_panel_count_exact != 1 and max_panels >= 2:
+            side_by_side_children = _split_wide_merged_frame_candidate(
+                image_path, candidate, (width, height)
+            )
+        if len(side_by_side_children) == 2:
+            refined_frames.extend(side_by_side_children)
+            panel_budget = min(max_panels, max(panel_budget, 2))
+            if panel_budget_source == "ONE_COMPLETE_OUTER_PLOT_FRAME":
+                panel_budget_source = "WIDE_FRAME_INDEPENDENT_SIDE_AXES"
+            continue
+
         x0, y0, x1, y1 = candidate["pixel_bbox"]
         box_width, box_height = x1 - x0, y1 - y0
         if (
@@ -1727,6 +2184,7 @@ def detect_panel_regions(
             ],
             "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
             "plot_frame_bbox_pixels": [x0, y0, x1, y1],
+            "plot_frame_side_coverage": candidate.get("side_coverage"),
             "plot_frame_score": candidate.get("score"),
             "segmentation_provenance": "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
             "segmentation_status": "PROVISIONAL_PLOT_FRAME_SPLIT",
@@ -1755,14 +2213,23 @@ def detect_panel_regions(
                 continue
             frame_geometry.append((panel, fx0, fy0, fx1, fy1))
 
+        # A stronger closed frame can change whether a lower plot overlaps this
+        # panel horizontally. Resolve weak frames before computing blockers or
+        # assigning nearby OCR labels to panel crops.
+        frame_geometry = _refine_weak_panel_frame_geometries(
+            image_path, frame_geometry
+        )
+
         for panel, fx0, fy0, fx1, fy1 in frame_geometry:
             panel_height = fy1 - fy0
             vertical_margin = max(8, round(panel_height * 0.20))
-            bottom_vertical_margin = max(
-                vertical_margin, round(panel_height * 0.35)
-            )
             bottom_boundary = _auto_frame_bottom_limit(
                 (fx0, fy0, fx1, fy1), frame_geometry, height
+            )
+            bottom_vertical_margin = (
+                _auto_frame_bottom_ocr_vertical_margin(
+                    (fx0, fy0, fx1, fy1), bottom_boundary
+                )
             )
             left_boundary = max(0, fx0 - round(width * 0.45))
             right_boundary = min(width, fx1 + round(width * 0.45))
@@ -1847,7 +2314,12 @@ def detect_panel_regions(
                         expanded_left, max(left_boundary, row_x0 - 8)
                     )
                 expanded_right = max(expanded_right, min(row_x1, right_boundary))
-                if center_y > fy1:
+                if (
+                    center_y > fy1
+                    and _is_auto_frame_x_axis_ocr_row(
+                        center_x, (fx0, fy0, fx1, fy1)
+                    )
+                ):
                     bottom_ocr_rows.append((row_y0, row_y1))
                 normalized_text = (
                     str(row.get("text") or "").strip()
@@ -1876,10 +2348,21 @@ def detect_panel_regions(
             )
             # plot_box is panel-relative; moving the crop origin left must move
             # the local plot geometry by the same amount.
-            panel["plot_box"] = [
-                fx0 - panel["bbox"][0], fy0 - panel["bbox"][1],
-                fx1 - panel["bbox"][0], fy1 - panel["bbox"][1],
-            ]
+            if (
+                panel.get("plot_frame_refinement")
+                == "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
+            ):
+                panel["plot_box"] = (
+                    _panel_relative_plot_box_with_raster_edge_padding(
+                        (fx0, fy0, fx1, fy1), panel["bbox"]
+                    )
+                )
+            else:
+                panel["plot_box"] = [
+                    fx0 - panel["bbox"][0], fy0 - panel["bbox"][1],
+                    fx1 - panel["bbox"][0], fy1 - panel["bbox"][1],
+                ]
+
             panel["ocr_tick_labels_included"] = assigned_tick_count
 
     if len(panel_rows) >= 2:
