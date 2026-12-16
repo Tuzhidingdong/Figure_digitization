@@ -381,6 +381,8 @@ def _refine_weak_panel_frame_geometries(
                 global_frame[3] - panel_y0,
             ]
             panel["plot_frame_bbox_pixels"] = global_frame
+            panel["bbox"][0] = min(panel_x0, global_frame[0])
+            panel["bbox"][2] = max(panel_x1, global_frame[2])
             panel["plot_frame_side_coverage"] = dict(
                 stronger.get("side_coverage") or {}
             )
