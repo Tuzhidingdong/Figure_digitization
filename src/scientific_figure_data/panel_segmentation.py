@@ -2343,11 +2343,20 @@ def detect_panel_regions(
             )
             # plot_box is panel-relative; moving the crop origin left must move
             # the local plot geometry by the same amount.
-            panel["plot_box"] = (
-                _panel_relative_plot_box_with_raster_edge_padding(
-                    (fx0, fy0, fx1, fy1), panel["bbox"]
+            if (
+                panel.get("plot_frame_refinement")
+                == "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
+            ):
+                panel["plot_box"] = (
+                    _panel_relative_plot_box_with_raster_edge_padding(
+                        (fx0, fy0, fx1, fy1), panel["bbox"]
+                    )
                 )
-            )
+            else:
+                panel["plot_box"] = [
+                    fx0 - panel["bbox"][0], fy0 - panel["bbox"][1],
+                    fx1 - panel["bbox"][0], fy1 - panel["bbox"][1],
+                ]
 
             panel["ocr_tick_labels_included"] = assigned_tick_count
 
