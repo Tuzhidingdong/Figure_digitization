@@ -2401,6 +2401,99 @@ def _v5_multitrack_series_records(
     return produced
 
 
+def _collect_below_panel_axis_ocr_rows(
+    figure_ocr_rows: list[dict[str, Any]] | None,
+    panel_bbox: tuple[float, float, float, float] | list[float],
+    sibling_bboxes: list[tuple[float, float, float, float] | list[float]] | None = None,
+) -> list[dict[str, Any]]:
+    """Localize nearby below-panel OCR for axis calibration without widening panel OCR."""
+    if not isinstance(figure_ocr_rows, list):
+        return []
+    try:
+        x0, y0, x1, y1 = [float(value) for value in panel_bbox]
+    except (TypeError, ValueError, OverflowError):
+        return []
+    if x1 <= x0 or y1 <= y0:
+        return []
+
+    margin_x = max(12.0, (x1 - x0) * 0.15)
+    lower_sibling_tops = []
+    for sibling_bbox in sibling_bboxes or []:
+        try:
+            other_x0, other_y0, other_x1, _other_y1 = [
+                float(value) for value in sibling_bbox
+            ]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if other_x1 <= other_x0 or other_y0 < y1:
+            continue
+        horizontal_overlap = max(
+            0.0, min(x1, other_x1) - max(x0, other_x0)
+        )
+        narrower_width = min(x1 - x0, other_x1 - other_x0)
+        if horizontal_overlap >= 0.25 * narrower_width:
+            lower_sibling_tops.append(other_y0)
+
+    if lower_sibling_tops:
+        downward_cap = min(
+            (y1 + other_y0) / 2.0 for other_y0 in lower_sibling_tops
+        )
+    else:
+        downward_cap = y1 + max(48.0, (y1 - y0) * 0.55)
+
+    localized_rows = []
+    for row in figure_ocr_rows:
+        if not isinstance(row, dict):
+            continue
+        polygon = row.get("polygon")
+        if not isinstance(polygon, list) or len(polygon) < 4:
+            continue
+        try:
+            points = [
+                [float(point[0]), float(point[1])]
+                for point in polygon
+                if isinstance(point, (list, tuple)) and len(point) >= 2
+            ]
+            if len(points) < 4:
+                continue
+            center_x = sum(point[0] for point in points) / len(points)
+            center_y = sum(point[1] for point in points) / len(points)
+        except (TypeError, ValueError, OverflowError, IndexError):
+            continue
+        if not (
+            x0 - margin_x <= center_x <= x1 + margin_x
+            and y1 <= center_y <= downward_cap
+        ):
+            continue
+        localized = dict(row)
+        localized["polygon"] = [
+            [point[0] - x0, point[1] - y0] for point in points
+        ]
+        localized_rows.append(localized)
+    return localized_rows
+
+
+def _extract_below_panel_x_axis_evidence(
+    axis_ocr_evidence: list[dict[str, Any]] | None,
+    plot_box_pixels: tuple[float, float, float, float] | list[float] | None,
+    x_axis_anchors: list[dict[str, Any]] | None,
+    *,
+    expected_x_range: tuple[float, float] | None = None,
+    expected_y_range: tuple[float, float] | None = None,
+) -> dict[str, Any] | None:
+    """Retry X-axis OCR only when ordinary evidence did not calibrate that axis."""
+    if len(x_axis_anchors or []) >= 2:
+        return None
+    if not axis_ocr_evidence or not plot_box_pixels:
+        return None
+    return extract_numeric_axis_anchors(
+        axis_ocr_evidence,
+        tuple(plot_box_pixels),
+        expected_x_range=expected_x_range,
+        expected_y_range=expected_y_range,
+    )
+
+
 def _extract_panel(
     image_path: Path | None, paper_id: str, figure_id: str, panel_id: str,
     panel: dict, figure: dict, overrides: dict, context: PaperContextIndex,
@@ -2410,6 +2503,7 @@ def _extract_panel(
     native_page_path: Path | None = None, crop_mapping: dict | None = None,
     task_profile: dict | None = None, ocr_enabled: bool = False,
     domain_taxonomy=None,
+    axis_ocr_evidence: list[dict] | None = None,
 ) -> list[SeriesRecord]:
     expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
         task_profile
@@ -2922,6 +3016,30 @@ def _extract_panel(
                 relative_signal = len(y_axis_anchors) < 2 and not any(
                     len(values) >= 2 for values in y_axis_anchors_by_side.values()
                 )
+
+        below_panel_x_axis_evidence = _extract_below_panel_x_axis_evidence(
+            axis_ocr_evidence,
+            plot_box_pixels,
+            x_axis_anchors,
+            expected_x_range=expected_x_range,
+            expected_y_range=expected_y_range,
+        )
+        if (
+            below_panel_x_axis_evidence
+            and len(x_axis_anchors) < 2
+            and len(below_panel_x_axis_evidence.get("x_anchors", [])) >= 2
+        ):
+            x_axis_anchors = below_panel_x_axis_evidence["x_anchors"]
+            x_anchor_source = "OCR_BELOW_PANEL_FALLBACK"
+            ocr_axis_evidence = dict(ocr_axis_evidence or {})
+            ocr_axis_evidence["x_anchors"] = x_axis_anchors
+            ocr_axis_evidence["below_panel_fallback"] = {
+                "status": "APPLIED",
+                "selected_count": len(x_axis_anchors),
+                "diagnostics": (
+                    below_panel_x_axis_evidence.get("diagnostics", {}).get("x", {})
+                ),
+            }
 
         if native_axis_evidence or ocr_axis_evidence:
             axis_text_evidence = {
@@ -5884,6 +6002,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         review_needed = True
             check_worker_memory()
             ocr_evidence = []
+            below_panel_axis_ocr = []
             ocr_status = {"status": "NOT_REQUESTED"}
             if options.get("ocr"):
                 if (
@@ -5921,6 +6040,24 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 for point in points
                             ]
                             ocr_evidence.append(localized)
+                    sibling_panel_bboxes = []
+                    for other_panel in panel_sources:
+                        if other_panel is source_panel or not isinstance(other_panel, dict):
+                            continue
+                        other_bbox = (
+                            other_panel.get("bbox")
+                            or other_panel.get("bounding_box")
+                        )
+                        if (
+                            isinstance(other_bbox, (list, tuple))
+                            and len(other_bbox) == 4
+                        ):
+                            sibling_panel_bboxes.append(other_bbox)
+                    below_panel_axis_ocr = _collect_below_panel_axis_ocr_rows(
+                        figure_layout_ocr_evidence,
+                        bbox,
+                        sibling_panel_bboxes,
+                    )
                     ocr_status = {
                         "status": "FIGURE_OCR_REUSED" if ocr_evidence else "FIGURE_OCR_EMPTY_FOR_PANEL",
                         "record_count": len(ocr_evidence),
@@ -5994,6 +6131,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     if value not in (None, "")
                 }
             )
+            axis_ocr_evidence = [*ocr_evidence, *below_panel_axis_ocr]
             extracted = _extract_panel(
                 saved_crop, snapshot.paper_id, figure_id, panel_id, panel, figure,
                 overrides, context, figure["page"],
@@ -6001,6 +6139,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 native_file_path, crop_mapping, task_profile=task_profile,
                 ocr_enabled=bool(options.get("ocr")),
                 domain_taxonomy=options.get("domain_taxonomy"),
+                axis_ocr_evidence=axis_ocr_evidence,
             )
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""
