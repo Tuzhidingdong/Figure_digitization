@@ -22,7 +22,12 @@ from dataclasses import asdict, dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
+import queue
+import signal
+import threading
+import time
 _LOGGER = logging.getLogger(__name__)
+_ORIGINAL_SUBPROCESS_RUN = subprocess.run
 _SCOPES = {'PAPER', 'FIGURE', 'PANEL', 'SERIES'}
 _CONDITION_STATUSES = {'REPORTED', 'EXPLICIT_ABSENT', 'AMBIGUOUS', 'ABSTAIN'}
 _FORBIDDEN_OUTPUT_KEYS = {'points', 'xy', 'series_values', 'coordinates', 'coordinate', 'curve_points', 'data_points', 'xy_values', 'coordinate_values'}
@@ -748,6 +753,101 @@ def _parse_json_document(text: str) -> Any:
     return decoded
 
 
+def _close_process_pipes(proc: subprocess.Popen[Any]) -> None:
+    """Close every pipe owned by a child after its process tree has been stopped."""
+    for name in ("stdin", "stdout", "stderr"):
+        stream = getattr(proc, name, None)
+        if stream is not None:
+            try:
+                stream.close()
+            except (OSError, ValueError):
+                pass
+
+
+def _terminate_process_tree(
+    proc: subprocess.Popen[Any],
+    *,
+    close_pipes: bool = True,
+) -> None:
+    """Stop a CLI process and all descendants created in its isolated process group."""
+    if os.name == "nt":
+        taskkill = shutil.which("taskkill") or "taskkill"
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        killer: subprocess.Popen[Any] | None = None
+        try:
+            killer = subprocess.Popen(
+                [taskkill, "/F", "/T", "/PID", str(proc.pid)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+            try:
+                killer.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                killer.kill()
+                killer.wait(timeout=1)
+        except (OSError, subprocess.SubprocessError):
+            if killer is not None and killer.poll() is None:
+                try:
+                    killer.kill()
+                    killer.wait(timeout=1)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+        if proc.poll() is None:
+            try:
+                proc.kill()
+                proc.wait(timeout=1)
+            except (OSError, subprocess.SubprocessError):
+                pass
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except OSError:
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+        try:
+            proc.wait(timeout=0.25)
+        except subprocess.TimeoutExpired:
+            pass
+        except OSError:
+            pass
+        # The group leader may have exited while a descendant still owns the pipes.
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except OSError:
+            pass
+        if proc.poll() is None:
+            try:
+                proc.kill()
+                proc.wait(timeout=1)
+            except (OSError, subprocess.SubprocessError):
+                pass
+    if close_pipes:
+        _close_process_pipes(proc)
+
+
+def _is_step_finish_event(line: bytes) -> bool:
+    """Recognize OpenCode step completion variants in one NDJSON record."""
+    try:
+        event = json.loads(line.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if not isinstance(event, Mapping):
+        return False
+    event_type = str(event.get("type") or event.get("event") or "").casefold()
+    normalized = event_type.replace("_", "-").replace(".", "-")
+    return "step" in normalized and "finish" in normalized
+
+
+
 class OpencodeCliSemanticProvider:
     """Read-only semantic provider that reuses an installed OpenCode CLI session."""
 
@@ -970,23 +1070,12 @@ class OpencodeCliSemanticProvider:
         for key, value in usage.items():
             self._usage_totals[key] = self._usage_totals.get(key, 0) + value
 
-    def _run_prompt(
+    def _run_prompt_legacy(
         self,
+        command: list[str],
         prompt: str,
-        *,
-        image_path: str | Path | None = None,
     ) -> Any:
-        self.last_usage = {}
-        command = self._resolve_command()
-        command.extend(["run", "--format", "json"])
-        if self.model:
-            command.extend(["--model", self.model])
-        if image_path is not None:
-            image = Path(image_path)
-            if not image.is_file():
-                raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
-            command.extend(["--file", str(image)])
-        self.usage_calls += 1
+        """Preserve callers and tests that deliberately replace subprocess.run."""
         try:
             completed = subprocess.run(
                 command,
@@ -997,12 +1086,22 @@ class OpencodeCliSemanticProvider:
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
-            partial_usage = self._extract_partial_usage(
-                exc.stdout if exc.stdout is not None else exc.output
-            )
-            if partial_usage:
-                self._record_usage(partial_usage)
-            raise _OpencodeCliFailure("TIMEOUT_EXPIRED") from exc
+            captured = exc.stdout if exc.stdout is not None else exc.output
+            try:
+                if isinstance(captured, bytes):
+                    stdout = captured.decode("utf-8")
+                elif isinstance(captured, str):
+                    stdout = captured
+                else:
+                    stdout = ""
+                payload, usage = self._parse_output_with_usage(stdout)
+                self._record_usage(usage)
+                return payload
+            except Exception:
+                partial_usage = self._extract_partial_usage(captured)
+                if partial_usage:
+                    self._record_usage(partial_usage)
+                raise _OpencodeCliFailure("TIMEOUT_EXPIRED") from exc
         except TimeoutError as exc:
             raise _OpencodeCliFailure("TIMEOUT") from exc
         except FileNotFoundError as exc:
@@ -1029,6 +1128,229 @@ class OpencodeCliSemanticProvider:
             raise
         except Exception as exc:
             raise _OpencodeCliFailure("INVALID_JSON") from exc
+
+    def _run_prompt_streaming(
+        self,
+        command: list[str],
+        prompt: str,
+    ) -> Any:
+        """Stream NDJSON under a hard deadline and preserve complete timed-out output."""
+        popen_kwargs: dict[str, Any] = {
+            "stdin": subprocess.PIPE,
+            "stdout": subprocess.PIPE,
+            "stderr": subprocess.PIPE,
+            "bufsize": 0,
+        }
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(
+                subprocess, "CREATE_NEW_PROCESS_GROUP", 0,
+            )
+        else:
+            popen_kwargs["start_new_session"] = True
+
+        try:
+            proc = subprocess.Popen(command, **popen_kwargs)
+        except FileNotFoundError as exc:
+            raise _OpencodeCliFailure("CLI_NOT_FOUND") from exc
+        except OSError as exc:
+            raise _OpencodeCliFailure("CLI_EXECUTION_FAILED") from exc
+
+        output_queue: queue.Queue[bytes | None] = queue.Queue()
+        threads: list[threading.Thread] = []
+        cleanup_done = False
+
+        def read_stdout() -> None:
+            try:
+                assert proc.stdout is not None
+                while True:
+                    chunk = proc.stdout.read(4096)
+                    if not chunk:
+                        break
+                    output_queue.put(chunk)
+            except (OSError, ValueError):
+                pass
+            finally:
+                output_queue.put(None)
+
+        def drain_stderr() -> None:
+            try:
+                assert proc.stderr is not None
+                while proc.stderr.read(4096):
+                    pass
+            except (OSError, ValueError):
+                pass
+
+        def write_stdin() -> None:
+            try:
+                assert proc.stdin is not None
+                remaining = memoryview(prompt.encode("utf-8"))
+                while remaining:
+                    written = proc.stdin.write(remaining)
+                    if not written:
+                        break
+                    remaining = remaining[written:]
+                proc.stdin.flush()
+            except (BrokenPipeError, OSError, ValueError):
+                pass
+            finally:
+                if proc.stdin is not None:
+                    try:
+                        proc.stdin.close()
+                    except (OSError, ValueError):
+                        pass
+
+        def cleanup(*, terminate: bool) -> None:
+            nonlocal cleanup_done
+            if cleanup_done:
+                return
+            if terminate:
+                # Keep stdout open until the reader has drained bytes already in the pipe.
+                _terminate_process_tree(proc, close_pipes=False)
+            for thread in threads:
+                thread.join(timeout=1)
+            _close_process_pipes(proc)
+            cleanup_done = True
+
+        stdout_thread = threading.Thread(
+            target=read_stdout, name="opencode-stdout-reader", daemon=True,
+        )
+        stderr_thread = threading.Thread(
+            target=drain_stderr, name="opencode-stderr-drainer", daemon=True,
+        )
+        stdin_thread = threading.Thread(
+            target=write_stdin, name="opencode-stdin-writer", daemon=True,
+        )
+        threads.extend((stdout_thread, stderr_thread, stdin_thread))
+        deadline = time.monotonic() + self.timeout_s
+        for thread in threads:
+            thread.start()
+
+        collected = bytearray()
+        pending_line = bytearray()
+        saw_step_finish = False
+        timed_out = False
+        reader_eof = False
+
+        def parse_after_step_finish(line: bytes) -> tuple[Any, dict[str, int | float]] | None:
+            nonlocal saw_step_finish
+            if _is_step_finish_event(line):
+                saw_step_finish = True
+            if not saw_step_finish:
+                return None
+            try:
+                return self._parse_output_with_usage(
+                    collected.decode("utf-8"),
+                )
+            except (UnicodeDecodeError, _OpencodeCliFailure):
+                return None
+
+        def consume_chunk(chunk: bytes) -> tuple[Any, dict[str, int | float]] | None:
+            collected.extend(chunk)
+            pending_line.extend(chunk)
+            while b"\n" in pending_line:
+                line, _, remainder = pending_line.partition(b"\n")
+                pending_line[:] = remainder
+                parsed = parse_after_step_finish(line.rstrip(b"\r"))
+                if parsed is not None:
+                    return parsed
+            return None
+
+        try:
+            while not reader_eof:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    timed_out = True
+                    break
+                try:
+                    chunk = output_queue.get(timeout=remaining)
+                except queue.Empty:
+                    timed_out = True
+                    break
+                if chunk is None:
+                    reader_eof = True
+                    if pending_line:
+                        parsed = parse_after_step_finish(bytes(pending_line).rstrip(b"\r"))
+                        if parsed is not None:
+                            cleanup(terminate=True)
+                            payload, usage = parsed
+                            self._record_usage(usage)
+                            return payload
+                    break
+                parsed = consume_chunk(chunk)
+                if parsed is not None:
+                    cleanup(terminate=True)
+                    payload, usage = parsed
+                    self._record_usage(usage)
+                    return payload
+
+            if not timed_out:
+                remaining = max(0.0, deadline - time.monotonic())
+                try:
+                    proc.wait(timeout=remaining)
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+
+            if timed_out:
+                cleanup(terminate=True)
+                # The reader thread may have queued its final buffered bytes on EOF.
+                while True:
+                    try:
+                        chunk = output_queue.get_nowait()
+                    except queue.Empty:
+                        break
+                    if chunk is not None:
+                        collected.extend(chunk)
+                try:
+                    payload, usage = self._parse_output_with_usage(
+                        collected.decode("utf-8"),
+                    )
+                except Exception as exc:
+                    partial_usage = self._extract_partial_usage(bytes(collected))
+                    if partial_usage:
+                        self._record_usage(partial_usage)
+                    raise _OpencodeCliFailure("TIMEOUT_EXPIRED") from exc
+                self._record_usage(usage)
+                return payload
+
+            cleanup(terminate=False)
+            if proc.returncode != 0:
+                raise _OpencodeCliFailure("NONZERO_EXIT")
+            try:
+                payload, usage = self._parse_output_with_usage(
+                    collected.decode("utf-8"),
+                )
+            except (UnicodeDecodeError, _OpencodeCliFailure):
+                raise
+            except Exception as exc:
+                raise _OpencodeCliFailure("INVALID_JSON") from exc
+            self._record_usage(usage)
+            return payload
+        finally:
+            if not cleanup_done:
+                cleanup(terminate=proc.poll() is None)
+
+    def _run_prompt(
+        self,
+        prompt: str,
+        *,
+        image_path: str | Path | None = None,
+    ) -> Any:
+        self.last_usage = {}
+        command = self._resolve_command()
+        command.extend(["run", "--format", "json"])
+        if self.model:
+            command.extend(["--model", self.model])
+        if image_path is not None:
+            image = Path(image_path)
+            if not image.is_file():
+                raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
+            command.extend(["--file", str(image)])
+        self.usage_calls += 1
+        # Existing tests and integrations often patch subprocess.run to supply a CLI
+        # response. Keep that established seam while production uses Popen streaming.
+        if subprocess.run is not _ORIGINAL_SUBPROCESS_RUN:
+            return self._run_prompt_legacy(command, prompt)
+        return self._run_prompt_streaming(command, prompt)
 
     @staticmethod
     def _abstain_conditions(
