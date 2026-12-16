@@ -5,7 +5,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from scientific_figure_data.panel_segmentation import (
+    _auto_frame_bottom_limit,
     _expand_auto_frame_bottom_y1,
+    _refine_weak_panel_frame_geometries,
     _select_stronger_complete_panel_frame,
     detect_panel_regions,
 )
@@ -109,6 +111,58 @@ def test_weak_partial_frame_is_replaced_by_one_stronger_complete_frame(
         stronger["side_coverage"][side] >= 0.85
         for side in ("top", "bottom", "left", "right")
     )
+
+
+
+def test_stronger_frame_refinement_precedes_lower_sibling_crop_blocking(
+    tmp_path: Path,
+) -> None:
+    image = Image.new("RGB", (1399, 807), "white")
+    draw = ImageDraw.Draw(image)
+
+    # This weak partial frame overlaps the lower sibling by 28.7%, creating a
+    # false blocker when its geometry is used before the complete frame is found.
+    draw.line((868, 34, 868, 334), fill="black", width=4)
+    draw.line((868, 334, 1056, 334), fill="black", width=4)
+
+    # The actual top-right plot is a complete frame to the right of the lower
+    # sibling, so its OCR X-axis title belongs to the upper panel.
+    draw.rectangle((972, 82, 1307, 334), outline="black", width=4)
+    draw.line(
+        ((985, 270), (1040, 225), (1100, 245), (1170, 170), (1235, 205), (1295, 125)),
+        fill="black",
+        width=3,
+    )
+    path = tmp_path / "weak-top-frame-and-staggered-lower-sibling.png"
+    image.save(path)
+
+    top_panel = {
+        "panel_id": "upper-right",
+        "bbox": [838, 0, 1393, 357],
+        "plot_box": [30, 34, 218, 334],
+        "plot_frame_bbox_pixels": [868, 34, 1056, 334],
+        "plot_frame_side_coverage": {
+            "top": 0.0, "bottom": 1.0, "left": 1.0, "right": 0.28
+        },
+    }
+    lower_panel = {"panel_id": "lower-left"}
+    lower_frame = (lower_panel, 34, 381, 922, 493)
+    geometry = [(top_panel, 868, 34, 1056, 334), lower_frame]
+
+    # Before refinement, the false 54 px overlap truncates the OCR crop at y=357.
+    assert _auto_frame_bottom_limit(
+        (868, 34, 1056, 334), geometry, 807
+    ) == 357
+
+    refined = _refine_weak_panel_frame_geometries(path, geometry)
+
+    assert refined[0][1:] == (972, 82, 1307, 334)
+    assert top_panel["plot_frame_refinement"] == (
+        "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
+    )
+    # Once the correct X extent is known, the lower-left plot is not a blocker;
+    # the upper crop can retain the Cycle Numbers row through y=410.
+    assert _auto_frame_bottom_limit(refined[0][1:], refined, 807) >= 410
 
 
 def test_bottom_row_tick_rows_receive_expanded_crop_and_pixel_buffer() -> None:

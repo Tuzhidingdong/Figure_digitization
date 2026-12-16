@@ -279,6 +279,86 @@ def _select_stronger_complete_panel_frame(
     return distinct[0][0] if len(distinct) == 1 else None
 
 
+
+def _refine_weak_panel_frame_geometries(
+    image_path: Path,
+    frame_geometry: list[tuple],
+) -> list[tuple]:
+    """Resolve weak frames before they determine sibling blockers and OCR crop bounds."""
+    from PIL import Image
+
+    refined_geometry = list(frame_geometry)
+    with Image.open(image_path) as source:
+        for geometry_index, (panel, _fx0, _fy0, _fx1, _fy1) in enumerate(
+            refined_geometry
+        ):
+            coverage = panel.get("plot_frame_side_coverage")
+            try:
+                weak_frame = not isinstance(coverage, dict) or sum(
+                    float(coverage.get(side, 0.0)) >= 0.85
+                    for side in ("top", "bottom", "left", "right")
+                ) < 3
+            except (TypeError, ValueError, OverflowError):
+                weak_frame = True
+            if not weak_frame:
+                continue
+
+            panel_bbox = panel.get("bbox")
+            current_plot_box = panel.get("plot_box")
+            if (
+                not isinstance(panel_bbox, (list, tuple))
+                or len(panel_bbox) != 4
+                or not isinstance(current_plot_box, (list, tuple))
+                or len(current_plot_box) != 4
+            ):
+                continue
+            try:
+                panel_x0, panel_y0, panel_x1, panel_y1 = [
+                    int(value) for value in panel_bbox
+                ]
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if panel_x1 <= panel_x0 or panel_y1 <= panel_y0:
+                continue
+
+            crop = source.crop((panel_x0, panel_y0, panel_x1, panel_y1))
+            try:
+                stronger = _select_stronger_complete_panel_frame(
+                    image_path, crop, current_plot_box
+                )
+            finally:
+                crop.close()
+            if stronger is None:
+                continue
+
+            try:
+                sx0, sy0, sx1, sy1 = [
+                    int(value) for value in stronger["pixel_bbox"]
+                ]
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue
+            if sx1 <= sx0 or sy1 <= sy0:
+                continue
+
+            panel["plot_box"] = [sx0, sy0, sx1, sy1]
+            global_frame = [
+                panel_x0 + sx0,
+                panel_y0 + sy0,
+                panel_x0 + sx1,
+                panel_y0 + sy1,
+            ]
+            panel["plot_frame_bbox_pixels"] = global_frame
+            panel["plot_frame_side_coverage"] = dict(
+                stronger.get("side_coverage") or {}
+            )
+            panel["plot_frame_score"] = stronger.get("score")
+            panel["plot_frame_refinement"] = (
+                "STRONG_COMPLETE_FRAME_BEFORE_OCR_CROP_ASSIGNMENT"
+            )
+            refined_geometry[geometry_index] = (panel, *global_frame)
+
+    return refined_geometry
+
 def _split_wide_merged_frame_candidate(
     image_path: Path,
     candidate: dict,
@@ -2053,7 +2133,14 @@ def detect_panel_regions(
                 continue
             frame_geometry.append((panel, fx0, fy0, fx1, fy1))
 
-        for geometry_index, (panel, fx0, fy0, fx1, fy1) in enumerate(frame_geometry):
+        # A stronger closed frame can change whether a lower plot overlaps this
+        # panel horizontally. Resolve weak frames before computing blockers or
+        # assigning nearby OCR labels to panel crops.
+        frame_geometry = _refine_weak_panel_frame_geometries(
+            image_path, frame_geometry
+        )
+
+        for panel, fx0, fy0, fx1, fy1 in frame_geometry:
             panel_height = fy1 - fy0
             vertical_margin = max(8, round(panel_height * 0.20))
             bottom_boundary = _auto_frame_bottom_limit(
@@ -2179,46 +2266,6 @@ def detect_panel_regions(
                 fx1 - panel["bbox"][0], fy1 - panel["bbox"][1],
             ]
 
-            coverage = panel.get("plot_frame_side_coverage")
-            try:
-                weak_frame = not isinstance(coverage, dict) or sum(
-                    float(coverage.get(side, 0.0)) >= 0.85
-                    for side in ("top", "bottom", "left", "right")
-                ) < 3
-            except (TypeError, ValueError, OverflowError):
-                weak_frame = True
-            if weak_frame:
-                # OCR may have widened the panel crop beyond a partial local
-                # axis candidate. Re-check that complete crop before locking
-                # the panel-relative plot_box to the weaker candidate.
-                with Image.open(image_path) as source, source.crop(
-                    tuple(int(value) for value in panel["bbox"])
-                ) as crop:
-                    stronger = _select_stronger_complete_panel_frame(
-                        image_path, crop, panel["plot_box"]
-                    )
-                if stronger is not None:
-                    sx0, sy0, sx1, sy1 = [
-                        int(value) for value in stronger["pixel_bbox"]
-                    ]
-                    panel["plot_box"] = [sx0, sy0, sx1, sy1]
-                    panel["plot_frame_bbox_pixels"] = [
-                        int(panel["bbox"][0]) + sx0,
-                        int(panel["bbox"][1]) + sy0,
-                        int(panel["bbox"][0]) + sx1,
-                        int(panel["bbox"][1]) + sy1,
-                    ]
-                    panel["plot_frame_side_coverage"] = dict(
-                        stronger.get("side_coverage") or {}
-                    )
-                    panel["plot_frame_score"] = stronger.get("score")
-                    panel["plot_frame_refinement"] = (
-                        "STRONG_COMPLETE_FRAME_IN_EXPANDED_PANEL_CROP"
-                    )
-                    frame_geometry[geometry_index] = (
-                        panel,
-                        *panel["plot_frame_bbox_pixels"],
-                    )
             panel["ocr_tick_labels_included"] = assigned_tick_count
 
     if len(panel_rows) >= 2:
