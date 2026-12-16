@@ -1,0 +1,371 @@
+{
+ "schema_version": "1.0",
+ "task": "B10b OCR_BELOW_PANEL_FALLBACK zero-trigger and opencode-cli parse forensics",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "f954ee692c93d0fd9a6c6dc77f56a3e1ea465763"
+ },
+ "data_sources": [
+  "B10 Part A output (read-only)",
+  "B10 Part B output (read-only)"
+ ],
+ "read_only": true,
+ "target1_below_panel": {
+  "panels_checked": 4,
+  "ocr_source": "FULL_FIGURE_OCR for all 4; figure_layout_ocr_evidence and auto_panel_bbox non-empty",
+  "rows": [
+   {
+    "paper_id": "B1-P08",
+    "figure_id": "SI_FIG_P20_19",
+    "panel_id": "auto-frame-04",
+    "ocr_source": "FULL_FIGURE_OCR",
+    "panel_bbox": [
+     246.0,
+     225.0,
+     559.0,
+     401.0
+    ],
+    "plot_box_pixels": [
+     211.0,
+     21.0,
+     296.0,
+     125.0
+    ],
+    "sibling_panel_bboxes": 4,
+    "lower_sibling_tops": [],
+    "panel_bottom": 401.0,
+    "panel_height": 176.0,
+    "downward_cap": 497.8,
+    "filters": {
+     "no_polygon": 0,
+     "center_none": 0,
+     "above_panel": 17,
+     "below_cap": 0,
+     "x_out_of_range": 0,
+     "collected": 1
+    },
+    "below_rows_collected": [
+     {
+      "text": "Cycle number",
+      "x": 319.5,
+      "y": 417.0,
+      "numeric": false
+     }
+    ],
+    "first_rows_beyond_cap": [],
+    "downward_band_fallback": {
+     "applied": true,
+     "accepted": false,
+     "candidate_count": 2,
+     "row_count": 1,
+     "reason": "FEWER_THAN_THREE_LINEAR_ANCHORS"
+    },
+    "note": "X tick row is inside the panel but 1.1 px below the 22% band"
+   },
+   {
+    "paper_id": "B1-P09",
+    "figure_id": "SI_FIG_P13_15",
+    "panel_id": "auto-frame-01",
+    "ocr_source": "FULL_FIGURE_OCR",
+    "panel_bbox": [
+     0.0,
+     0.0,
+     987.0,
+     336.0
+    ],
+    "plot_box_pixels": [
+     116.0,
+     14.0,
+     932.0,
+     336.0
+    ],
+    "sibling_panel_bboxes": 3,
+    "lower_sibling_tops": [
+     336.0,
+     336.0,
+     336.0
+    ],
+    "panel_bottom": 336.0,
+    "panel_height": 336.0,
+    "downward_cap": 336.0,
+    "filters": {
+     "no_polygon": 0,
+     "center_none": 0,
+     "above_panel": 10,
+     "below_cap": 7,
+     "x_out_of_range": 0,
+     "collected": 0
+    },
+    "below_rows_collected": [],
+    "first_rows_beyond_cap": [
+     {
+      "text": "0",
+      "x": 116.0,
+      "y": 366.0
+     },
+     {
+      "text": "300",
+      "x": 281.0,
+      "y": 365.5
+     },
+     {
+      "text": "600",
+      "x": 445.0,
+      "y": 365.5
+     },
+     {
+      "text": "900",
+      "x": 608.5,
+      "y": 365.0
+     },
+     {
+      "text": "1200",
+      "x": 773.0,
+      "y": 365.0
+     },
+     {
+      "text": "1500",
+      "x": 936.5,
+      "y": 365.5
+     },
+     {
+      "text": "Cycle Number (n)",
+      "x": 548.8,
+      "y": 405.2
+     }
+    ],
+    "downward_band_fallback": {
+     "applied": true,
+     "accepted": false,
+     "candidate_count": 0,
+     "row_count": 0,
+     "reason": "NO_NUMERIC_CANDIDATES"
+    },
+    "note": "X tick row 0/300/600/900 at y~366 is below the cap 336"
+   },
+   {
+    "paper_id": "B1-P11",
+    "figure_id": "SI_FIG_P21_20",
+    "panel_id": "auto-frame-03",
+    "ocr_source": "FULL_FIGURE_OCR",
+    "panel_bbox": [
+     0.0,
+     52.0,
+     798.0,
+     424.0
+    ],
+    "plot_box_pixels": [
+     26.0,
+     62.0,
+     773.0,
+     372.0
+    ],
+    "sibling_panel_bboxes": 3,
+    "lower_sibling_tops": [
+     424.0
+    ],
+    "panel_bottom": 424.0,
+    "panel_height": 372.0,
+    "downward_cap": 424.0,
+    "filters": {
+     "no_polygon": 0,
+     "center_none": 0,
+     "above_panel": 8,
+     "below_cap": 14,
+     "x_out_of_range": 0,
+     "collected": 0
+    },
+    "below_rows_collected": [],
+    "first_rows_beyond_cap": [
+     {
+      "text": "100",
+      "x": 98.5,
+      "y": 424.5
+     },
+     {
+      "text": "80",
+      "x": 106.0,
+      "y": 497.5
+     },
+     {
+      "text": "60",
+      "x": 106.5,
+      "y": 569.5
+     },
+     {
+      "text": "40",
+      "x": 106.5,
+      "y": 643.0
+     },
+     {
+      "text": "20",
+      "x": 106.5,
+      "y": 716.0
+     },
+     {
+      "text": "15C5",
+      "x": 710.5,
+      "y": 751.5
+     },
+     {
+      "text": "0",
+      "x": 115.5,
+      "y": 788.0
+     },
+     {
+      "text": "0",
+      "x": 147.5,
+      "y": 831.2
+     }
+    ],
+    "downward_band_fallback": {
+     "applied": true,
+     "accepted": false,
+     "candidate_count": 0,
+     "row_count": 0,
+     "reason": "NO_NUMERIC_CANDIDATES"
+    },
+    "note": "first numeric row at y=424.5 is 0.5 px below the cap 424"
+   },
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "MAIN_FIG_P66_48",
+    "panel_id": "auto-frame-01",
+    "ocr_source": "FULL_FIGURE_OCR",
+    "panel_bbox": [
+     6.0,
+     0.0,
+     519.0,
+     229.0
+    ],
+    "plot_box_pixels": [
+     94.0,
+     18.0,
+     292.0,
+     197.0
+    ],
+    "sibling_panel_bboxes": 4,
+    "lower_sibling_tops": [
+     243.0,
+     311.0
+    ],
+    "panel_bottom": 229.0,
+    "panel_height": 229.0,
+    "downward_cap": 236.0,
+    "filters": {
+     "no_polygon": 0,
+     "center_none": 0,
+     "above_panel": 22,
+     "below_cap": 11,
+     "x_out_of_range": 0,
+     "collected": 1
+    },
+    "below_rows_collected": [
+     {
+      "text": "Nano Energy 2024",
+      "x": 392.5,
+      "y": 229.0,
+      "numeric": false
+     }
+    ],
+    "first_rows_beyond_cap": [
+     {
+      "text": "94",
+      "x": 77.5,
+      "y": 271.0
+     },
+     {
+      "text": "EcoMat 2022",
+      "x": 372.0,
+      "y": 260.0
+     },
+     {
+      "text": "J. Energy Chem. 2022",
+      "x": 606.0,
+      "y": 260.0
+     },
+     {
+      "text": "93.6",
+      "x": 168.0,
+      "y": 287.5
+     },
+     {
+      "text": "0",
+      "x": 100.0,
+      "y": 331.0
+     },
+     {
+      "text": "300",
+      "x": 286.0,
+      "y": 330.5
+     },
+     {
+      "text": "600",
+      "x": 472.5,
+      "y": 330.0
+     },
+     {
+      "text": "900",
+      "x": 658.0,
+      "y": 330.5
+     }
+    ],
+    "downward_band_fallback": {
+     "applied": true,
+     "accepted": false,
+     "candidate_count": 0,
+     "row_count": 0,
+     "reason": "NO_NUMERIC_CANDIDATES"
+    },
+    "note": "rows below cap include Y ticks and journal text; X row at y~330"
+   }
+  ],
+  "root_causes": [
+   "downward_cap is the midpoint to the next sibling top; for vertically stacked frames it equals the panel bottom (2 of ...",
+   "when no sibling caps it, downward_cap = bottom + 55% of height, still above the X tick row",
+   "B1-P08/auto-frame-04: tick row is inside the panel, so the below-panel path cannot help; band short by 1.1 px",
+   "all collected rows were non-numeric (axis title or journal line), so candidate_count = 0"
+  ],
+  "code_references": [
+   "pipeline.py:2404-2473 _collect_below_panel_axis_ocr_rows",
+   "pipeline.py:2437-2442 downward_cap computation",
+   "pipeline.py:6056-6060 call site (only when figure_layout_ocr_evidence is non-empty)",
+   "axis_text.py:1067 and :1086 X band from plot box",
+   "axis_text.py:1539-1554 V6.1-T3 downward band capped by observed polygon bottoms"
+  ],
+  "fix_recommendation": "use the figure bottom as the downward cap (not the next sibling top) and accept the first numeric tick row below the ..."
+ },
+ "target2_cli_parse": {
+  "paper_id": "B1-P19",
+  "panel_id": "auto-frame-02",
+  "pending_slots": 8,
+  "paper_chars_in_prompt": 3879,
+  "prompt_chars": 14271,
+  "configured_timeout_s": 120,
+  "returncode": null,
+  "timed_out": true,
+  "elapsed_s": 455.2,
+  "stderr_chars": 0,
+  "events": 3,
+  "event_types": [
+   "step-start",
+   "text",
+   "step-finish"
+  ],
+  "assistant_text_chars": 1967,
+  "json_fenced": false,
+  "parsed_top_level": "dict",
+  "parsed_keys": [
+   "attributions"
+  ],
+  "provider_parse_of_captured_stdout": "OK",
+  "failure_code": "TIMEOUT_EXPIRED",
+  "failure_line": "semantic_provider.py:1005",
+  "root_cause": "the CLI emitted a complete valid JSON answer but never exited; the timeout kill does not terminate the node child, so...",
+  "fix_recommendation": "parse the partial stdout for a complete payload before failing, and kill the whole process tree so the timeout is enf..."
+ },
+ "conclusions": {
+  "target1": "the below-panel collector never returns numeric X tick rows because its downward cap stops at the sibling frame top o...",
+  "target2": "the answer is complete and parseable; the failure is process lifecycle (timeout) plus discarding the partial payload"
+ }
+}
