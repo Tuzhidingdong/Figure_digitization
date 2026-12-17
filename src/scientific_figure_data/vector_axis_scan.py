@@ -64,7 +64,11 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
         for image_info in page.get_image_info(xrefs=True):
             bbox = _bbox_tuple(image_info.get("bbox"))
             if bbox is not None:
-                candidates.append(bbox)
+                width = bbox[2] - bbox[0]
+                height = bbox[3] - bbox[1]
+                area = width * height
+                if width >= 2.0 and height >= 2.0 and area < page_area * 0.85:
+                    candidates.append(bbox)
     except Exception:
         try:
             for image in page.get_images(full=True):
