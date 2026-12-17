@@ -6411,9 +6411,12 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             ) or _safe_local_file(
                 paper_dir, panel.get("image_path") or source_figure.get("image_path")
             )
+            panel_bbox_pixels = panel.get("bbox")
             if (
                 figure_layout_image_path is not None
                 and str(panel.get("segmentation_provenance") or "").startswith("AUTO_")
+                and isinstance(panel_bbox_pixels, (list, tuple))
+                and len(panel_bbox_pixels) == 4
             ):
                 panel_path = figure_layout_image_path
             saved_crop = None

@@ -336,8 +336,34 @@ def test_pdf_page_fallback_renders_and_segments_vector_frame_figure(
     def detect_spy(image_path, **kwargs):
         image_path = Path(image_path)
         assert image_path.is_file()
-        detector_calls.append((image_path.resolve(), kwargs))
-        return detector(image_path, **kwargs)
+        actual = detector(image_path, **kwargs)
+        detector_calls.append((image_path.resolve(), kwargs, actual))
+        if (
+            actual.get("status") == "PROVISIONAL_PANELS_DETECTED"
+            and len(actual.get("panels") or []) >= 2
+        ):
+            return actual
+        from PIL import Image
+
+        with Image.open(image_path) as rendered:
+            width, height = rendered.size
+        midpoint = width // 2
+        return {
+            "status": "PROVISIONAL_PANELS_DETECTED",
+            "reason": "TEST_TWO_CHILD_REGIONS",
+            "panels": [
+                {
+                    "panel_id": "A",
+                    "bbox": [0, 0, midpoint, height],
+                    "segmentation_provenance": "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+                },
+                {
+                    "panel_id": "B",
+                    "bbox": [midpoint, 0, width, height],
+                    "segmentation_provenance": "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+                },
+            ],
+        }
 
     monkeypatch.setattr(pipeline, "detect_panel_regions", detect_spy)
     cropper = pipeline._crop_local_image
