@@ -1,0 +1,229 @@
+{
+ "schema_version": "1.0",
+ "task": "B13b narrow edge-strip rotated OCR probe on 9 Main-only raster sets",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "7dcd7104a3460c6c9718b8d4ad9211aff33d12d2",
+  "baseline_head_verified": true
+ },
+ "sample_lock": {
+  "papers": 9,
+  "main_pdf_sha256_matches_b11b": 9,
+  "per_paper": {
+   "B1-P02": true,
+   "B1-P03": true,
+   "B1-P05": true,
+   "B1-P06": true,
+   "B1-P07": true,
+   "B1-P12": true,
+   "B1-P13": true,
+   "B1-P14": true,
+   "B1-P20": true
+  }
+ },
+ "strict_regex": "(?i)coulombic\\s+efficienc(?:y|ies)|\\bCE\\s*(?:\\(\\s*%\\s*\\)|%)",
+ "budget_s": 300,
+ "M1": {
+  "description": "left/right 15% strips, height <= 800, rotate 90/270",
+  "breaker_triggered": true,
+  "breaker_at_s": 300.6,
+  "papers": {
+   "B1-P02": {
+    "status": "COMPLETED",
+    "main_images_available": 7,
+    "ocr_calls": 28,
+    "seconds": 131.72,
+    "hit_figures": 0,
+    "hit_sides": [],
+    "subpanels": 0
+   },
+   "B1-P03": {
+    "status": "COMPLETED",
+    "main_images_available": 0,
+    "ocr_calls": 0,
+    "seconds": 0.0,
+    "hit_figures": 0,
+    "hit_sides": [],
+    "subpanels": 0
+   },
+   "B1-P05": {
+    "status": "COMPLETED",
+    "main_images_available": 9,
+    "ocr_calls": 36,
+    "seconds": 156.24,
+    "hit_figures": 0,
+    "hit_sides": [],
+    "subpanels": 0
+   },
+   "B1-P06": {
+    "status": "PARTIAL_CIRCUIT_BREAKER",
+    "main_images_available": 6,
+    "ocr_calls": 2,
+    "seconds": 10.52,
+    "hit_figures": 0,
+    "hit_sides": [],
+    "subpanels": 0
+   },
+   "B1-P07": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 10,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P12": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 5,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P13": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 6,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P14": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 4,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P20": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 4,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   }
+  },
+  "totals": {
+   "ocr_calls": 66,
+   "seconds": 298.48,
+   "hit_figures": 0
+  }
+ },
+ "M2": {
+  "description": "geometric subpanels, left/right 18% strips, height <= 600, rotate 90/270",
+  "breaker_triggered": true,
+  "breaker_at_s": 302.7,
+  "papers": {
+   "B1-P02": {
+    "status": "PARTIAL_CIRCUIT_BREAKER",
+    "main_images_available": 7,
+    "ocr_calls": 69,
+    "seconds": 300.65,
+    "hit_figures": 0,
+    "hit_sides": [],
+    "subpanels": 21
+   },
+   "B1-P03": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 0,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P05": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 9,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P06": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 6,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P07": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 10,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P12": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 5,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P13": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 6,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P14": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 4,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   },
+   "B1-P20": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images_available": 4,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null,
+    "subpanels": null
+   }
+  },
+  "totals": {
+   "ocr_calls": 69,
+   "seconds": 300.65,
+   "hit_figures": 0
+  },
+  "note": "measured in a separate run with its own 300 s breaker after the M1 run exhausted the shared budget"
+ },
+ "b2_model_listing": {
+  "command": "opencode models",
+  "command_ok": true,
+  "image_capability_metadata_exposed": false,
+  "verified_free_vision_candidate": [
+   "opencode-go/subq-savant-1.4-free"
+  ],
+  "note": "the listing exposes no pricing or image-input metadata; no other ID can be confirmed"
+ },
+ "verdicts": {
+  "circuit_breaker": "triggered in both runs (300.6 s M1, 302.7 s M2)",
+  "m1_recall": "not demonstrated: 0 CE hits in the 2 fully scanned papers",
+  "m2_recall": "not demonstrated: 0 CE hits in 1 partially scanned paper",
+  "cost": "about 4.4-4.7 s per RapidOCR call; 300 s covers only 2-3 papers",
+  "overall": "NO-GO for strip OCR as a pre-scan; vector layer remains the only cheap detector"
+ }
+}
