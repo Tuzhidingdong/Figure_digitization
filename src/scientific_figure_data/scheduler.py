@@ -595,7 +595,11 @@ def _task_profile_pre_filter(
             )
             if vector_hints:
                 figure_axes.update(vector_hints)
-                figure_axis_hints = dict(figure.get("axis_hints") or {})
+                existing_axis_hints = figure.get("axis_hints")
+                figure_axis_hints = (
+                    dict(existing_axis_hints)
+                    if isinstance(existing_axis_hints, dict) else {}
+                )
                 figure_axis_hints.update(vector_hints)
                 figure["axis_hints"] = figure_axis_hints
                 figure_match = match_target_figure(figure_caption, figure_axes, profile)

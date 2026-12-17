@@ -5117,7 +5117,11 @@ def _semantic_figure_budget_selection(
             vector_axis_scan_used = vector_axis_scan_used or scan_used
             if vector_hints:
                 axis_hints.update(vector_hints)
-                merged_axis_hints = dict(source_figure.get("axis_hints") or {})
+                existing_axis_hints = source_figure.get("axis_hints")
+                merged_axis_hints = (
+                    dict(existing_axis_hints)
+                    if isinstance(existing_axis_hints, dict) else {}
+                )
                 merged_axis_hints.update(vector_hints)
                 source_figure["axis_hints"] = merged_axis_hints
                 profile_match = match_target_figure(caption, axis_hints, task_profile)
@@ -5944,7 +5948,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             source_figure.get("vector_axis_scan_used")
             or figure_profile_match.get("reason") == "VECTOR_AXIS_TITLE_MATCH"
         )
-        target_y_axis_side = figure_profile_match.get("target_y_axis_side") or source_figure.get("target_y_axis_side")
+        matched_target_y_side = (
+            figure_profile_match.get("target_y_axis_side")
+            if figure_profile_match.get("status") == "MATCHED" else None
+        )
+        target_y_axis_side = matched_target_y_side or source_figure.get("target_y_axis_side")
         if target_y_axis_side in {"LEFT", "RIGHT", "BOTH"}:
             figure["target_y_axis_side"] = target_y_axis_side
         if figure_profile_match.get("status") == "MATCHED":
