@@ -51,6 +51,25 @@ def _union_bbox(
     )
 
 
+
+def _is_page_background(
+    bbox: tuple[float, float, float, float],
+    page_bbox: tuple[float, float, float, float],
+) -> bool:
+    """Recognize a background that essentially spans the whole page."""
+    page_width = page_bbox[2] - page_bbox[0]
+    page_height = page_bbox[3] - page_bbox[1]
+    if page_width <= 0 or page_height <= 0:
+        return False
+    edge_x = page_width * 0.03
+    edge_y = page_height * 0.03
+    return (
+        bbox[0] <= page_bbox[0] + edge_x
+        and bbox[1] <= page_bbox[1] + edge_y
+        and bbox[2] >= page_bbox[2] - edge_x
+        and bbox[3] >= page_bbox[3] - edge_y
+    )
+
 def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None:
     page_rect = _bbox_tuple(page.rect)
     if page_rect is None:
@@ -67,7 +86,10 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
                 width = bbox[2] - bbox[0]
                 height = bbox[3] - bbox[1]
                 area = width * height
-                if width >= 2.0 and height >= 2.0 and area < page_area * 0.85:
+                if (
+                    width >= 2.0 and height >= 2.0
+                    and not _is_page_background(bbox, page_rect)
+                ):
                     candidates.append(bbox)
     except Exception:
         try:
@@ -79,7 +101,10 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
                         width = bbox[2] - bbox[0]
                         height = bbox[3] - bbox[1]
                         area = width * height
-                        if width >= 2.0 and height >= 2.0 and area < page_area * 0.85:
+                        if (
+                            width >= 2.0 and height >= 2.0
+                            and not _is_page_background(bbox, page_rect)
+                        ):
                             candidates.append(bbox)
         except Exception:
             pass
@@ -97,7 +122,7 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
         area = width * height
         if width < 2.0 or height < 2.0:
             continue
-        if area >= page_area * 0.85:
+        if _is_page_background(bbox, page_rect):
             continue
         candidates.append(bbox)
 
