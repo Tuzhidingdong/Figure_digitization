@@ -15,11 +15,11 @@ PROFILE_ROOT = _REPOSITORY_PROFILE_ROOT if _REPOSITORY_PROFILE_ROOT.is_dir() els
 _TASK_PROFILE_REQUIRED = ("profile_id", "version", "target_selection", "chart_morphology", "condition_slots")
 _SELECTION_PATTERN_FIELDS = (
     "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
-    "y_axis_patterns", "expected_units", "panel_exclude_y_axis_patterns",
+    "y_axis_patterns", "y_axis_title_patterns", "expected_units", "panel_exclude_y_axis_patterns",
 )
 _SELECTION_FIELDS = (
     *_SELECTION_PATTERN_FIELDS, "require_caption_match",
-    "require_primary_target_match", "expected_y_range", "expected_x_range",
+    "require_primary_target_match", "allow_axis_title_override", "expected_y_range", "expected_x_range",
     "min_expected_y_max",
 )
 _MORPHOLOGY_FIELDS = ("continuous_line", "marker_line", "scatter", "dual_y_allowed")
@@ -146,7 +146,7 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
         for field in _SELECTION_PATTERN_FIELDS:
             if field in selection:
                 _validate_pattern_list(selection[field], f"target_selection.{field}", errors)
-        for field in ("require_caption_match", "require_primary_target_match"):
+        for field in ("require_caption_match", "require_primary_target_match", "allow_axis_title_override"):
             if field in selection and not isinstance(selection[field], bool):
                 errors.append(f"target_selection.{field} must be a boolean")
         if "min_expected_y_max" in selection:
@@ -285,7 +285,7 @@ def _match_priority_metadata(evidence: list[dict[str, str]]) -> dict[str, Any]:
     sources = {item.get("source") for item in evidence}
     components = []
     caption_hit = "caption" in sources
-    axis_hit = bool(sources.intersection({"x_axis", "y_axis", "axis_hints"}))
+    axis_hit = bool(sources.intersection({"x_axis", "y_axis", "axis_hints", "vector_y_axis", "y_axis_left", "y_axis_right"}))
     if caption_hit:
         components.append("caption")
     if axis_hit:
@@ -318,6 +318,54 @@ def _axis_text(axis_hints: Any) -> tuple[str, str, str]:
     all_text = _plain_text(axis_hints)
     return x_text, y_text, all_text
 
+
+
+def _sided_y_axis_text(axis_hints: Any) -> dict[str, str]:
+    """Collect left/right axis labels while retaining vector-source provenance.
+
+    The returned mapping uses LEFT and RIGHT for combined side text, with
+    optional LEFT_VECTOR and RIGHT_VECTOR entries for vector-derived text.
+    Values may be strings, sequences, or mappings with text/source metadata.
+    """
+    if not isinstance(axis_hints, Mapping):
+        return {}
+
+    aliases = {
+        "LEFT": ("y_left", "y_left_label", "y_axis_left", "vector_y_left"),
+        "RIGHT": ("y_right", "y_right_label", "y_axis_right", "vector_y_right"),
+    }
+    result: dict[str, str] = {}
+    for side, keys in aliases.items():
+        combined: list[str] = []
+        vector_text: list[str] = []
+        for key in keys:
+            if key not in axis_hints:
+                continue
+            value = axis_hints.get(key)
+            source_is_vector = key.startswith("vector_")
+            if isinstance(value, Mapping):
+                source = str(
+                    value.get("source", value.get("provenance", ""))
+                ).strip().casefold()
+                source_is_vector = source_is_vector or source in {
+                    "vector", "pdf_vector", "pymupdf", "fitz"
+                } or value.get("is_vector") is True
+                value = next(
+                    (value[name] for name in ("text", "value", "lines", "label")
+                     if name in value),
+                    "",
+                )
+            normalized = _normalize_match_text(value)
+            if not normalized:
+                continue
+            combined.append(normalized)
+            if source_is_vector:
+                vector_text.append(normalized)
+        if combined:
+            result[side] = " ".join(combined)
+        if vector_text:
+            result[f"{side}_VECTOR"] = " ".join(vector_text)
+    return result
 
 def _pattern_evidence(patterns: Any, text: str, field: str, source: str) -> list[dict[str, str]]:
     evidence: list[dict[str, str]] = []
@@ -445,6 +493,26 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     clause_result = (
         _clause_match(clauses, include_patterns, exclude_patterns) if clauses else None
     )
+    caption_evidence = (
+        clause_result["evidence"] if clause_result is not None else
+        _pattern_evidence(
+            include_patterns, caption_text,
+            "caption_include_patterns", "caption",
+        ) + _pattern_evidence(
+            exclude_patterns, caption_text,
+            "caption_exclude_patterns", "caption",
+        )
+    )
+    caption_include_evidence = [
+        item for item in caption_evidence
+        if item.get("field") == "caption_include_patterns"
+        and (
+            clause_result is None
+            or item.get("panel_label") not in clause_result["excluded_panel_labels"]
+        )
+    ]
+
+    caption_excluded = False
     if clause_result is None:
         sentences = _caption_sentences(caption_text)
         has_clean_positive_sentence = (
@@ -461,18 +529,107 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
                 for sentence in sentences
             )
         )
-        if not has_clean_positive_sentence:
-            excluded = _pattern_evidence(
-                exclude_patterns, caption_text, "caption_exclude_patterns", "caption",
+        caption_excluded = bool(
+            not has_clean_positive_sentence
+            and _pattern_evidence(
+                exclude_patterns, caption_text,
+                "caption_exclude_patterns", "caption",
             )
-            if excluded:
-                return {
-                    "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
-                    "profile_id": profile.get("profile_id"),
-                    "reason": "EXCLUDED_BY_PROFILE_PATTERN",
-                    "evidence": excluded,
-                }
-    elif clause_result["has_positive_clause"] and not clause_result["kept"]:
+        )
+    else:
+        caption_excluded = bool(
+            clause_result["has_positive_clause"] and not clause_result["kept"]
+        )
+
+    explicit_title_patterns = bool(selection.get("y_axis_title_patterns"))
+    title_patterns = (
+        selection.get("y_axis_title_patterns")
+        or selection.get("y_axis_patterns")
+    )
+    title_field = (
+        "y_axis_title_patterns" if explicit_title_patterns else "y_axis_patterns"
+    )
+    sided_text = _sided_y_axis_text(axis_hints)
+    side_details: dict[str, dict[str, Any]] = {}
+    valid_sides: list[str] = []
+    valid_side_evidence: list[dict[str, Any]] = []
+    vector_target_match = False
+
+    for side in ("LEFT", "RIGHT"):
+        side_text = sided_text.get(side, "")
+        if not side_text:
+            continue
+        is_vector = bool(sided_text.get(f"{side}_VECTOR"))
+        source_name = "vector_y_axis" if is_vector else "y_axis"
+        positive = _pattern_evidence(
+            title_patterns, side_text, title_field, source_name,
+        )
+        excluded = _pattern_evidence(
+            selection.get("panel_exclude_y_axis_patterns"),
+            side_text, "panel_exclude_y_axis_patterns", source_name,
+        )
+        for item in positive:
+            item["side"] = side
+        for item in excluded:
+            item["side"] = side
+        side_valid = bool(positive) and not bool(excluded)
+        side_details[side] = {
+            "matched": positive,
+            "excluded": excluded,
+            "valid": side_valid,
+            "source": "vector" if is_vector else "axis_hints",
+        }
+        if side_valid:
+            valid_sides.append(side)
+            valid_side_evidence.extend(positive)
+            vector_target_match = vector_target_match or is_vector
+
+    target_y_axis_side = (
+        "BOTH" if len(valid_sides) == 2 else valid_sides[0] if valid_sides else None
+    )
+    override_candidate = bool(
+        selection.get("allow_axis_title_override", False)
+        and target_y_axis_side
+        and (vector_target_match or explicit_title_patterns)
+    )
+    require_caption_match = selection.get("require_caption_match", False)
+    caption_gate_satisfied = bool(caption_include_evidence) or not require_caption_match
+
+    if override_candidate and caption_gate_satisfied:
+        override_evidence: list[dict[str, Any]] = [
+            *caption_include_evidence,
+            *valid_side_evidence,
+        ]
+        reason = (
+            "VECTOR_AXIS_TITLE_MATCH" if vector_target_match
+            else "AXIS_TITLE_SIDE_MATCH"
+        )
+        return {
+            "status": "MATCHED",
+            "profile_id": profile.get("profile_id"),
+            "reason": reason,
+            "evidence": override_evidence,
+            "target_y_axis_side": target_y_axis_side,
+            "y_axis_side_evidence": side_details,
+            **_match_priority_metadata(override_evidence),
+        }
+
+    if caption_excluded:
+        excluded = [
+            item for item in caption_evidence
+            if item.get("field") == "caption_exclude_patterns"
+        ]
+        return {
+            "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+            "profile_id": profile.get("profile_id"),
+            "reason": "EXCLUDED_BY_PROFILE_PATTERN",
+            "evidence": excluded,
+            "target_y_axis_side": target_y_axis_side,
+            **({"y_axis_side_evidence": side_details} if side_details else {}),
+        }
+
+    evidence: list[dict[str, Any]] = list(caption_evidence)
+    if clause_result is not None and clause_result["has_positive_clause"] and not clause_result["kept"]:
         return {
             "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
             "profile_id": profile.get("profile_id"),
@@ -480,38 +637,33 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "evidence": clause_result["evidence"],
             "matched_panel_labels": clause_result["matched_panel_labels"],
             "excluded_panel_labels": clause_result["excluded_panel_labels"],
+            "target_y_axis_side": target_y_axis_side,
+            **({"y_axis_side_evidence": side_details} if side_details else {}),
         }
 
-    evidence: list[dict[str, str]] = []
-    if clause_result is None:
-        evidence.extend(_pattern_evidence(
-            include_patterns, caption_text,
-            "caption_include_patterns", "caption",
-        ))
-    else:
-        evidence.extend(clause_result["evidence"])
     evidence.extend(_pattern_evidence(
         selection.get("x_axis_patterns"), x_text,
         "x_axis_patterns", "x_axis",
     ))
-    evidence.extend(_pattern_evidence(
-        selection.get("y_axis_patterns"), y_text,
-        "y_axis_patterns", "y_axis",
-    ))
+    if sided_text:
+        evidence.extend(valid_side_evidence)
+    else:
+        evidence.extend(_pattern_evidence(
+            title_patterns, y_text,
+            title_field, "y_axis",
+        ))
     evidence.extend(_pattern_evidence(
         selection.get("expected_units"), all_axis_text or caption_text,
         "expected_units", "axis_hints" if all_axis_text else "caption",
     ))
     has_positive_rules = any(selection.get(field) for field in (
-        "caption_include_patterns", "x_axis_patterns", "y_axis_patterns", "expected_units",
+        "caption_include_patterns", "x_axis_patterns",
+        "y_axis_title_patterns", "y_axis_patterns", "expected_units",
     ))
     matched = bool(evidence) or not has_positive_rules
     if clause_result is not None and clause_result["kept"]:
         matched = True
-    require_caption_match = selection.get("require_caption_match", False)
-    has_caption_include_match = any(
-        item.get("field") == "caption_include_patterns" for item in evidence
-    )
+    has_caption_include_match = bool(caption_include_evidence)
     if require_caption_match and not has_caption_include_match:
         matched = False
     result = {
@@ -524,8 +676,11 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "NO_POSITIVE_SELECTION_RULES" if matched else "NO_POSITIVE_PATTERN_MATCHED"
         ),
         "evidence": evidence,
+        "target_y_axis_side": target_y_axis_side,
         **_match_priority_metadata(evidence),
     }
+    if side_details:
+        result["y_axis_side_evidence"] = side_details
     if clause_result is not None:
         result["matched_panel_labels"] = clause_result["matched_panel_labels"]
         result["excluded_panel_labels"] = clause_result["excluded_panel_labels"]
@@ -536,12 +691,13 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
 def match_panel_ocr_evidence(
     panel_ocr_texts: Any,
     profile: dict[str, Any],
+    *,
+    sided_y_texts: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Match one panel's OCR text against a validated external Task Profile.
+    """Match one panel's OCR text against an external Task Profile.
 
-    Raw OCR strings, OCR result rows, or structured caption/x-axis/y-axis text
-    are accepted. All comparisons use NFKC-normalized profile rules. Negative
-    evidence overrides a positive match for the same panel.
+    When sided labels are available, target and exclusion patterns are evaluated
+    independently for each side so one excluded side cannot veto a valid other side.
     """
     if not isinstance(profile, dict) or not isinstance(profile.get("target_selection"), dict):
         raise ValueError("A validated Task Profile is required for panel OCR matching")
@@ -563,7 +719,7 @@ def match_panel_ocr_evidence(
         x_text = all_text
         y_text = all_text
 
-    positive_evidence: list[dict[str, str]] = []
+    positive_evidence: list[dict[str, Any]] = []
     positive_evidence.extend(_pattern_evidence(
         selection.get("caption_include_patterns"), caption_text,
         "caption_include_patterns", "panel_ocr",
@@ -572,18 +728,55 @@ def match_panel_ocr_evidence(
         selection.get("x_axis_patterns"), x_text,
         "x_axis_patterns", "panel_ocr",
     ))
-    positive_evidence.extend(_pattern_evidence(
-        selection.get("y_axis_patterns"), y_text,
-        "y_axis_patterns", "panel_ocr",
-    ))
+
+    valid_sides: list[str] = []
+    side_excluded_evidence: list[dict[str, Any]] = []
+    if sided_y_texts is None:
+        positive_evidence.extend(_pattern_evidence(
+            selection.get("y_axis_patterns"), y_text,
+            "y_axis_patterns", "panel_ocr",
+        ))
+        target_y_axis_side = None
+    else:
+        for side in ("LEFT", "RIGHT"):
+            side_text = _normalize_match_text(
+                sided_y_texts.get(side, "") if isinstance(sided_y_texts, Mapping) else ""
+            )
+            if not side_text:
+                continue
+            side_positive = _pattern_evidence(
+                selection.get("y_axis_patterns"), side_text,
+                "y_axis_patterns", f"y_axis_{side.lower()}",
+            )
+            side_excluded = _pattern_evidence(
+                selection.get("panel_exclude_y_axis_patterns"),
+                side_text, "panel_exclude_y_axis_patterns", f"y_axis_{side.lower()}",
+            )
+            for item in side_positive:
+                item["side"] = side
+            for item in side_excluded:
+                item["side"] = side
+            if side_positive and not side_excluded:
+                valid_sides.append(side)
+                positive_evidence.extend(side_positive)
+            else:
+                side_excluded_evidence.extend(side_excluded)
+        target_y_axis_side = (
+            "BOTH" if len(valid_sides) == 2 else valid_sides[0] if valid_sides else None
+        )
+
     positive_evidence.extend(_pattern_evidence(
         selection.get("expected_units"), all_text,
         "expected_units", "panel_ocr",
     ))
-    excluded_evidence = _pattern_evidence(
+    caption_excluded_evidence = _pattern_evidence(
         selection.get("caption_exclude_patterns"), all_text,
         "caption_exclude_patterns", "panel_ocr",
     )
+    excluded_evidence = list(caption_excluded_evidence)
+    if sided_y_texts is None or not valid_sides:
+        excluded_evidence.extend(side_excluded_evidence)
+
     has_primary_target_match = any(
         item.get("field") in {"caption_include_patterns", "y_axis_patterns"}
         for item in positive_evidence
@@ -601,7 +794,7 @@ def match_panel_ocr_evidence(
         "MATCHED" if positive_match else
         "NO_POSITIVE_OCR_MATCH"
     )
-    return {
+    result = {
         "status": status,
         "reason": status,
         "profile_id": profile.get("profile_id"),
@@ -614,6 +807,10 @@ def match_panel_ocr_evidence(
         "expected_y_range": selection.get("expected_y_range"),
         "normalized_text": all_text,
     }
+    if sided_y_texts is not None:
+        result["target_y_axis_side"] = target_y_axis_side
+    return result
+
 
 
 def profile_registry_fingerprint(profile_root: Path | None = None) -> str:
