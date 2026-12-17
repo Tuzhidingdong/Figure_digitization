@@ -85,7 +85,6 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
             if bbox is not None:
                 width = bbox[2] - bbox[0]
                 height = bbox[3] - bbox[1]
-                area = width * height
                 if (
                     width >= 2.0 and height >= 2.0
                     and not _is_page_background(bbox, page_rect)
@@ -100,7 +99,6 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
                     if bbox is not None:
                         width = bbox[2] - bbox[0]
                         height = bbox[3] - bbox[1]
-                        area = width * height
                         if (
                             width >= 2.0 and height >= 2.0
                             and not _is_page_background(bbox, page_rect)
@@ -119,7 +117,6 @@ def _inferred_figure_bbox(page: Any) -> tuple[float, float, float, float] | None
             continue
         width = bbox[2] - bbox[0]
         height = bbox[3] - bbox[1]
-        area = width * height
         if width < 2.0 or height < 2.0:
             continue
         if _is_page_background(bbox, page_rect):
@@ -211,7 +208,11 @@ def scan_pdf_page_vector_axes(
     except Exception:
         return _empty_result()
     try:
-        if isinstance(page_number, bool) or int(page_number) != page_number or page_number < 1:
+        if (
+            isinstance(page_number, bool)
+            or int(page_number) != page_number
+            or page_number < 1
+        ):
             return _empty_result()
         margin = float(margin_pt)
         if not math.isfinite(margin):
