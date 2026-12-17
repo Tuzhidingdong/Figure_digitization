@@ -250,6 +250,164 @@ def _profile_axis_hints(item: dict, inherited: dict | None = None) -> dict:
     return hints
 
 
+def _profile_figure_uses_si_pdf(source_figure: dict) -> bool:
+    """Identify supplementary-document figures without relying on PDF file order."""
+    figure_id = str(source_figure.get("figure_id") or source_figure.get("id") or "").strip().upper()
+    if figure_id.startswith("SI_"):
+        return True
+    values = []
+    for key in ("document_role", "source_document", "source_doc_type", "doc_type"):
+        value = source_figure.get(key)
+        if isinstance(value, dict):
+            values.extend(value.get(name) for name in ("role", "document_role", "doc_type", "type", "path", "name"))
+        elif value not in (None, ""):
+            values.append(value)
+    for value in values:
+        text = str(value).strip().casefold().replace("_", " ").replace("-", " ")
+        if text in {"si", "supplement", "supplementary", "supplementary information", "supporting information"} or "supplement" in text or text.endswith("/si.pdf") or text.endswith("\\si.pdf") or text.startswith("si "):
+            return True
+    return False
+
+
+def _profile_vector_pdf_path(input_root: Path, paper_dir: Path, snapshot: PaperSnapshot, source_figure: dict) -> Path | None:
+    """Resolve the exact Main or SI PDF for one inventory record; never cross roles."""
+    root = input_root.resolve()
+    package = paper_dir.resolve()
+    is_si = _profile_figure_uses_si_pdf(source_figure)
+
+    def accept(value, *, package_first=False):
+        if not isinstance(value, (str, Path)) or not str(value).strip():
+            return None
+        raw = Path(value).expanduser()
+        candidates = (raw,) if raw.is_absolute() else ((package / raw, root / raw) if package_first else (root / raw, package / raw))
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve()
+                resolved.relative_to(root)
+                if resolved.is_file() and resolved.suffix.casefold() == ".pdf":
+                    return resolved
+            except (OSError, RuntimeError, TypeError, ValueError):
+                continue
+        return None
+
+    explicit_fields = (
+        ("si_pdf_path", "supplementary_pdf_path", "supplement_pdf_path", "source_pdf_path", "source_document_pdf_path", "document_pdf_path", "pdf_path", "pdf_file", "source_pdf", "supplementary_pdf", "pdf")
+        if is_si else
+        ("main_pdf_path", "source_pdf_path", "source_document_pdf_path", "document_pdf_path", "pdf_path", "pdf_file", "source_pdf", "pdf")
+    )
+    for field in explicit_fields:
+        value = source_figure.get(field)
+        if isinstance(value, dict):
+            value = next((value.get(key) for key in ("path", "pdf_path", "file_path", "relative_path") if value.get(key)), None)
+        candidate = accept(value, package_first=True)
+        if candidate is not None:
+            return candidate
+
+    roles = {"si_pdf"} if is_si else {"main_pdf"}
+    for artifact in sorted((item for item in snapshot.artifacts if str(item.role).casefold() in roles), key=lambda item: str(item.path).casefold()):
+        candidate = accept(artifact.path)
+        if candidate is not None:
+            return candidate
+
+    if is_si:
+        for relative_directory in ("supplementary", "si", "preprocessed/supplementary", "preprocessed/si"):
+            directory = package / relative_directory
+            try:
+                if directory.is_dir():
+                    for candidate in sorted(directory.rglob("*.pdf"), key=lambda item: item.as_posix().casefold()):
+                        resolved = accept(candidate, package_first=True)
+                        if resolved is not None:
+                            return resolved
+            except OSError:
+                continue
+        return None
+
+    resolved_main = accept(snapshot.resolved_main_pdf)
+    if resolved_main is not None:
+        return resolved_main
+    try:
+        from .adapter import locate_pdf
+        return accept(locate_pdf(package, root, snapshot))
+    except Exception:
+        return None
+
+
+def _profile_vector_axis_hints(pdf_path: Path | None, source_figure: dict, scan_cache: dict[Path, dict]) -> tuple[dict[str, list[str]], bool]:
+    """Read one page from a per-PDF cached vector scan, failing closed on any defect."""
+    import math
+    if pdf_path is None:
+        return {}, False
+    page_value = source_figure.get("page") or source_figure.get("page_number")
+    try:
+        if isinstance(page_value, bool):
+            return {}, False
+        page_number = int(page_value)
+        if page_number < 1 or float(page_value) != page_number:
+            return {}, False
+        resolved_pdf = Path(pdf_path).resolve()
+        if not resolved_pdf.is_file():
+            return {}, False
+        if resolved_pdf not in scan_cache:
+            from .vector_axis_scan import scan_pdf_vector_axes_by_page
+            try:
+                scan_cache[resolved_pdf] = scan_pdf_vector_axes_by_page(resolved_pdf)
+            except Exception:
+                scan_cache[resolved_pdf] = {}
+        page_result = scan_cache[resolved_pdf].get(page_number)
+        if not isinstance(page_result, dict):
+            return {}, False
+        hints: dict[str, list[str]] = {}
+        raw_bbox = source_figure.get("bbox") or source_figure.get("bounding_box")
+        bbox = None
+        try:
+            values = tuple(float(value) for value in raw_bbox)
+            if len(values) == 4 and all(math.isfinite(value) for value in values) and values[2] > values[0] and values[3] > values[1]:
+                bbox = values
+        except (TypeError, ValueError, OverflowError):
+            bbox = None
+        if bbox is not None:
+            x0, y0, x1, y1 = bbox
+            expanded = (x0 - 24.0, y0 - 24.0, x1 + 24.0, y1 + 24.0)
+            width = x1 - x0
+            left, right = [], []
+            for line in page_result.get("all_lines", []):
+                if not isinstance(line, dict):
+                    continue
+                try:
+                    line_bbox = tuple(float(value) for value in line.get("bbox", ()))
+                    if len(line_bbox) != 4 or not all(math.isfinite(value) for value in line_bbox):
+                        continue
+                    center_x = (line_bbox[0] + line_bbox[2]) / 2.0
+                    center_y = (line_bbox[1] + line_bbox[3]) / 2.0
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not (expanded[0] <= center_x <= expanded[2] and expanded[1] <= center_y <= expanded[3]):
+                    continue
+                label = str(line.get("text") or "").strip()
+                if not label:
+                    continue
+                if center_x <= x0 + 0.45 * width:
+                    left.append(label)
+                elif center_x >= x0 + 0.55 * width:
+                    right.append(label)
+            if left:
+                hints["vector_y_left"] = left
+            if right:
+                hints["vector_y_right"] = right
+        else:
+            for side in ("left", "right"):
+                values = page_result.get(f"y_{side}")
+                if isinstance(values, str):
+                    values = [values]
+                if isinstance(values, (list, tuple)):
+                    labels = [str(value).strip() for value in values if str(value).strip()]
+                    if labels:
+                        hints[f"vector_y_{side}"] = labels
+        return hints, True
+    except (OSError, RuntimeError, TypeError, ValueError, OverflowError):
+        return {}, False
+
+
 def _profile_inventory_payload(data: object) -> tuple[list, tuple[str, ...] | None]:
     if isinstance(data, list):
         return data, None
@@ -410,6 +568,11 @@ def _task_profile_pre_filter(
     matched_panel_records = []
     skipped_panel_records = []
     total_panels = 0
+    vector_scan_cache: dict[Path, dict] = {}
+    allow_axis_title_override = bool(
+        isinstance(profile.get("target_selection"), dict)
+        and profile["target_selection"].get("allow_axis_title_override") is True
+    )
 
     for index, raw_figure in enumerate(figures, 1):
         if not isinstance(raw_figure, dict):
@@ -424,6 +587,23 @@ def _task_profile_pre_filter(
         figure_caption = figure.get("caption") or figure.get("title")
         figure_axes = _profile_axis_hints(figure)
         figure_match = match_target_figure(figure_caption, figure_axes, profile)
+        vector_axis_scan_used = False
+        if allow_axis_title_override and figure_match.get("status") != "MATCHED":
+            vector_pdf = _profile_vector_pdf_path(input_root, source_paper, snapshot, figure)
+            vector_hints, vector_axis_scan_used = _profile_vector_axis_hints(
+                vector_pdf, figure, vector_scan_cache,
+            )
+            if vector_hints:
+                figure_axes.update(vector_hints)
+                figure_axis_hints = dict(figure.get("axis_hints") or {})
+                figure_axis_hints.update(vector_hints)
+                figure["axis_hints"] = figure_axis_hints
+                figure_match = match_target_figure(figure_caption, figure_axes, profile)
+        if figure_match.get("status") == "MATCHED":
+            if figure_match.get("target_y_axis_side"):
+                figure["target_y_axis_side"] = figure_match.get("target_y_axis_side")
+            figure["profile_match_reason"] = figure_match.get("reason")
+            figure["vector_axis_scan_used"] = bool(vector_axis_scan_used)
         if figure_match.get("reason") == "EXCLUDED_BY_PROFILE_PATTERN":
             skipped_figure_records.append({
                 "figure_id": figure_id,
@@ -445,9 +625,12 @@ def _task_profile_pre_filter(
                 panel_axes = _profile_axis_hints(panel, figure_axes)
                 panel_match = match_target_figure(panel_caption, panel_axes, profile)
                 panel_label = _profile_panel_label(panel, panel_index, figure)
-                panel_match, panel_filter_status = _filter_inherited_panel_caption(
-                    panel_match, panel_label, caption_inherited=caption_inherited,
-                )
+                if panel_match.get("status") == "MATCHED" and panel_match.get("reason") == "VECTOR_AXIS_TITLE_MATCH":
+                    panel_filter_status = "VECTOR_AXIS_TITLE_MATCH"
+                else:
+                    panel_match, panel_filter_status = _filter_inherited_panel_caption(
+                        panel_match, panel_label, caption_inherited=caption_inherited,
+                    )
                 record = {
                     "figure_id": figure_id,
                     "panel_id": panel_id,
@@ -456,6 +639,7 @@ def _task_profile_pre_filter(
                     "matched_panel_labels": panel_match.get("matched_panel_labels", []),
                     "excluded_panel_labels": panel_match.get("excluded_panel_labels", []),
                     "reason": panel_match.get("reason"),
+                    "target_y_axis_side": panel_match.get("target_y_axis_side"),
                     "evidence": panel_match.get("evidence", []),
                 }
                 if panel_match["status"] == "MATCHED":
@@ -479,6 +663,9 @@ def _task_profile_pre_filter(
                 "match_priority": figure_match.get("match_priority"),
                 "match_priority_score": figure_match.get("match_priority_score", 0),
                 "match_components": figure_match.get("match_components", []),
+                "profile_match_reason": figure_match.get("reason"),
+                "target_y_axis_side": figure_match.get("target_y_axis_side"),
+                "vector_axis_scan_used": bool(vector_axis_scan_used),
                 "matched_panel_ids": [
                     item["panel_id"] for item in matched_panel_records
                     if item["figure_id"] == figure_id
@@ -495,6 +682,9 @@ def _task_profile_pre_filter(
                 "match_priority": figure_match.get("match_priority"),
                 "match_priority_score": figure_match.get("match_priority_score", 0),
                 "match_components": figure_match.get("match_components", []),
+                "profile_match_reason": figure_match.get("reason"),
+                "target_y_axis_side": figure_match.get("target_y_axis_side"),
+                "vector_axis_scan_used": bool(vector_axis_scan_used),
                 "matched_panel_ids": [],
             })
         else:

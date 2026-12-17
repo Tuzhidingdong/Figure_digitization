@@ -2557,6 +2557,9 @@ def _extract_panel(
     expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
         task_profile
     )
+    target_y_axis_side = str(
+        panel.get("target_y_axis_side") or figure.get("target_y_axis_side") or ""
+    ).upper()
     definitions = _series_overrides(overrides, figure_id, panel_id)
     generated_default_definition = not definitions
     native_text_preview = str((native_page_evidence or {}).get("native_text_preview", ""))
@@ -2784,6 +2787,8 @@ def _extract_panel(
             qc_status="PROVISIONAL_UNCALIBRATED", review_state="NEEDS_REVIEW",
             evidence=[evidence], metadata={"reason": "INSUFFICIENT_EXPLICIT_DIGITIZATION_EVIDENCE"},
         )
+        if target_y_axis_side in {"LEFT", "RIGHT"}:
+            record.metadata["target_y_axis_side"] = target_y_axis_side
         for link in definition.get("subject_links", []):
             entity_data = link.get("entity") or {}
             source_entity_id = str(entity_data.get("entity_id") or "").strip()
@@ -2919,6 +2924,12 @@ def _extract_panel(
             ).upper()
             left_y_label = axis_label_evidence.get("y_left_label")
             right_y_label = axis_label_evidence.get("y_right_label")
+            target_y_axis_side = str(panel.get("target_y_axis_side") or figure.get("target_y_axis_side") or "").upper()
+            requested_y_side = _profile_preferred_y_side(
+                requested_y_side, target_y_axis_side,
+                bool(left_y_label or panel.get("y_left_label") or panel.get("y_left")),
+                bool(right_y_label or panel.get("y_right_label") or panel.get("y_right")),
+            )
             selected_y_label = (
                 right_y_label if requested_y_side == "RIGHT" else
                 left_y_label if requested_y_side == "LEFT" else
@@ -2965,6 +2976,12 @@ def _extract_panel(
             or (record.y_axis_side if not automatic_color_candidate else "UNASSIGNED")
             or "UNASSIGNED"
         ).upper()
+        target_y_axis_side = str(panel.get("target_y_axis_side") or figure.get("target_y_axis_side") or "").upper()
+        requested_y_side = _profile_preferred_y_side(
+            requested_y_side, target_y_axis_side,
+            bool(panel.get("y_left_label") or panel.get("y_left") or panel.get("y_left_anchors") or definition.get("y_left_anchors")),
+            bool(panel.get("y_right_label") or panel.get("y_right") or panel.get("y_right_anchors") or definition.get("y_right_anchors")),
+        )
         if requested_y_side not in {"LEFT", "RIGHT"}:
             requested_y_side = "UNASSIGNED"
         # An OCR axis title identifies a panel axis, not necessarily the Y axis
@@ -3002,7 +3019,7 @@ def _extract_panel(
                 native_axis_evidence = None
 
         def use_y_axis_candidates(axis_candidates):
-            nonlocal y_axis_anchors
+            nonlocal y_axis_anchors, requested_y_side
             if explicit_relative_signal or not axis_candidates:
                 return
             for side, key in (("LEFT", "y_left_anchors"), ("RIGHT", "y_right_anchors")):
@@ -3014,6 +3031,10 @@ def _extract_panel(
                 side for side, values in y_axis_anchors_by_side.items()
                 if len(values) >= 2
             ]
+            requested_y_side = _profile_preferred_y_side(
+                requested_y_side, target_y_axis_side,
+                "LEFT" in available, "RIGHT" in available,
+            )
             if len(y_axis_anchors) >= 2 and requested_y_side == "UNASSIGNED":
                 return
             if requested_y_side in {"LEFT", "RIGHT"}:
@@ -4134,6 +4155,31 @@ def _looks_like_si_pdf(value: str | Path) -> bool:
     )
 
 
+
+def _profile_source_uses_si_pdf(source_figure: dict) -> bool:
+    """Recognize supplementary figure/document metadata independently of its file name."""
+    figure_id = str(source_figure.get("figure_id") or source_figure.get("id") or "").strip().upper()
+    if figure_id.startswith("SI_"):
+        return True
+    values = []
+    for key in ("document_role", "source_document", "source_doc_type", "doc_type"):
+        value = source_figure.get(key)
+        if isinstance(value, dict):
+            values.extend(value.get(name) for name in ("role", "document_role", "doc_type", "type", "path", "name"))
+        elif value not in (None, ""):
+            values.append(value)
+    for value in values:
+        text = str(value).strip().casefold().replace("_", " ").replace("-", " ")
+        if text in {"si", "supplement", "supplementary", "supplementary information", "supporting information"} or "supplement" in text or text.endswith("/si.pdf") or text.endswith("\\si.pdf") or text.startswith("si "):
+            return True
+        try:
+            if _looks_like_si_pdf(value):
+                return True
+        except (TypeError, ValueError):
+            pass
+    return False
+
+
 def _resolve_layout_pdf_sources(
     paper_dir: Path,
     input_root: Path,
@@ -4870,6 +4916,158 @@ def _has_figure_text_evidence(source_figure: dict) -> bool:
     )
 
 
+
+def _profile_vector_pdf_path(paper_dir: Path, input_root: Path, snapshot: PaperSnapshot, source_figure: dict, main_pdf_path: Path | None = None) -> Path | None:
+    """Resolve a figure's role-specific PDF without ever substituting Main for SI."""
+    if _profile_source_uses_si_pdf(source_figure):
+        try:
+            return _resolve_si_pdf_path(paper_dir, input_root, source_figure, snapshot, main_pdf_path)
+        except Exception:
+            return None
+    candidates = [main_pdf_path, snapshot.resolved_main_pdf]
+    if not any(candidate is not None for candidate in candidates):
+        try:
+            candidates.append(locate_pdf(paper_dir, input_root, snapshot))
+        except Exception:
+            pass
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        try:
+            resolved = Path(candidate).resolve()
+            if resolved.is_file() and not _looks_like_si_pdf(resolved):
+                return resolved
+        except (OSError, RuntimeError, TypeError, ValueError):
+            continue
+    return None
+
+
+def _profile_vector_axis_hints(pdf_path: Path | None, source_figure: dict, scan_cache: dict[Path, dict]) -> tuple[dict[str, list[str]], bool]:
+    """Read one page from a per-paper cached PDF scan; all invalid input fails closed."""
+    import math
+    if pdf_path is None:
+        return {}, False
+    page_value = source_figure.get("page") or source_figure.get("page_number")
+    try:
+        if isinstance(page_value, bool):
+            return {}, False
+        page_number = int(page_value)
+        if page_number < 1 or float(page_value) != page_number:
+            return {}, False
+        resolved_pdf = Path(pdf_path).resolve()
+        if not resolved_pdf.is_file():
+            return {}, False
+        if resolved_pdf not in scan_cache:
+            from .vector_axis_scan import scan_pdf_vector_axes_by_page
+            try:
+                scan_cache[resolved_pdf] = scan_pdf_vector_axes_by_page(resolved_pdf)
+            except Exception:
+                scan_cache[resolved_pdf] = {}
+        page_result = scan_cache[resolved_pdf].get(page_number)
+        if not isinstance(page_result, dict):
+            return {}, False
+        hints: dict[str, list[str]] = {}
+        raw_bbox = source_figure.get("bbox") or source_figure.get("bounding_box")
+        bbox = None
+        try:
+            values = tuple(float(value) for value in raw_bbox)
+            if len(values) == 4 and all(math.isfinite(value) for value in values) and values[2] > values[0] and values[3] > values[1]:
+                bbox = values
+        except (TypeError, ValueError, OverflowError):
+            bbox = None
+        if bbox is not None:
+            x0, y0, x1, y1 = bbox
+            expanded = (x0 - 24.0, y0 - 24.0, x1 + 24.0, y1 + 24.0)
+            width = x1 - x0
+            left, right = [], []
+            for line in page_result.get("all_lines", []):
+                if not isinstance(line, dict):
+                    continue
+                try:
+                    line_bbox = tuple(float(value) for value in line.get("bbox", ()))
+                    if len(line_bbox) != 4 or not all(math.isfinite(value) for value in line_bbox):
+                        continue
+                    center_x = (line_bbox[0] + line_bbox[2]) / 2.0
+                    center_y = (line_bbox[1] + line_bbox[3]) / 2.0
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                if not (expanded[0] <= center_x <= expanded[2] and expanded[1] <= center_y <= expanded[3]):
+                    continue
+                label = str(line.get("text") or "").strip()
+                if not label:
+                    continue
+                if center_x <= x0 + 0.45 * width:
+                    left.append(label)
+                elif center_x >= x0 + 0.55 * width:
+                    right.append(label)
+            if left:
+                hints["vector_y_left"] = left
+            if right:
+                hints["vector_y_right"] = right
+        else:
+            for side in ("left", "right"):
+                values = page_result.get(f"y_{side}")
+                if isinstance(values, str):
+                    values = [values]
+                if isinstance(values, (list, tuple)):
+                    labels = [str(value).strip() for value in values if str(value).strip()]
+                    if labels:
+                        hints[f"vector_y_{side}"] = labels
+        return hints, True
+    except (OSError, RuntimeError, TypeError, ValueError, OverflowError):
+        return {}, False
+
+
+def _profile_preferred_y_side(requested_y_side: str, target_y_axis_side: str, has_left_y_axis: bool, has_right_y_axis: bool) -> str:
+    """Route only genuinely dual-sided, otherwise-unassigned panels to the target side."""
+    requested = str(requested_y_side or "UNASSIGNED").upper()
+    target = str(target_y_axis_side or "").upper()
+    if requested == "UNASSIGNED" and target in {"LEFT", "RIGHT"} and has_left_y_axis and has_right_y_axis:
+        return target
+    return requested
+
+
+def _profile_sided_y_texts(ocr_evidence: list[dict], image_width: int | float | None) -> dict[str, list[str]] | None:
+    """Split existing OCR text rows by horizontal position; never invoke OCR here."""
+    try:
+        width = float(image_width)
+        if not math.isfinite(width) or width <= 0:
+            return None
+    except (TypeError, ValueError, OverflowError):
+        return None
+    sided = {"LEFT": [], "RIGHT": []}
+    for row in ocr_evidence:
+        if not isinstance(row, dict):
+            continue
+        raw_bbox = row.get("bbox")
+        try:
+            if isinstance(raw_bbox, dict):
+                if all(key in raw_bbox for key in ("x0", "y0", "x1", "y1")):
+                    x0, x1 = float(raw_bbox["x0"]), float(raw_bbox["x1"])
+                elif all(key in raw_bbox for key in ("left", "right")):
+                    x0, x1 = float(raw_bbox["left"]), float(raw_bbox["right"])
+                else:
+                    continue
+            else:
+                values = tuple(float(value) for value in raw_bbox)
+                if len(values) != 4:
+                    continue
+                x0, x1 = values[0], values[2]
+            if not math.isfinite(x0) or not math.isfinite(x1) or x1 < x0:
+                continue
+            center_x = (x0 + x1) / 2.0
+        except (TypeError, ValueError, OverflowError):
+            continue
+        text_value = str(row.get("text") or row.get("txt") or row.get("label") or "").strip()
+        if not text_value:
+            continue
+        if center_x <= 0.45 * width:
+            sided["LEFT"].append(text_value)
+        elif center_x >= 0.55 * width:
+            sided["RIGHT"].append(text_value)
+    return sided if sided["LEFT"] or sided["RIGHT"] else None
+
+
 def _semantic_figure_budget_selection(
     figures_raw: list[Any],
     task_profile: Any,
@@ -4877,12 +5075,22 @@ def _semantic_figure_budget_selection(
     layout_temp_root: Path | None,
     max_calls: int,
     fallback_policy: str = "zero-match-only",
+    *,
+    snapshot: PaperSnapshot | None = None,
+    input_root: Path | None = None,
+    main_pdf_path: Path | None = None,
 ) -> tuple[dict[int, dict[str, Any]], set[int], set[int]]:
     """Preselect call-eligible figures by caption/OCR evidence, then source order."""
     if fallback_policy not in {"zero-match-only", "always"}:
         raise ValueError("semantic_figure_fallback_policy must be zero-match-only or always")
     profile_matches: dict[int, dict[str, Any]] = {}
     candidates: list[tuple[int, int]] = []
+    vector_scan_cache: dict[Path, dict] = {}
+    allow_axis_title_override = bool(
+        isinstance(task_profile, dict)
+        and isinstance(task_profile.get("target_selection"), dict)
+        and task_profile["target_selection"].get("allow_axis_title_override") is True
+    )
     if not isinstance(task_profile, dict):
         return profile_matches, set(), set()
 
@@ -4902,6 +5110,23 @@ def _semantic_figure_budget_selection(
                 axis_hints[axis_key] = source_figure[axis_key]
         caption = str(source_figure.get("caption") or source_figure.get("title") or "")
         profile_match = match_target_figure(caption, axis_hints, task_profile)
+        vector_axis_scan_used = bool(source_figure.get("vector_axis_scan_used"))
+        if allow_axis_title_override and profile_match.get("status") != "MATCHED" and snapshot is not None and input_root is not None:
+            vector_pdf = _profile_vector_pdf_path(paper_dir, input_root, snapshot, source_figure, main_pdf_path)
+            vector_hints, scan_used = _profile_vector_axis_hints(vector_pdf, source_figure, vector_scan_cache)
+            vector_axis_scan_used = vector_axis_scan_used or scan_used
+            if vector_hints:
+                axis_hints.update(vector_hints)
+                merged_axis_hints = dict(source_figure.get("axis_hints") or {})
+                merged_axis_hints.update(vector_hints)
+                source_figure["axis_hints"] = merged_axis_hints
+                profile_match = match_target_figure(caption, axis_hints, task_profile)
+        source_figure["vector_axis_scan_used"] = bool(vector_axis_scan_used)
+        if profile_match.get("status") == "MATCHED":
+            source_figure["profile_match_reason"] = profile_match.get("reason")
+            if profile_match.get("target_y_axis_side"):
+                source_figure["target_y_axis_side"] = profile_match.get("target_y_axis_side")
+            source_figure["profile_layout_decision"] = "DETERMINISTIC_PROFILE_MATCH"
         profile_matches[figure_index] = profile_match
         image_path = _source_figure_image_path(
             paper_dir, source_figure, layout_temp_root,
@@ -5539,6 +5764,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         layout_temp_root,
         semantic_figure_call_limit,
         fallback_policy=semantic_figure_fallback_policy,
+        snapshot=snapshot,
+        input_root=input_root,
+        main_pdf_path=layout_main_pdf,
     )
     semantic_figure_fallback_skipped = (
         semantic_figure_fallback_policy == "zero-match-only"
@@ -5614,8 +5842,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             continue
         figure_id = safe_id(str(source_figure.get("figure_id") or source_figure.get("id") or f"Figure{figure_index}"))
         page_number = source_figure.get("page") or source_figure.get("page_number")
-        source_doc_type = str(source_figure.get("doc_type") or "MAIN").strip().upper()
-        is_main_pdf_figure = source_doc_type not in {"SI", "SUPPLEMENT", "SUPPLEMENTARY"}
+        source_doc_type = str(source_figure.get("doc_type") or source_figure.get("document_role") or "MAIN").strip().upper()
+        is_main_pdf_figure = not _profile_source_uses_si_pdf(source_figure)
+        if not is_main_pdf_figure:
+            source_doc_type = "SI"
         si_pdf_path = (
             _resolve_si_pdf_path(
                 paper_dir, input_root, source_figure, snapshot, pdf_path,
@@ -5707,6 +5937,18 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         figure_profile_match = semantic_figure_profile_matches.get(
             figure_index, {},
         )
+        figure["profile_match_reason"] = (
+            figure_profile_match.get("reason") or source_figure.get("profile_match_reason")
+        )
+        figure["vector_axis_scan_used"] = bool(
+            source_figure.get("vector_axis_scan_used")
+            or figure_profile_match.get("reason") == "VECTOR_AXIS_TITLE_MATCH"
+        )
+        target_y_axis_side = figure_profile_match.get("target_y_axis_side") or source_figure.get("target_y_axis_side")
+        if target_y_axis_side in {"LEFT", "RIGHT", "BOTH"}:
+            figure["target_y_axis_side"] = target_y_axis_side
+        if figure_profile_match.get("status") == "MATCHED":
+            figure["profile_layout_decision"] = "DETERMINISTIC_PROFILE_MATCH"
         profile_matched_panel_labels = {
             str(value).strip().upper()
             for value in figure_profile_match.get("matched_panel_labels", [])
@@ -5945,6 +6187,8 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             panel = dict(source_panel)
             panel_id = safe_id(str(panel.get("panel_id") or panel.get("id") or panel.get("label") or panel_index))
             panel["panel_id"] = panel_id
+            if target_y_axis_side in {"LEFT", "RIGHT"}:
+                panel["target_y_axis_side"] = target_y_axis_side
             bbox = panel.get("bbox") or panel.get("bounding_box")
             if bbox is None and not source_figure.get("image_asset_status"):
                 bbox = source_figure.get("bbox") or source_figure.get("bounding_box")
@@ -6155,12 +6399,32 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 and len(panel_sources) > 1
                 and options.get("ocr")
             ):
+                panel_ocr_texts_for_match = [
+                    row.get("text") or row.get("txt") or row.get("label") or ""
+                    for row in ocr_evidence if isinstance(row, dict)
+                ]
+                sided_y_texts = None
+                allow_sided_panel_ocr = bool(
+                    isinstance(task_profile.get("target_selection"), dict)
+                    and task_profile["target_selection"].get("allow_axis_title_override") is True
+                )
+                has_ocr_bboxes = any(isinstance(row, dict) and row.get("bbox") is not None for row in ocr_evidence)
+                if allow_sided_panel_ocr and has_ocr_bboxes:
+                    for image_candidate in (saved_crop, panel_path):
+                        if image_candidate is None:
+                            continue
+                        try:
+                            from PIL import Image
+                            with Image.open(image_candidate) as panel_image:
+                                panel_image_width = panel_image.width
+                            sided_y_texts = _profile_sided_y_texts(ocr_evidence, panel_image_width)
+                            if sided_y_texts is not None:
+                                break
+                        except (OSError, ImportError, TypeError, ValueError):
+                            continue
+                match_kwargs = {"sided_y_texts": sided_y_texts} if sided_y_texts is not None else {}
                 panel_profile_ocr_match = match_panel_ocr_evidence(
-                    [
-                        row.get("text") or row.get("txt") or row.get("label") or ""
-                        for row in ocr_evidence if isinstance(row, dict)
-                    ],
-                    task_profile,
+                    panel_ocr_texts_for_match, task_profile, **match_kwargs,
                 )
             panel_semantic_profile_signal = (
                 _semantic_profile_signal(semantic_panel_assessment)
@@ -6206,6 +6470,8 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 )
             )
             for item in extracted:
+                if target_y_axis_side in {"LEFT", "RIGHT"}:
+                    item.metadata["target_y_axis_side"] = target_y_axis_side
                 item.metadata["ocr_status"] = ocr_status
                 if (
                     panel_profile_ocr_match is not None
