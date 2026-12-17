@@ -1,0 +1,112 @@
+{
+ "schema_version": "1.0",
+ "task": "B13a V6.5-T1 vector axis page fallback 2-paper smoke (B1-P10 positive, B1-P07 negative)",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "7dcd7104a3460c6c9718b8d4ad9211aff33d12d2",
+  "baseline_head_verified": true
+ },
+ "sample_lock": {
+  "B1-P10": {
+   "main_pdf_sha256_matches_dispatch": true,
+   "si_pdf_sha256_matches_manifest": true
+  },
+  "B1-P07": {
+   "main_pdf_sha256_matches_dispatch": true,
+   "si_expected": false
+  }
+ },
+ "run": {
+  "papers": 2,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 0,
+  "workers": 1,
+  "elapsed_s": 278.804,
+  "per_paper_s": 139.4,
+  "peak_rss_mib": 1208.9,
+  "broken_process_pool": false,
+  "temp_cleanup_succeeded": true
+ },
+ "B1-P10_positive": {
+  "vec_figures": [
+   "VEC_MAIN_P41_01",
+   "VEC_MAIN_P42_01"
+  ],
+  "target_y_axis_side": {
+   "VEC_MAIN_P41_01": "LEFT",
+   "VEC_MAIN_P42_01": "RIGHT"
+  },
+  "profile_match_reason": {
+   "VEC_MAIN_P41_01": "VECTOR_AXIS_TITLE_MATCH",
+   "VEC_MAIN_P42_01": "VECTOR_AXIS_TITLE_MATCH"
+  },
+  "vector_axis_scan_used": true,
+  "source_label_in_export": "absent (VECTOR_AXIS_PAGE_FALLBACK not preserved in any artifact)",
+  "saved_crops": [
+   "evidence/VEC_MAIN_P41_01_1.png",
+   "evidence/VEC_MAIN_P42_01_1.png"
+  ],
+  "saved_crop_bytes": {
+   "VEC_MAIN_P41_01_1.png": 152181,
+   "VEC_MAIN_P42_01_1.png": 158839
+  },
+  "no_saved_panel_image": false,
+  "extra_vec_figures": 0,
+  "panels_per_vec_figure": {
+   "VEC_MAIN_P41_01": 1,
+   "VEC_MAIN_P42_01": 1
+  },
+  "dual_axis_series": {
+   "VEC_MAIN_P41_01": 0,
+   "VEC_MAIN_P42_01": 0
+  },
+  "numeric_points": {
+   "VEC_MAIN_P41_01": 0,
+   "VEC_MAIN_P42_01": 0
+  },
+  "ready": {
+   "VEC_MAIN_P41_01": "NOT_READY_UNCALIBRATED_CURVES",
+   "VEC_MAIN_P42_01": "NOT_READY_PROFILE_PANEL_GATE"
+  },
+  "readiness_reasons": {
+   "VEC_MAIN_P41_01": [
+    "CURVES_MISSING_OR_UNCALIBRATED"
+   ],
+   "VEC_MAIN_P42_01": [
+    "NON_TARGET_PANEL_AXIS_MISMATCH",
+    "CURVES_MISSING_OR_UNCALIBRATED"
+   ]
+  },
+  "calibration_failure_codes": {
+   "x": "INSUFFICIENT_NUMERIC_ANCHORS",
+   "y": "INSUFFICIENT_NUMERIC_ANCHORS",
+   "series_axis_assignment": "UNRESOLVED",
+   "axis_text_evidence": null,
+   "ocr_status": {
+    "VEC_MAIN_P41_01": "SUCCEEDED_163_RECORDS",
+    "VEC_MAIN_P42_01": "SUCCEEDED_63_RECORDS"
+   }
+  },
+  "reported_condition_slots": {
+   "VEC_MAIN_P41_01": 1,
+   "VEC_MAIN_P42_01": 1
+  }
+ },
+ "B1-P07_negative": {
+  "vec_figures": 0,
+  "prefilter_status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
+  "figures_skipped": 10,
+  "horizontal_ce_lines_in_b11b": 7,
+  "false_positive_vec_figures": 0,
+  "si_error": "none (no SI PDF)"
+ },
+ "new_ready_panels": [],
+ "verdicts": {
+  "vec_page_fallback_created": "YES on B1-P10 pages 41/42 with LEFT/RIGHT sides",
+  "saved_crop_via_pdf_page_render": "YES for both figures",
+  "downstream_curves": "FAIL (0 dual-axis series, 0 points; X/Y INSUFFICIENT_NUMERIC_ANCHORS)",
+  "negative_control": "PASS (0 VEC figures on B1-P07)",
+  "overall": "CONDITIONAL GO - page fallback and sides work, downstream calibration still empty"
+ }
+}
