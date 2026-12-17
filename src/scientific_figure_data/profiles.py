@@ -550,6 +550,10 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
         "y_axis_title_patterns" if explicit_title_patterns else "y_axis_patterns"
     )
     sided_text = _sided_y_axis_text(axis_hints)
+    include_side_metadata = bool(sided_text) or (
+        "y_axis_title_patterns" in selection
+        or bool(selection.get("allow_axis_title_override", False))
+    )
     side_details: dict[str, dict[str, Any]] = {}
     valid_sides: list[str] = []
     valid_side_evidence: list[dict[str, Any]] = []
@@ -624,7 +628,7 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "profile_id": profile.get("profile_id"),
             "reason": "EXCLUDED_BY_PROFILE_PATTERN",
             "evidence": excluded,
-            "target_y_axis_side": target_y_axis_side,
+            **({"target_y_axis_side": target_y_axis_side} if include_side_metadata else {}),
             **({"y_axis_side_evidence": side_details} if side_details else {}),
         }
 
@@ -637,7 +641,7 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "evidence": clause_result["evidence"],
             "matched_panel_labels": clause_result["matched_panel_labels"],
             "excluded_panel_labels": clause_result["excluded_panel_labels"],
-            "target_y_axis_side": target_y_axis_side,
+            **({"target_y_axis_side": target_y_axis_side} if include_side_metadata else {}),
             **({"y_axis_side_evidence": side_details} if side_details else {}),
         }
 
@@ -676,9 +680,10 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "NO_POSITIVE_SELECTION_RULES" if matched else "NO_POSITIVE_PATTERN_MATCHED"
         ),
         "evidence": evidence,
-        "target_y_axis_side": target_y_axis_side,
         **_match_priority_metadata(evidence),
     }
+    if include_side_metadata:
+        result["target_y_axis_side"] = target_y_axis_side
     if side_details:
         result["y_axis_side_evidence"] = side_details
     if clause_result is not None:
