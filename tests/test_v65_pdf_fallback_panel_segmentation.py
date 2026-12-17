@@ -125,8 +125,83 @@ class _PyMuPDFBackend:
             document.close()
 
 
-def _install_process_stubs(monkeypatch, fitz):
-    backend = _PyMuPDFBackend(fitz)
+class _FakePage:
+    size = (612.0, 792.0)
+    rotation_degrees = 0
+
+    def __init__(self, backend):
+        self.backend = backend
+
+    def render(self, scale: float = 1.5):
+        from PIL import Image
+
+        self.backend.render_calls.append(scale)
+        return Image.new(
+            "RGB",
+            (round(self.size[0] * scale), round(self.size[1] * scale)),
+            "white",
+        )
+
+    def inspect_native_objects(self, **_kwargs):
+        objects = []
+        for x0, y0, x1, y1 in ((60, 152, 270, 612), (342, 152, 552, 612)):
+            points = [
+                (x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0),
+            ]
+            segments = [{
+                "type_name": "MOVE_TO",
+                "point_pdf": list(points[0]),
+                "closes_subpath": False,
+            }]
+            for index, point in enumerate(points[1:], 1):
+                segments.append({
+                    "type_name": "LINE_TO",
+                    "point_pdf": list(point),
+                    "closes_subpath": index == 4,
+                })
+            objects.append({
+                "object_type": "PATH",
+                "segments_truncated": False,
+                "segments": segments,
+                "path_style": {"stroke_enabled": True, "fill_mode": 0},
+            })
+        return {
+            "object_inventory_status": "OK",
+            "object_count": len(objects),
+            "object_type_counts": {"PATH": len(objects)},
+            "objects": objects,
+            "native_text": "",
+            "path_segment_count": sum(len(item["segments"]) for item in objects),
+            "path_geometry_complete": True,
+        }
+
+
+class _FakeDocument:
+    def __init__(self, backend):
+        self.backend = backend
+
+    def __len__(self):
+        return 1
+
+    @contextmanager
+    def page(self, page_number: int):
+        if page_number != 1:
+            raise IndexError("page out of range")
+        yield _FakePage(self.backend)
+
+
+class _FakePdfBackend:
+    def __init__(self):
+        self.render_calls = []
+        self.open_calls = []
+
+    @contextmanager
+    def open(self, path: Path):
+        self.open_calls.append(Path(path).resolve())
+        yield _FakeDocument(self)
+
+
+def _install_process_stubs(monkeypatch, backend):
     monkeypatch.setattr(pipeline, "PdfiumBackend", lambda: backend)
     monkeypatch.setattr(
         pipeline,
@@ -188,7 +263,7 @@ def _make_pdf(path: Path, fitz):
 
 def _make_package(
     tmp_path: Path,
-    fitz,
+    fitz=None,
     *,
     with_pdf: bool = True,
     page: int = 1,
@@ -199,7 +274,10 @@ def _make_package(
     paper_dir.mkdir(parents=True)
     pdf_path = paper_dir / "main.pdf"
     if with_pdf:
-        _make_pdf(pdf_path, fitz)
+        if fitz is None:
+            pdf_path.write_bytes(b"%PDF-1.4 test fixture")
+        else:
+            _make_pdf(pdf_path, fitz)
     bbox = [0, 0, 612, 792]
     figure = {
         "figure_id": "Figure-1",
@@ -294,12 +372,11 @@ def test_pdf_page_fallback_renders_and_segments_vector_frame_figure(
 
 
 def test_existing_image_path_does_not_trigger_full_pdf_render(tmp_path, monkeypatch):
-    fitz = pytest.importorskip("fitz")
     pytest.importorskip("PIL.Image")
     input_root, _paper_dir, _pdf_path = _make_package(
-        tmp_path, fitz, with_image=True,
+        tmp_path, with_image=True,
     )
-    backend = _install_process_stubs(monkeypatch, fitz)
+    backend = _install_process_stubs(monkeypatch, _FakePdfBackend())
     renderer = pipeline._render_pdf_page_bbox_to_png
     render_calls = []
 
@@ -324,11 +401,10 @@ def test_existing_image_path_does_not_trigger_full_pdf_render(tmp_path, monkeypa
 def test_missing_pdf_or_invalid_page_fails_closed_to_single_panel(
     tmp_path, monkeypatch, with_pdf, page,
 ):
-    fitz = pytest.importorskip("fitz")
     input_root, _paper_dir, _pdf_path = _make_package(
-        tmp_path, fitz, with_pdf=with_pdf, page=page,
+        tmp_path, with_pdf=with_pdf, page=page,
     )
-    backend = _install_process_stubs(monkeypatch, fitz)
+    backend = _install_process_stubs(monkeypatch, _FakePdfBackend())
     detector_calls = []
     monkeypatch.setattr(
         pipeline,
