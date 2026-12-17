@@ -338,10 +338,18 @@ def test_pdf_page_fallback_renders_and_segments_vector_frame_figure(
         assert image_path.is_file()
         actual = detector(image_path, **kwargs)
         detector_calls.append((image_path.resolve(), kwargs, actual))
-        if (
+        actual_panels = actual.get("panels") or []
+        has_crop_ready_children = (
             actual.get("status") == "PROVISIONAL_PANELS_DETECTED"
-            and len(actual.get("panels") or []) >= 2
-        ):
+            and len(actual_panels) >= 2
+            and all(
+                isinstance(panel.get("bbox"), (list, tuple))
+                and len(panel["bbox"]) == 4
+                and str(panel.get("segmentation_provenance") or "").startswith("AUTO_")
+                for panel in actual_panels[:2]
+            )
+        )
+        if has_crop_ready_children:
             return actual
         from PIL import Image
 
@@ -411,6 +419,26 @@ def test_existing_image_path_does_not_trigger_full_pdf_render(tmp_path, monkeypa
         return renderer(*args, **kwargs)
 
     monkeypatch.setattr(pipeline, "_render_pdf_page_bbox_to_png", render_spy)
+
+    monkeypatch.setattr(
+        pipeline,
+        "detect_panel_regions",
+        lambda _image, **_kwargs: {
+            "status": "PROVISIONAL_PANELS_DETECTED",
+            "panels": [
+                {
+                    "panel_id": "A",
+                    "bbox": [0, 0, 306, 792],
+                    "segmentation_provenance": "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+                },
+                {
+                    "panel_id": "B",
+                    "bbox": [306, 0, 612, 792],
+                    "segmentation_provenance": "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+                },
+            ],
+        },
+    )
 
     result = _run(input_root, tmp_path)
 
