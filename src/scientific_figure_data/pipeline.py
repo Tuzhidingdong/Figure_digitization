@@ -5079,13 +5079,15 @@ def _semantic_figure_budget_selection(
     snapshot: PaperSnapshot | None = None,
     input_root: Path | None = None,
     main_pdf_path: Path | None = None,
+    vector_scan_cache: dict[Path, dict] | None = None,
+    vector_scan_pdf_paths: dict[str, Path] | None = None,
 ) -> tuple[dict[int, dict[str, Any]], set[int], set[int]]:
     """Preselect call-eligible figures by caption/OCR evidence, then source order."""
     if fallback_policy not in {"zero-match-only", "always"}:
         raise ValueError("semantic_figure_fallback_policy must be zero-match-only or always")
     profile_matches: dict[int, dict[str, Any]] = {}
     candidates: list[tuple[int, int]] = []
-    vector_scan_cache: dict[Path, dict] = {}
+    vector_scan_cache = vector_scan_cache if isinstance(vector_scan_cache, dict) else {}
     allow_axis_title_override = bool(
         isinstance(task_profile, dict)
         and isinstance(task_profile.get("target_selection"), dict)
@@ -5112,8 +5114,18 @@ def _semantic_figure_budget_selection(
         profile_match = match_target_figure(caption, axis_hints, task_profile)
         vector_axis_scan_used = bool(source_figure.get("vector_axis_scan_used"))
         if allow_axis_title_override and profile_match.get("status") != "MATCHED" and snapshot is not None and input_root is not None:
-            vector_pdf = _profile_vector_pdf_path(paper_dir, input_root, snapshot, source_figure, main_pdf_path)
-            vector_hints, scan_used = _profile_vector_axis_hints(vector_pdf, source_figure, vector_scan_cache)
+            vector_pdf = None
+            if isinstance(vector_scan_pdf_paths, dict):
+                vector_pdf = vector_scan_pdf_paths.get(
+                    "SI" if _profile_source_uses_si_pdf(source_figure) else "MAIN"
+                )
+            if vector_pdf is None:
+                vector_pdf = _profile_vector_pdf_path(
+                    paper_dir, input_root, snapshot, source_figure, main_pdf_path,
+                )
+            vector_hints, scan_used = _profile_vector_axis_hints(
+                vector_pdf, source_figure, vector_scan_cache,
+            )
             vector_axis_scan_used = vector_axis_scan_used or scan_used
             if vector_hints:
                 axis_hints.update(vector_hints)
@@ -5599,6 +5611,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                   options: dict | None = None, input_snapshot: PaperSnapshot | None = None) -> dict:
     """Process one paper with lazy pages, compact text context, and immutable inputs."""
     options = dict(options or {})
+    vector_scan_cache = options.pop("_sfd_vector_scan_cache", None)
+    vector_scan_pdf_paths = options.pop("_sfd_vector_scan_pdf_paths", None)
+    vector_axis_page_fallbacks_prepared = bool(
+        options.pop("_sfd_vector_axis_page_fallbacks_prepared", False)
+    )
     input_root = input_root.resolve()
     output_root = output_root.resolve()
     paper_dir = (input_root / paper_relative).resolve()
@@ -5757,6 +5774,72 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         figures_raw, inventory_path = _inventory(paper_dir, snapshot)
     else:
         figures_raw, inventory_path = preloaded_figures, preloaded_inventory_path
+
+    if layout_backend == "none":
+        pdf_expected = "main_pdf" not in snapshot.missing_roles
+        pdf_path = locate_pdf(paper_dir, input_root, snapshot)
+    else:
+        main_roles = [
+            item for item in snapshot.artifacts
+            if item.role == "main_pdf" and not _looks_like_si_pdf(item.path)
+        ]
+        pdf_expected = bool(
+            main_roles or (
+                snapshot.resolved_main_pdf
+                and not _looks_like_si_pdf(snapshot.resolved_main_pdf)
+            )
+        )
+        pdf_path = layout_main_pdf
+
+    vector_scan_cache = vector_scan_cache if isinstance(vector_scan_cache, dict) else {}
+    vector_scan_pdf_paths = (
+        vector_scan_pdf_paths if isinstance(vector_scan_pdf_paths, dict) else {}
+    )
+    si_pdf_path = vector_scan_pdf_paths.get("SI")
+    if si_pdf_path is None and layout_si_pdfs:
+        try:
+            si_pdf_path = Path(layout_si_pdfs[0]).resolve()
+        except (OSError, RuntimeError, TypeError, ValueError):
+            si_pdf_path = None
+    if si_pdf_path is None:
+        try:
+            si_source_figure = next(
+                (
+                    item for item in figures_raw
+                    if isinstance(item, dict) and _profile_source_uses_si_pdf(item)
+                ),
+                {"doc_type": "SI"},
+            )
+            si_pdf_path = _resolve_si_pdf_path(
+                paper_dir, input_root, si_source_figure, snapshot, pdf_path,
+            )
+        except Exception:
+            si_pdf_path = None
+    for doc_role, candidate_pdf in (("MAIN", pdf_path), ("SI", si_pdf_path)):
+        if vector_scan_pdf_paths.get(doc_role) is not None or candidate_pdf is None:
+            continue
+        try:
+            vector_scan_pdf_paths[doc_role] = Path(candidate_pdf).resolve()
+        except (OSError, RuntimeError, TypeError, ValueError):
+            continue
+    if (
+        not vector_axis_page_fallbacks_prepared
+        and isinstance(task_profile, dict)
+        and isinstance(task_profile.get("target_selection"), dict)
+        and task_profile["target_selection"].get("allow_axis_title_override") is True
+    ):
+        try:
+            from .scheduler import _append_vector_axis_page_fallbacks
+            _append_vector_axis_page_fallbacks(
+                figures_raw, task_profile,
+                {
+                    "MAIN": vector_scan_pdf_paths.get("MAIN") or pdf_path,
+                    "SI": vector_scan_pdf_paths.get("SI") or si_pdf_path,
+                },
+                vector_scan_cache,
+            )
+        except Exception:
+            pass
     (
         semantic_figure_profile_matches,
         _semantic_figure_eligible_indices,
@@ -5770,7 +5853,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         fallback_policy=semantic_figure_fallback_policy,
         snapshot=snapshot,
         input_root=input_root,
-        main_pdf_path=layout_main_pdf,
+        main_pdf_path=pdf_path,
+        vector_scan_cache=vector_scan_cache,
+        vector_scan_pdf_paths=vector_scan_pdf_paths,
     )
     semantic_figure_fallback_skipped = (
         semantic_figure_fallback_policy == "zero-match-only"
@@ -5790,21 +5875,6 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         snapshot.paper_id, semantic_figures_for_pass1, context,
         taxonomy=options.get("domain_taxonomy"),
     )
-    if layout_backend == "none":
-        pdf_expected = "main_pdf" not in snapshot.missing_roles
-        pdf_path = locate_pdf(paper_dir, input_root, snapshot)
-    else:
-        main_roles = [
-            item for item in snapshot.artifacts
-            if item.role == "main_pdf" and not _looks_like_si_pdf(item.path)
-        ]
-        pdf_expected = bool(
-            main_roles or (
-                snapshot.resolved_main_pdf
-                and not _looks_like_si_pdf(snapshot.resolved_main_pdf)
-            )
-        )
-        pdf_path = layout_main_pdf
     pdf_integrity_issue = pdf_path is None and pdf_expected
     if pdf_integrity_issue:
         snapshot.warnings.append("MAIN_PDF_CHANGED_OR_UNAVAILABLE_AFTER_SNAPSHOT")
