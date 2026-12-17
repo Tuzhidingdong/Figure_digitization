@@ -1252,12 +1252,13 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
             }
         else:
             try:
+                pipeline_options = dict(options)
+                pipeline_options["_sfd_vector_scan_cache"] = vector_scan_cache
+                pipeline_options["_sfd_vector_scan_pdf_paths"] = vector_scan_pdf_paths
+                pipeline_options["_sfd_vector_axis_page_fallbacks_prepared"] = True
                 result = process_paper(
-                    overlay_root, Path(paper_relative), Path(output_root), options,
+                    overlay_root, Path(paper_relative), Path(output_root), pipeline_options,
                     input_snapshot=filtered_snapshot,
-                    vector_scan_cache=vector_scan_cache,
-                    vector_scan_pdf_paths=vector_scan_pdf_paths,
-                    vector_axis_page_fallbacks_prepared=True,
                 )
                 result["profile_prefilter_audit"] = audit
             finally:

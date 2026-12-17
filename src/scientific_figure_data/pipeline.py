@@ -5608,12 +5608,14 @@ def _create_semantic_provider(
 
 
 def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
-                  options: dict | None = None, input_snapshot: PaperSnapshot | None = None,
-                  *, vector_scan_cache: dict[Path, dict] | None = None,
-                  vector_scan_pdf_paths: dict[str, Path] | None = None,
-                  vector_axis_page_fallbacks_prepared: bool = False) -> dict:
+                  options: dict | None = None, input_snapshot: PaperSnapshot | None = None) -> dict:
     """Process one paper with lazy pages, compact text context, and immutable inputs."""
     options = dict(options or {})
+    vector_scan_cache = options.pop("_sfd_vector_scan_cache", None)
+    vector_scan_pdf_paths = options.pop("_sfd_vector_scan_pdf_paths", None)
+    vector_axis_page_fallbacks_prepared = bool(
+        options.pop("_sfd_vector_axis_page_fallbacks_prepared", False)
+    )
     input_root = input_root.resolve()
     output_root = output_root.resolve()
     paper_dir = (input_root / paper_relative).resolve()
