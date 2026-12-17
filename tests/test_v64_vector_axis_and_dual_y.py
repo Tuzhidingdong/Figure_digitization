@@ -165,6 +165,8 @@ def test_axis_title_override_defaults_to_false_and_preserves_strict_exclusion():
         caption_excluded=[r"(?i)\bSEM\b"],
         allow_override=False,
     )
+    # Omit the optional field to verify its implicit default is False.
+    profile["target_selection"].pop("allow_axis_title_override")
     result = match_target_figure(
         "SEM overview",
         {"y_right": "Selectivity (%)"},
