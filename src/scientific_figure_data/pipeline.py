@@ -5815,6 +5815,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
         except Exception:
             si_pdf_path = None
+    for doc_role, candidate_pdf in (("MAIN", pdf_path), ("SI", si_pdf_path)):
+        if vector_scan_pdf_paths.get(doc_role) is not None or candidate_pdf is None:
+            continue
+        try:
+            vector_scan_pdf_paths[doc_role] = Path(candidate_pdf).resolve()
+        except (OSError, RuntimeError, TypeError, ValueError):
+            continue
     if (
         not vector_axis_page_fallbacks_prepared
         and isinstance(task_profile, dict)
