@@ -408,6 +408,152 @@ def _profile_vector_axis_hints(pdf_path: Path | None, source_figure: dict, scan_
         return {}, False
 
 
+def _append_vector_axis_page_fallbacks(
+    figures: list,
+    profile: dict,
+    pdf_paths: dict[str, Path | list[Path] | tuple[Path, ...] | None],
+    scan_cache: dict[Path, dict] | None = None,
+) -> list:
+    """Append profile-matched candidates for pages with rotated axis labels."""
+    import math
+
+    selection = profile.get("target_selection") if isinstance(profile, dict) else None
+    if not isinstance(selection, dict) or selection.get("allow_axis_title_override") is not True:
+        return figures
+
+    from .profiles import match_target_figure
+
+    cache = scan_cache if isinstance(scan_cache, dict) else {}
+    existing_pages: set[tuple[str, int]] = set()
+    existing_ids: set[str] = set()
+    for figure in figures:
+        if not isinstance(figure, dict):
+            continue
+        for key in ("figure_id", "id"):
+            value = figure.get(key)
+            if value not in (None, ""):
+                existing_ids.add(str(value))
+        raw_page = figure.get("page_number") or figure.get("page")
+        try:
+            if isinstance(raw_page, bool):
+                continue
+            page_number = int(raw_page)
+            if page_number < 1 or float(raw_page) != page_number:
+                continue
+        except (TypeError, ValueError, OverflowError):
+            continue
+        doc_role = "SI" if _profile_figure_uses_si_pdf(figure) else "MAIN"
+        existing_pages.add((doc_role, page_number))
+
+    for doc_role in ("MAIN", "SI"):
+        raw_paths = pdf_paths.get(doc_role)
+        paths = raw_paths if isinstance(raw_paths, (list, tuple)) else (raw_paths,)
+        for raw_path in paths:
+            if raw_path is None:
+                continue
+            try:
+                pdf_path = Path(raw_path).resolve()
+                if not pdf_path.is_file():
+                    continue
+                if pdf_path not in cache:
+                    from .vector_axis_scan import scan_pdf_vector_axes_by_page
+                    try:
+                        cache[pdf_path] = scan_pdf_vector_axes_by_page(pdf_path)
+                    except Exception:
+                        cache[pdf_path] = {}
+                page_results = cache.get(pdf_path)
+                if not isinstance(page_results, dict):
+                    continue
+            except (OSError, RuntimeError, TypeError, ValueError):
+                continue
+
+            for raw_page_number, page_result in page_results.items():
+                try:
+                    if isinstance(raw_page_number, bool):
+                        continue
+                    page_number = int(raw_page_number)
+                    if page_number < 1 or float(raw_page_number) != page_number:
+                        continue
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                page_key = (doc_role, page_number)
+                if page_key in existing_pages or not isinstance(page_result, dict):
+                    continue
+
+                region_bbox = page_result.get("region_bbox")
+                if not isinstance(region_bbox, (list, tuple)):
+                    continue
+                try:
+                    bbox_values = tuple(float(value) for value in region_bbox)
+                    if (
+                        len(bbox_values) != 4
+                        or not all(math.isfinite(value) for value in bbox_values)
+                        or bbox_values[2] <= bbox_values[0]
+                        or bbox_values[3] <= bbox_values[1]
+                    ):
+                        continue
+                except (TypeError, ValueError, OverflowError):
+                    continue
+
+                vector_y_left: list[str] = []
+                vector_y_right: list[str] = []
+                all_lines = page_result.get("all_lines", [])
+                if not isinstance(all_lines, (list, tuple)):
+                    continue
+                for line in all_lines:
+                    if not isinstance(line, dict) or line.get("rotated") is not True:
+                        continue
+                    text = line.get("text")
+                    if not isinstance(text, str):
+                        continue
+                    text = text.strip()
+                    if not 1 <= len(text) <= 60:
+                        continue
+                    side = line.get("side")
+                    if side == "LEFT":
+                        vector_y_left.append(text)
+                    elif side == "RIGHT":
+                        vector_y_right.append(text)
+
+                hints: dict[str, list[str]] = {}
+                if vector_y_left:
+                    hints["vector_y_left"] = vector_y_left
+                if vector_y_right:
+                    hints["vector_y_right"] = vector_y_right
+                if not hints:
+                    continue
+
+                try:
+                    match = match_target_figure("", hints, profile)
+                except Exception:
+                    continue
+                if not isinstance(match, dict) or match.get("status") != "MATCHED":
+                    continue
+
+                figure_id = f"VEC_{doc_role}_P{page_number}_01"
+                if figure_id in existing_ids:
+                    continue
+                figures.append({
+                    "figure_id": figure_id,
+                    "id": figure_id,
+                    "doc_type": doc_role,
+                    "document_role": "si_pdf" if doc_role == "SI" else "main_pdf",
+                    "page": page_number,
+                    "page_number": page_number,
+                    "bbox": list(region_bbox),
+                    "caption": "",
+                    "source": "VECTOR_AXIS_PAGE_FALLBACK",
+                    "vector_axis_scan_used": True,
+                    "profile_match_reason": match.get("reason"),
+                    "target_y_axis_side": match.get("target_y_axis_side"),
+                    "axis_hints": hints,
+                })
+                existing_pages.add(page_key)
+                existing_ids.add(figure_id)
+
+    return figures
+
+
 def _profile_inventory_payload(data: object) -> tuple[list, tuple[str, ...] | None]:
     if isinstance(data, list):
         return data, None
@@ -541,6 +687,9 @@ def _task_profile_pre_filter(
     paper_relative: str,
     snapshot: PaperSnapshot,
     profile: dict,
+    *,
+    vector_scan_cache: dict[Path, dict] | None = None,
+    vector_scan_pdf_paths: dict[str, Path] | None = None,
 ) -> tuple[Path, PaperSnapshot, dict]:
     """Build a read-only hardlink overlay with only in-scope Figures and Panels."""
     from .profiles import match_target_figure
@@ -568,11 +717,25 @@ def _task_profile_pre_filter(
     matched_panel_records = []
     skipped_panel_records = []
     total_panels = 0
-    vector_scan_cache: dict[Path, dict] = {}
+    vector_scan_cache = vector_scan_cache if isinstance(vector_scan_cache, dict) else {}
     allow_axis_title_override = bool(
         isinstance(profile.get("target_selection"), dict)
         and profile["target_selection"].get("allow_axis_title_override") is True
     )
+    if allow_axis_title_override:
+        page_pdf_paths = {}
+        for doc_role in ("MAIN", "SI"):
+            try:
+                page_pdf_paths[doc_role] = _profile_vector_pdf_path(
+                    input_root, source_paper, snapshot, {"doc_type": doc_role},
+                )
+                if page_pdf_paths[doc_role] is not None and vector_scan_pdf_paths is not None:
+                    vector_scan_pdf_paths[doc_role] = Path(page_pdf_paths[doc_role]).resolve()
+            except Exception:
+                page_pdf_paths[doc_role] = None
+        _append_vector_axis_page_fallbacks(
+            figures, profile, page_pdf_paths, vector_scan_cache,
+        )
 
     for index, raw_figure in enumerate(figures, 1):
         if not isinstance(raw_figure, dict):
@@ -587,7 +750,7 @@ def _task_profile_pre_filter(
         figure_caption = figure.get("caption") or figure.get("title")
         figure_axes = _profile_axis_hints(figure)
         figure_match = match_target_figure(figure_caption, figure_axes, profile)
-        vector_axis_scan_used = False
+        vector_axis_scan_used = bool(figure.get("vector_axis_scan_used"))
         if allow_axis_title_override and figure_match.get("status") != "MATCHED":
             vector_pdf = _profile_vector_pdf_path(input_root, source_paper, snapshot, figure)
             vector_hints, vector_axis_scan_used = _profile_vector_axis_hints(
@@ -1069,8 +1232,12 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
                 "reason": "An SI PDF requires native figure extraction before the available figure set can be filtered.",
             }
     else:
+        vector_scan_cache: dict[Path, dict] = {}
+        vector_scan_pdf_paths: dict[str, Path] = {}
         overlay_root, filtered_snapshot, audit = _task_profile_pre_filter(
             Path(input_root), paper_relative, input_snapshot, profile,
+            vector_scan_cache=vector_scan_cache,
+            vector_scan_pdf_paths=vector_scan_pdf_paths,
         )
         if not audit["summary"]["matched_figures"]:
             result = {
@@ -1088,6 +1255,9 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
                 result = process_paper(
                     overlay_root, Path(paper_relative), Path(output_root), options,
                     input_snapshot=filtered_snapshot,
+                    vector_scan_cache=vector_scan_cache,
+                    vector_scan_pdf_paths=vector_scan_pdf_paths,
+                    vector_axis_page_fallbacks_prepared=True,
                 )
                 result["profile_prefilter_audit"] = audit
             finally:
