@@ -636,6 +636,10 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             "profile_id": profile.get("profile_id"),
             "reason": "EXCLUDED_BY_PROFILE_PATTERN",
             "evidence": excluded,
+            **({
+                "matched_panel_labels": clause_result["matched_panel_labels"],
+                "excluded_panel_labels": clause_result["excluded_panel_labels"],
+            } if clause_result is not None else {}),
             **({"target_y_axis_side": target_y_axis_side} if include_side_metadata else {}),
             **({"y_axis_side_evidence": side_details} if side_details else {}),
         }
