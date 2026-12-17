@@ -41,6 +41,7 @@ def test_page_fallback_uses_only_rotated_short_lines_and_skips_existing_pages(
             _line("R" * 60, "RIGHT"),
             _line("Target Metric", "RIGHT", rotated=False),
             _line("L" * 61, "LEFT"),
+            _line(" " * 61 + "Target Metric", "LEFT"),
             _line("", "LEFT"),
         ),
         2: _page(_line("Target Metric")),

@@ -456,8 +456,8 @@ def _append_vector_axis_page_fallbacks(
                 if not pdf_path.is_file():
                     continue
                 if pdf_path not in cache:
-                    from .vector_axis_scan import scan_pdf_vector_axes_by_page
                     try:
+                        from .vector_axis_scan import scan_pdf_vector_axes_by_page
                         cache[pdf_path] = scan_pdf_vector_axes_by_page(pdf_path)
                     except Exception:
                         cache[pdf_path] = {}
@@ -503,11 +503,11 @@ def _append_vector_axis_page_fallbacks(
                 for line in all_lines:
                     if not isinstance(line, dict) or line.get("rotated") is not True:
                         continue
-                    text = line.get("text")
-                    if not isinstance(text, str):
+                    raw_text = line.get("text")
+                    if not isinstance(raw_text, str) or not 1 <= len(raw_text) <= 60:
                         continue
-                    text = text.strip()
-                    if not 1 <= len(text) <= 60:
+                    text = raw_text.strip()
+                    if not text:
                         continue
                     side = line.get("side")
                     if side == "LEFT":
