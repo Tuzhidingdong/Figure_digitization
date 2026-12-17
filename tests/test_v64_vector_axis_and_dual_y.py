@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from scientific_figure_data.profiles import (
+    load_task_profile,
     match_panel_ocr_evidence,
     match_target_figure,
     validate_task_profile,
@@ -193,7 +196,7 @@ def test_vector_axis_source_is_identified_in_override_reason():
     assert result["target_y_axis_side"] == "RIGHT"
 
 
-def test_axis_title_override_still_obeys_required_caption_match_gate():
+def test_axis_title_override_bypasses_required_caption_match_gate():
     profile = _profile(
         title_patterns=[r"(?i)\bSelectivity\s*\(\s*%\s*\)"],
         y_patterns=[r"(?i)\bSelectivity\s*\(\s*%\s*\)"],
@@ -205,7 +208,98 @@ def test_axis_title_override_still_obeys_required_caption_match_gate():
         {"vector_y_right": "Selectivity (%)"},
         profile,
     )
+    assert result["status"] == "MATCHED"
+    assert result["reason"] == "VECTOR_AXIS_TITLE_MATCH"
+    assert result["target_y_axis_side"] == "RIGHT"
+
+
+@pytest.mark.parametrize("allow_override", [False, None])
+def test_required_caption_gate_still_rejects_without_axis_override(allow_override):
+    profile = _profile(
+        title_patterns=[r"(?i)\bSelectivity\s*\(\s*%\s*\)"],
+        y_patterns=[r"(?i)\bSelectivity\s*\(\s*%\s*\)"],
+        caption_excluded=[r"(?i)\bSEM\b"],
+        allow_override=allow_override is not None and allow_override,
+        require_caption=True,
+    )
+    if allow_override is None:
+        profile["target_selection"].pop("allow_axis_title_override")
+    result = match_target_figure(
+        "SEM overview",
+        {"vector_y_right": "Selectivity (%)"},
+        profile,
+    )
     assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    assert result["reason"] == "EXCLUDED_BY_PROFILE_PATTERN"
+
+
+def test_example_azib_ce_profile_vector_axis_overrides_missing_caption_match():
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs"
+        / "profiles"
+        / "example_azib_ce.yaml"
+    )
+    profile = load_task_profile(profile_path)
+    assert profile["target_selection"]["require_caption_match"] is True
+    assert profile["target_selection"]["allow_axis_title_override"] is True
+
+    result = match_target_figure(
+        "SEM surface morphology",
+        {"vector_y_right": ["Coulombic efficiency (%)"]},
+        profile,
+    )
+
+    assert result["status"] == "MATCHED"
+    assert result["reason"] == "VECTOR_AXIS_TITLE_MATCH"
+    assert result["target_y_axis_side"] == "RIGHT"
+
+
+@pytest.mark.parametrize(
+    ("axis_key", "expected_side"),
+    [
+        ("vector_y_left", "LEFT"),
+        ("vector_y_right", "RIGHT"),
+        ("y_left", "LEFT"),
+        ("y_right", "RIGHT"),
+    ],
+)
+def test_sided_axis_lines_match_independently_of_excluded_neighbor_lines(
+    axis_key, expected_side
+):
+    target_pattern = r"(?i)coulombic\s+efficiency"
+    profile = _profile(
+        title_patterns=[target_pattern],
+        y_patterns=[target_pattern],
+        excluded_y_patterns=[r"(?i)\bvoltage\b"],
+    )
+    result = match_target_figure(
+        "Unrelated figure caption",
+        {axis_key: ["Voltage (V)", "Coulombic efficiency (%)"]},
+        profile,
+    )
+
+    assert result["status"] == "MATCHED"
+    assert result["target_y_axis_side"] == expected_side
+    assert result["y_axis_side_evidence"][expected_side]["valid"] is True
+
+
+def test_sided_axis_line_is_rejected_when_same_line_has_target_and_exclusion():
+    target_pattern = r"(?i)coulombic\s+efficiency"
+    profile = _profile(
+        title_patterns=[target_pattern],
+        y_patterns=[target_pattern],
+        excluded_y_patterns=[r"(?i)\bvoltage\b"],
+    )
+    result = match_target_figure(
+        "Unrelated figure caption",
+        {"y_right": "Voltage (V) / Coulombic efficiency (%)"},
+        profile,
+    )
+
+    assert result["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
+    assert result["target_y_axis_side"] is None
+    assert result["y_axis_side_evidence"]["RIGHT"]["valid"] is False
 
 
 def test_panel_ocr_sided_text_does_not_get_vetoed_by_other_side_exclusion():
