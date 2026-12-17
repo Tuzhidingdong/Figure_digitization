@@ -1443,6 +1443,80 @@ def _bounded_render_scale(
     )
 
 
+def _render_pdf_page_bbox_to_png(
+    pdf_path: str | Path,
+    page_number: Any,
+    bbox: Any,
+    output_path: str | Path,
+    *,
+    dpi: int = 200,
+    max_render_pixels: int = 10_240_000,
+    max_render_long_edge: int = 3200,
+) -> Path | None:
+    """Render one PDF page region to an isolated PNG; fail closed on any error."""
+    try:
+        source_pdf = Path(pdf_path).resolve()
+        if not source_pdf.is_file():
+            return None
+        page_number_int = int(page_number)
+        if page_number_int < 1:
+            return None
+        dpi_value = float(dpi)
+        if not math.isfinite(dpi_value) or dpi_value <= 0:
+            return None
+
+        backend = PdfiumBackend()
+        with backend.open(source_pdf) as doc:
+            if page_number_int > len(doc):
+                return None
+            with doc.page(page_number_int) as pdf_page:
+                page_width, page_height = pdf_page.size
+                safe_scale = _bounded_render_scale(
+                    dpi_value / 72.0,
+                    page_width,
+                    page_height,
+                    int(max_render_pixels),
+                    int(max_render_long_edge),
+                )
+                safe_scale = min(8.0, max(0.25, safe_scale))
+                rendered = pdf_page.render(scale=safe_scale)
+                try:
+                    if bbox is None:
+                        coords = (0, 0, rendered.width, rendered.height)
+                    else:
+                        values = [float(value) for value in bbox]
+                        if (
+                            len(values) != 4
+                            or not all(math.isfinite(value) for value in values)
+                        ):
+                            return None
+                        if max(abs(value) for value in values) <= 1.01:
+                            coords = _normalize_bbox(
+                                values, rendered.width, rendered.height,
+                            )
+                        else:
+                            coords = _normalize_bbox(
+                                [value * safe_scale for value in values],
+                                rendered.width,
+                                rendered.height,
+                            )
+                    if not coords:
+                        return None
+
+                    crop = rendered.crop(coords)
+                    try:
+                        destination = Path(output_path).resolve()
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        crop.save(destination, format="PNG")
+                    finally:
+                        crop.close()
+                finally:
+                    rendered.close()
+        return destination if destination.is_file() else None
+    except Exception:
+        return None
+
+
 def _detect_offset_stacked_spectra(
     series_records: list[Any], plot_box_pixels: tuple[int, int, int, int] | None,
 ) -> dict[str, Any]:
@@ -5911,6 +5985,8 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     native_vector_frame_candidates_by_page: dict[int, list[list[float]]] = {}
     si_pdf_hashes_by_figure: dict[str, dict[str, Any]] = {}
     panel_comparison_items: list[dict[str, Any]] = []
+    panel_segmentation_temp_owner: tempfile.TemporaryDirectory | None = None
+    panel_segmentation_temp_root: Path | None = None
     for figure_index, source_figure in enumerate(figures_raw, 1):
         if not isinstance(source_figure, dict):
             continue
@@ -5966,6 +6042,8 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             "shared_legends": source_figure.get("shared_legends") or source_figure.get("legend") or [],
             "technique": source_figure.get("technique"), "domain": source_figure.get("domain"),
         }
+        if source_figure.get("source") not in (None, ""):
+            figure["source"] = str(source_figure["source"])
         if isinstance(figure["shared_legends"], str):
             figure["shared_legends"] = [{"text": figure["shared_legends"], "scope": "FIGURE"}]
         figures.append(figure)
@@ -6034,15 +6112,69 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         }
         panel_sources = _figure_panels(source_figure)
         figure_layout_ocr_evidence: list[dict] = []
+        figure_layout_image_path: Path | None = None
+        profile_rejection_gate_applies = (
+            layout_temp_root is not None and isinstance(task_profile, dict)
+        )
+        profile_allows_pdf_render = (
+            not profile_rejection_gate_applies
+            or figure_profile_match.get("status") == "MATCHED"
+        )
+        has_profile_or_bbox_evidence = (
+            figure_profile_match.get("status") == "MATCHED"
+            or bool(source_figure.get("bbox") or source_figure.get("bounding_box"))
+        )
+        try:
+            page_number_int = int(figure.get("page") or 0)
+        except (TypeError, ValueError, OverflowError):
+            page_number_int = 0
+        try:
+            target_pdf_available = (
+                target_pdf_path is not None
+                and Path(target_pdf_path).is_file()
+            )
+        except (OSError, RuntimeError, TypeError, ValueError):
+            target_pdf_available = False
+        if (
+            len(panel_sources) == 1
+            and panel_sources[0].get("segmentation_provenance") == "SINGLE_PANEL_FALLBACK"
+            and not source_figure.get("image_path")
+            and not source_figure.get("_layout_image_source")
+            and profile_allows_pdf_render
+            and has_profile_or_bbox_evidence
+            and target_pdf_available
+            and page_number_int >= 1
+        ):
+            try:
+                if panel_segmentation_temp_owner is None:
+                    panel_segmentation_temp_owner = tempfile.TemporaryDirectory(
+                        prefix="sfd-panel-segmentation-",
+                    )
+                    panel_segmentation_temp_root = Path(
+                        panel_segmentation_temp_owner.name
+                    ).resolve()
+                figure_layout_image_path = _render_pdf_page_bbox_to_png(
+                    target_pdf_path,
+                    page_number_int,
+                    source_figure.get("bbox") or source_figure.get("bounding_box"),
+                    panel_segmentation_temp_root / f"figure_{figure_index:05d}.png",
+                    dpi=layout_dpi,
+                    max_render_pixels=max_render_pixels,
+                    max_render_long_edge=max_render_long_edge,
+                )
+            except Exception:
+                figure_layout_image_path = None
+
         if (
             len(panel_sources) == 1
             and panel_sources[0].get("segmentation_provenance") == "SINGLE_PANEL_FALLBACK"
             and (
                 source_figure.get("image_path")
                 or source_figure.get("_layout_image_source")
+                or figure_layout_image_path is not None
             )
         ):
-            figure_image = _source_figure_image_path(
+            figure_image = figure_layout_image_path or _source_figure_image_path(
                 paper_dir, source_figure, layout_temp_root,
             )
             if figure_image is not None:
@@ -6279,6 +6411,16 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             ) or _safe_local_file(
                 paper_dir, panel.get("image_path") or source_figure.get("image_path")
             )
+            if (
+                figure_layout_image_path is not None
+                and panel.get("segmentation_provenance") in {
+                    "AUTO_RASTER_WHITESPACE_SEGMENTATION",
+                    "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
+                    "AUTO_SINGLE_PLOT_FRAME_CANDIDATE",
+                    "AUTO_SINGLE_PLOT_FRAME_FALLBACK",
+                }
+            ):
+                panel_path = figure_layout_image_path
             saved_crop = None
             crop_mapping = None
             auto_panel_bbox = panel.get("segmentation_provenance") in {
@@ -7156,6 +7298,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     if evidence.get("figure_id") == figure_id:
                         evidence["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
             review_needed = True
+
+    if panel_segmentation_temp_owner is not None:
+        panel_segmentation_temp_owner.cleanup()
+        panel_segmentation_temp_owner = None
+        panel_segmentation_temp_root = None
 
     if not figures:
         status = "NEEDS_REVIEW"
