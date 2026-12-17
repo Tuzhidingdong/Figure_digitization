@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from scientific_figure_data.profiles import (
@@ -64,7 +62,7 @@ def test_vector_scan_uses_figure_region_and_keeps_rotated_side_labels(tmp_path):
     document = fitz.open()
     page = document.new_page(width=600, height=450)
     page.draw_rect(fitz.Rect(180, 120, 420, 330), color=(0, 0, 0), width=1)
-    page.insert_text((8, 34), "Target metric in ordinary body text", fontsize=10)
+    page.insert_text((8, 34), "Selectivity (%) appears in ordinary body text", fontsize=10)
     page.insert_text((196, 230), "Left axis metric", fontsize=10)
     page.insert_text((405, 270), "Right axis metric", fontsize=10, rotate=90)
     document.save(pdf_path)
@@ -75,7 +73,7 @@ def test_vector_scan_uses_figure_region_and_keeps_rotated_side_labels(tmp_path):
     assert any("Left axis metric" in item for item in result["y_left"])
     assert any("Right axis metric" in item for item in result["y_right"])
     assert result["rotated_count"] >= 1
-    assert all("ordinary body text" not in item["text"] for item in result["all_lines"])
+    assert all("Selectivity (%)" not in item["text"] for item in result["all_lines"])
     assert result["region_bbox"] is not None
 
     by_page = scan_pdf_vector_axes_by_page(pdf_path)
@@ -295,3 +293,20 @@ def test_generic_profile_rules_work_for_distinct_measurement_domains():
     assert catalytic["target_y_axis_side"] == "RIGHT"
     assert spectral["target_y_axis_side"] == "RIGHT"
     assert catalytic["status"] == spectral["status"] == "MATCHED"
+
+
+
+def test_legacy_matcher_return_shape_is_unchanged_without_sided_inputs():
+    profile = {
+        "profile_id": "legacy-profile",
+        "target_selection": {
+            "caption_include_patterns": [r"(?i)target\s+caption"],
+            "caption_exclude_patterns": [],
+            "x_axis_patterns": [],
+            "y_axis_patterns": [r"(?i)signal"],
+            "expected_units": [],
+        },
+    }
+    result = match_target_figure("Target caption", {"y_label": "Signal"}, profile)
+    assert result["status"] == "MATCHED"
+    assert "target_y_axis_side" not in result
