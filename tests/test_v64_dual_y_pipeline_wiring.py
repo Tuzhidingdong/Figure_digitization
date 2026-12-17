@@ -155,7 +155,7 @@ def test_scheduler_keeps_legacy_skip_when_axis_title_override_is_disabled(
         input_root, "paper", snapshot, _profile(allow_override=False),
     )
 
-    assert not overlay_root
+    assert overlay_root == Path()
     assert audit["status"] == "SKIPPED_OUT_OF_PROFILE_SCOPE"
     assert audit["summary"]["matched_figures"] == 0
     assert audit["skipped_figures"][0]["reason"] == "EXCLUDED_BY_PROFILE_PATTERN"
