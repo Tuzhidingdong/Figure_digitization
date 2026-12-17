@@ -6,6 +6,11 @@ description: >
 
 target_selection:
   require_caption_match: true
+  allow_axis_title_override: true
+  y_axis_title_patterns:
+    - '(?i)coulombic\s+efficienc(?:y|ies)'
+    - '(?i)\bCE\s*\(\s*%\s*\)'
+    - '(?i)\bCE\s*%'
   require_primary_target_match: true
   expected_y_range:
     min: 0.0
