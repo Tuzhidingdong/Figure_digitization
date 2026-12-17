@@ -493,23 +493,34 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
     clause_result = (
         _clause_match(clauses, include_patterns, exclude_patterns) if clauses else None
     )
-    caption_evidence = (
-        clause_result["evidence"] if clause_result is not None else
+    caption_include_evidence = (
+        [item for item in clause_result["evidence"]
+         if item.get("field") == "caption_include_patterns"]
+        if clause_result is not None else
         _pattern_evidence(
             include_patterns, caption_text,
             "caption_include_patterns", "caption",
-        ) + _pattern_evidence(
+        )
+    )
+    caption_exclude_evidence = (
+        [item for item in clause_result["evidence"]
+         if item.get("field") == "caption_exclude_patterns"]
+        if clause_result is not None else
+        _pattern_evidence(
             exclude_patterns, caption_text,
             "caption_exclude_patterns", "caption",
         )
     )
+    # Preserve the legacy evidence payload: non-panel captions only expose
+    # positive caption evidence after the exclusion short-circuit has passed.
+    caption_evidence = (
+        clause_result["evidence"] if clause_result is not None
+        else caption_include_evidence
+    )
     caption_include_evidence = [
-        item for item in caption_evidence
-        if item.get("field") == "caption_include_patterns"
-        and (
-            clause_result is None
-            or item.get("panel_label") not in clause_result["excluded_panel_labels"]
-        )
+        item for item in caption_include_evidence
+        if clause_result is None
+        or item.get("panel_label") not in clause_result["excluded_panel_labels"]
     ]
 
     caption_excluded = False
@@ -619,10 +630,7 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
         }
 
     if caption_excluded:
-        excluded = [
-            item for item in caption_evidence
-            if item.get("field") == "caption_exclude_patterns"
-        ]
+        excluded = caption_exclude_evidence
         return {
             "status": "SKIPPED_OUT_OF_PROFILE_SCOPE",
             "profile_id": profile.get("profile_id"),
