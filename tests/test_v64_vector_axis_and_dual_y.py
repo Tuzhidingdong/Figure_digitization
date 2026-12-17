@@ -98,6 +98,7 @@ def test_vector_scan_does_not_scan_body_text_without_figure_geometry(tmp_path):
 
     document = fitz.open()
     page = document.new_page(width=500, height=500)
+    page.draw_rect(fitz.Rect(0, 0, 500, 500), color=(0, 0, 0), width=1)
     page.insert_text((40, 70), "Selectivity (%)", fontsize=12)
     document.save(pdf_path)
     document.close()
