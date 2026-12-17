@@ -1,0 +1,486 @@
+{
+ "schema_version": "1.0",
+ "task": "B11b dual-Y-axis vector and rotated-OCR probe over 10 A-class blind papers",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "586299535955e92573e681952995669124ce073e",
+  "baseline_head_verified": true
+ },
+ "input_lock": {
+  "main_pdfs_checked": 10,
+  "main_pdfs_matching_b11_evidence": 10,
+  "main_pdfs_matching_manifest": 10
+ },
+ "constraints": {
+  "pipeline_rerun": false,
+  "vlm_or_opencode_call": false,
+  "read_only_sources": true
+ },
+ "probe1_vector_text": {
+  "seconds": 21.17,
+  "ce_title_hits": 25,
+  "papers_with_hit": 6,
+  "hits": [
+   {
+    "paper_id": "B1-P05",
+    "document": "MAIN",
+    "page": 16,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P05",
+    "document": "SI",
+    "page": 17,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 2,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 8,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 8,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 12,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 13,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 15,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P07",
+    "document": "MAIN",
+    "page": 29,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 16,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 16,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 16,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 35,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 41,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": true,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 41,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": true,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 42,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": true,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "MAIN",
+    "page": 42,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": true,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P10",
+    "document": "SI",
+    "page": 21,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P12",
+    "document": "MAIN",
+    "page": 8,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P12",
+    "document": "MAIN",
+    "page": 8,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P12",
+    "document": "MAIN",
+    "page": 12,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P12",
+    "document": "MAIN",
+    "page": 13,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P14",
+    "document": "MAIN",
+    "page": 1,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P14",
+    "document": "MAIN",
+    "page": 13,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "LEFT",
+    "same_page_caption_ce_hint": false
+   },
+   {
+    "paper_id": "B1-P20",
+    "document": "MAIN",
+    "page": 5,
+    "match_kind": "CE_FULL_NAME",
+    "rotated_vertical": false,
+    "axis_side": "RIGHT",
+    "same_page_caption_ce_hint": false
+   }
+  ],
+  "same_page_caption_ce_hint_hits": 0,
+  "rotated_vertical_hits": 4
+ },
+ "probe2_rotated_strip_ocr": {
+  "seconds": 4178.18,
+  "ocr_calls": 858,
+  "fallback_papers": 4,
+  "mean_seconds_per_ocr_call": 4.87,
+  "results": [
+   {
+    "paper_id": "B1-P02",
+    "images_scanned": 42,
+    "hit_figures": 0,
+    "hit_figure_names": [],
+    "hit_strips": [],
+    "hit_sides": []
+   },
+   {
+    "paper_id": "B1-P03",
+    "images_scanned": 38,
+    "hit_figures": 1,
+    "hit_figure_names": [
+     "image37.tiff"
+    ],
+    "hit_strips": [
+     "FULL_270",
+     "FULL_90",
+     "RIGHT_270",
+     "RIGHT_90"
+    ],
+    "hit_sides": [
+     "FULL",
+     "RIGHT"
+    ]
+   },
+   {
+    "paper_id": "B1-P06",
+    "images_scanned": 25,
+    "hit_figures": 1,
+    "hit_figure_names": [
+     "MAIN_MAIN_FIG_P7_06.png"
+    ],
+    "hit_strips": [
+     "FULL_270",
+     "FULL_90"
+    ],
+    "hit_sides": [
+     "FULL"
+    ]
+   },
+   {
+    "paper_id": "B1-P13",
+    "images_scanned": 38,
+    "hit_figures": 5,
+    "hit_figure_names": [
+     "10_1038_s41467-021-23352-0_SI_P034_IMG035.png",
+     "10_1038_s41467-021-23352-0_SI_P035_IMG036.png",
+     "10_1038_s41467-021-23352-0_SI_P036_IMG037.jpeg",
+     "MAIN_MAIN_FIG_P6_05.png",
+     "MAIN_MAIN_FIG_P7_06.png"
+    ],
+    "hit_strips": [
+     "FULL_270",
+     "FULL_90",
+     "RIGHT_270",
+     "RIGHT_90"
+    ],
+    "hit_sides": [
+     "FULL",
+     "RIGHT"
+    ]
+   }
+  ]
+ },
+ "probe3_classification": [
+  {
+   "paper_id": "B1-P02",
+   "classification": "NONE",
+   "vector_sides": [],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [],
+   "left_axis_categories": [],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P03",
+   "classification": "R-OCR",
+   "vector_sides": [],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [
+    "FULL",
+    "RIGHT"
+   ],
+   "left_axis_categories": [],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P05",
+   "classification": "V-RIGHT",
+   "vector_sides": [
+    "LEFT",
+    "RIGHT"
+   ],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [],
+   "left_axis_categories": [
+    "Voltage"
+   ],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P06",
+   "classification": "R-OCR",
+   "vector_sides": [],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [
+    "FULL"
+   ],
+   "left_axis_categories": [],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P07",
+   "classification": "V-RIGHT",
+   "vector_sides": [
+    "LEFT",
+    "RIGHT"
+   ],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [],
+   "left_axis_categories": [
+    "Capacity",
+    "Current",
+    "Time",
+    "Voltage"
+   ],
+   "same_page_left_right": [
+    "MAIN-p8"
+   ]
+  },
+  {
+   "paper_id": "B1-P10",
+   "classification": "V-RIGHT",
+   "vector_sides": [
+    "LEFT",
+    "RIGHT"
+   ],
+   "rotated_vector_hits": 4,
+   "r_ocr_sides": [],
+   "left_axis_categories": [
+    "Capacity",
+    "Current",
+    "Time",
+    "Voltage"
+   ],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P12",
+   "classification": "V-RIGHT",
+   "vector_sides": [
+    "LEFT",
+    "RIGHT"
+   ],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [],
+   "left_axis_categories": [
+    "Capacity",
+    "Voltage"
+   ],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P13",
+   "classification": "R-OCR",
+   "vector_sides": [],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [
+    "FULL",
+    "RIGHT"
+   ],
+   "left_axis_categories": [],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P14",
+   "classification": "V-LEFT",
+   "vector_sides": [
+    "LEFT"
+   ],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [],
+   "left_axis_categories": [
+    "Capacity",
+    "Current"
+   ],
+   "same_page_left_right": []
+  },
+  {
+   "paper_id": "B1-P20",
+   "classification": "V-RIGHT",
+   "vector_sides": [
+    "RIGHT"
+   ],
+   "rotated_vector_hits": 0,
+   "r_ocr_sides": [],
+   "left_axis_categories": [
+    "Capacity"
+   ],
+   "same_page_left_right": []
+  }
+ ],
+ "classification_counts": {
+  "V-RIGHT": 5,
+  "V-LEFT": 1,
+  "R-OCR": 3,
+  "NONE": 1
+ },
+ "timing": {
+  "probe1_seconds": 21.17,
+  "probe2_seconds": 4178.18,
+  "total_seconds": 4199.36,
+  "mean_seconds_per_paper": 419.94,
+  "note": "probe 2 dominates: full-image rotations are large; strips alone would be far cheaper"
+ },
+ "zip_read_only_listing": {
+  "B1-P07": {
+   "archive_count": 1,
+   "entries": 22,
+   "extensions": [
+    ".gif",
+    ".webp"
+   ]
+  }
+ },
+ "docx_si": "none of the 10 papers has a DOCX SI file"
+}
