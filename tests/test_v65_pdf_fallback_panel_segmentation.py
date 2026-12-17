@@ -160,7 +160,7 @@ def _install_process_stubs(monkeypatch, fitz):
             "soft_limit_exceeded": False,
         },
     )
-    monkeypatch.setattr(pipeline, "_within_paper_disk_budget", lambda *args, **kwargs: False)
+    monkeypatch.setattr(pipeline, "_within_paper_disk_budget", lambda *args, **kwargs: True)
     monkeypatch.setattr(pipeline, "_extract_panel", lambda *args, **kwargs: [])
     monkeypatch.setattr(
         pipeline,
@@ -262,6 +262,14 @@ def test_pdf_page_fallback_renders_and_segments_vector_frame_figure(
         return detector(image_path, **kwargs)
 
     monkeypatch.setattr(pipeline, "detect_panel_regions", detect_spy)
+    cropper = pipeline._crop_local_image
+    crop_sources = []
+
+    def crop_spy(source_path, bbox, destination):
+        crop_sources.append(Path(source_path).resolve())
+        return cropper(source_path, bbox, destination)
+
+    monkeypatch.setattr(pipeline, "_crop_local_image", crop_spy)
     renderer = pipeline._render_pdf_page_bbox_to_png
     rendered_paths = []
 
@@ -277,6 +285,8 @@ def test_pdf_page_fallback_renders_and_segments_vector_frame_figure(
     assert len(detector_calls) == 1
     assert len(detector_calls[0][1].get("vector_frame_boxes") or []) == 2
     assert rendered_paths and rendered_paths[0] is not None
+    assert len(crop_sources) >= 2
+    assert set(crop_sources) == {rendered_paths[0].resolve()}
     assert not rendered_paths[0].exists()
     assert result["figures"][0]["source"] == "VECTOR_AXIS_PAGE_FALLBACK"
     assert result["figures"][0].get("image_path") is None

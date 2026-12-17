@@ -6413,12 +6413,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             if (
                 figure_layout_image_path is not None
-                and panel.get("segmentation_provenance") in {
-                    "AUTO_RASTER_WHITESPACE_SEGMENTATION",
-                    "AUTO_PLOT_FRAME_CANDIDATE_SEGMENTATION",
-                    "AUTO_SINGLE_PLOT_FRAME_CANDIDATE",
-                    "AUTO_SINGLE_PLOT_FRAME_FALLBACK",
-                }
+                and str(panel.get("segmentation_provenance") or "").startswith("AUTO_")
             ):
                 panel_path = figure_layout_image_path
             saved_crop = None
