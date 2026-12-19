@@ -839,7 +839,9 @@ def match_panel_ocr_evidence(
         excluded_evidence.extend(side_excluded_evidence)
 
     has_primary_target_match = any(
-        item.get("field") in {"caption_include_patterns", "y_axis_patterns"}
+        item.get("field") in {
+            "caption_include_patterns", "y_axis_patterns", "y_axis_title_patterns",
+        }
         for item in positive_evidence
     )
     require_primary = selection.get("require_primary_target_match", False)
