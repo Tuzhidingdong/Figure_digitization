@@ -7,7 +7,10 @@ from scientific_figure_data.axis_strip_ocr import (
     _line_variants,
     scan_figure_axis_strips,
 )
-from scientific_figure_data.profiles import match_target_figure
+from scientific_figure_data.profiles import (
+    match_panel_ocr_evidence,
+    match_target_figure,
+)
 from scientific_figure_data.scheduler import _match_raster_axis_strip_profile
 
 
@@ -148,6 +151,22 @@ def test_non_target_axis_title_is_rejected_by_profile_patterns():
     assert result["status"] != "MATCHED"
     assert result.get("target_y_axis_side") is None
 
+
+
+def test_panel_ocr_does_not_apply_axis_title_rules_without_override():
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "y_axis_title_patterns": [r"target\\s+axis"],
+            "allow_axis_title_override": False,
+        },
+    }
+    result = match_panel_ocr_evidence(
+        [],
+        profile,
+        sided_y_texts={"LEFT": [], "RIGHT": ["Target axis"]},
+    )
+    assert result["status"] != "MATCHED"
 
 def test_excluded_caption_is_overridden_only_by_profile_matched_raster_axis():
     profile = {
