@@ -780,10 +780,17 @@ def match_panel_ocr_evidence(
 
     valid_sides: list[str] = []
     side_excluded_evidence: list[dict[str, Any]] = []
+    panel_y_patterns = (
+        selection.get("y_axis_title_patterns")
+        if selection.get("allow_axis_title_override") is True
+        and selection.get("y_axis_title_patterns")
+        else selection.get("y_axis_patterns")
+    )
     if sided_y_texts is None:
         positive_evidence.extend(_pattern_evidence(
-            selection.get("y_axis_title_patterns") or selection.get("y_axis_patterns"), y_text,
-            "y_axis_title_patterns", "panel_ocr",
+            panel_y_patterns, y_text,
+            "y_axis_title_patterns" if panel_y_patterns is selection.get("y_axis_title_patterns") else "y_axis_patterns",
+            "panel_ocr",
         ))
         target_y_axis_side = None
     else:
@@ -794,8 +801,9 @@ def match_panel_ocr_evidence(
             if not side_text:
                 continue
             side_positive = _pattern_evidence(
-                selection.get("y_axis_title_patterns") or selection.get("y_axis_patterns"), side_text,
-                "y_axis_title_patterns", f"y_axis_{side.lower()}",
+                panel_y_patterns, side_text,
+                "y_axis_title_patterns" if panel_y_patterns is selection.get("y_axis_title_patterns") else "y_axis_patterns",
+                f"y_axis_{side.lower()}",
             )
             axis_exclusion_patterns = [
                 *(selection.get("exclude_axis_title_patterns") or []),
