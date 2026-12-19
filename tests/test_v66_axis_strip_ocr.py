@@ -66,11 +66,14 @@ def test_adjacent_folded_lines_are_also_recognized_as_one_candidate():
     draw = ImageDraw.Draw(image)
     # Two separated text rows across the outer right strip become adjacent
     # rows after the vertical strip is rotated for recognition.
-    draw.rectangle((356, 190, 405, 200), fill=(20, 20, 20))
-    draw.rectangle((356, 232, 405, 242), fill=(20, 20, 20))
+    draw.rectangle((356, 190, 368, 202), fill=(20, 20, 20))
+    draw.rectangle((392, 190, 404, 202), fill=(20, 20, 20))
+    recognition_calls = {"count": 0}
 
     def run(candidate):
-        return [("folded axis title" if candidate.shape[0] > 65 else "fragment", 0.95)]
+        recognition_calls["count"] += 1
+        text = "folded axis title" if recognition_calls["count"] == 3 else "fragment"
+        return [(text, 0.95)]
 
     result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
     assert any(
