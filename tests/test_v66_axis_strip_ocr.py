@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from scientific_figure_data.axis_strip_ocr import (
+    _line_variants,
+    scan_figure_axis_strips,
+)
+from scientific_figure_data.profiles import match_target_figure
+from scientific_figure_data.scheduler import _match_raster_axis_strip_profile
+
+
+def _panel():
+    return {
+        "bbox": [0, 0, 520, 520],
+        "plot_box": [140, 100, 370, 420],
+        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+    }
+
+
+def _fake_runner(text="target axis"):
+    calls = []
+
+    def run(image):
+        values = np.asarray(image)
+        calls.append(values.copy())
+        if not np.any(values < 200):
+            return []
+        return [(text, 0.99)]
+
+    return run, calls
+
+
+def test_colored_right_vertical_title_keeps_full_extended_height():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # Red ink is deliberately outside the frame by more than ten percent.
+    for y in range(65, 455, 18):
+        draw.rectangle((385, y, 397, y + 8), fill=(220, 25, 35))
+    run, calls = _fake_runner("target axis")
+    result = scan_figure_axis_strips(
+        image, [_panel()], ocr_runner=run,
+    )
+    assert result["status"] == "SCANNED"
+    assert result["sided_y_texts"]["RIGHT"]
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "vertical"
+        and item["orientation_degrees"] in {90, 270}
+        for item in result["records"]
+    )
+    assert calls
+
+
+def test_adjacent_folded_lines_are_also_recognized_as_one_candidate():
+    strip = np.full((90, 160, 3), 255, dtype=np.uint8)
+    strip[8:20, 10:80] = 0
+    strip[48:60, 20:100] = 0
+    variants = _line_variants(strip)
+    joined = [item for item in variants if item[1] == "adjacent_lines"]
+    assert joined
+    assert joined[0][2] == (0, 1)
+
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # Two separated text rows across the outer right strip become adjacent
+    # rows after the vertical strip is rotated for recognition.
+    draw.rectangle((356, 190, 405, 200), fill=(20, 20, 20))
+    draw.rectangle((356, 232, 405, 242), fill=(20, 20, 20))
+
+    def run(candidate):
+        return [("folded axis title" if candidate.shape[0] > 65 else "fragment", 0.95)]
+
+    result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
+    assert any(
+        item["candidate_kind"] == "adjacent_lines"
+        and item["text"] == "folded axis title"
+        for item in result["records"]
+    )
+
+
+def test_top_right_horizontal_axis_title_uses_zero_degree_recognition():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((300, 63, 405, 75), fill=(30, 30, 30))
+    run, _calls = _fake_runner("top axis title")
+    result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "top"
+        and item["orientation_degrees"] == 0
+        for item in result["records"]
+    )
+
+
+def test_non_target_axis_title_is_rejected_by_profile_patterns():
+    result = match_target_figure(
+        "",
+        {},
+        {
+            "profile_id": "synthetic",
+            "target_selection": {
+                "y_axis_title_patterns": [r"temperature\s+axis"],
+                "allow_axis_title_override": True,
+            },
+        },
+        sided_y_texts={"RIGHT": ["relative signal"]},
+    )
+    assert result["status"] != "MATCHED"
+    assert result.get("target_y_axis_side") is None
+
+
+def test_excluded_caption_is_overridden_only_by_profile_matched_raster_axis():
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "caption_exclude_patterns": [r"control\s+experiment"],
+            "y_axis_title_patterns": [r"target\s+axis"],
+            "exclude_axis_title_patterns": [r"reference\s+axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    axis_hints, match = _match_raster_axis_strip_profile(
+        "Control experiment without useful caption evidence.",
+        {},
+        {"sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]}},
+        profile,
+    )
+    assert match["status"] == "MATCHED"
+    assert match["target_y_axis_side"] == "RIGHT"
+    assert match["reason"] == "AXIS_TITLE_SIDE_MATCH"
+    assert axis_hints["y_right"] == ["Target axis"]
+
+
+def test_axis_strip_scanner_remains_domain_neutral():
+    from pathlib import Path
+    import ast
+
+    source_path = (
+        Path(__file__).resolve().parents[1]
+        / "src" / "scientific_figure_data" / "axis_strip_ocr.py"
+    )
+    tree = ast.parse(source_path.read_text(encoding="utf-8"))
+    literals = [
+        node.value for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    ]
+    identifiers = [
+        node.id for node in ast.walk(tree) if isinstance(node, ast.Name)
+    ]
+    combined = " ".join([*literals, *identifiers]).casefold()
+    for forbidden in (
+        "ZnSO4", "AZIB", "Coulombic", "PFAS", "AOP", "Ag/AgCl",
+        "SCE", "RHE", "XRD", "FTIR", "Raman", "XPS", "GITT",
+        "GCD", "current_density", "areal_capacity",
+        "electrolyte_concentration", "overpotential", "battery",
+        "electrolyte", "reference_electrode", "pH",
+    ):
+        assert forbidden.casefold() not in combined
