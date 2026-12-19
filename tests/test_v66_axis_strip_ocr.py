@@ -157,7 +157,7 @@ def test_panel_ocr_does_not_apply_axis_title_rules_without_override():
     profile = {
         "profile_id": "synthetic",
         "target_selection": {
-            "y_axis_title_patterns": [r"target\\s+axis"],
+            "y_axis_title_patterns": [r"target\s+axis"],
             "allow_axis_title_override": False,
         },
     }
@@ -167,6 +167,16 @@ def test_panel_ocr_does_not_apply_axis_title_rules_without_override():
         sided_y_texts={"LEFT": [], "RIGHT": ["Target axis"]},
     )
     assert result["status"] != "MATCHED"
+
+    profile["target_selection"]["allow_axis_title_override"] = True
+    matched = match_panel_ocr_evidence(
+        [],
+        profile,
+        sided_y_texts={"LEFT": [], "RIGHT": ["Target axis"]},
+    )
+    assert matched["status"] == "MATCHED"
+    assert matched["target_y_axis_side"] == "RIGHT"
+
 
 def test_excluded_caption_is_overridden_only_by_profile_matched_raster_axis():
     profile = {
