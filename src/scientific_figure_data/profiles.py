@@ -15,7 +15,8 @@ PROFILE_ROOT = _REPOSITORY_PROFILE_ROOT if _REPOSITORY_PROFILE_ROOT.is_dir() els
 _TASK_PROFILE_REQUIRED = ("profile_id", "version", "target_selection", "chart_morphology", "condition_slots")
 _SELECTION_PATTERN_FIELDS = (
     "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
-    "y_axis_patterns", "y_axis_title_patterns", "expected_units", "panel_exclude_y_axis_patterns",
+    "y_axis_patterns", "y_axis_title_patterns", "exclude_axis_title_patterns",
+    "expected_units", "panel_exclude_y_axis_patterns",
 )
 _SELECTION_FIELDS = (
     *_SELECTION_PATTERN_FIELDS, "require_caption_match",
@@ -486,11 +487,24 @@ def _clause_match(
 
 
 
-def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) -> dict[str, Any]:
+def match_target_figure(
+    caption: Any,
+    axis_hints: Any,
+    profile: dict[str, Any],
+    *,
+    sided_y_texts: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Apply deterministic profile rules and return exact regex match evidence."""
     if not isinstance(profile, dict) or not isinstance(profile.get("target_selection"), dict):
         raise ValueError("A validated Task Profile is required for target matching")
     selection = profile["target_selection"]
+    if isinstance(sided_y_texts, Mapping):
+        merged_axis_hints = dict(axis_hints) if isinstance(axis_hints, Mapping) else {}
+        for side in ("LEFT", "RIGHT"):
+            labels = sided_y_texts.get(side)
+            if labels not in (None, "", []):
+                merged_axis_hints[f"y_{side.lower()}"] = labels
+        axis_hints = merged_axis_hints
     caption_text = _normalize_match_text(caption)
     raw_x_text, raw_y_text, raw_all_axis_text = _axis_text(axis_hints)
     x_text = _normalize_match_text(raw_x_text)
@@ -600,9 +614,13 @@ def match_target_figure(caption: Any, axis_hints: Any, profile: dict[str, Any]) 
             line_positive = _pattern_evidence(
                 title_patterns, line_text, title_field, source_name,
             )
+            axis_exclusion_patterns = [
+                *(selection.get("exclude_axis_title_patterns") or []),
+                *(selection.get("panel_exclude_y_axis_patterns") or []),
+            ]
             line_excluded = _pattern_evidence(
-                selection.get("panel_exclude_y_axis_patterns"),
-                line_text, "panel_exclude_y_axis_patterns", source_name,
+                axis_exclusion_patterns,
+                line_text, "exclude_axis_title_patterns", source_name,
             )
             for item in line_positive:
                 item["side"] = side
@@ -764,8 +782,8 @@ def match_panel_ocr_evidence(
     side_excluded_evidence: list[dict[str, Any]] = []
     if sided_y_texts is None:
         positive_evidence.extend(_pattern_evidence(
-            selection.get("y_axis_patterns"), y_text,
-            "y_axis_patterns", "panel_ocr",
+            selection.get("y_axis_title_patterns") or selection.get("y_axis_patterns"), y_text,
+            "y_axis_title_patterns", "panel_ocr",
         ))
         target_y_axis_side = None
     else:
@@ -776,12 +794,16 @@ def match_panel_ocr_evidence(
             if not side_text:
                 continue
             side_positive = _pattern_evidence(
-                selection.get("y_axis_patterns"), side_text,
-                "y_axis_patterns", f"y_axis_{side.lower()}",
+                selection.get("y_axis_title_patterns") or selection.get("y_axis_patterns"), side_text,
+                "y_axis_title_patterns", f"y_axis_{side.lower()}",
             )
+            axis_exclusion_patterns = [
+                *(selection.get("exclude_axis_title_patterns") or []),
+                *(selection.get("panel_exclude_y_axis_patterns") or []),
+            ]
             side_excluded = _pattern_evidence(
-                selection.get("panel_exclude_y_axis_patterns"),
-                side_text, "panel_exclude_y_axis_patterns", f"y_axis_{side.lower()}",
+                axis_exclusion_patterns,
+                side_text, "exclude_axis_title_patterns", f"y_axis_{side.lower()}",
             )
             for item in side_positive:
                 item["side"] = side
