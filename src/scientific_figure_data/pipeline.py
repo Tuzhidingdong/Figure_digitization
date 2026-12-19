@@ -6612,10 +6612,17 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             # Panel-level semantic assessments are metadata only. Deterministic
             # OCR matching remains the sole source of profile_ocr_evidence.
             panel_profile_ocr_match = None
+            raster_axis_ocr = (
+                figure.get("axis_strip_ocr")
+                if isinstance(figure.get("axis_strip_ocr"), dict) else {}
+            )
+            has_raster_axis_ocr = raster_axis_ocr.get("status") == "MATCHED"
             if (
                 isinstance(task_profile, dict)
-                and len(panel_sources) > 1
-                and options.get("ocr")
+                and (
+                    (len(panel_sources) > 1 and options.get("ocr"))
+                    or has_raster_axis_ocr
+                )
             ):
                 panel_ocr_texts_for_match = [
                     row.get("text") or row.get("txt") or row.get("label") or ""
@@ -6626,20 +6633,45 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     isinstance(task_profile.get("target_selection"), dict)
                     and task_profile["target_selection"].get("allow_axis_title_override") is True
                 )
-                has_ocr_bboxes = any(isinstance(row, dict) and row.get("bbox") is not None for row in ocr_evidence)
-                if allow_sided_panel_ocr and has_ocr_bboxes:
-                    for image_candidate in (saved_crop, panel_path):
-                        if image_candidate is None:
-                            continue
-                        try:
-                            from PIL import Image
-                            with Image.open(image_candidate) as panel_image:
-                                panel_image_width = panel_image.width
-                            sided_y_texts = _profile_sided_y_texts(ocr_evidence, panel_image_width)
-                            if sided_y_texts is not None:
+                if allow_sided_panel_ocr:
+                    sided_y_texts = {"LEFT": [], "RIGHT": []}
+                    figure_axis_hints = (
+                        figure.get("axis_hints")
+                        if isinstance(figure.get("axis_hints"), dict) else {}
+                    )
+                    for side in ("LEFT", "RIGHT"):
+                        values = figure_axis_hints.get(f"y_{side.lower()}")
+                        if isinstance(values, str):
+                            values = [values]
+                        if isinstance(values, (list, tuple)):
+                            sided_y_texts[side].extend(
+                                str(value).strip() for value in values if str(value).strip()
+                            )
+                    has_ocr_bboxes = any(
+                        isinstance(row, dict) and row.get("bbox") is not None
+                        for row in ocr_evidence
+                    )
+                    if has_ocr_bboxes:
+                        for image_candidate in (saved_crop, panel_path):
+                            if image_candidate is None:
+                                continue
+                            try:
+                                from PIL import Image
+                                with Image.open(image_candidate) as panel_image:
+                                    panel_image_width = panel_image.width
+                                detected_sides = _profile_sided_y_texts(
+                                    ocr_evidence, panel_image_width,
+                                )
+                                if isinstance(detected_sides, dict):
+                                    for side in ("LEFT", "RIGHT"):
+                                        sided_y_texts[side].extend(
+                                            detected_sides.get(side, [])
+                                        )
                                 break
-                        except (OSError, ImportError, TypeError, ValueError):
-                            continue
+                            except (OSError, ImportError, TypeError, ValueError):
+                                continue
+                    if not any(sided_y_texts.values()):
+                        sided_y_texts = None
                 match_kwargs = {"sided_y_texts": sided_y_texts} if sided_y_texts is not None else {}
                 panel_profile_ocr_match = match_panel_ocr_evidence(
                     panel_ocr_texts_for_match, task_profile, **match_kwargs,
