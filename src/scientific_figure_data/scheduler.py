@@ -703,8 +703,16 @@ def _profile_raster_axis_scan(
             from .hashing import sha256_file
             if sha256_file(image_path) != expected_hash:
                 return {"status": "UNAVAILABLE", "reason": "IMAGE_HASH_MISMATCH"}
+        from .axis_strip_ocr import _cached_recognizer, scan_figure_axis_strips
+        if _cached_recognizer() is None:
+            return {
+                "status": "UNAVAILABLE",
+                "reason": "RAPIDOCR_NOT_INSTALLED",
+                "sided_y_texts": {"LEFT": [], "RIGHT": []},
+                "records": [],
+                "recognition_count": 0,
+            }
         from .panel_segmentation import detect_panel_regions
-        from .axis_strip_ocr import scan_figure_axis_strips
         segmentation = detect_panel_regions(
             image_path,
             caption=str(figure.get("caption") or figure.get("title") or ""),
@@ -823,6 +831,7 @@ def _task_profile_pre_filter(
         and target_selection.get("y_axis_title_patterns")
     )
     remaining_raster_axis_ocr_calls = 48
+    remaining_raster_axis_ocr_figures = 24
     if allow_axis_title_override:
         page_pdf_paths = {}
         for doc_role in ("MAIN", "SI"):
@@ -874,7 +883,9 @@ def _task_profile_pre_filter(
             and has_axis_title_patterns
             and figure_match.get("status") != "MATCHED"
             and remaining_raster_axis_ocr_calls > 0
+            and remaining_raster_axis_ocr_figures > 0
         ):
+            remaining_raster_axis_ocr_figures -= 1
             raster_scan = _profile_raster_axis_scan(
                 source_paper,
                 figure,
