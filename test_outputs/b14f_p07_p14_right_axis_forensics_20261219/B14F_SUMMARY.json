@@ -1,0 +1,127 @@
+{
+ "schema_version": "1.0",
+ "task": "B14f right-axis forensics for B1-P07 and B1-P14",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "9886cfcc88c60c495e2e3faa63e920feaffa6eab",
+  "baseline_head_verified": true
+ },
+ "sample_lock": {
+  "papers": 2,
+  "main_pdf_sha256_matches_b11": 2
+ },
+ "budget_s": 60,
+ "primary_probe": {
+  "breaker_triggered": false,
+  "total_seconds": 48.45,
+  "B1-P14": {
+   "main_images": 4,
+   "subpanels": 27,
+   "rec_calls": 254,
+   "seconds": 15.88,
+   "entries": [
+    {
+     "figure": "MAIN_MAIN_FIG_P15_04.png",
+     "panel_idx": 4,
+     "group": "A",
+     "angle": 270,
+     "text": "ulombic efficiency (%)"
+    },
+    {
+     "figure": "MAIN_MAIN_FIG_P15_04.png",
+     "panel_idx": 4,
+     "group": "B_WIDE",
+     "angle": 270,
+     "text": "ulombic efficiency (%)"
+    }
+   ]
+  },
+  "B1-P07": {
+   "main_images": 10,
+   "subpanels": 71,
+   "rec_calls": 602,
+   "seconds": 32.54,
+   "entries": []
+  },
+  "groups": {
+   "A": "right band 10% inside .. 32% outside",
+   "B_WIDE": "right band 10% inside .. 48% outside",
+   "B_EDGE": "image rightmost 15%"
+  }
+ },
+ "supplementary_upright_B1-P07": {
+  "angle": 0,
+  "breaker_triggered": false,
+  "rec_calls": 592,
+  "seconds": 29.89,
+  "entries": [
+   {
+    "figure": "MAIN_MAIN_FIG_P10_03.png",
+    "panel_idx": 2,
+    "group": "A",
+    "angle": 0,
+    "text": "59.2%"
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P10_03.png",
+    "panel_idx": 2,
+    "group": "B_WIDE",
+    "angle": 0,
+    "text": "59.2%20."
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P15_06.png",
+    "panel_idx": 7,
+    "group": "B_WIDE",
+    "angle": 0,
+    "text": "SDBS-1:85%"
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P15_06.png",
+    "panel_idx": 7,
+    "group": "B_WIDE",
+    "angle": 0,
+    "text": "CTAB-1:55%"
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P5_02.png",
+    "panel_idx": 1,
+    "group": "B_EDGE",
+    "angle": 0,
+    "text": "as (%)"
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P5_02.png",
+    "panel_idx": 2,
+    "group": "A",
+    "angle": 0,
+    "text": "as (%)"
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P5_02.png",
+    "panel_idx": 2,
+    "group": "B_WIDE",
+    "angle": 0,
+    "text": "as (%)"
+   },
+   {
+    "figure": "MAIN_MAIN_FIG_P5_02.png",
+    "panel_idx": 2,
+    "group": "B_EDGE",
+    "angle": 0,
+    "text": "as (%)"
+   }
+  ],
+  "note": "separate invocation, same right bands, upright reading"
+ },
+ "diagnosis": {
+  "B1-P14": "half-cut glyph: 'ulombic efficiency (%)' misses the 'Co' prefix at the strip inner edge",
+  "B1-P07": "horizontal CE text: 0 CE-like strings in rotated bands; upright bands yield only %/legend tails such as 'as (%)'"
+ },
+ "verdicts": {
+  "B1-P14": "CUT_OFF_PREFIX (not a spelling error)",
+  "B1-P07": "HORIZONTAL_LAYOUT with partial clipping (not glyph confusion)",
+  "breaker": "not triggered in either invocation (48.45 s and 29.89 s)",
+  "overall": "diagnosis complete for both papers"
+ }
+}
