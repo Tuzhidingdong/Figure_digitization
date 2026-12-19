@@ -1,0 +1,239 @@
+{
+ "schema_version": "1.0",
+ "task": "B14e remaining-6-papers probe: color-ink binarization, embedded fallback, full SI, pair matching",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "9886cfcc88c60c495e2e3faa63e920feaffa6eab",
+  "baseline_head_verified": true
+ },
+ "sample_lock": {
+  "papers": 7,
+  "main_pdf_sha256_matches_b11": 7,
+  "si_pdf_papers": [
+   "B1-P02",
+   "B1-P05",
+   "B1-P16"
+  ]
+ },
+ "budget_s": 240.0,
+ "total_seconds": 182.34,
+ "rec_calls_total": 2484,
+ "rec_only_params": {
+  "use_det": false,
+  "use_cls": false,
+  "use_rec": true,
+  "intra_op_num_threads": 4
+ },
+ "strict_patterns": [
+  "coulombic efficiency",
+  "CE (%)",
+  "CE %"
+ ],
+ "papers": {
+  "B1-P02": {
+   "status": "COMPLETED",
+   "image_source": "EXTRACTED_FIGURES",
+   "main_images": 7,
+   "subpanels": 36,
+   "line_crops": 226,
+   "upscaled_lines": 90,
+   "rec_calls": 226,
+   "seconds": 18.64,
+   "main_hit_figures": 0,
+   "main_hit_sides": [],
+   "single_hits": 0,
+   "pair_hits": 0,
+   "near": {
+    "coulomb": 0,
+    "efficien": 0,
+    "faradaic": 0
+   },
+   "si_source": "SI_PDF_EMBEDDED_IMAGES",
+   "si_images": 23,
+   "si_rec_calls": 286,
+   "si_seconds": 11.29,
+   "si_hit_figures": 0,
+   "si_hit_sides": [],
+   "si_zip_temp_cleaned": null
+  },
+  "B1-P03": {
+   "status": "COMPLETED",
+   "image_source": "NO_USABLE_IMAGES",
+   "main_images": 0,
+   "subpanels": 0,
+   "line_crops": 0,
+   "upscaled_lines": 0,
+   "rec_calls": 0,
+   "seconds": 29.9,
+   "main_hit_figures": 0,
+   "main_hit_sides": [],
+   "single_hits": 0,
+   "pair_hits": 0,
+   "near": {
+    "coulomb": 0,
+    "efficien": 0,
+    "faradaic": 0
+   },
+   "si_source": "NO_SI",
+   "si_images": 0,
+   "si_rec_calls": 0,
+   "si_seconds": 0.0,
+   "si_hit_figures": 0,
+   "si_hit_sides": [],
+   "si_zip_temp_cleaned": null
+  },
+  "B1-P04": {
+   "status": "COMPLETED",
+   "image_source": "EXTRACTED_FIGURES",
+   "main_images": 5,
+   "subpanels": 29,
+   "line_crops": 186,
+   "upscaled_lines": 96,
+   "rec_calls": 186,
+   "seconds": 8.24,
+   "main_hit_figures": 0,
+   "main_hit_sides": [],
+   "single_hits": 0,
+   "pair_hits": 0,
+   "near": {
+    "coulomb": 0,
+    "efficien": 0,
+    "faradaic": 0
+   },
+   "si_source": "NO_SI",
+   "si_images": 0,
+   "si_rec_calls": 0,
+   "si_seconds": 0.0,
+   "si_hit_figures": 0,
+   "si_hit_sides": [],
+   "si_zip_temp_cleaned": null
+  },
+  "B1-P05": {
+   "status": "COMPLETED",
+   "image_source": "EXTRACTED_FIGURES",
+   "main_images": 9,
+   "subpanels": 45,
+   "line_crops": 244,
+   "upscaled_lines": 94,
+   "rec_calls": 244,
+   "seconds": 17.56,
+   "main_hit_figures": 0,
+   "main_hit_sides": [],
+   "single_hits": 0,
+   "pair_hits": 0,
+   "near": {
+    "coulomb": 0,
+    "efficien": 0,
+    "faradaic": 0
+   },
+   "si_source": "SI_PDF_EMBEDDED_IMAGES",
+   "si_images": 12,
+   "si_rec_calls": 256,
+   "si_seconds": 8.08,
+   "si_hit_figures": 0,
+   "si_hit_sides": [],
+   "si_zip_temp_cleaned": null
+  },
+  "B1-P07": {
+   "status": "COMPLETED",
+   "image_source": "EXTRACTED_FIGURES",
+   "main_images": 10,
+   "subpanels": 71,
+   "line_crops": 456,
+   "upscaled_lines": 212,
+   "rec_calls": 456,
+   "seconds": 29.0,
+   "main_hit_figures": 0,
+   "main_hit_sides": [],
+   "single_hits": 0,
+   "pair_hits": 0,
+   "near": {
+    "coulomb": 0,
+    "efficien": 0,
+    "faradaic": 0
+   },
+   "si_source": "SI_ZIP_IMAGES",
+   "si_images": 21,
+   "si_rec_calls": 460,
+   "si_seconds": 37.16,
+   "si_hit_figures": 0,
+   "si_hit_sides": [],
+   "si_zip_temp_cleaned": true
+  },
+  "B1-P14": {
+   "status": "COMPLETED",
+   "image_source": "EXTRACTED_FIGURES",
+   "main_images": 4,
+   "subpanels": 27,
+   "line_crops": 186,
+   "upscaled_lines": 68,
+   "rec_calls": 186,
+   "seconds": 14.16,
+   "main_hit_figures": 0,
+   "main_hit_sides": [],
+   "single_hits": 0,
+   "pair_hits": 0,
+   "near": {
+    "coulomb": 0,
+    "efficien": 1,
+    "faradaic": 0
+   },
+   "si_source": "NO_SI",
+   "si_images": 0,
+   "si_rec_calls": 0,
+   "si_seconds": 0.0,
+   "si_hit_figures": 0,
+   "si_hit_sides": [],
+   "si_zip_temp_cleaned": null
+  },
+  "B1-P16": {
+   "status": "COMPLETED",
+   "image_source": "EXTRACTED_FIGURES",
+   "main_images": 5,
+   "subpanels": 36,
+   "line_crops": 184,
+   "upscaled_lines": 86,
+   "rec_calls": 184,
+   "seconds": 7.28,
+   "main_hit_figures": 1,
+   "main_hit_sides": [
+    "LEFT"
+   ],
+   "single_hits": 1,
+   "pair_hits": 1,
+   "near": {
+    "coulomb": 1,
+    "efficien": 1,
+    "faradaic": 0
+   },
+   "si_source": null,
+   "si_images": null,
+   "si_rec_calls": null,
+   "si_seconds": null,
+   "si_hit_figures": null,
+   "si_hit_sides": null,
+   "si_zip_temp_cleaned": null
+  }
+ },
+ "hit_papers": [
+  "B1-P16"
+ ],
+ "hit_sides": [
+  "LEFT"
+ ],
+ "pair_hits_total": 1,
+ "si_hits_total": 0,
+ "negative_control_B1-P02_false_positives": 0,
+ "breaker": {
+  "triggered": false,
+  "note": "182.34 s of 240 s"
+ },
+ "verdicts": {
+  "color_ink": "executed (646 lines upscaled to 44 px with the max-channel difference rule)",
+  "embedded_fallback": "B1-P03 Main PDF has 0 embedded images; nothing to scan",
+  "si_full_scan": "P02 23 images 0 hits; P05 12 images 0 hits; P07 zip 21 images 0 hits, temp cleaned",
+  "pair_matching": "1 pair hit (B1-P16)",
+  "ce_localization": "1/7 papers (B1-P16, LEFT)",
+  "overall": "CONDITIONAL GO - full SI and zip support work; Main CE recall is 1/7"
+ }
+}
