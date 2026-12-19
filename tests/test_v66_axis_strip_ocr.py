@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+import json
+import shutil
+
 import numpy as np
 from PIL import Image, ImageDraw
+
+from scientific_figure_data.models import InputArtifact, PaperSnapshot
+from scientific_figure_data import scheduler
 
 from scientific_figure_data.axis_strip_ocr import (
     _line_variants,
@@ -199,6 +205,81 @@ def test_excluded_caption_is_overridden_only_by_profile_matched_raster_axis():
     assert match["reason"] == "AXIS_TITLE_SIDE_MATCH"
     assert axis_hints["y_right"] == ["Target axis"]
 
+
+
+def test_scheduler_raster_axis_match_precedes_caption_exclusion_and_persists_side(
+    tmp_path, monkeypatch,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    inventory_path = paper_dir / "figure_inventory.json"
+    inventory_path.write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "Figure-1",
+                "caption": "Control experiment with no other caption evidence.",
+            }],
+        }),
+        encoding="utf-8",
+    )
+    stat = inventory_path.stat()
+    snapshot = PaperSnapshot(
+        paper_id="paper",
+        source_dir="paper",
+        detected_upstream_version=None,
+        adapter_version="test",
+        created_at="2026-12-19T00:00:00Z",
+        artifacts=[InputArtifact(
+            path="paper/figure_inventory.json",
+            role="figure_inventory",
+            size_bytes=stat.st_size,
+            mtime_ns=stat.st_mtime_ns,
+            sha256="test-inventory",
+        )],
+        input_fingerprint="test-fingerprint",
+    )
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "caption_exclude_patterns": [r"control\s+experiment"],
+            "y_axis_title_patterns": [r"target\s+axis"],
+            "exclude_axis_title_patterns": [r"reference\s+axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    scan_calls = []
+
+    def fake_scan(source_paper, figure, *, max_recognition_calls=48):
+        scan_calls.append((source_paper, figure, max_recognition_calls))
+        return {
+            "status": "SCANNED",
+            "recognition_count": 2,
+            "sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]},
+        }
+
+    monkeypatch.setattr(scheduler, "_profile_raster_axis_scan", fake_scan)
+    overlay_root, _filtered_snapshot, audit = scheduler._task_profile_pre_filter(
+        input_root,
+        "paper",
+        snapshot,
+        profile,
+    )
+    try:
+        filtered_inventory = json.loads(
+            (overlay_root / "paper" / "figure_inventory.json").read_text(
+                encoding="utf-8",
+            )
+        )
+        figure = filtered_inventory["figures"][0]
+        assert len(scan_calls) == 1
+        assert audit["summary"]["matched_figures"] == 1
+        assert figure["profile_match_reason"] == "RASTER_AXIS_TITLE_MATCH"
+        assert figure["target_y_axis_side"] == "RIGHT"
+        assert figure["axis_hints"]["y_right"] == ["Target axis"]
+        assert figure["axis_strip_ocr"]["method"] == "RAPIDOCR_REC_ONLY"
+    finally:
+        shutil.rmtree(overlay_root, ignore_errors=True)
 
 def test_axis_strip_scanner_remains_domain_neutral():
     from pathlib import Path
