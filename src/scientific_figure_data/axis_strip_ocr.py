@@ -14,31 +14,24 @@ DEFAULT_MAX_RECOGNITION_CALLS = 48
 def _cached_recognizer():
     """Create one lazy, process-local RapidOCR recognizer in recognition-only mode."""
     try:
-        from rapidocr import RapidOCR
+        from rapidocr import EngineType, RapidOCR
     except ImportError:
         return None
     threads = min(4, os.cpu_count() or 1)
+    params = {
+        "Global.use_det": False,
+        "Global.use_cls": False,
+        "Global.use_rec": True,
+        "EngineConfig.onnxruntime.use_cuda": False,
+        "EngineConfig.onnxruntime.use_dml": False,
+        "EngineConfig.onnxruntime.intra_op_num_threads": threads,
+        "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+        "Det.engine_type": EngineType.ONNXRUNTIME,
+        "Cls.engine_type": EngineType.ONNXRUNTIME,
+        "Rec.engine_type": EngineType.ONNXRUNTIME,
+    }
     try:
-        return RapidOCR(
-            use_det=False,
-            use_cls=False,
-            use_rec=True,
-            intra_op_num_threads=threads,
-        )
-    except TypeError:
-        # Older RapidOCR releases expose the same switches but not the thread
-        # argument. Keep compatibility and set the exposed option when present.
-        try:
-            runner = RapidOCR(use_det=False, use_cls=False, use_rec=True)
-        except Exception:
-            return None
-        for target in (runner, getattr(runner, "session", None)):
-            if target is not None and hasattr(target, "intra_op_num_threads"):
-                try:
-                    target.intra_op_num_threads = threads
-                except Exception:
-                    pass
-        return runner
+        return RapidOCR(params=params)
     except Exception:
         return None
 
