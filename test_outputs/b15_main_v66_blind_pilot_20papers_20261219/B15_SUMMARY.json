@@ -1,0 +1,384 @@
+{
+ "schema_version": "1.0",
+ "task": "B15 main V6.6 blind pilot 20 papers - V6.5/V6.6 axis strip OCR regression and purity audit",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "83f7d02c6a344a9cde57255d97362a7d0ca062e4",
+  "baseline_head_verified": true
+ },
+ "input_lock": {
+  "main_pdfs": 20,
+  "si_pdfs": 12,
+  "sha256_match": "Main 20/20 + SI 12/12"
+ },
+ "run": {
+  "papers": 20,
+  "completed": 10,
+  "completed_with_review": 10,
+  "failed": 0,
+  "retried": 0,
+  "skipped": 0,
+  "workers": 1,
+  "elapsed_s": 4808.539,
+  "per_paper_s": 240.43,
+  "peak_rss_mib": 1371.8,
+  "temp_cleanup_succeeded": true,
+  "broken_process_pool": false
+ },
+ "funnel": {
+  "columns": [
+   "B1",
+   "B6",
+   "B11/B12",
+   "B15"
+  ],
+  "ce_candidate_papers": [
+   4,
+   8,
+   8,
+   10
+  ],
+  "physical_curve_papers": [
+   1,
+   4,
+   5,
+   7
+  ],
+  "ready_papers": [
+   1,
+   4,
+   5,
+   6
+  ],
+  "ready_panels": [
+   2,
+   5,
+   8,
+   12
+  ],
+  "physical_series": [
+   13,
+   29,
+   33,
+   58
+  ],
+  "physical_points": [
+   531,
+   2899,
+   3803,
+   11130
+  ],
+  "si_x_calibrated": [
+   null,
+   18,
+   23,
+   35
+  ],
+  "si_both_axis": [
+   null,
+   6,
+   11,
+   12
+  ],
+  "si_ready_panels": [
+   null,
+   1,
+   4,
+   4
+  ],
+  "flagged_series": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "fake_ready": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "ce_recall": {
+  "real_denominator": 16,
+  "ce_candidate_papers": 10,
+  "recall": 0.625
+ },
+ "axis_matches": {
+  "vector_axis_title_match_figures": 2,
+  "vector_axis_page_fallback_figures": 2,
+  "raster_axis_title_match_figures": 0,
+  "figure_target_y_axis_side_distribution": {
+   "RIGHT": 3,
+   "LEFT": 1
+  },
+  "series_target_y_axis_side_distribution": {
+   "RIGHT": 63,
+   "LEFT": 2
+  },
+  "figure_match_reasons": {
+   "CAPTION_INCLUDE_PATTERN_REQUIRED": 371,
+   "AXIS_TITLE_SIDE_MATCH": 2,
+   "POSITIVE_PATTERN_MATCH": 18,
+   "EXCLUDED_BY_PROFILE_PATTERN": 41,
+   "VECTOR_AXIS_TITLE_MATCH": 2
+  }
+ },
+ "key_recall_papers": {
+  "B1-P06": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {
+    "RIGHT": 1
+   },
+   "panels": null,
+   "both_calibrated": 10,
+   "physical_series": 10,
+   "physical_points": 3204,
+   "ready_panels": 2,
+   "figure_match_reasons": {
+    "CAPTION_INCLUDE_PATTERN_REQUIRED": 12,
+    "AXIS_TITLE_SIDE_MATCH": 1,
+    "EXCLUDED_BY_PROFILE_PATTERN": 8
+   }
+  },
+  "B1-P07": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {},
+   "panels": null,
+   "both_calibrated": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "ready_panels": 0,
+   "figure_match_reasons": {}
+  },
+  "B1-P10": {
+   "vector_match_figures": 2,
+   "raster_match_figures": 0,
+   "figure_target_sides": {
+    "LEFT": 1,
+    "RIGHT": 1
+   },
+   "panels": null,
+   "both_calibrated": 9,
+   "physical_series": 9,
+   "physical_points": 3162,
+   "ready_panels": 3,
+   "figure_match_reasons": {
+    "CAPTION_INCLUDE_PATTERN_REQUIRED": 29,
+    "EXCLUDED_BY_PROFILE_PATTERN": 1,
+    "VECTOR_AXIS_TITLE_MATCH": 2
+   }
+  },
+  "B1-P12": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {},
+   "panels": null,
+   "both_calibrated": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "ready_panels": 0,
+   "figure_match_reasons": {}
+  },
+  "B1-P13": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {},
+   "panels": null,
+   "both_calibrated": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "ready_panels": 0,
+   "figure_match_reasons": {
+    "CAPTION_INCLUDE_PATTERN_REQUIRED": 37,
+    "EXCLUDED_BY_PROFILE_PATTERN": 3
+   }
+  },
+  "B1-P14": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {},
+   "panels": null,
+   "both_calibrated": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "ready_panels": 0,
+   "figure_match_reasons": {}
+  },
+  "B1-P16": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {},
+   "panels": null,
+   "both_calibrated": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "ready_panels": 0,
+   "figure_match_reasons": {
+    "CAPTION_INCLUDE_PATTERN_REQUIRED": 16,
+    "EXCLUDED_BY_PROFILE_PATTERN": 3
+   }
+  },
+  "B1-P20": {
+   "vector_match_figures": 0,
+   "raster_match_figures": 0,
+   "figure_target_sides": {},
+   "panels": null,
+   "both_calibrated": 0,
+   "physical_series": 0,
+   "physical_points": 0,
+   "ready_panels": 0,
+   "figure_match_reasons": {}
+  }
+ },
+ "true_negatives": {
+  "B1-P02": {
+   "raster_axis_title_matches": 0,
+   "ready_panels": 0
+  },
+  "B1-P03": {
+   "raster_axis_title_matches": 0,
+   "ready_panels": 0
+  },
+  "B1-P04": {
+   "raster_axis_title_matches": 0,
+   "ready_panels": 0
+  },
+  "B1-P05": {
+   "raster_axis_title_matches": 0,
+   "ready_panels": 0
+  }
+ },
+ "ready_retention": {
+  "b11_b12_ready_panels": 8,
+  "b11_b12_ready_panels_retained": 6,
+  "b11_b12_lost": [
+   {
+    "paper_id": "B1-P18",
+    "figure_id": "MAIN_FIG_P10_04",
+    "panel_id": "auto-frame-05",
+    "cause": "panel in layout but 0 exported series; absent from bundle"
+   },
+   {
+    "paper_id": "B1-P19",
+    "figure_id": "MAIN_FIG_P8_05",
+    "panel_id": "auto-frame-02",
+    "cause": "NO_REPORTED_CONDITIONS (reported 22 -> 0)"
+   }
+  ],
+  "b1_p10_ready_panels": 3,
+  "b1_p10_ready_panels_retained": 3
+ },
+ "new_ready_panels": [
+  {
+   "paper_id": "B1-P01",
+   "panel_id": "auto-frame-11",
+   "figure_id": "MAIN_FIG_P4_02",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_side": "LEFT",
+   "y_range": [
+    0.387,
+    29.836
+   ],
+   "x_monotonic": true,
+   "reported": 14,
+   "cell_configuration": "UV/Vis",
+   "two_anchor_x_fit": [
+    0.0,
+    100.0
+   ],
+   "plausibility": "SUSPECT: target RIGHT but series LEFT, UV/Vis"
+  },
+  {
+   "paper_id": "B1-P06",
+   "panel_id": "auto-frame-08",
+   "figure_id": "MAIN_FIG_P7_06",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_side": "RIGHT",
+   "y_range": [
+    44.997,
+    101.119
+   ],
+   "x_monotonic": true,
+   "reported": 20,
+   "cell_configuration": "CONFLICTING_EVIDENCE",
+   "two_anchor_x_fit": null,
+   "plausibility": "CE-like 0-110"
+  },
+  {
+   "paper_id": "B1-P06",
+   "panel_id": "auto-frame-09",
+   "figure_id": "MAIN_FIG_P7_06",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_side": "RIGHT",
+   "y_range": [
+    62.451,
+    88.53
+   ],
+   "x_monotonic": true,
+   "reported": 4,
+   "cell_configuration": "CONFLICTING_EVIDENCE",
+   "two_anchor_x_fit": [
+    1500.0,
+    2000.0
+   ],
+   "plausibility": "CE-like 0-110 but 2-anchor X fit"
+  }
+ ],
+ "purity": {
+  "flagged_series": 0,
+  "fake_ready_panels": 0,
+  "x_monotonic_series": 59,
+  "x_non_monotonic_series": 0,
+  "two_anchor_calibrations": 11,
+  "two_anchor_b11": 3,
+  "two_anchor_new": 8
+ },
+ "below_panel": {
+  "x_axis_anchor_sources": {
+   "OCR": 57,
+   "UNRESOLVED": 301,
+   "OCR_AXIS_MARGIN_STRIP": 1
+  },
+  "below_panel_fallback_series": 0,
+  "below_panel_fallback_papers": {},
+  "below_panel_fallback_diagnostics": 0
+ },
+ "f1_targets": {
+  "targets": 24,
+  "exact_panel_present": 22,
+  "recovered_x": 9,
+  "recovered_both": 2,
+  "recovered_ready": 2,
+  "by_class": {
+   "G1": {
+    "targets": 7,
+    "recovered_x": 1,
+    "recovered_both": 1,
+    "recovered_ready": 1
+   },
+   "G2": {
+    "targets": 10,
+    "recovered_x": 1,
+    "recovered_both": 1,
+    "recovered_ready": 1
+   },
+   "G5": {
+    "targets": 7,
+    "recovered_x": 7,
+    "recovered_both": 0,
+    "recovered_ready": 0
+   }
+  }
+ },
+ "verdicts": {
+  "ready_retention": "FAIL: 8/8 required, 6/8 retained (B1-P18/af05, B1-P19/af02 lost); B1-P10 3/3 retained",
+  "true_negatives": "PASS: 0 raster matches and 0 READY for B1-P02/P03/P04/P05",
+  "axis_strip_ocr": "PARTIAL: VECTOR_AXIS_PAGE_FALLBACK 2 figures (B1-P10); RASTER_AXIS_TITLE_MATCH 0",
+  "new_ready": "3 new; 1 suspect (B1-P01/af11 mixes a LEFT series into a RIGHT target)",
+  "purity": "0 flagged, 0 fake READY, X monotonic 59/59, but 11 two-anchor fits (8 new)",
+  "overall": "CONDITIONAL GO - recall and physical totals rose, but 2 of 8 READY Panels were lost"
+ }
+}

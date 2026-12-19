@@ -1,0 +1,320 @@
+{
+ "schema_version": "1.0",
+ "note": "Redacted READY panel sample; no caption, title, paper text or local path.",
+ "ready_panel_count": 12,
+ "all_ready_panels_reported_at_least_one": true,
+ "panels": [
+  {
+   "paper_id": "B1-P01",
+   "figure_id": "MAIN_FIG_P4_02",
+   "panel_id": "auto-frame-11",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    0.909,
+    160.0
+   ],
+   "y_range": [
+    0.387,
+    29.836
+   ],
+   "calibrated_series": 6,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 14,
+   "cell_configuration": {
+    "status": "REPORTED",
+    "value": "UV/Vis",
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P01",
+   "figure_id": "MAIN_FIG_P5_03",
+   "panel_id": "auto-frame-01",
+   "target_y_axis_side": null,
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    545.896,
+    783.744
+   ],
+   "y_range": [
+    10.232,
+    76.355
+   ],
+   "calibrated_series": 2,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 3,
+   "cell_configuration": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P06",
+   "figure_id": "MAIN_FIG_P7_06",
+   "panel_id": "auto-frame-08",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_sides": [
+    "RIGHT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    5.066,
+    1993.744
+   ],
+   "y_range": [
+    44.997,
+    101.119
+   ],
+   "calibrated_series": 9,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 20,
+   "cell_configuration": {
+    "status": "CONFLICTING_EVIDENCE",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P06",
+   "figure_id": "MAIN_FIG_P7_06",
+   "panel_id": "auto-frame-09",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_sides": [
+    "RIGHT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    1420.659,
+    1980.539
+   ],
+   "y_range": [
+    62.451,
+    88.53
+   ],
+   "calibrated_series": 1,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 4,
+   "cell_configuration": {
+    "status": "CONFLICTING_EVIDENCE",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P09",
+   "figure_id": "SI_FIG_P13_15",
+   "panel_id": "auto-frame-01",
+   "target_y_axis_side": null,
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    72.189,
+    381.227
+   ],
+   "y_range": [
+    95.581,
+    98.372
+   ],
+   "calibrated_series": 1,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 4,
+   "cell_configuration": {
+    "status": "CONFLICTING_EVIDENCE",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P10",
+   "figure_id": "VEC_MAIN_P41_01",
+   "panel_id": "auto-frame-07",
+   "target_y_axis_side": "LEFT",
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    111.472,
+    703.04
+   ],
+   "y_range": [
+    41.449,
+    85.591
+   ],
+   "calibrated_series": 2,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 4,
+   "cell_configuration": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P10",
+   "figure_id": "VEC_MAIN_P42_01",
+   "panel_id": "auto-frame-02",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_sides": [
+    "RIGHT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    464.253,
+    3972.354
+   ],
+   "y_range": [
+    92.548,
+    95.381
+   ],
+   "calibrated_series": 2,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 3,
+   "cell_configuration": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P10",
+   "figure_id": "VEC_MAIN_P42_01",
+   "panel_id": "auto-frame-07",
+   "target_y_axis_side": "RIGHT",
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    0.489,
+    54.804
+   ],
+   "y_range": [
+    6.338,
+    36.616
+   ],
+   "calibrated_series": 5,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 7,
+   "cell_configuration": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P11",
+   "figure_id": "SI_FIG_P16_15",
+   "panel_id": "auto-frame-02",
+   "target_y_axis_side": null,
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    153.423,
+    407.871
+   ],
+   "y_range": [
+    41.359,
+    97.282
+   ],
+   "calibrated_series": 3,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 8,
+   "cell_configuration": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P11",
+   "figure_id": "SI_FIG_P16_15",
+   "panel_id": "auto-frame-03",
+   "target_y_axis_side": null,
+   "series_y_axis_sides": [
+    "RIGHT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    16.775,
+    2192.882
+   ],
+   "y_range": [
+    0.13,
+    97.216
+   ],
+   "calibrated_series": 4,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 10,
+   "cell_configuration": {
+    "status": "NOT_REPORTED",
+    "value": null,
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P11",
+   "figure_id": "SI_FIG_P19_18",
+   "panel_id": "auto-single-frame",
+   "target_y_axis_side": null,
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    1.886,
+    1000.522
+   ],
+   "y_range": [
+    10.055,
+    90.163
+   ],
+   "calibrated_series": 1,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 2,
+   "cell_configuration": {
+    "status": "REPORTED",
+    "value": "Zn/Zn2",
+    "unit": null
+   }
+  },
+  {
+   "paper_id": "B1-P18",
+   "figure_id": "MAIN_FIG_P10_04",
+   "panel_id": "auto-frame-03",
+   "target_y_axis_side": null,
+   "series_y_axis_sides": [
+    "LEFT"
+   ],
+   "y_axis_units": [],
+   "x_range": [
+    252.767,
+    1388.971
+   ],
+   "y_range": [
+    25.474,
+    108.0
+   ],
+   "calibrated_series": 6,
+   "x_monotonic": true,
+   "reported_condition_slot_count": 24,
+   "cell_configuration": {
+    "status": "REPORTED",
+    "value": "Zn//Zn",
+    "unit": null
+   }
+  }
+ ]
+}
