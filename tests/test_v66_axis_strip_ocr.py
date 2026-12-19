@@ -1,0 +1,470 @@
+from __future__ import annotations
+
+import json
+import shutil
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from scientific_figure_data.models import InputArtifact, PaperSnapshot
+from scientific_figure_data import pipeline, scheduler
+
+from scientific_figure_data.axis_strip_ocr import (
+    DEFAULT_MAX_RECOGNITION_CALLS,
+    DEFAULT_MAX_STRIPS,
+    _prepare_recognition_image,
+    _split_ink_lines,
+    scan_figure_axis_strips,
+)
+from scientific_figure_data.profiles import (
+    match_panel_ocr_evidence,
+    match_target_figure,
+)
+from scientific_figure_data.scheduler import _match_raster_axis_strip_profile
+
+
+def _panel():
+    return {
+        "bbox": [0, 0, 520, 520],
+        "plot_box": [140, 100, 370, 420],
+        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+    }
+
+
+def _fake_runner(text="target axis"):
+    calls = []
+
+    def run(image):
+        values = np.asarray(image)
+        calls.append(values.copy())
+        if not np.any(values < 200):
+            return []
+        return [(text, 0.99)]
+
+    return run, calls
+
+
+
+def test_rapidocr_310_is_configured_through_public_params_as_rec_only(monkeypatch):
+    import sys
+    import types
+
+    from scientific_figure_data import axis_strip_ocr
+
+    captured = {}
+    engine_type = types.SimpleNamespace(ONNXRUNTIME=object())
+
+    def construct(*, params):
+        captured.update(params)
+        return lambda image: types.SimpleNamespace(
+            boxes=[], txts=["axis label"], scores=[0.99],
+        )
+
+    fake_package = types.ModuleType("rapidocr")
+    fake_package.EngineType = engine_type
+    fake_package.RapidOCR = construct
+    monkeypatch.setitem(sys.modules, "rapidocr", fake_package)
+    axis_strip_ocr._cached_recognizer.cache_clear()
+    try:
+        runner = axis_strip_ocr._cached_recognizer()
+        assert runner is not None
+        assert captured["Global.use_det"] is False
+        assert captured["Global.use_cls"] is False
+        assert captured["Global.use_rec"] is True
+        assert captured["EngineConfig.onnxruntime.intra_op_num_threads"] <= 4
+        assert captured["EngineConfig.onnxruntime.intra_op_num_threads"] >= 1
+        assert axis_strip_ocr._run_recognizer(runner, np.zeros((48, 64, 3), dtype=np.uint8)) == [
+            "axis label"
+        ]
+    finally:
+        axis_strip_ocr._cached_recognizer.cache_clear()
+
+def test_colored_right_vertical_title_keeps_full_extended_height():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # Red ink is deliberately outside the frame by more than ten percent.
+    for y in range(65, 455, 18):
+        draw.rectangle((385, y, 397, y + 8), fill=(220, 25, 35))
+    run, calls = _fake_runner("target axis")
+    result = scan_figure_axis_strips(
+        image, [_panel()], ocr_runner=run,
+    )
+    assert result["status"] == "SCANNED"
+    assert result["sided_y_texts"]["RIGHT"]
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "vertical"
+        and item["orientation_degrees"] in {90, 270}
+        for item in result["records"]
+    )
+    assert calls
+
+
+def test_prepare_recognition_image_is_three_channel_rgb():
+    source = np.full((18, 64, 3), 255, dtype=np.uint8)
+    source[5:12, 8:50] = 0
+    prepared = _prepare_recognition_image(source)
+    assert prepared.ndim == 3
+    assert prepared.shape[2] == 3
+    assert prepared.dtype == np.uint8
+    Image.fromarray(prepared, mode="RGB")
+
+
+def test_scanner_budget_defaults_are_raised():
+    assert DEFAULT_MAX_STRIPS == 64
+    assert DEFAULT_MAX_RECOGNITION_CALLS == 160
+
+
+def test_adjacent_folded_lines_are_joined_after_single_line_recognition():
+    strip = np.full((90, 160, 3), 255, dtype=np.uint8)
+    strip[8:20, 10:80] = 0
+    strip[48:60, 20:100] = 0
+    assert len(_split_ink_lines(strip)) == 2
+
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # Two separated text rows across the outer right strip become adjacent
+    # rows after the vertical strip is rotated for recognition.
+    draw.rectangle((356, 190, 368, 202), fill=(20, 20, 20))
+    draw.rectangle((392, 190, 404, 202), fill=(20, 20, 20))
+    recognition_rows = []
+
+    def run(candidate):
+        values = np.asarray(candidate)
+        recognition_rows.append(len(_split_ink_lines(values)))
+        return [("fragment", 0.95)]
+
+    result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
+    assert recognition_rows
+    assert set(recognition_rows) == {1}
+    assert any(
+        item["candidate_kind"] == "adjacent_lines"
+        and item["text"] == "fragment fragment"
+        and item["line_indices"] == [0, 1]
+        for item in result["records"]
+    )
+
+
+def test_top_right_horizontal_axis_title_uses_zero_degree_recognition():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((300, 63, 405, 75), fill=(30, 30, 30))
+    run, _calls = _fake_runner("top axis title")
+    result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "top"
+        and item["orientation_degrees"] == 0
+        for item in result["records"]
+    )
+
+
+def test_non_target_axis_title_is_rejected_by_profile_patterns():
+    result = match_target_figure(
+        "",
+        {},
+        {
+            "profile_id": "synthetic",
+            "target_selection": {
+                "y_axis_title_patterns": [r"temperature\s+axis"],
+                "allow_axis_title_override": True,
+            },
+        },
+        sided_y_texts={"RIGHT": ["relative signal"]},
+    )
+    assert result["status"] != "MATCHED"
+    assert result.get("target_y_axis_side") is None
+
+
+
+def test_panel_ocr_does_not_apply_axis_title_rules_without_override():
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "y_axis_title_patterns": [r"target\s+axis"],
+            "allow_axis_title_override": False,
+        },
+    }
+    result = match_panel_ocr_evidence(
+        [],
+        profile,
+        sided_y_texts={"LEFT": [], "RIGHT": ["Target axis"]},
+    )
+    assert result["status"] != "MATCHED"
+
+    profile["target_selection"]["allow_axis_title_override"] = True
+    matched = match_panel_ocr_evidence(
+        [],
+        profile,
+        sided_y_texts={"LEFT": [], "RIGHT": ["Target axis"]},
+    )
+    assert matched["status"] == "MATCHED"
+    assert matched["target_y_axis_side"] == "RIGHT"
+
+
+def test_excluded_caption_is_overridden_only_by_profile_matched_raster_axis():
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "caption_exclude_patterns": [r"control\s+experiment"],
+            "y_axis_title_patterns": [r"target\s+axis"],
+            "exclude_axis_title_patterns": [r"reference\s+axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    axis_hints, match = _match_raster_axis_strip_profile(
+        "Control experiment without useful caption evidence.",
+        {},
+        {"sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]}},
+        profile,
+    )
+    assert match["status"] == "MATCHED"
+    assert match["target_y_axis_side"] == "RIGHT"
+    assert match["reason"] == "AXIS_TITLE_SIDE_MATCH"
+    assert axis_hints["y_right"] == ["Target axis"]
+
+
+
+def test_scheduler_raster_axis_match_precedes_caption_exclusion_and_persists_side(
+    tmp_path, monkeypatch,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    inventory_path = paper_dir / "figure_inventory.json"
+    inventory_path.write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "Figure-1",
+                "caption": "Control experiment with no other caption evidence.",
+            }],
+        }),
+        encoding="utf-8",
+    )
+    stat = inventory_path.stat()
+    snapshot = PaperSnapshot(
+        paper_id="paper",
+        source_dir="paper",
+        detected_upstream_version=None,
+        adapter_version="test",
+        created_at="2026-12-19T00:00:00Z",
+        artifacts=[InputArtifact(
+            path="paper/figure_inventory.json",
+            role="figure_inventory",
+            size_bytes=stat.st_size,
+            mtime_ns=stat.st_mtime_ns,
+            sha256="test-inventory",
+        )],
+        input_fingerprint="test-fingerprint",
+    )
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "caption_exclude_patterns": [r"control\s+experiment"],
+            "y_axis_title_patterns": [r"target\s+axis"],
+            "exclude_axis_title_patterns": [r"reference\s+axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    scan_calls = []
+
+    def fake_scan(source_paper, figure, *, max_recognition_calls=48):
+        scan_calls.append((source_paper, figure, max_recognition_calls))
+        return {
+            "status": "SCANNED",
+            "recognition_count": 2,
+            "sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]},
+        }
+
+    monkeypatch.setattr(scheduler, "_profile_raster_axis_scan", fake_scan)
+    overlay_root, _filtered_snapshot, audit = scheduler._task_profile_pre_filter(
+        input_root,
+        "paper",
+        snapshot,
+        profile,
+    )
+    try:
+        filtered_inventory = json.loads(
+            (overlay_root / "paper" / "figure_inventory.json").read_text(
+                encoding="utf-8",
+            )
+        )
+        figure = filtered_inventory["figures"][0]
+        assert len(scan_calls) == 1
+        assert audit["summary"]["matched_figures"] == 1
+        assert figure["profile_match_reason"] == "RASTER_AXIS_TITLE_MATCH"
+        assert figure["target_y_axis_side"] == "RIGHT"
+        assert figure["axis_hints"]["y_right"] == ["Target axis"]
+        assert figure["axis_strip_ocr"]["method"] == "RAPIDOCR_REC_ONLY"
+    finally:
+        shutil.rmtree(overlay_root, ignore_errors=True)
+
+def test_pipeline_deferred_si_layout_figure_uses_raster_axis_fallback(
+    tmp_path, monkeypatch,
+):
+    paper_dir = tmp_path / "input" / "paper"
+    paper_dir.mkdir(parents=True)
+    layout_root = tmp_path / "layout-temp"
+    layout_root.mkdir()
+    image_path = layout_root / "si-figure.png"
+    Image.new("RGB", (120, 120), "white").save(image_path)
+    import hashlib
+    expected_hash = hashlib.sha256(image_path.read_bytes()).hexdigest()
+    figure = {
+        "figure_id": "SI-Figure-1",
+        "caption": "Control experiment without target caption evidence.",
+        "_layout_image_source": str(image_path),
+        "image_asset_status": "PDF_LAYOUT_TEMP_ASSET",
+        "image_asset_sha256": expected_hash,
+    }
+    profile = {
+        "profile_id": "synthetic-si-profile",
+        "target_selection": {
+            "caption_exclude_patterns": ["control experiment"],
+            "y_axis_title_patterns": ["target axis"],
+            "exclude_axis_title_patterns": ["reference axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    scan_calls = []
+
+    def fake_scan(
+        source_paper, source_figure, *, max_recognition_calls=160,
+        resolved_image_path=None,
+    ):
+        scan_calls.append(
+            (source_paper, source_figure, max_recognition_calls, resolved_image_path)
+        )
+        return {
+            "status": "SCANNED",
+            "recognition_count": 3,
+            "sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]},
+            "records": [{"text": "Target axis", "side": "RIGHT"}],
+        }
+
+    monkeypatch.setattr(scheduler, "_profile_raster_axis_scan", fake_scan)
+    matches, _eligible, selected = pipeline._semantic_figure_budget_selection(
+        [figure],
+        profile,
+        paper_dir,
+        layout_root,
+        0,
+        deferred_profile_filter=True,
+    )
+    assert len(scan_calls) == 1
+    assert scan_calls[0][0] == paper_dir
+    assert scan_calls[0][2] == 240
+    assert scan_calls[0][3] == image_path
+    assert matches[1]["status"] == "MATCHED"
+    assert matches[1]["target_y_axis_side"] == "RIGHT"
+    assert selected == set()
+    assert figure["profile_match_reason"] == "RASTER_AXIS_TITLE_MATCH"
+    assert figure["profile_axis_match_reason"] == "AXIS_TITLE_SIDE_MATCH"
+    assert figure["target_y_axis_side"] == "RIGHT"
+    assert figure["axis_hints"]["y_right"] == ["Target axis"]
+    assert figure["axis_strip_ocr"]["method"] == "RAPIDOCR_REC_ONLY"
+
+
+def test_pipeline_does_not_repeat_raster_scan_outside_deferred_path(
+    tmp_path, monkeypatch,
+):
+    paper_dir = tmp_path / "input" / "paper"
+    paper_dir.mkdir(parents=True)
+    image_path = paper_dir / "figure.png"
+    Image.new("RGB", (120, 120), "white").save(image_path)
+    figure = {
+        "figure_id": "Figure-1",
+        "caption": "Control experiment.",
+        "image_path": "figure.png",
+    }
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "caption_exclude_patterns": ["control experiment"],
+            "y_axis_title_patterns": ["target axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    calls = []
+    monkeypatch.setattr(
+        scheduler, "_profile_raster_axis_scan",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or {
+            "recognition_count": 0,
+            "sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]},
+        },
+    )
+    pipeline._semantic_figure_budget_selection(
+        [figure], profile, paper_dir, None, 0, deferred_profile_filter=False,
+    )
+    assert calls == []
+
+
+def test_scheduler_marks_deferred_pipeline_call_for_si_layout_filter(
+    tmp_path, monkeypatch,
+):
+    from scientific_figure_data import pipeline as pipeline_module
+
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    output_root = tmp_path / "output"
+    captured = []
+
+    def fake_process_paper(
+        _input_root, _paper_relative, _output_root, options, input_snapshot=None,
+    ):
+        captured.append(dict(options))
+        return {}
+
+    monkeypatch.setattr(pipeline_module, "process_paper", fake_process_paper)
+    monkeypatch.setattr(
+        scheduler, "_layout_requires_deferred_profile_filter",
+        lambda *args, **kwargs: True,
+    )
+    snapshot = PaperSnapshot(
+        paper_id="paper",
+        source_dir="paper",
+        detected_upstream_version=None,
+        adapter_version="test",
+        created_at="2026-12-19T00:00:00Z",
+        artifacts=[],
+        input_fingerprint="test-fingerprint",
+    )
+    result = scheduler._process_paper_task(
+        str(input_root),
+        "paper",
+        str(output_root),
+        {"task_profile": {"profile_id": "synthetic"}},
+        snapshot,
+    )
+    assert captured[0]["_sfd_deferred_profile_filter"] is True
+    assert result["profile_prefilter_audit"]["status"] == (
+        "DEFERRED_UNTIL_PDF_LAYOUT_EXTRACTION"
+    )
+
+
+def test_axis_strip_scanner_remains_domain_neutral():
+    from pathlib import Path
+    import ast
+
+    source_path = (
+        Path(__file__).resolve().parents[1]
+        / "src" / "scientific_figure_data" / "axis_strip_ocr.py"
+    )
+    tree = ast.parse(source_path.read_text(encoding="utf-8"))
+    literals = [
+        node.value for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    ]
+    identifiers = [
+        node.id for node in ast.walk(tree) if isinstance(node, ast.Name)
+    ]
+    combined = " ".join([*literals, *identifiers]).casefold()
+    for forbidden in (
+        "ZnSO4", "AZIB", "Coulombic", "PFAS", "AOP", "Ag/AgCl",
+        "SCE", "RHE", "XRD", "FTIR", "Raman", "XPS", "GITT",
+        "GCD", "current_density", "areal_capacity",
+        "electrolyte_concentration", "overpotential", "battery",
+        "electrolyte", "reference_electrode", "pH",
+    ):
+        assert forbidden.casefold() not in combined
