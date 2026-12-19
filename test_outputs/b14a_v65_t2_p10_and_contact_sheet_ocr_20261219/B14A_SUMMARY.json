@@ -1,0 +1,227 @@
+{
+ "schema_version": "1.0",
+ "task": "B14a V6.5-T2: B1-P10 vector page fallback segmentation retest and contact-sheet OCR probe",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "9886cfcc88c60c495e2e3faa63e920feaffa6eab",
+  "baseline_head_verified": true
+ },
+ "part1_B1-P10": {
+  "main_pdf_sha256_matches_dispatch": true,
+  "si_pdf_sha256_matches_manifest": true,
+  "run": {
+   "papers": 1,
+   "failed": 0,
+   "retried": 0,
+   "elapsed_s": 463.465,
+   "peak_rss_mib": 1213.6,
+   "temp_cleanup_succeeded": true
+  },
+  "vec_figures": {
+   "ids": [
+    "VEC_MAIN_P41_01",
+    "VEC_MAIN_P42_01"
+   ],
+   "source_exported": {
+    "VEC_MAIN_P41_01": "VECTOR_AXIS_PAGE_FALLBACK",
+    "VEC_MAIN_P42_01": "VECTOR_AXIS_PAGE_FALLBACK"
+   },
+   "target_y_axis_side": {
+    "VEC_MAIN_P41_01": "LEFT",
+    "VEC_MAIN_P42_01": "RIGHT"
+   },
+   "extra_vec_figures": 0
+  },
+  "panels_per_vec_figure": {
+   "VEC_MAIN_P41_01": 2,
+   "VEC_MAIN_P42_01": 3
+  },
+  "b13a_baseline": {
+   "panels_per_vec_figure": {
+    "VEC_MAIN_P41_01": 1,
+    "VEC_MAIN_P42_01": 1
+   },
+   "dual_axis_series": 0,
+   "points": 0,
+   "ready_panels": 0
+  },
+  "ready_panels": [
+   {
+    "figure_id": "VEC_MAIN_P41_01",
+    "panel_id": "auto-frame-07",
+    "series": 4,
+    "points": 756,
+    "both_calibrated": 2,
+    "y_range": [
+     41.449,
+     108.546
+    ],
+    "x_monotonic": true,
+    "reported": 4
+   },
+   {
+    "figure_id": "VEC_MAIN_P42_01",
+    "panel_id": "auto-frame-02",
+    "series": 3,
+    "points": 1059,
+    "both_calibrated": 2,
+    "y_range": [
+     92.548,
+     95.381
+    ],
+    "x_monotonic": true,
+    "reported": 3
+   },
+   {
+    "figure_id": "VEC_MAIN_P42_01",
+    "panel_id": "auto-frame-07",
+    "series": 7,
+    "points": 1347,
+    "both_calibrated": 5,
+    "y_range": [
+     6.338,
+     36.616
+    ],
+    "x_monotonic": true,
+    "reported": 7
+   }
+  ],
+  "not_ready_panels": [
+   {
+    "figure_id": "VEC_MAIN_P41_01",
+    "panel_id": "auto-frame-04",
+    "reason": "CURVES_MISSING_OR_UNCALIBRATED",
+    "x_calibration_status": null,
+    "y_calibration_status": null,
+    "series": 1,
+    "points": 0
+   },
+   {
+    "figure_id": "VEC_MAIN_P42_01",
+    "panel_id": "auto-frame-05",
+    "reason": "CURVES_MISSING_OR_UNCALIBRATED",
+    "x_calibration_status": null,
+    "y_calibration_status": null,
+    "series": 11,
+    "points": 0
+   }
+  ],
+  "panel_segmentation_temp_residuals": 0
+ },
+ "part2_contact_sheet": {
+  "budget_s": 180.0,
+  "breaker_triggered": true,
+  "stopped_at_s": 196.93,
+  "papers": {
+   "B1-P02": {
+    "status": "COMPLETED",
+    "main_images": 7,
+    "subpanels": 36,
+    "ocr_calls": 2,
+    "seconds": 42.36,
+    "hit_figures": 0,
+    "hit_sides": []
+   },
+   "B1-P03": {
+    "status": "COMPLETED",
+    "main_images": 0,
+    "subpanels": 0,
+    "ocr_calls": 0,
+    "seconds": 0.01,
+    "hit_figures": 0,
+    "hit_sides": []
+   },
+   "B1-P05": {
+    "status": "COMPLETED",
+    "main_images": 9,
+    "subpanels": 45,
+    "ocr_calls": 2,
+    "seconds": 44.97,
+    "hit_figures": 0,
+    "hit_sides": []
+   },
+   "B1-P06": {
+    "status": "COMPLETED",
+    "main_images": 6,
+    "subpanels": 38,
+    "ocr_calls": 2,
+    "seconds": 35.5,
+    "hit_figures": 1,
+    "hit_sides": [
+     "RIGHT"
+    ]
+   },
+   "B1-P07": {
+    "status": "COMPLETED",
+    "main_images": 10,
+    "subpanels": 71,
+    "ocr_calls": 2,
+    "seconds": 50.8,
+    "hit_figures": 0,
+    "hit_sides": []
+   },
+   "B1-P12": {
+    "status": "PARTIAL_CIRCUIT_BREAKER",
+    "main_images": 5,
+    "subpanels": 21,
+    "ocr_calls": 1,
+    "seconds": 23.29,
+    "hit_figures": 0,
+    "hit_sides": []
+   },
+   "B1-P13": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images": null,
+    "subpanels": null,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null
+   },
+   "B1-P14": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images": null,
+    "subpanels": null,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null
+   },
+   "B1-P20": {
+    "status": "NOT_RUN_CIRCUIT_BREAKER",
+    "main_images": null,
+    "subpanels": null,
+    "ocr_calls": null,
+    "seconds": null,
+    "hit_figures": null,
+    "hit_sides": null
+   }
+  },
+  "hits": {
+   "B1-P06": [
+    {
+     "figure": "MAIN_MAIN_FIG_P7_06.png",
+     "panel_idx": 7,
+     "side": "RIGHT",
+     "angle": 90
+    },
+    {
+     "figure": "MAIN_MAIN_FIG_P7_06.png",
+     "panel_idx": 7,
+     "side": "RIGHT",
+     "angle": 270
+    }
+   ]
+  },
+  "calls_total": 9,
+  "note": "the breaker stops between sheets; the last in-flight sheet and segmentation overshoot the budget"
+ },
+ "verdicts": {
+  "part1_vec_source_preserved": "PASS",
+  "part1_segmentation": "PASS (2 and 3 Panels vs 1 whole-figure Panel in B13a)",
+  "part1_ready": "3 READY Panels with CE-like Y ranges and monotonic X",
+  "part2_breaker": "triggered at 196.9 s (budget 180 s)",
+  "part2_hits": "1 paper (B1-P06) with a RIGHT-strip hit; 2 OCR calls per paper",
+  "overall": "GO for PR #131 on B1-P10; contact-sheet OCR cost is acceptable per paper but 180 s covers 5-6 papers"
+ }
+}
