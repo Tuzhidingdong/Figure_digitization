@@ -682,6 +682,101 @@ def _filter_inherited_panel_caption(
     return updated, "NO_POSITIVE_SUBCAPTION_MATCH"
 
 
+
+def _profile_raster_axis_scan(
+    source_paper: Path,
+    figure: dict,
+    *,
+    max_recognition_calls: int = 48,
+) -> dict:
+    """Run bounded, fail-closed raster axis-strip recognition for one figure."""
+    raw_image = figure.get("image_path") or figure.get("source_image_asset_path")
+    if not isinstance(raw_image, str) or not raw_image.strip():
+        return {"status": "UNAVAILABLE", "reason": "NO_LOCAL_IMAGE"}
+    try:
+        image_path = (source_paper / raw_image).resolve()
+        image_path.relative_to(source_paper.resolve())
+        if not image_path.is_file():
+            return {"status": "UNAVAILABLE", "reason": "IMAGE_NOT_FOUND"}
+        expected_hash = str(figure.get("image_asset_sha256") or "").strip().lower()
+        if expected_hash:
+            from .hashing import sha256_file
+            if sha256_file(image_path) != expected_hash:
+                return {"status": "UNAVAILABLE", "reason": "IMAGE_HASH_MISMATCH"}
+        from .panel_segmentation import detect_panel_regions
+        from .axis_strip_ocr import scan_figure_axis_strips
+        segmentation = detect_panel_regions(
+            image_path,
+            caption=str(figure.get("caption") or figure.get("title") or ""),
+        )
+        panels = segmentation.get("panels") if isinstance(segmentation, dict) else None
+        if (
+            isinstance(segmentation, dict)
+            and segmentation.get("status") == "SINGLE_PLOT_FRAME_DETECTED"
+            and isinstance(segmentation.get("plot_frame_bbox_pixels"), (list, tuple))
+        ):
+            from PIL import Image
+            with Image.open(image_path) as image:
+                image_width, image_height = image.size
+            panels = [{
+                "bbox": [0, 0, image_width, image_height],
+                "plot_box": segmentation["plot_frame_bbox_pixels"],
+                "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+            }]
+        return scan_figure_axis_strips(
+            image_path,
+            panels=panels if isinstance(panels, list) else None,
+            max_recognition_calls=max_recognition_calls,
+        )
+    except Exception as exc:
+        return {
+            "status": "UNAVAILABLE",
+            "reason": f"{type(exc).__name__}: {exc}",
+            "sided_y_texts": {"LEFT": [], "RIGHT": []},
+            "records": [],
+            "recognition_count": 0,
+        }
+
+
+def _match_raster_axis_strip_profile(
+    caption: str,
+    axis_hints: dict,
+    scan_result: dict,
+    profile: dict,
+):
+    """Apply only profile-supplied axis title rules to sided raster OCR text."""
+    from .profiles import match_target_figure
+
+    selection = profile.get("target_selection") if isinstance(profile, dict) else None
+    if (
+        not isinstance(selection, dict)
+        or selection.get("allow_axis_title_override") is not True
+        or not selection.get("y_axis_title_patterns")
+        or not isinstance(scan_result, dict)
+    ):
+        return dict(axis_hints or {}), None
+    sided = scan_result.get("sided_y_texts")
+    if not isinstance(sided, dict):
+        return dict(axis_hints or {}), None
+    merged = dict(axis_hints or {})
+    for side in ("LEFT", "RIGHT"):
+        values = sided.get(side)
+        if isinstance(values, str):
+            values = [values]
+        if isinstance(values, (list, tuple)):
+            labels = [str(value).strip() for value in values if str(value).strip()]
+            if labels:
+                merged[f"y_{side.lower()}"] = labels
+    if not merged.get("y_left") and not merged.get("y_right"):
+        return merged, None
+    try:
+        match = match_target_figure(
+            caption, merged, profile, sided_y_texts=sided,
+        )
+    except Exception:
+        return merged, None
+    return merged, match
+
 def _task_profile_pre_filter(
     input_root: Path,
     paper_relative: str,
@@ -718,10 +813,16 @@ def _task_profile_pre_filter(
     skipped_panel_records = []
     total_panels = 0
     vector_scan_cache = vector_scan_cache if isinstance(vector_scan_cache, dict) else {}
+    target_selection = profile.get("target_selection") if isinstance(profile, dict) else {}
     allow_axis_title_override = bool(
-        isinstance(profile.get("target_selection"), dict)
-        and profile["target_selection"].get("allow_axis_title_override") is True
+        isinstance(target_selection, dict)
+        and target_selection.get("allow_axis_title_override") is True
     )
+    has_axis_title_patterns = bool(
+        isinstance(target_selection, dict)
+        and target_selection.get("y_axis_title_patterns")
+    )
+    remaining_raster_axis_ocr_calls = 48
     if allow_axis_title_override:
         page_pdf_paths = {}
         for doc_role in ("MAIN", "SI"):
@@ -766,10 +867,55 @@ def _task_profile_pre_filter(
                 figure_axis_hints.update(vector_hints)
                 figure["axis_hints"] = figure_axis_hints
                 figure_match = match_target_figure(figure_caption, figure_axes, profile)
+
+        raster_axis_title_match = False
+        if (
+            allow_axis_title_override
+            and has_axis_title_patterns
+            and figure_match.get("status") != "MATCHED"
+            and remaining_raster_axis_ocr_calls > 0
+        ):
+            raster_scan = _profile_raster_axis_scan(
+                source_paper,
+                figure,
+                max_recognition_calls=remaining_raster_axis_ocr_calls,
+            )
+            used_calls = int(raster_scan.get("recognition_count") or 0)
+            remaining_raster_axis_ocr_calls = max(
+                0, remaining_raster_axis_ocr_calls - max(0, used_calls),
+            )
+            raster_axes, raster_match = _match_raster_axis_strip_profile(
+                figure_caption, figure_axes, raster_scan, profile,
+            )
+            if isinstance(raster_match, dict) and raster_match.get("status") == "MATCHED":
+                figure_axes = raster_axes
+                figure_axis_hints = (
+                    dict(figure.get("axis_hints"))
+                    if isinstance(figure.get("axis_hints"), dict) else {}
+                )
+                figure_axis_hints.update({
+                    key: value for key, value in raster_axes.items()
+                    if key in {"y_left", "y_right"}
+                })
+                figure["axis_hints"] = figure_axis_hints
+                figure["axis_strip_ocr"] = {
+                    "status": "MATCHED",
+                    "method": "RAPIDOCR_REC_ONLY",
+                    "recognition_count": used_calls,
+                    "sided_y_texts": raster_scan.get("sided_y_texts", {}),
+                }
+                figure_match = raster_match
+                raster_axis_title_match = True
+
         if figure_match.get("status") == "MATCHED":
             if figure_match.get("target_y_axis_side"):
                 figure["target_y_axis_side"] = figure_match.get("target_y_axis_side")
-            figure["profile_match_reason"] = figure_match.get("reason")
+            figure["profile_match_reason"] = (
+                "RASTER_AXIS_TITLE_MATCH" if raster_axis_title_match
+                else figure_match.get("reason")
+            )
+            if raster_axis_title_match:
+                figure["profile_axis_match_reason"] = figure_match.get("reason")
             figure["vector_axis_scan_used"] = bool(vector_axis_scan_used)
         if figure_match.get("reason") == "EXCLUDED_BY_PROFILE_PATTERN":
             skipped_figure_records.append({
@@ -792,8 +938,14 @@ def _task_profile_pre_filter(
                 panel_axes = _profile_axis_hints(panel, figure_axes)
                 panel_match = match_target_figure(panel_caption, panel_axes, profile)
                 panel_label = _profile_panel_label(panel, panel_index, figure)
-                if panel_match.get("status") == "MATCHED" and panel_match.get("reason") == "VECTOR_AXIS_TITLE_MATCH":
-                    panel_filter_status = "VECTOR_AXIS_TITLE_MATCH"
+                if panel_match.get("status") == "MATCHED" and panel_match.get("reason") in {
+                    "VECTOR_AXIS_TITLE_MATCH", "AXIS_TITLE_SIDE_MATCH",
+                }:
+                    panel_filter_status = (
+                        "RASTER_AXIS_TITLE_MATCH"
+                        if raster_axis_title_match and panel_match.get("reason") == "AXIS_TITLE_SIDE_MATCH"
+                        else panel_match.get("reason")
+                    )
                 else:
                     panel_match, panel_filter_status = _filter_inherited_panel_caption(
                         panel_match, panel_label, caption_inherited=caption_inherited,
