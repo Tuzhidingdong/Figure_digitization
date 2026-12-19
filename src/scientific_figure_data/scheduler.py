@@ -687,15 +687,24 @@ def _profile_raster_axis_scan(
     source_paper: Path,
     figure: dict,
     *,
-    max_recognition_calls: int = 48,
+    max_recognition_calls: int = 160,
+    resolved_image_path: Path | None = None,
 ) -> dict:
-    """Run bounded, fail-closed raster axis-strip recognition for one figure."""
-    raw_image = figure.get("image_path") or figure.get("source_image_asset_path")
-    if not isinstance(raw_image, str) or not raw_image.strip():
-        return {"status": "UNAVAILABLE", "reason": "NO_LOCAL_IMAGE"}
+    """Run bounded, fail-closed raster axis-strip recognition for one figure.
+
+    ``resolved_image_path`` is accepted only from the pipeline after its own
+    local/layout-temp asset validation; ordinary scheduler calls remain rooted
+    beneath ``source_paper``.
+    """
     try:
-        image_path = (source_paper / raw_image).resolve()
-        image_path.relative_to(source_paper.resolve())
+        if resolved_image_path is not None:
+            image_path = Path(resolved_image_path).resolve()
+        else:
+            raw_image = figure.get("image_path") or figure.get("source_image_asset_path")
+            if not isinstance(raw_image, str) or not raw_image.strip():
+                return {"status": "UNAVAILABLE", "reason": "NO_LOCAL_IMAGE"}
+            image_path = (source_paper / raw_image).resolve()
+            image_path.relative_to(source_paper.resolve())
         if not image_path.is_file():
             return {"status": "UNAVAILABLE", "reason": "IMAGE_NOT_FOUND"}
         expected_hash = str(figure.get("image_asset_sha256") or "").strip().lower()
@@ -830,7 +839,7 @@ def _task_profile_pre_filter(
         isinstance(target_selection, dict)
         and target_selection.get("y_axis_title_patterns")
     )
-    remaining_raster_axis_ocr_calls = 48
+    remaining_raster_axis_ocr_calls = 600
     remaining_raster_axis_ocr_figures = 24
     if allow_axis_title_override:
         page_pdf_paths = {}
@@ -1383,8 +1392,11 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
         Path(input_root), paper_relative, input_snapshot, options,
     )
     if not profile or defer_profile_filter:
+        pipeline_options = dict(options)
+        if defer_profile_filter:
+            pipeline_options["_sfd_deferred_profile_filter"] = True
         result = process_paper(
-            Path(input_root), Path(paper_relative), Path(output_root), options,
+            Path(input_root), Path(paper_relative), Path(output_root), pipeline_options,
             input_snapshot=input_snapshot,
         )
         if defer_profile_filter:

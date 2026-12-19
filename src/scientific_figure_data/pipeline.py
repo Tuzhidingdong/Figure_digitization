@@ -5155,6 +5155,7 @@ def _semantic_figure_budget_selection(
     main_pdf_path: Path | None = None,
     vector_scan_cache: dict[Path, dict] | None = None,
     vector_scan_pdf_paths: dict[str, Path] | None = None,
+    deferred_profile_filter: bool = False,
 ) -> tuple[dict[int, dict[str, Any]], set[int], set[int]]:
     """Preselect call-eligible figures by caption/OCR evidence, then source order."""
     if fallback_policy not in {"zero-match-only", "always"}:
@@ -5162,11 +5163,19 @@ def _semantic_figure_budget_selection(
     profile_matches: dict[int, dict[str, Any]] = {}
     candidates: list[tuple[int, int]] = []
     vector_scan_cache = vector_scan_cache if isinstance(vector_scan_cache, dict) else {}
-    allow_axis_title_override = bool(
-        isinstance(task_profile, dict)
-        and isinstance(task_profile.get("target_selection"), dict)
-        and task_profile["target_selection"].get("allow_axis_title_override") is True
+    target_selection = (
+        task_profile.get("target_selection")
+        if isinstance(task_profile, dict) else {}
     )
+    allow_axis_title_override = bool(
+        isinstance(target_selection, dict)
+        and target_selection.get("allow_axis_title_override") is True
+    )
+    has_axis_title_patterns = bool(
+        isinstance(target_selection, dict)
+        and target_selection.get("y_axis_title_patterns")
+    )
+    remaining_raster_axis_ocr_calls = 600
     if not isinstance(task_profile, dict):
         return profile_matches, set(), set()
 
@@ -5211,13 +5220,7 @@ def _semantic_figure_budget_selection(
                 merged_axis_hints.update(vector_hints)
                 source_figure["axis_hints"] = merged_axis_hints
                 profile_match = match_target_figure(caption, axis_hints, task_profile)
-        source_figure["vector_axis_scan_used"] = bool(vector_axis_scan_used)
-        if profile_match.get("status") == "MATCHED":
-            source_figure["profile_match_reason"] = profile_match.get("reason")
-            if profile_match.get("target_y_axis_side"):
-                source_figure["target_y_axis_side"] = profile_match.get("target_y_axis_side")
-            source_figure["profile_layout_decision"] = "DETERMINISTIC_PROFILE_MATCH"
-        profile_matches[figure_index] = profile_match
+
         image_path = _source_figure_image_path(
             paper_dir, source_figure, layout_temp_root,
         )
@@ -5225,6 +5228,82 @@ def _semantic_figure_budget_selection(
             image_available = image_path is not None and image_path.is_file()
         except OSError:
             image_available = False
+
+        raster_axis_title_match = False
+        if (
+            deferred_profile_filter
+            and allow_axis_title_override
+            and has_axis_title_patterns
+            and profile_match.get("status") != "MATCHED"
+            and image_available
+            and remaining_raster_axis_ocr_calls > 0
+        ):
+            try:
+                from .scheduler import (
+                    _match_raster_axis_strip_profile,
+                    _profile_raster_axis_scan,
+                )
+
+                raster_scan = _profile_raster_axis_scan(
+                    paper_dir,
+                    source_figure,
+                    max_recognition_calls=min(remaining_raster_axis_ocr_calls, 240),
+                    resolved_image_path=image_path,
+                )
+            except Exception as exc:
+                raster_scan = {
+                    "status": "UNAVAILABLE",
+                    "reason": f"{type(exc).__name__}: {exc}",
+                    "recognition_count": 0,
+                    "sided_y_texts": {"LEFT": [], "RIGHT": []},
+                    "records": [],
+                }
+            used_calls = int(raster_scan.get("recognition_count") or 0)
+            remaining_raster_axis_ocr_calls = max(
+                0, remaining_raster_axis_ocr_calls - max(0, used_calls),
+            )
+            try:
+                raster_axes, raster_match = _match_raster_axis_strip_profile(
+                    caption, axis_hints, raster_scan, task_profile,
+                )
+            except Exception:
+                raster_axes, raster_match = dict(axis_hints), None
+            if (
+                isinstance(raster_match, dict)
+                and raster_match.get("status") == "MATCHED"
+            ):
+                axis_hints = raster_axes
+                existing_axis_hints = source_figure.get("axis_hints")
+                merged_axis_hints = (
+                    dict(existing_axis_hints)
+                    if isinstance(existing_axis_hints, dict) else {}
+                )
+                merged_axis_hints.update({
+                    key: value for key, value in raster_axes.items()
+                    if key in {"y_left", "y_right"}
+                })
+                source_figure["axis_hints"] = merged_axis_hints
+                source_figure["axis_strip_ocr"] = {
+                    "status": "MATCHED",
+                    "method": "RAPIDOCR_REC_ONLY",
+                    "recognition_count": used_calls,
+                    "sided_y_texts": raster_scan.get("sided_y_texts", {}),
+                }
+                profile_match = raster_match
+                raster_axis_title_match = True
+
+        source_figure["vector_axis_scan_used"] = bool(vector_axis_scan_used)
+        if profile_match.get("status") == "MATCHED":
+            source_figure["profile_match_reason"] = (
+                "RASTER_AXIS_TITLE_MATCH" if raster_axis_title_match
+                else profile_match.get("reason")
+            )
+            if raster_axis_title_match:
+                source_figure["profile_axis_match_reason"] = profile_match.get("reason")
+            if profile_match.get("target_y_axis_side"):
+                source_figure["target_y_axis_side"] = profile_match.get("target_y_axis_side")
+            source_figure["profile_layout_decision"] = "DETERMINISTIC_PROFILE_MATCH"
+        profile_matches[figure_index] = profile_match
         if _should_assess_semantic_figure(
             task_profile, profile_match, image_available=image_available,
         ):
@@ -5690,6 +5769,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
     vector_axis_page_fallbacks_prepared = bool(
         options.pop("_sfd_vector_axis_page_fallbacks_prepared", False)
     )
+    deferred_profile_filter = (
+        options.pop("_sfd_deferred_profile_filter", False) is True
+    )
     input_root = input_root.resolve()
     output_root = output_root.resolve()
     paper_dir = (input_root / paper_relative).resolve()
@@ -5930,6 +6012,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         main_pdf_path=pdf_path,
         vector_scan_cache=vector_scan_cache,
         vector_scan_pdf_paths=vector_scan_pdf_paths,
+        deferred_profile_filter=deferred_profile_filter,
     )
     semantic_figure_fallback_skipped = (
         semantic_figure_fallback_policy == "zero-match-only"

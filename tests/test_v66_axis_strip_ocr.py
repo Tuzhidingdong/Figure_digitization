@@ -7,10 +7,13 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from scientific_figure_data.models import InputArtifact, PaperSnapshot
-from scientific_figure_data import scheduler
+from scientific_figure_data import pipeline, scheduler
 
 from scientific_figure_data.axis_strip_ocr import (
-    _line_variants,
+    DEFAULT_MAX_RECOGNITION_CALLS,
+    DEFAULT_MAX_STRIPS,
+    _prepare_recognition_image,
+    _split_ink_lines,
     scan_figure_axis_strips,
 )
 from scientific_figure_data.profiles import (
@@ -97,14 +100,26 @@ def test_colored_right_vertical_title_keeps_full_extended_height():
     assert calls
 
 
-def test_adjacent_folded_lines_are_also_recognized_as_one_candidate():
+def test_prepare_recognition_image_is_three_channel_rgb():
+    source = np.full((18, 64, 3), 255, dtype=np.uint8)
+    source[5:12, 8:50] = 0
+    prepared = _prepare_recognition_image(source)
+    assert prepared.ndim == 3
+    assert prepared.shape[2] == 3
+    assert prepared.dtype == np.uint8
+    Image.fromarray(prepared, mode="RGB")
+
+
+def test_scanner_budget_defaults_are_raised():
+    assert DEFAULT_MAX_STRIPS == 64
+    assert DEFAULT_MAX_RECOGNITION_CALLS == 160
+
+
+def test_adjacent_folded_lines_are_joined_after_single_line_recognition():
     strip = np.full((90, 160, 3), 255, dtype=np.uint8)
     strip[8:20, 10:80] = 0
     strip[48:60, 20:100] = 0
-    variants = _line_variants(strip)
-    joined = [item for item in variants if item[1] == "adjacent_lines"]
-    assert joined
-    assert joined[0][2] == (0, 1)
+    assert len(_split_ink_lines(strip)) == 2
 
     image = Image.new("RGB", (520, 520), "white")
     draw = ImageDraw.Draw(image)
@@ -112,17 +127,20 @@ def test_adjacent_folded_lines_are_also_recognized_as_one_candidate():
     # rows after the vertical strip is rotated for recognition.
     draw.rectangle((356, 190, 368, 202), fill=(20, 20, 20))
     draw.rectangle((392, 190, 404, 202), fill=(20, 20, 20))
-    recognition_calls = {"count": 0}
+    recognition_rows = []
 
     def run(candidate):
-        recognition_calls["count"] += 1
-        text = "folded axis title" if recognition_calls["count"] == 3 else "fragment"
-        return [(text, 0.95)]
+        values = np.asarray(candidate)
+        recognition_rows.append(len(_split_ink_lines(values)))
+        return [("fragment", 0.95)]
 
     result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
+    assert recognition_rows
+    assert set(recognition_rows) == {1}
     assert any(
         item["candidate_kind"] == "adjacent_lines"
-        and item["text"] == "folded axis title"
+        and item["text"] == "fragment fragment"
+        and item["line_indices"] == [0, 1]
         for item in result["records"]
     )
 
@@ -280,6 +298,150 @@ def test_scheduler_raster_axis_match_precedes_caption_exclusion_and_persists_sid
         assert figure["axis_strip_ocr"]["method"] == "RAPIDOCR_REC_ONLY"
     finally:
         shutil.rmtree(overlay_root, ignore_errors=True)
+
+def test_pipeline_deferred_si_layout_figure_uses_raster_axis_fallback(
+    tmp_path, monkeypatch,
+):
+    paper_dir = tmp_path / "input" / "paper"
+    paper_dir.mkdir(parents=True)
+    layout_root = tmp_path / "layout-temp"
+    layout_root.mkdir()
+    image_path = layout_root / "si-figure.png"
+    Image.new("RGB", (120, 120), "white").save(image_path)
+    import hashlib
+    expected_hash = hashlib.sha256(image_path.read_bytes()).hexdigest()
+    figure = {
+        "figure_id": "SI-Figure-1",
+        "caption": "Control experiment without target caption evidence.",
+        "_layout_image_source": str(image_path),
+        "image_asset_status": "PDF_LAYOUT_TEMP_ASSET",
+        "image_asset_sha256": expected_hash,
+    }
+    profile = {
+        "profile_id": "synthetic-si-profile",
+        "target_selection": {
+            "caption_exclude_patterns": ["control experiment"],
+            "y_axis_title_patterns": ["target axis"],
+            "exclude_axis_title_patterns": ["reference axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    scan_calls = []
+
+    def fake_scan(
+        source_paper, source_figure, *, max_recognition_calls=160,
+        resolved_image_path=None,
+    ):
+        scan_calls.append(
+            (source_paper, source_figure, max_recognition_calls, resolved_image_path)
+        )
+        return {
+            "status": "SCANNED",
+            "recognition_count": 3,
+            "sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]},
+            "records": [{"text": "Target axis", "side": "RIGHT"}],
+        }
+
+    monkeypatch.setattr(scheduler, "_profile_raster_axis_scan", fake_scan)
+    matches, _eligible, selected = pipeline._semantic_figure_budget_selection(
+        [figure],
+        profile,
+        paper_dir,
+        layout_root,
+        0,
+        deferred_profile_filter=True,
+    )
+    assert len(scan_calls) == 1
+    assert scan_calls[0][0] == paper_dir
+    assert scan_calls[0][2] == 240
+    assert scan_calls[0][3] == image_path
+    assert matches[1]["status"] == "MATCHED"
+    assert matches[1]["target_y_axis_side"] == "RIGHT"
+    assert selected == set()
+    assert figure["profile_match_reason"] == "RASTER_AXIS_TITLE_MATCH"
+    assert figure["profile_axis_match_reason"] == "AXIS_TITLE_SIDE_MATCH"
+    assert figure["target_y_axis_side"] == "RIGHT"
+    assert figure["axis_hints"]["y_right"] == ["Target axis"]
+    assert figure["axis_strip_ocr"]["method"] == "RAPIDOCR_REC_ONLY"
+
+
+def test_pipeline_does_not_repeat_raster_scan_outside_deferred_path(
+    tmp_path, monkeypatch,
+):
+    paper_dir = tmp_path / "input" / "paper"
+    paper_dir.mkdir(parents=True)
+    image_path = paper_dir / "figure.png"
+    Image.new("RGB", (120, 120), "white").save(image_path)
+    figure = {
+        "figure_id": "Figure-1",
+        "caption": "Control experiment.",
+        "image_path": "figure.png",
+    }
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "caption_exclude_patterns": ["control experiment"],
+            "y_axis_title_patterns": ["target axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    calls = []
+    monkeypatch.setattr(
+        scheduler, "_profile_raster_axis_scan",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or {
+            "recognition_count": 0,
+            "sided_y_texts": {"LEFT": [], "RIGHT": ["Target axis"]},
+        },
+    )
+    pipeline._semantic_figure_budget_selection(
+        [figure], profile, paper_dir, None, 0, deferred_profile_filter=False,
+    )
+    assert calls == []
+
+
+def test_scheduler_marks_deferred_pipeline_call_for_si_layout_filter(
+    tmp_path, monkeypatch,
+):
+    from scientific_figure_data import pipeline as pipeline_module
+
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    output_root = tmp_path / "output"
+    captured = []
+
+    def fake_process_paper(
+        _input_root, _paper_relative, _output_root, options, input_snapshot=None,
+    ):
+        captured.append(dict(options))
+        return {}
+
+    monkeypatch.setattr(pipeline_module, "process_paper", fake_process_paper)
+    monkeypatch.setattr(
+        scheduler, "_layout_requires_deferred_profile_filter",
+        lambda *args, **kwargs: True,
+    )
+    snapshot = PaperSnapshot(
+        paper_id="paper",
+        source_dir="paper",
+        detected_upstream_version=None,
+        adapter_version="test",
+        created_at="2026-12-19T00:00:00Z",
+        artifacts=[],
+        input_fingerprint="test-fingerprint",
+    )
+    result = scheduler._process_paper_task(
+        str(input_root),
+        "paper",
+        str(output_root),
+        {"task_profile": {"profile_id": "synthetic"}},
+        snapshot,
+    )
+    assert captured[0]["_sfd_deferred_profile_filter"] is True
+    assert result["profile_prefilter_audit"]["status"] == (
+        "DEFERRED_UNTIL_PDF_LAYOUT_EXTRACTION"
+    )
+
 
 def test_axis_strip_scanner_remains_domain_neutral():
     from pathlib import Path

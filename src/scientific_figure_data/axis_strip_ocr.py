@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_MAX_STRIPS = 16
-DEFAULT_MAX_RECOGNITION_CALLS = 48
+DEFAULT_MAX_STRIPS = 64
+DEFAULT_MAX_RECOGNITION_CALLS = 160
 
 
 @lru_cache(maxsize=1)
@@ -107,39 +107,16 @@ def _split_ink_lines(rgb):
     return output
 
 
-def _line_variants(rgb):
-    """Return individual text rows and adjacent two-row combinations."""
-    import numpy as np
-
-    lines = _split_ink_lines(rgb)
-    variants = [
-        (line, "single_line", (index,))
-        for index, line in enumerate(lines)
-    ]
-    for index in range(len(lines) - 1):
-        first, second = lines[index], lines[index + 1]
-        width = max(first.shape[1], second.shape[1])
-        gap = 4
-        joined = np.full(
-            (first.shape[0] + gap + second.shape[0], width, 3),
-            255,
-            dtype=np.uint8,
-        )
-        first_x = (width - first.shape[1]) // 2
-        second_x = (width - second.shape[1]) // 2
-        joined[:first.shape[0], first_x:first_x + first.shape[1]] = first
-        offset = first.shape[0] + gap
-        joined[offset:offset + second.shape[0], second_x:second_x + second.shape[1]] = second
-        variants.append((joined, "adjacent_lines", (index, index + 1)))
-    return variants
-
-
 def _prepare_recognition_image(rgb):
     import numpy as np
 
     values = np.asarray(rgb, dtype=np.uint8)
     ink = np.max(255 - values[:, :, :3].astype(np.int16), axis=2) > 40
-    binary = np.where(ink[:, :, None], 0, 255).astype(np.uint8)
+    binary = np.repeat(
+        np.where(ink[:, :, None], 0, 255).astype(np.uint8),
+        3,
+        axis=2,
+    )
     height, width = binary.shape[:2]
     if height < 40:
         target_height = 44
@@ -328,8 +305,8 @@ def scan_figure_axis_strips(
             "recognition_count": 0,
         }
     try:
-        strip_limit = max(1, min(int(max_strips), 32))
-        call_limit = max(0, min(int(max_recognition_calls), 96))
+        strip_limit = max(1, min(int(max_strips), 128))
+        call_limit = max(0, min(int(max_recognition_calls), 240))
     except (TypeError, ValueError, OverflowError):
         strip_limit, call_limit = DEFAULT_MAX_STRIPS, DEFAULT_MAX_RECOGNITION_CALLS
     sources = _panel_sources(full_rgb, panels)
@@ -338,7 +315,7 @@ def scan_figure_axis_strips(
         sources = [(full_rgb, None)]
 
     specs = []
-    for source_index, (panel_rgb, plot_box) in enumerate(sources[:8]):
+    for source_index, (panel_rgb, plot_box) in enumerate(sources[:24]):
         for side, strip_kind, bounds, rotations in _strip_specs(panel_rgb, plot_box):
             if len(specs) >= strip_limit:
                 break
@@ -358,33 +335,67 @@ def scan_figure_axis_strips(
     sided = {"LEFT": [], "RIGHT": []}
     seen = {"LEFT": set(), "RIGHT": set()}
     calls = 0
+    def _append_candidate(text, side, rotation, strip_kind, source_index, candidate_kind, line_indices):
+        normalized = " ".join(str(text).split())
+        if not normalized:
+            return
+        key = normalized.casefold()
+        if key not in seen[side]:
+            seen[side].add(key)
+            sided[side].append(normalized)
+        records.append({
+            "text": normalized,
+            "side": side,
+            "orientation_degrees": rotation,
+            "strip_kind": strip_kind,
+            "panel_index": source_index,
+            "candidate_kind": candidate_kind,
+            "line_indices": list(line_indices),
+        })
+
     for source_index, side, strip_kind, strip_rgb, rotations in specs:
         for rotation in rotations:
             if calls >= call_limit:
                 break
             oriented = np.rot90(strip_rgb, k={90: 1, 270: 3, 0: 0}[rotation])
-            variants = _line_variants(oriented)
-            for candidate_rgb, candidate_kind, line_indices in variants:
+            recognized_lines = []
+            recognized_line_indices = []
+            for line_index, line_rgb in enumerate(_split_ink_lines(oriented)):
                 if calls >= call_limit:
                     break
-                if not _split_ink_lines(candidate_rgb):
-                    continue
-                recognition_image = _prepare_recognition_image(candidate_rgb)
+                recognition_image = _prepare_recognition_image(line_rgb)
                 calls += 1
-                for recognized in _run_recognizer(runner, recognition_image):
-                    key = recognized.casefold()
-                    if key not in seen[side]:
-                        seen[side].add(key)
-                        sided[side].append(recognized)
-                    records.append({
-                        "text": recognized,
-                        "side": side,
-                        "orientation_degrees": rotation,
-                        "strip_kind": strip_kind,
-                        "panel_index": source_index,
-                        "candidate_kind": candidate_kind,
-                        "line_indices": list(line_indices),
-                    })
+                line_texts = _run_recognizer(runner, recognition_image)
+                recognized_line = " ".join(line_texts).strip()
+                if not recognized_line:
+                    continue
+                recognized_lines.append(recognized_line)
+                recognized_line_indices.append(line_index)
+                _append_candidate(
+                    recognized_line,
+                    side,
+                    rotation,
+                    strip_kind,
+                    source_index,
+                    "single_line",
+                    (line_index,),
+                )
+
+            # Rec-only recognizes each source row independently. Join neighboring
+            # recognized strings in text space; never send a multi-row image to Rec.
+            for line_index in range(len(recognized_lines) - 1):
+                _append_candidate(
+                    f"{recognized_lines[line_index]} {recognized_lines[line_index + 1]}",
+                    side,
+                    rotation,
+                    strip_kind,
+                    source_index,
+                    "adjacent_lines",
+                    (
+                        recognized_line_indices[line_index],
+                        recognized_line_indices[line_index + 1],
+                    ),
+                )
         if calls >= call_limit:
             break
 
