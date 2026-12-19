@@ -32,6 +32,41 @@ def _fake_runner(text="target axis"):
     return run, calls
 
 
+
+def test_rapidocr_310_is_configured_through_public_params_as_rec_only(monkeypatch):
+    import sys
+    import types
+
+    from scientific_figure_data import axis_strip_ocr
+
+    captured = {}
+    engine_type = types.SimpleNamespace(ONNXRUNTIME=object())
+
+    def construct(*, params):
+        captured.update(params)
+        return lambda image: types.SimpleNamespace(
+            boxes=[], txts=["axis label"], scores=[0.99],
+        )
+
+    fake_package = types.ModuleType("rapidocr")
+    fake_package.EngineType = engine_type
+    fake_package.RapidOCR = construct
+    monkeypatch.setitem(sys.modules, "rapidocr", fake_package)
+    axis_strip_ocr._cached_recognizer.cache_clear()
+    try:
+        runner = axis_strip_ocr._cached_recognizer()
+        assert runner is not None
+        assert captured["Global.use_det"] is False
+        assert captured["Global.use_cls"] is False
+        assert captured["Global.use_rec"] is True
+        assert captured["EngineConfig.onnxruntime.intra_op_num_threads"] <= 4
+        assert captured["EngineConfig.onnxruntime.intra_op_num_threads"] >= 1
+        assert axis_strip_ocr._run_recognizer(runner, np.zeros((48, 64, 3), dtype=np.uint8)) == [
+            "axis label"
+        ]
+    finally:
+        axis_strip_ocr._cached_recognizer.cache_clear()
+
 def test_colored_right_vertical_title_keeps_full_extended_height():
     image = Image.new("RGB", (520, 520), "white")
     draw = ImageDraw.Draw(image)
