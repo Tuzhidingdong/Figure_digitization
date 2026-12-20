@@ -5175,11 +5175,20 @@ def _semantic_figure_budget_selection(
         isinstance(target_selection, dict)
         and target_selection.get("y_axis_title_patterns")
     )
-    remaining_raster_axis_ocr_calls = 600
+    remaining_raster_axis_ocr_calls = 2400
     if not isinstance(task_profile, dict):
         return profile_matches, set(), set()
 
-    for figure_index, source_figure in enumerate(figures_raw, 1):
+    figure_entries = list(enumerate(figures_raw, 1))
+    if deferred_profile_filter:
+        # Process Main figures first so SI scans cannot consume their OCR budget.
+        figure_entries.sort(key=lambda item: (
+            isinstance(item[1], dict)
+            and str(item[1].get("doc_type") or "MAIN").upper() == "SI",
+            item[0],
+        ))
+
+    for figure_index, source_figure in figure_entries:
         if not isinstance(source_figure, dict):
             continue
         axis_hints: dict[str, Any] = {}
@@ -5247,7 +5256,7 @@ def _semantic_figure_budget_selection(
                 raster_scan = _profile_raster_axis_scan(
                     paper_dir,
                     source_figure,
-                    max_recognition_calls=min(remaining_raster_axis_ocr_calls, 240),
+                    max_recognition_calls=min(remaining_raster_axis_ocr_calls, 320),
                     resolved_image_path=image_path,
                 )
             except Exception as exc:
