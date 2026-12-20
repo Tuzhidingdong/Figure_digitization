@@ -449,7 +449,7 @@ def test_compact_panel_bbox_keeps_right_axis_strip_expansion_in_full_image():
     draw = ImageDraw.Draw(image)
     # The plot box ends at x=370; ink at +20% is outside this tight panel bbox.
     for y in range(130, 400, 18):
-        draw.rectangle((410, y, 422, y + 8), fill=(220, 25, 35))
+        draw.rectangle((416, y, 428, y + 8), fill=(220, 25, 35))
     compact_panel = {
         "bbox": [140, 100, 370, 420],
         "plot_box": [0, 0, 230, 320],
