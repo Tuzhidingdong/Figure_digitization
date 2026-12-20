@@ -589,7 +589,7 @@ def test_layout_defers_pure_main_pdf_for_enabled_raster_axis_title_fallback(
         "profile_id": "synthetic-main-only",
         "target_selection": {
             "allow_axis_title_override": True,
-            "y_axis_title_patterns": [r"target\\s+axis"],
+            "y_axis_title_patterns": [r"target\s+axis"],
         },
     }
 
@@ -645,7 +645,7 @@ def test_deferred_raster_ocr_budget_scans_main_figures_before_si(
         "profile_id": "synthetic-main-first",
         "target_selection": {
             "allow_axis_title_override": True,
-            "y_axis_title_patterns": [r"target\\s+axis"],
+            "y_axis_title_patterns": [r"target\s+axis"],
         },
     }
 
