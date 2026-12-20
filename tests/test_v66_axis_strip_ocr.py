@@ -470,8 +470,8 @@ def test_panel_y_axis_patterns_remain_active_when_title_override_is_enabled():
     profile = {
         "profile_id": "synthetic",
         "target_selection": {
-            "y_axis_patterns": [r"potential\\s+axis"],
-            "y_axis_title_patterns": [r"temperature\\s+axis"],
+            "y_axis_patterns": [r"potential\s+axis"],
+            "y_axis_title_patterns": [r"temperature\s+axis"],
             "allow_axis_title_override": True,
         },
     }
