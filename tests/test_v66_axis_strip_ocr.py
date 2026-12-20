@@ -716,7 +716,7 @@ def test_deferred_profile_gate_rejects_unmatched_figure_without_layout_temp_root
     profile = {
         "profile_id": "synthetic-deferred-main",
         "target_selection": {
-            "caption_exclude_patterns": [r"control\\s+experiment"],
+            "caption_exclude_patterns": [r"control\s+experiment"],
             "y_axis_title_patterns": [r"target\\s+axis"],
             "allow_axis_title_override": True,
         },
@@ -740,7 +740,7 @@ def test_deferred_profile_gate_rejects_unmatched_figure_without_layout_temp_root
 
     result = pipeline.process_paper(
         input_root,
-        __import__("pathlib").Path("paper"),
+        Path("paper"),
         tmp_path / "output",
         options={
             "task_profile": profile,
@@ -766,7 +766,7 @@ def test_panel_local_vertical_strip_ignores_adjacent_panel_border():
     # The first panel's axis title lies inside its crop. Its neighbour's
     # high-contrast frame sits immediately outside that crop's right edge.
     draw.rectangle((220, 160, 240, 180), fill=(20, 20, 20))
-    draw.line((250, 20, 250, 340), fill=(255, 0, 255), width=4)
+    draw.line((251, 20, 251, 340), fill=(255, 0, 255), width=1)
     panels = [
         {
             "bbox": [20, 20, 250, 340],
