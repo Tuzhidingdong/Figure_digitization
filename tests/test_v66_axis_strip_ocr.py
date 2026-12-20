@@ -868,7 +868,7 @@ def test_full_image_vertical_strips_extend_35_percent_past_panel_bbox():
     draw = ImageDraw.Draw(image)
     # The title starts 40 px below the panel bbox and is still in the 35%-expanded
     # full-image strip (112 px for this plot-box height).
-    draw.rectangle((416, 458, 428, 472), fill=(20, 20, 20))
+    draw.rectangle((416, 460, 428, 474), fill=(20, 20, 20))
     compact_panel = {
         "bbox": [140, 100, 370, 420],
         "plot_box": [0, 0, 230, 320],
