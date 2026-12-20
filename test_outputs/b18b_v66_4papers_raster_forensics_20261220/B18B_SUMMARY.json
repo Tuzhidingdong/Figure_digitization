@@ -1,0 +1,222 @@
+{
+ "schema_version": "1.0",
+ "task": "B18b raster axis scan forensics for the 4 Main-only papers",
+ "source": {
+  "repo": "Tuzhidingdong/Figure_digitization",
+  "baseline_sha": "dc860f48bbb74c5162763e8f4bccb47422b0c5f5",
+  "baseline_head_verified": true
+ },
+ "sample_lock": {
+  "papers": 4,
+  "main_pdf_sha256_matches_b11_b18": 4
+ },
+ "constraints": {
+  "pipeline_rerun": false,
+  "vlm_or_opencode_call": false,
+  "read_only_sources": true,
+  "budget_s": 90
+ },
+ "question1_entry": {
+  "B1-P07": {
+   "deferred_profile_filter": true,
+   "figures": 10,
+   "image_available_with_layout_temp_root_none": 0,
+   "raw_image_path": "null in the exported inventory",
+   "pre_match_reasons": [
+    "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "EXCLUDED_BY_PROFILE_PATTERN"
+   ],
+   "interception": "pipeline.py:5233-5249 (image_available false skips _profile_raster_axis_scan)"
+  },
+  "B1-P12": {
+   "deferred_profile_filter": true,
+   "figures": 7,
+   "image_available_with_layout_temp_root_none": 0,
+   "raw_image_path": "null in the exported inventory",
+   "pre_match_reasons": [
+    "CAPTION_INCLUDE_PATTERN_REQUIRED",
+    "EXCLUDED_BY_PROFILE_PATTERN"
+   ],
+   "interception": "pipeline.py:5233-5249 (image_available false skips _profile_raster_axis_scan)"
+  },
+  "B1-P14": {
+   "deferred_profile_filter": true,
+   "figures": 4,
+   "image_available_with_layout_temp_root_none": 0,
+   "raw_image_path": "null in the exported inventory",
+   "pre_match_reasons": [
+    "CAPTION_INCLUDE_PATTERN_REQUIRED"
+   ],
+   "interception": "pipeline.py:5233-5249 (image_available false skips _profile_raster_axis_scan)"
+  },
+  "B1-P20": {
+   "deferred_profile_filter": true,
+   "figures": 4,
+   "image_available_with_layout_temp_root_none": 0,
+   "raw_image_path": "null in the exported inventory",
+   "pre_match_reasons": [
+    "CAPTION_INCLUDE_PATTERN_REQUIRED"
+   ],
+   "interception": "pipeline.py:5233-5249 (image_available false skips _profile_raster_axis_scan)"
+  }
+ },
+ "question2_p12_p20": {
+  "B1-P12": [
+   {
+    "image": "MAIN_MAIN_FIG_P11_05.png",
+    "status": "SCANNED",
+    "recognition_count": 39,
+    "seconds": 0.83,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P12_06.png",
+    "status": "NO_TEXT",
+    "recognition_count": 0,
+    "seconds": 0.01,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P14_07.png",
+    "status": "SCANNED",
+    "recognition_count": 200,
+    "seconds": 7.2,
+    "sides_with_ce_tokens": {
+     "LEFT": [
+      "Caperte rtct(%)",
+      "TT Caperte rtct(%)",
+      "Caperte rtct(%) e",
+      "Capacitance retention (%)",
+      "C Capacitance retention (%)",
+      "Capacitance retention (%) f",
+      "1 Capacitance retention (%)"
+     ]
+    }
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P5_01.png",
+    "status": "SCANNED",
+    "recognition_count": 10,
+    "seconds": 0.6,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P6_02.png",
+    "status": "SCANNED",
+    "recognition_count": 6,
+    "seconds": 0.66,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P7_03.png",
+    "status": "SCANNED",
+    "recognition_count": 38,
+    "seconds": 2.79,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P9_04.png",
+    "status": "SCANNED",
+    "recognition_count": 99,
+    "seconds": 3.96,
+    "sides_with_ce_tokens": {}
+   }
+  ],
+  "B1-P20": [
+   {
+    "image": "MAIN_MAIN_FIG_P4_01.png",
+    "status": "SCANNED",
+    "recognition_count": 61,
+    "seconds": 2.9,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P5_02.png",
+    "status": "SCANNED",
+    "recognition_count": 6,
+    "seconds": 0.71,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P5_03.png",
+    "status": "SCANNED",
+    "recognition_count": 8,
+    "seconds": 0.66,
+    "sides_with_ce_tokens": {}
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P7_04.png",
+    "status": "SCANNED",
+    "recognition_count": 6,
+    "seconds": 0.6,
+    "sides_with_ce_tokens": {}
+   }
+  ]
+ },
+ "question3_p14": {
+  "image": "MAIN_MAIN_FIG_P15_04.png",
+  "panel_index": 4,
+  "panel_bbox_px": [
+   344,
+   381,
+   1005,
+   675
+  ],
+  "plot_box_local_px": [
+   80.0,
+   42.0,
+   581.0,
+   252.0
+  ],
+  "right_strip_absolute_px": [
+   875,
+   391,
+   1005,
+   665
+  ],
+  "strip_y_margin_over_plot_box_px": 31.5,
+  "distance_to_panel_bottom_px": 10,
+  "tokens": {
+   "TIER_1_RIGHT_270": "ilombic efficiency (%)",
+   "TIER_2_RIGHT_270": "lombic efficiency (%)",
+   "TIER_2_pair": "lombic efficiency (%) Voltage (V)9"
+  },
+  "diagnosis": "prefix cut at the strip bottom edge; the strip is clipped by the Panel bbox",
+  "margin_needed": "beyond the remaining 10 px to the Panel bottom, roughly 30-40 px more"
+ },
+ "question4_p07": {
+  "B1-P07": [
+   {
+    "image": "MAIN_MAIN_FIG_P15_06.png",
+    "recognition_count": 103,
+    "sides_with_ce_tokens": {},
+    "tiers": {
+     "TIER_1_PANEL_LOCAL/90": 18,
+     "TIER_1_PANEL_LOCAL/270": 16,
+     "TIER_2_FULL_IMAGE/90": 17,
+     "TIER_2_FULL_IMAGE/270": 17,
+     "TIER_3_TOP/0": 15
+    }
+   },
+   {
+    "image": "MAIN_MAIN_FIG_P19_08.png",
+    "recognition_count": 144,
+    "sides_with_ce_tokens": {},
+    "tiers": {
+     "TIER_1_PANEL_LOCAL/90": 14,
+     "TIER_1_PANEL_LOCAL/270": 19,
+     "TIER_2_FULL_IMAGE/90": 21,
+     "TIER_2_FULL_IMAGE/270": 19,
+     "TIER_3_TOP/0": 20
+    }
+   }
+  ]
+ },
+ "verdicts": {
+  "entry": "deferred=True for all 4; the raster scan is gated by image_available at pipeline.py:5247",
+  "p12_p20": "strip OCR runs but sees no CE tokens; only a non-CE 'Capacitance retention (%)' on P12",
+  "p14": "CE title is clipped at the strip bottom; prefix loss increases with the narrower tier",
+  "p07": "no CE tokens in any tier including TIER_3_TOP 0 degrees",
+  "overall": "the production strips are too short vertically and do not cover the horizontal CE labels"
+ }
+}
