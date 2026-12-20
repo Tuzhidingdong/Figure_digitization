@@ -717,7 +717,7 @@ def test_deferred_profile_gate_rejects_unmatched_figure_without_layout_temp_root
         "profile_id": "synthetic-deferred-main",
         "target_selection": {
             "caption_exclude_patterns": [r"control\s+experiment"],
-            "y_axis_title_patterns": [r"target\\s+axis"],
+            "y_axis_title_patterns": [r"target\s+axis"],
             "allow_axis_title_override": True,
         },
     }
