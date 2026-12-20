@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 from scientific_figure_data.models import InputArtifact, PaperSnapshot
 from scientific_figure_data import pipeline, scheduler
+from scientific_figure_data.exporter import _profile_panel_gate_reasons
 
 from scientific_figure_data.axis_strip_ocr import (
     DEFAULT_MAX_RECOGNITION_CALLS,
@@ -441,6 +442,71 @@ def test_scheduler_marks_deferred_pipeline_call_for_si_layout_filter(
     assert result["profile_prefilter_audit"]["status"] == (
         "DEFERRED_UNTIL_PDF_LAYOUT_EXTRACTION"
     )
+
+
+def test_compact_panel_bbox_keeps_right_axis_strip_expansion_in_full_image():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # The plot box ends at x=370; ink at +20% is outside this tight panel bbox.
+    for y in range(130, 400, 18):
+        draw.rectangle((410, y, 422, y + 8), fill=(220, 25, 35))
+    compact_panel = {
+        "bbox": [140, 100, 370, 420],
+        "plot_box": [0, 0, 230, 320],
+        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+    }
+    run, calls = _fake_runner("target axis")
+    result = scan_figure_axis_strips(image, [compact_panel], ocr_runner=run)
+    assert result["status"] == "SCANNED"
+    assert result["sided_y_texts"]["RIGHT"]
+    assert any(
+        item["side"] == "RIGHT" and item["strip_kind"] == "vertical"
+        for item in result["records"]
+    )
+    assert calls
+
+
+def test_panel_y_axis_patterns_remain_active_when_title_override_is_enabled():
+    profile = {
+        "profile_id": "synthetic",
+        "target_selection": {
+            "y_axis_patterns": [r"potential\\s+axis"],
+            "y_axis_title_patterns": [r"temperature\\s+axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    result = match_panel_ocr_evidence("Potential axis", profile)
+    assert result["status"] == "MATCHED"
+    assert any(
+        item.get("field") == "y_axis_patterns"
+        for item in result.get("evidence", [])
+    )
+
+
+def test_target_y_axis_side_rejects_calibrated_series_assigned_only_to_opposite_side():
+    calibrated_points = [
+        {"x": float(index), "y": float(index * 2)}
+        for index in range(6)
+    ]
+    series = {
+        "raw_curve": {
+            "status": "AVAILABLE",
+            "points": calibrated_points,
+            "curve_sanity_flags": [],
+        },
+        "trace_provenance": {
+            "y_axis_side": "LEFT",
+            "metadata": {
+                "target_y_axis_side": "RIGHT",
+                "series_axis_assignment": {
+                    "status": "ASSIGNED",
+                    "selected_side": "LEFT",
+                },
+            },
+        },
+    }
+    reasons = _profile_panel_gate_reasons([series], {})
+    assert "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH" in reasons
 
 
 def test_axis_strip_scanner_remains_domain_neutral():

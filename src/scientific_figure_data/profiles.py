@@ -780,18 +780,22 @@ def match_panel_ocr_evidence(
 
     valid_sides: list[str] = []
     side_excluded_evidence: list[dict[str, Any]] = []
-    panel_y_patterns = (
-        selection.get("y_axis_title_patterns")
-        if selection.get("allow_axis_title_override") is True
-        and selection.get("y_axis_title_patterns")
-        else selection.get("y_axis_patterns")
-    )
+    panel_y_pattern_groups = [(
+        "y_axis_patterns", selection.get("y_axis_patterns") or [],
+    )]
+    if selection.get("allow_axis_title_override") is True:
+        base_patterns = panel_y_pattern_groups[0][1]
+        title_patterns = [
+            pattern for pattern in (selection.get("y_axis_title_patterns") or [])
+            if pattern not in base_patterns
+        ]
+        if title_patterns:
+            panel_y_pattern_groups.append(("y_axis_title_patterns", title_patterns))
     if sided_y_texts is None:
-        positive_evidence.extend(_pattern_evidence(
-            panel_y_patterns, y_text,
-            "y_axis_title_patterns" if panel_y_patterns is selection.get("y_axis_title_patterns") else "y_axis_patterns",
-            "panel_ocr",
-        ))
+        for field, patterns in panel_y_pattern_groups:
+            positive_evidence.extend(_pattern_evidence(
+                patterns, y_text, field, "panel_ocr",
+            ))
         target_y_axis_side = None
     else:
         for side in ("LEFT", "RIGHT"):
@@ -800,11 +804,11 @@ def match_panel_ocr_evidence(
             )
             if not side_text:
                 continue
-            side_positive = _pattern_evidence(
-                panel_y_patterns, side_text,
-                "y_axis_title_patterns" if panel_y_patterns is selection.get("y_axis_title_patterns") else "y_axis_patterns",
-                f"y_axis_{side.lower()}",
-            )
+            side_positive = []
+            for field, patterns in panel_y_pattern_groups:
+                side_positive.extend(_pattern_evidence(
+                    patterns, side_text, field, f"y_axis_{side.lower()}",
+                ))
             axis_exclusion_patterns = [
                 *(selection.get("exclude_axis_title_patterns") or []),
                 *(selection.get("panel_exclude_y_axis_patterns") or []),

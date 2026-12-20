@@ -194,7 +194,7 @@ def _run_recognizer(runner, image):
 
 
 def _panel_sources(full_rgb, panels):
-    """Yield panel-local RGB arrays and panel-relative plot boxes."""
+    """Yield full-figure RGB arrays and plot boxes in full-image pixel coordinates."""
     height, width = full_rgb.shape[:2]
     usable = []
     if isinstance(panels, (list, tuple)):
@@ -204,21 +204,22 @@ def _panel_sources(full_rgb, panels):
             bbox = _valid_box(panel.get("bbox"), width, height)
             if bbox is None:
                 continue
-            px0, py0, px1, py1 = bbox
-            crop = full_rgb[py0:py1, px0:px1]
+            px0, py0, _px1, _py1 = bbox
             plot_box = panel.get("plot_box")
             coordinate_space = str(
                 panel.get("plot_box_coordinate_space") or "PANEL_IMAGE_PIXELS"
             ).upper()
-            if coordinate_space in {"IMAGE_PIXELS", "SOURCE_IMAGE_PIXELS"}:
-                try:
-                    x0, y0, x1, y1 = (float(item) for item in plot_box)
-                    plot_box = [x0 - px0, y0 - py0, x1 - px0, y1 - py0]
-                except (TypeError, ValueError, OverflowError):
-                    plot_box = None
-            local_box = _valid_box(plot_box, crop.shape[1], crop.shape[0])
-            if local_box is not None:
-                usable.append((crop.copy(), local_box))
+            try:
+                x0, y0, x1, y1 = (float(item) for item in plot_box)
+                if coordinate_space not in {"IMAGE_PIXELS", "SOURCE_IMAGE_PIXELS"}:
+                    x0, x1 = x0 + px0, x1 + px0
+                    y0, y1 = y0 + py0, y1 + py0
+                plot_box = [x0, y0, x1, y1]
+            except (TypeError, ValueError, OverflowError):
+                plot_box = None
+            image_box = _valid_box(plot_box, width, height)
+            if image_box is not None:
+                usable.append((full_rgb, image_box))
     return usable
 
 
@@ -281,8 +282,9 @@ def scan_figure_axis_strips(
 ) -> dict[str, Any]:
     """Read profile-neutral axis strips from a raster figure using Rec-only OCR.
 
-    Panel plot boxes are panel-relative, matching detect_panel_regions output.
-    If no usable plot box exists, a bounded whole-image edge fallback is used.
+    Panel plot boxes are normalized to full-image pixel coordinates before
+    strip expansion. If no usable plot box exists, a bounded whole-image edge
+    fallback is used.
     """
     try:
         import numpy as np
