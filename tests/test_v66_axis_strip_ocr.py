@@ -111,9 +111,21 @@ def test_prepare_recognition_image_is_three_channel_rgb():
     Image.fromarray(prepared, mode="RGB")
 
 
+def test_prepare_recognition_image_preserves_antialiased_rgb_values():
+    source = np.full((20, 64, 3), 255, dtype=np.uint8)
+    source[6:13, 8:48] = (92, 118, 146)
+    source[5:14, 20:23] = (168, 182, 196)
+
+    prepared = _prepare_recognition_image(source)
+    inner = prepared[5:-5, 5:-5, :]
+    assert prepared.shape[0] >= 54
+    assert np.any((inner > 0) & (inner < 255))
+    assert np.any(inner[:, :, 0] != inner[:, :, 1])
+
+
 def test_scanner_budget_defaults_are_raised():
-    assert DEFAULT_MAX_STRIPS == 64
-    assert DEFAULT_MAX_RECOGNITION_CALLS == 160
+    assert DEFAULT_MAX_STRIPS == 128
+    assert DEFAULT_MAX_RECOGNITION_CALLS == 320
 
 
 def test_adjacent_folded_lines_are_joined_after_single_line_recognition():
@@ -144,6 +156,27 @@ def test_adjacent_folded_lines_are_joined_after_single_line_recognition():
         and item["line_indices"] == [0, 1]
         for item in result["records"]
     )
+
+
+def test_scanner_runs_all_vertical_specs_before_top_specs_under_small_budget():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((88, 200, 116, 210), fill=(20, 20, 20))
+    draw.rectangle((388, 200, 416, 210), fill=(20, 20, 20))
+    run, calls = _fake_runner("vertical axis")
+
+    result = scan_figure_axis_strips(
+        image,
+        [_panel(), _panel()],
+        ocr_runner=run,
+        max_strips=3,
+        max_recognition_calls=30,
+    )
+
+    assert result["strip_count"] == 3
+    assert result["records"]
+    assert all(item["strip_kind"] == "vertical" for item in result["records"])
+    assert calls
 
 
 def test_top_right_horizontal_axis_title_uses_zero_degree_recognition():
@@ -354,7 +387,7 @@ def test_pipeline_deferred_si_layout_figure_uses_raster_axis_fallback(
     )
     assert len(scan_calls) == 1
     assert scan_calls[0][0] == paper_dir
-    assert scan_calls[0][2] == 240
+    assert scan_calls[0][2] == 320
     assert scan_calls[0][3] == image_path
     assert matches[1]["status"] == "MATCHED"
     assert matches[1]["target_y_axis_side"] == "RIGHT"
@@ -507,6 +540,128 @@ def test_target_y_axis_side_rejects_calibrated_series_assigned_only_to_opposite_
     }
     reasons = _profile_panel_gate_reasons([series], {})
     assert "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH" in reasons
+
+
+def test_layout_defers_pure_main_pdf_for_enabled_raster_axis_title_fallback(
+    tmp_path,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    pdf_path = paper_dir / "main.pdf"
+    pdf_path.write_bytes(b"%PDF-1.4\\n% test fixture\\n")
+    inventory_path = paper_dir / "figure_inventory.json"
+    inventory_path.write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "Figure-1",
+                "doc_type": "MAIN",
+                "caption": "Control experiment without a target-axis label.",
+            }],
+        }),
+        encoding="utf-8",
+    )
+
+    artifacts = []
+    for path, role in (
+        (pdf_path, "main_pdf"),
+        (inventory_path, "figure_inventory"),
+    ):
+        stat = path.stat()
+        artifacts.append(InputArtifact(
+            path=f"paper/{path.name}",
+            role=role,
+            size_bytes=stat.st_size,
+            mtime_ns=stat.st_mtime_ns,
+            sha256="test-artifact-hash",
+        ))
+    snapshot = PaperSnapshot(
+        paper_id="paper",
+        source_dir="paper",
+        detected_upstream_version=None,
+        adapter_version="test",
+        created_at="2026-12-20T00:00:00Z",
+        artifacts=artifacts,
+        input_fingerprint="test-fingerprint",
+    )
+    options = {"layout_backend": "test-layout"}
+    profile = {
+        "profile_id": "synthetic-main-only",
+        "target_selection": {
+            "allow_axis_title_override": True,
+            "y_axis_title_patterns": [r"target\\s+axis"],
+        },
+    }
+
+    assert scheduler._layout_requires_deferred_profile_filter(
+        input_root, "paper", snapshot, options, profile,
+    ) is True
+
+    profile["target_selection"]["allow_axis_title_override"] = False
+    assert scheduler._layout_requires_deferred_profile_filter(
+        input_root, "paper", snapshot, options, profile,
+    ) is False
+
+
+def test_deferred_raster_ocr_budget_scans_main_figures_before_si(
+    tmp_path, monkeypatch,
+):
+    paper_dir = tmp_path / "input" / "paper"
+    paper_dir.mkdir(parents=True)
+    (paper_dir / "main.png").write_bytes(b"main raster placeholder")
+    (paper_dir / "si.png").write_bytes(b"si raster placeholder")
+    figures = [{
+        "figure_id": "SI-Figure-1",
+        "doc_type": "SI",
+        "image_path": "si.png",
+        "caption": "Control experiment.",
+    }]
+    figures.extend({
+        "figure_id": f"Figure-{index}",
+        "doc_type": "MAIN",
+        "image_path": "main.png",
+        "caption": "Control experiment.",
+    } for index in range(1, 9))
+    scan_calls = []
+
+    def fake_scan(
+        _source_paper, source_figure, *, max_recognition_calls=320,
+        resolved_image_path=None,
+    ):
+        scan_calls.append((
+            source_figure["doc_type"],
+            max_recognition_calls,
+            resolved_image_path,
+        ))
+        return {
+            "status": "SCANNED",
+            "recognition_count": max_recognition_calls,
+            "sided_y_texts": {"LEFT": [], "RIGHT": []},
+            "records": [],
+        }
+
+    monkeypatch.setattr(scheduler, "_profile_raster_axis_scan", fake_scan)
+    profile = {
+        "profile_id": "synthetic-main-first",
+        "target_selection": {
+            "allow_axis_title_override": True,
+            "y_axis_title_patterns": [r"target\\s+axis"],
+        },
+    }
+
+    pipeline._semantic_figure_budget_selection(
+        figures,
+        profile,
+        paper_dir,
+        None,
+        0,
+        deferred_profile_filter=True,
+    )
+
+    assert len(scan_calls) == 8
+    assert [item[0] for item in scan_calls] == ["MAIN"] * 8
+    assert [item[1] for item in scan_calls] == [320] * 7 + [160]
+    assert all(item[2] == paper_dir / "main.png" for item in scan_calls)
 
 
 def test_axis_strip_scanner_remains_domain_neutral():
