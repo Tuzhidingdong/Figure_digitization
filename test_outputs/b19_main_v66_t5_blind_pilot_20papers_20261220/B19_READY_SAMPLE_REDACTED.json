@@ -1,0 +1,6 @@
+{
+ "schema_version": "1.0",
+ "note": "No READY Panel exists in the Stage 1 output; the sample is empty.",
+ "ready_panel_count": 0,
+ "panels": []
+}
