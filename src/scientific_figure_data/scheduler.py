@@ -1169,7 +1169,7 @@ def _layout_requires_deferred_profile_filter(
     paper_relative: str,
     snapshot: PaperSnapshot,
     options: dict,
-    profile: Any | None = None,
+    profile: dict | None = None,
 ) -> bool:
     """Defer pre-filtering when opt-in PDF layout can create or repair SI assets."""
     if options.get("layout_backend", "none") == "none":
