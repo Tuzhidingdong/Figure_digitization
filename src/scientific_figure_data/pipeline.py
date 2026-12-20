@@ -6467,7 +6467,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 "reason_code": "PROVIDER_FAILURE",
                             }
 
-        if layout_temp_root is not None and isinstance(task_profile, dict):
+        if (layout_temp_root is not None or deferred_profile_filter) and isinstance(task_profile, dict):
             semantic_decided = (
                 figure_semantic_assessment is not None
                 and getattr(figure_semantic_assessment, "status", None) == "ASSESSED"

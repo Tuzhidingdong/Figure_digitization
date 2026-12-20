@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -689,3 +690,156 @@ def test_axis_strip_scanner_remains_domain_neutral():
         "electrolyte", "reference_electrode", "pH",
     ):
         assert forbidden.casefold() not in combined
+
+
+def test_deferred_profile_gate_rejects_unmatched_figure_without_layout_temp_root(
+    tmp_path, monkeypatch,
+):
+    input_root = tmp_path / "input"
+    paper_dir = input_root / "paper"
+    paper_dir.mkdir(parents=True)
+    Image.new("RGB", (120, 120), "white").save(paper_dir / "figure.png")
+    (paper_dir / "figure_inventory.json").write_text(
+        json.dumps({
+            "figures": [{
+                "figure_id": "Figure-1",
+                "doc_type": "MAIN",
+                "caption": "Control experiment without target evidence.",
+                "image_path": "figure.png",
+                "panels": [{
+                    "panel_id": "A",
+                    "bbox": [0, 0, 120, 120],
+                }],
+            }],
+        }),
+        encoding="utf-8",
+    )
+    profile = {
+        "profile_id": "synthetic-deferred-main",
+        "target_selection": {
+            "caption_exclude_patterns": [r"control\s+experiment"],
+            "y_axis_title_patterns": [r"target\s+axis"],
+            "allow_axis_title_override": True,
+        },
+    }
+    monkeypatch.setattr(
+        scheduler,
+        "_profile_raster_axis_scan",
+        lambda *args, **kwargs: {
+            "status": "NO_TEXT",
+            "recognition_count": 0,
+            "sided_y_texts": {"LEFT": [], "RIGHT": []},
+            "records": [],
+        },
+    )
+    extraction_calls = []
+    monkeypatch.setattr(
+        pipeline,
+        "_extract_panel",
+        lambda *args, **kwargs: extraction_calls.append(args) or [],
+    )
+
+    result = pipeline.process_paper(
+        input_root,
+        Path("paper"),
+        tmp_path / "output",
+        options={
+            "task_profile": profile,
+            "_sfd_deferred_profile_filter": True,
+        },
+    )
+
+    assert result["figures"][0]["profile_layout_decision"] == (
+        "REJECTED_BY_TASK_PROFILE"
+    )
+    assert result["panel_count"] == 0
+    assert result["series_count"] == 0
+    assert not any(
+        str(item.get("status") or "").upper() == "READY"
+        for item in result["series"]
+    )
+    assert extraction_calls == []
+
+
+def test_panel_local_vertical_strip_ignores_adjacent_panel_border():
+    image = Image.new("RGB", (540, 360), "white")
+    draw = ImageDraw.Draw(image)
+    # The first panel's axis title lies inside its crop. Its neighbour's
+    # high-contrast frame sits immediately outside that crop's right edge.
+    draw.rectangle((220, 160, 240, 180), fill=(20, 20, 20))
+    draw.line((251, 20, 251, 340), fill=(255, 0, 255), width=1)
+    panels = [
+        {
+            "bbox": [20, 20, 250, 340],
+            "plot_box": [30, 60, 210, 260],
+            "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+        },
+        {
+            "bbox": [250, 20, 520, 340],
+            "plot_box": [30, 60, 210, 260],
+            "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+        },
+    ]
+    calls = []
+
+    def run(candidate):
+        values = np.asarray(candidate)
+        has_neighbor_frame = bool(np.any(
+            (values[:, :, 0] > 200)
+            & (values[:, :, 1] < 80)
+            & (values[:, :, 2] > 200)
+        ))
+        calls.append(has_neighbor_frame)
+        return [("neighbor frame" if has_neighbor_frame else "target axis", 0.99)]
+
+    result = scan_figure_axis_strips(image, panels, ocr_runner=run)
+    first_panel_local = [
+        item for item in result["records"]
+        if item["panel_index"] == 0
+        and item["strip_tier"] == "TIER_1_PANEL_LOCAL"
+    ]
+    assert first_panel_local
+    assert any(item["text"] == "target axis" for item in first_panel_local)
+    assert not any(item["text"] == "neighbor frame" for item in first_panel_local)
+    assert calls
+
+
+def test_full_image_vertical_strip_recovers_title_outside_panel_bbox():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # The title is just beyond the compact panel's right boundary, but remains
+    # within the expanded full-image strip of the same plot box.
+    draw.rectangle((416, 190, 428, 202), fill=(20, 20, 20))
+    compact_panel = {
+        "bbox": [140, 100, 370, 420],
+        "plot_box": [0, 0, 230, 320],
+        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+    }
+    run, calls = _fake_runner("target axis")
+    result = scan_figure_axis_strips(image, [compact_panel], ocr_runner=run)
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "vertical"
+        and item["strip_tier"] == "TIER_2_FULL_IMAGE"
+        and item["text"] == "target axis"
+        for item in result["records"]
+    )
+    assert calls
+
+
+def test_identical_panel_local_and_full_image_strips_are_deduplicated_before_ocr():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((400, 190, 405, 225), fill=(20, 20, 20))
+    run, calls = _fake_runner("target axis")
+    result = scan_figure_axis_strips(
+        image, [_panel()], ocr_runner=run,
+    )
+
+    # Two unique vertical strips plus two unique top strips; the identical
+    # Tier-2 vertical coordinates are removed before any OCR call is made.
+    assert result["strip_count"] == 4
+    assert len(calls) == 2
+    assert {
+        item["strip_tier"] for item in result["records"]
+    } == {"TIER_1_PANEL_LOCAL"}
