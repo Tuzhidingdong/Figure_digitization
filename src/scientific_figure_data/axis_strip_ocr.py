@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Any
 
 
-DEFAULT_MAX_STRIPS = 64
-DEFAULT_MAX_RECOGNITION_CALLS = 160
+DEFAULT_MAX_STRIPS = 128
+DEFAULT_MAX_RECOGNITION_CALLS = 320
 
 
 @lru_cache(maxsize=1)
@@ -110,34 +110,30 @@ def _split_ink_lines(rgb):
 def _prepare_recognition_image(rgb):
     import numpy as np
 
+    # Preserve the original antialiased RGB strokes for Rec-only recognition.
+    # Ink thresholding belongs exclusively to _split_ink_lines row localization.
     values = np.asarray(rgb, dtype=np.uint8)
-    ink = np.max(255 - values[:, :, :3].astype(np.int16), axis=2) > 40
-    binary = np.repeat(
-        np.where(ink[:, :, None], 0, 255).astype(np.uint8),
-        3,
-        axis=2,
-    )
-    height, width = binary.shape[:2]
-    if height < 40:
+    height, width = values.shape[:2]
+    if height < 44:
         target_height = 44
         target_width = max(1, int(round(width * target_height / max(1, height))))
         try:
             import cv2
-            binary = cv2.resize(
-                binary, (target_width, target_height),
+            values = cv2.resize(
+                values, (target_width, target_height),
                 interpolation=cv2.INTER_CUBIC,
             )
         except ImportError:
             from PIL import Image
-            binary = np.asarray(
-                Image.fromarray(binary).resize(
+            values = np.asarray(
+                Image.fromarray(values).resize(
                     (target_width, target_height), Image.Resampling.BICUBIC,
                 ),
                 dtype=np.uint8,
             )
     pad = 5
     return np.pad(
-        binary,
+        values,
         ((pad, pad), (pad, pad), (0, 0)),
         mode="constant",
         constant_values=255,
@@ -307,8 +303,8 @@ def scan_figure_axis_strips(
             "recognition_count": 0,
         }
     try:
-        strip_limit = max(1, min(int(max_strips), 128))
-        call_limit = max(0, min(int(max_recognition_calls), 240))
+        strip_limit = max(1, min(int(max_strips), 192))
+        call_limit = max(0, min(int(max_recognition_calls), 480))
     except (TypeError, ValueError, OverflowError):
         strip_limit, call_limit = DEFAULT_MAX_STRIPS, DEFAULT_MAX_RECOGNITION_CALLS
     sources = _panel_sources(full_rgb, panels)
@@ -316,22 +312,25 @@ def scan_figure_axis_strips(
     if fallback_used:
         sources = [(full_rgb, None)]
 
-    specs = []
+    vertical_specs = []
+    top_specs = []
     for source_index, (panel_rgb, plot_box) in enumerate(sources[:24]):
         for side, strip_kind, bounds, rotations in _strip_specs(panel_rgb, plot_box):
-            if len(specs) >= strip_limit:
-                break
             x0, y0, x1, y1 = bounds
             x0, y0 = max(0, x0), max(0, y0)
             x1, y1 = min(panel_rgb.shape[1], x1), min(panel_rgb.shape[0], y1)
             if x1 <= x0 or y1 <= y0:
                 continue
-            specs.append((
+            spec = (
                 source_index, side, strip_kind,
                 panel_rgb[y0:y1, x0:x1].copy(), rotations,
-            ))
-        if len(specs) >= strip_limit:
-            break
+            )
+            if strip_kind == "vertical":
+                vertical_specs.append(spec)
+            elif strip_kind == "top":
+                top_specs.append(spec)
+    # Give every panel's vertical (90/270 degree) strips first claim on budget.
+    specs = (vertical_specs + top_specs)[:strip_limit]
 
     records = []
     sided = {"LEFT": [], "RIGHT": []}
