@@ -233,7 +233,7 @@ def _panel_sources(full_rgb, panels):
     return usable
 
 
-def _strip_specs(rgb, plot_box):
+def _strip_specs(rgb, plot_box, *, panel_local=False):
     height, width = rgb.shape[:2]
     if plot_box is None:
         # With no structure, restrict the fallback to image-edge zones.
@@ -245,8 +245,11 @@ def _strip_specs(rgb, plot_box):
         ]
     x0, y0, x1, y1 = plot_box
     box_width, box_height = x1 - x0, y1 - y0
-    vertical_top = max(0, int(round(y0 - 0.15 * box_height)))
-    vertical_bottom = min(height, int(round(y1 + 0.15 * box_height)))
+    if panel_local:
+        vertical_top, vertical_bottom = 0, height
+    else:
+        vertical_top = max(0, int(round(y0 - 0.35 * box_height)))
+        vertical_bottom = min(height, int(round(y1 + 0.35 * box_height)))
     left = (
         max(0, int(round(x0 - 0.32 * box_width))),
         vertical_top,
@@ -274,12 +277,30 @@ def _strip_specs(rgb, plot_box):
         min(width, int(round(x1 + 0.32 * box_width))),
         bottom,
     )
-    return [
+    specs = [
         ("LEFT", "vertical", left, (90, 270)),
         ("RIGHT", "vertical", right, (90, 270)),
         ("LEFT", "top", top_left, (0,)),
         ("RIGHT", "top", top_right, (0,)),
     ]
+    if panel_local:
+        # Horizontal mid-side strips complement the vertical orientations
+        # without leaving the panel crop or consuming neighboring panels.
+        specs.extend([
+            ("LEFT", "mid", (
+                max(0, int(round(x0 - 0.32 * box_width))),
+                max(0, int(round(y0))),
+                min(width, int(round(x0 + 0.10 * box_width))),
+                min(height, int(round(y1))),
+            ), (0,)),
+            ("RIGHT", "mid", (
+                max(0, int(round(x1 - 0.10 * box_width))),
+                max(0, int(round(y0))),
+                min(width, int(round(x1 + 0.32 * box_width))),
+                min(height, int(round(y1))),
+            ), (0,)),
+        ])
+    return specs
 
 
 def scan_figure_axis_strips(
@@ -326,6 +347,7 @@ def scan_figure_axis_strips(
     tier1_vertical = []
     tier2_vertical = []
     top_specs = []
+    mid_specs = []
     seen_strip_coordinates = set()
 
     def _append_strip_spec(
@@ -343,7 +365,7 @@ def scan_figure_axis_strips(
             x0 + origin_x, y0 + origin_y,
             x1 + origin_x, y1 + origin_y,
         )
-        coordinate_key = (side, strip_kind, *absolute_bounds)
+        coordinate_key = (side, *absolute_bounds, tuple(rotations))
         if coordinate_key in seen_strip_coordinates:
             return
         seen_strip_coordinates.add(coordinate_key)
@@ -369,13 +391,19 @@ def scan_figure_axis_strips(
             panel_origin = source["panel_origin"]
             if panel_plot_box is not None:
                 for side, strip_kind, bounds, rotations in _strip_specs(
-                    panel_rgb, panel_plot_box,
+                    panel_rgb, panel_plot_box, panel_local=True,
                 ):
                     if strip_kind == "vertical":
                         _append_strip_spec(
                             tier1_vertical, source_index, panel_rgb, bounds,
                             rotations, side, strip_kind, panel_origin,
                             "TIER_1_PANEL_LOCAL",
+                        )
+                    elif strip_kind == "mid":
+                        _append_strip_spec(
+                            mid_specs, source_index, panel_rgb, bounds,
+                            rotations, side, strip_kind, panel_origin,
+                            "TIER_3_MID_PANEL_LOCAL",
                         )
 
             full_plot_box = source["full_plot_box"]
@@ -397,7 +425,7 @@ def scan_figure_axis_strips(
 
     # Panel-local vertical strips get first claim, followed by expanded
     # full-image vertical strips, then the zero-degree top strips.
-    specs = (tier1_vertical + tier2_vertical + top_specs)[:strip_limit]
+    specs = (tier1_vertical + tier2_vertical + top_specs + mid_specs)[:strip_limit]
 
     records = []
     sided = {"LEFT": [], "RIGHT": []}
