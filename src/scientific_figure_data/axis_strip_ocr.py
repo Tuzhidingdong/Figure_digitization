@@ -190,7 +190,7 @@ def _run_recognizer(runner, image):
 
 
 def _panel_sources(full_rgb, panels):
-    """Yield full-figure RGB arrays and plot boxes in full-image pixel coordinates."""
+    """Return panel-local crops and their matching full-image plot coordinates."""
     height, width = full_rgb.shape[:2]
     usable = []
     if isinstance(panels, (list, tuple)):
@@ -200,7 +200,7 @@ def _panel_sources(full_rgb, panels):
             bbox = _valid_box(panel.get("bbox"), width, height)
             if bbox is None:
                 continue
-            px0, py0, _px1, _py1 = bbox
+            bx0, by0, bx1, by1 = bbox
             plot_box = panel.get("plot_box")
             coordinate_space = str(
                 panel.get("plot_box_coordinate_space") or "PANEL_IMAGE_PIXELS"
@@ -208,14 +208,28 @@ def _panel_sources(full_rgb, panels):
             try:
                 x0, y0, x1, y1 = (float(item) for item in plot_box)
                 if coordinate_space not in {"IMAGE_PIXELS", "SOURCE_IMAGE_PIXELS"}:
-                    x0, x1 = x0 + px0, x1 + px0
-                    y0, y1 = y0 + py0, y1 + py0
-                plot_box = [x0, y0, x1, y1]
+                    x0, x1 = x0 + bx0, x1 + bx0
+                    y0, y1 = y0 + by0, y1 + by0
+                full_plot_box = _valid_box(
+                    (x0, y0, x1, y1), width, height,
+                )
             except (TypeError, ValueError, OverflowError):
-                plot_box = None
-            image_box = _valid_box(plot_box, width, height)
-            if image_box is not None:
-                usable.append((full_rgb, image_box))
+                full_plot_box = None
+            if full_plot_box is None:
+                continue
+            fx0, fy0, fx1, fy1 = full_plot_box
+            panel_width, panel_height = bx1 - bx0, by1 - by0
+            panel_plot_box = _valid_box(
+                (fx0 - bx0, fy0 - by0, fx1 - bx0, fy1 - by0),
+                panel_width,
+                panel_height,
+            )
+            usable.append({
+                "panel_rgb": full_rgb[by0:by1, bx0:bx1],
+                "panel_origin": (bx0, by0),
+                "panel_plot_box": panel_plot_box,
+                "full_plot_box": full_plot_box,
+            })
     return usable
 
 
@@ -307,36 +321,92 @@ def scan_figure_axis_strips(
         call_limit = max(0, min(int(max_recognition_calls), 480))
     except (TypeError, ValueError, OverflowError):
         strip_limit, call_limit = DEFAULT_MAX_STRIPS, DEFAULT_MAX_RECOGNITION_CALLS
-    sources = _panel_sources(full_rgb, panels)
-    fallback_used = not sources
-    if fallback_used:
-        sources = [(full_rgb, None)]
-
-    vertical_specs = []
+    panel_sources = _panel_sources(full_rgb, panels)[:24]
+    fallback_used = not panel_sources
+    tier1_vertical = []
+    tier2_vertical = []
     top_specs = []
-    for source_index, (panel_rgb, plot_box) in enumerate(sources[:24]):
-        for side, strip_kind, bounds, rotations in _strip_specs(panel_rgb, plot_box):
-            x0, y0, x1, y1 = bounds
-            x0, y0 = max(0, x0), max(0, y0)
-            x1, y1 = min(panel_rgb.shape[1], x1), min(panel_rgb.shape[0], y1)
-            if x1 <= x0 or y1 <= y0:
-                continue
-            spec = (
-                source_index, side, strip_kind,
-                panel_rgb[y0:y1, x0:x1].copy(), rotations,
+    seen_strip_coordinates = set()
+
+    def _append_strip_spec(
+        target, source_index, source_rgb, bounds, rotations,
+        side, strip_kind, origin, tier,
+    ):
+        x0, y0, x1, y1 = bounds
+        x0, y0 = max(0, int(x0)), max(0, int(y0))
+        x1 = min(source_rgb.shape[1], int(x1))
+        y1 = min(source_rgb.shape[0], int(y1))
+        if x1 <= x0 or y1 <= y0:
+            return
+        origin_x, origin_y = origin
+        absolute_bounds = (
+            x0 + origin_x, y0 + origin_y,
+            x1 + origin_x, y1 + origin_y,
+        )
+        coordinate_key = (side, strip_kind, *absolute_bounds)
+        if coordinate_key in seen_strip_coordinates:
+            return
+        seen_strip_coordinates.add(coordinate_key)
+        target.append((
+            source_index, side, strip_kind,
+            source_rgb[y0:y1, x0:x1].copy(), rotations, tier,
+        ))
+
+    if fallback_used:
+        # Preserve the bounded whole-image edge fallback when no panel plot box
+        # can be normalized.
+        for side, strip_kind, bounds, rotations in _strip_specs(full_rgb, None):
+            target = tier2_vertical if strip_kind == "vertical" else top_specs
+            tier = "TIER_2_FULL_IMAGE" if strip_kind == "vertical" else "TIER_3_TOP"
+            _append_strip_spec(
+                target, 0, full_rgb, bounds, rotations,
+                side, strip_kind, (0, 0), tier,
             )
-            if strip_kind == "vertical":
-                vertical_specs.append(spec)
-            elif strip_kind == "top":
-                top_specs.append(spec)
-    # Give every panel's vertical (90/270 degree) strips first claim on budget.
-    specs = (vertical_specs + top_specs)[:strip_limit]
+    else:
+        for source_index, source in enumerate(panel_sources):
+            panel_rgb = source["panel_rgb"]
+            panel_plot_box = source["panel_plot_box"]
+            panel_origin = source["panel_origin"]
+            if panel_plot_box is not None:
+                for side, strip_kind, bounds, rotations in _strip_specs(
+                    panel_rgb, panel_plot_box,
+                ):
+                    if strip_kind == "vertical":
+                        _append_strip_spec(
+                            tier1_vertical, source_index, panel_rgb, bounds,
+                            rotations, side, strip_kind, panel_origin,
+                            "TIER_1_PANEL_LOCAL",
+                        )
+
+            full_plot_box = source["full_plot_box"]
+            for side, strip_kind, bounds, rotations in _strip_specs(
+                full_rgb, full_plot_box,
+            ):
+                if strip_kind == "vertical":
+                    _append_strip_spec(
+                        tier2_vertical, source_index, full_rgb, bounds,
+                        rotations, side, strip_kind, (0, 0),
+                        "TIER_2_FULL_IMAGE",
+                    )
+                elif strip_kind == "top":
+                    _append_strip_spec(
+                        top_specs, source_index, full_rgb, bounds,
+                        rotations, side, strip_kind, (0, 0),
+                        "TIER_3_TOP",
+                    )
+
+    # Panel-local vertical strips get first claim, followed by expanded
+    # full-image vertical strips, then the zero-degree top strips.
+    specs = (tier1_vertical + tier2_vertical + top_specs)[:strip_limit]
 
     records = []
     sided = {"LEFT": [], "RIGHT": []}
     seen = {"LEFT": set(), "RIGHT": set()}
     calls = 0
-    def _append_candidate(text, side, rotation, strip_kind, source_index, candidate_kind, line_indices):
+    def _append_candidate(
+        text, side, rotation, strip_kind, source_index, strip_tier,
+        candidate_kind, line_indices,
+    ):
         normalized = " ".join(str(text).split())
         if not normalized:
             return
@@ -349,12 +419,13 @@ def scan_figure_axis_strips(
             "side": side,
             "orientation_degrees": rotation,
             "strip_kind": strip_kind,
+            "strip_tier": strip_tier,
             "panel_index": source_index,
             "candidate_kind": candidate_kind,
             "line_indices": list(line_indices),
         })
 
-    for source_index, side, strip_kind, strip_rgb, rotations in specs:
+    for source_index, side, strip_kind, strip_rgb, rotations, strip_tier in specs:
         for rotation in rotations:
             if calls >= call_limit:
                 break
@@ -378,6 +449,7 @@ def scan_figure_axis_strips(
                     rotation,
                     strip_kind,
                     source_index,
+                    strip_tier,
                     "single_line",
                     (line_index,),
                 )
@@ -391,6 +463,7 @@ def scan_figure_axis_strips(
                     rotation,
                     strip_kind,
                     source_index,
+                    strip_tier,
                     "adjacent_lines",
                     (
                         recognized_line_indices[line_index],
