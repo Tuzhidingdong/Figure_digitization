@@ -1002,7 +1002,10 @@ def _task_profile_pre_filter(
                 "match_priority": figure_match.get("match_priority"),
                 "match_priority_score": figure_match.get("match_priority_score", 0),
                 "match_components": figure_match.get("match_components", []),
-                "profile_match_reason": figure_match.get("reason"),
+                "profile_match_reason": (
+                    "RASTER_AXIS_TITLE_MATCH" if raster_axis_title_match
+                    else figure_match.get("reason")
+                ),
                 "target_y_axis_side": figure_match.get("target_y_axis_side"),
                 "vector_axis_scan_used": bool(vector_axis_scan_used),
                 "matched_panel_ids": [
@@ -1021,7 +1024,10 @@ def _task_profile_pre_filter(
                 "match_priority": figure_match.get("match_priority"),
                 "match_priority_score": figure_match.get("match_priority_score", 0),
                 "match_components": figure_match.get("match_components", []),
-                "profile_match_reason": figure_match.get("reason"),
+                "profile_match_reason": (
+                    "RASTER_AXIS_TITLE_MATCH" if raster_axis_title_match
+                    else figure_match.get("reason")
+                ),
                 "target_y_axis_side": figure_match.get("target_y_axis_side"),
                 "vector_axis_scan_used": bool(vector_axis_scan_used),
                 "matched_panel_ids": [],

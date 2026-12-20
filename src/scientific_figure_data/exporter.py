@@ -273,6 +273,33 @@ def _profile_panel_gate_reasons(
         return []
 
     reasons = []
+    calibrated_series = [
+        item for item in panel_series if _is_valid_calibrated_curve(item)
+    ]
+    target_sides = set()
+    assigned_sides = []
+    for item in calibrated_series:
+        provenance = item.get("trace_provenance")
+        provenance = provenance if isinstance(provenance, dict) else {}
+        metadata = provenance.get("metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        target_side = str(metadata.get("target_y_axis_side") or "").strip().upper()
+        if target_side in {"LEFT", "RIGHT"}:
+            target_sides.add(target_side)
+        assignment = metadata.get("series_axis_assignment")
+        assignment = assignment if isinstance(assignment, dict) else {}
+        assigned_sides.append((
+            str(assignment.get("status") or "").strip().upper(),
+            str(assignment.get("selected_side") or "").strip().upper(),
+        ))
+    if len(calibrated_series) > 0 and len(target_sides) == 1:
+        target_side = next(iter(target_sides))
+        opposite_side = "LEFT" if target_side == "RIGHT" else "RIGHT"
+        if all(
+            status == "ASSIGNED" and selected_side == opposite_side
+            for status, selected_side in assigned_sides
+        ):
+            reasons.append("TARGET_Y_AXIS_SIDE_SERIES_MISMATCH")
     minimum_y_max = _optional_float(target_selection.get("min_expected_y_max"))
     if minimum_y_max is not None:
         calibrated_y_maxima = []

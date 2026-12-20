@@ -6172,8 +6172,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
         figure_profile_match = semantic_figure_profile_matches.get(
             figure_index, {},
         )
+        source_profile_match_reason = source_figure.get("profile_match_reason")
         figure["profile_match_reason"] = (
-            figure_profile_match.get("reason") or source_figure.get("profile_match_reason")
+            "RASTER_AXIS_TITLE_MATCH"
+            if source_profile_match_reason == "RASTER_AXIS_TITLE_MATCH"
+            else figure_profile_match.get("reason") or source_profile_match_reason
         )
         figure["vector_axis_scan_used"] = bool(
             source_figure.get("vector_axis_scan_used")
