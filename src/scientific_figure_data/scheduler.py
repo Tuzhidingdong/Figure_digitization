@@ -1169,6 +1169,7 @@ def _layout_requires_deferred_profile_filter(
     paper_relative: str,
     snapshot: PaperSnapshot,
     options: dict,
+    profile: Any | None = None,
 ) -> bool:
     """Defer pre-filtering when opt-in PDF layout can create or repair SI assets."""
     if options.get("layout_backend", "none") == "none":
@@ -1192,6 +1193,24 @@ def _layout_requires_deferred_profile_filter(
             if resolved.is_file() and resolved.suffix.lower() == ".pdf":
                 return resolved
         return None
+
+    target_selection = (
+        profile.get("target_selection") if isinstance(profile, dict) else {}
+    )
+    raster_title_fallback_enabled = (
+        isinstance(target_selection, dict)
+        and target_selection.get("allow_axis_title_override") is True
+        and bool(target_selection.get("y_axis_title_patterns"))
+    )
+    if raster_title_fallback_enabled:
+        has_local_pdf = any(
+            artifact_path(item.path) is not None for item in pdf_artifacts
+        )
+        if not has_local_pdf and snapshot.resolved_main_pdf:
+            has_local_pdf = artifact_path(str(snapshot.resolved_main_pdf)) is not None
+        if has_local_pdf:
+            # Main-PDF figures do not have local PNGs until pipeline layout runs.
+            return True
 
     si_pdf_paths = {
         resolved
@@ -1395,7 +1414,7 @@ def _process_paper_task(input_root: str, paper_relative: str, output_root: str,
     cpu_started = time.process_time()
     profile = options.get("task_profile")
     defer_profile_filter = bool(profile) and _layout_requires_deferred_profile_filter(
-        Path(input_root), paper_relative, input_snapshot, options,
+        Path(input_root), paper_relative, input_snapshot, options, profile,
     )
     if not profile or defer_profile_filter:
         pipeline_options = dict(options)
