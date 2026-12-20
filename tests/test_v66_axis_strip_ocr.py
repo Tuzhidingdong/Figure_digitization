@@ -836,10 +836,81 @@ def test_identical_panel_local_and_full_image_strips_are_deduplicated_before_ocr
         image, [_panel()], ocr_runner=run,
     )
 
-    # Two unique vertical strips plus two unique top strips; the identical
-    # Tier-2 vertical coordinates are removed before any OCR call is made.
-    assert result["strip_count"] == 4
-    assert len(calls) == 2
+    # Tier-2 duplicates are removed, while the two distinct horizontal
+    # mid-side strips remain scheduled after the original top strips.
+    assert result["strip_count"] == 6
+    assert len(calls) == 3
     assert {
         item["strip_tier"] for item in result["records"]
-    } == {"TIER_1_PANEL_LOCAL"}
+    } == {"TIER_1_PANEL_LOCAL", "TIER_3_MID_PANEL_LOCAL"}
+
+
+
+def test_panel_local_vertical_strips_cover_entire_panel_height():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # This mark is above the old plot-box minus 15% crop, but inside the panel.
+    draw.rectangle((78, 18, 90, 31), fill=(20, 20, 20))
+    run, _calls = _fake_runner("upper axis title")
+    result = scan_figure_axis_strips(image, [_panel()], ocr_runner=run)
+
+    assert any(
+        item["side"] == "LEFT"
+        and item["strip_kind"] == "vertical"
+        and item["strip_tier"] == "TIER_1_PANEL_LOCAL"
+        and item["text"] == "upper axis title"
+        for item in result["records"]
+    )
+
+
+def test_full_image_vertical_strips_extend_35_percent_past_panel_bbox():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # The title starts 40 px below the panel bbox and is still in the 35%-expanded
+    # full-image strip (112 px for this plot-box height).
+    draw.rectangle((416, 460, 428, 474), fill=(20, 20, 20))
+    compact_panel = {
+        "bbox": [140, 100, 370, 420],
+        "plot_box": [0, 0, 230, 320],
+        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+    }
+    run, _calls = _fake_runner("extended axis title")
+    result = scan_figure_axis_strips(image, [compact_panel], ocr_runner=run)
+
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "vertical"
+        and item["strip_tier"] == "TIER_2_FULL_IMAGE"
+        and item["text"] == "extended axis title"
+        for item in result["records"]
+    )
+
+
+def test_panel_mid_right_horizontal_strip_keeps_zero_degree_orientation_distinct():
+    image = Image.new("RGB", (520, 520), "white")
+    draw = ImageDraw.Draw(image)
+    # The panel plot box fills its panel, so the mid-right crop shares exact
+    # coordinates with the Tier-1 right crop but has a different rotation set.
+    draw.rectangle((352, 248, 366, 259), fill=(20, 20, 20))
+    full_panel = {
+        "bbox": [140, 100, 370, 420],
+        "plot_box": [0, 0, 230, 320],
+        "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+    }
+    run, _calls = _fake_runner("horizontal side title")
+    result = scan_figure_axis_strips(image, [full_panel], ocr_runner=run)
+
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "vertical"
+        and item["strip_tier"] == "TIER_1_PANEL_LOCAL"
+        for item in result["records"]
+    )
+    assert any(
+        item["side"] == "RIGHT"
+        and item["strip_kind"] == "mid"
+        and item["strip_tier"] == "TIER_3_MID_PANEL_LOCAL"
+        and item["orientation_degrees"] == 0
+        and item["text"] == "horizontal side title"
+        for item in result["records"]
+    )
