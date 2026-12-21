@@ -159,7 +159,8 @@ def test_lower_fallback_band_rejects_only_two_numeric_anchors():
     fallback = extracted["diagnostics"]["x"]["band_fallback"]
     assert fallback["applied"] is True
     assert fallback["accepted"] is False
-    assert fallback["selected_count"] == 0
+    assert fallback["linear_consensus_count"] == 2
+    assert fallback["reason"] == "FEWER_THAN_THREE_LINEAR_ANCHORS"
 
 
 def test_lower_fallback_band_rejects_non_monotonic_numeric_noise():
