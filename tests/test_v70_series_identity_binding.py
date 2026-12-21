@@ -168,3 +168,12 @@ def test_exporter_preserves_contrast_between_real_legend_identities(tmp_path):
     assert {
         item["value"] for item in identity_contrast["by_series"].values()
     } == {"Control", "Modified"}
+
+
+def test_single_track_does_not_bind_a_color_mismatched_single_legend_entry():
+    assigned = pipeline._assign_legend_entries_to_tracks(
+        [{"track_id": "blue-track", "median_source_rgb": [0, 0, 255]}],
+        [{"text": "Red", "color_rgb": [255, 0, 0]}],
+    )
+
+    assert assigned == {}
