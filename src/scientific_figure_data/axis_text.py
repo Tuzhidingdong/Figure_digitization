@@ -1362,7 +1362,9 @@ def extract_numeric_axis_anchors(
         fallback_upper = y1 - max(
             min_margin_pixels, (y1 - y0) * 0.40
         )
-        fallback_lower = y1 + margin_y
+        fallback_lower = y1 + max(
+            min_margin_pixels, (y1 - y0) * 0.40
+        )
         fallback_x_candidates = []
         fallback_x_edge_tolerance = max(4.0, float(min_margin_pixels))
 
