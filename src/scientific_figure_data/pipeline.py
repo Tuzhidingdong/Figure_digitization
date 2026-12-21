@@ -2055,8 +2055,16 @@ def _legend_entries_with_swatch_color(
                 distance = np.sqrt(((region - 255.0) ** 2).mean(axis=1))
                 ink = region[distance >= 18.0]
                 if len(ink):
+                    chroma = ink.max(axis=1) - ink.min(axis=1)
+                    chromatic = ink[chroma >= 24.0]
+                    selected_ink = (
+                        chromatic
+                        if len(chromatic) >= max(3, int(len(ink) * 0.15))
+                        else ink
+                    )
                     color_rgb = [
-                        int(round(value)) for value in np.median(ink, axis=0)
+                        int(round(value))
+                        for value in np.median(selected_ink, axis=0)
                     ]
         entries.append({
             "text": item["text"], "box": item.get("box"),
@@ -2065,7 +2073,9 @@ def _legend_entries_with_swatch_color(
     return entries
 
 
-def _match_legend_entry(track: dict, entries: list[dict]) -> dict | None:
+def _match_legend_entry(
+    track: dict, entries: list[dict], *, allow_single_fallback: bool = True,
+) -> dict | None:
     """Match a track to legend text by swatch colour, never by guessing a name."""
     if not entries:
         return None
@@ -2085,9 +2095,63 @@ def _match_legend_entry(track: dict, entries: list[dict]) -> dict | None:
             distance, index = min(scored)
             if distance <= 96.0:
                 return entries[index]
-    if len(entries) == 1:
+    if len(entries) == 1 and allow_single_fallback:
         return entries[0]
     return None
+
+
+def _assign_legend_entries_to_tracks(
+    tracks: list[dict],
+    entries: list[dict],
+    max_color_distance: float = 96.0,
+) -> dict[str, dict]:
+    """Assign legend entries to tracks with strict one-to-one colour matching."""
+    if not tracks or not entries:
+        return {}
+
+    def track_key(track: dict, index: int) -> str:
+        return str(track.get("track_id") or f"TR{index + 1:02d}")
+
+    def color_distance(track: dict, entry: dict) -> float | None:
+        track_rgb = track.get("median_source_rgb")
+        entry_rgb = entry.get("color_rgb")
+        if not (
+            isinstance(track_rgb, (list, tuple)) and len(track_rgb) == 3
+            and isinstance(entry_rgb, (list, tuple)) and len(entry_rgb) == 3
+        ):
+            return None
+        try:
+            return math.sqrt(sum(
+                (float(track_rgb[channel]) - float(entry_rgb[channel])) ** 2
+                for channel in range(3)
+            ))
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    limit = float(max_color_distance)
+    if len(tracks) == 1 and len(entries) == 1:
+        distance = color_distance(tracks[0], entries[0])
+        if distance is None or distance <= limit:
+            return {track_key(tracks[0], 0): entries[0]}
+        return {}
+
+    candidates = []
+    for track_index, track in enumerate(tracks):
+        for entry_index, entry in enumerate(entries):
+            distance = color_distance(track, entry)
+            if distance is not None and distance <= limit:
+                candidates.append((distance, track_index, entry_index))
+
+    assigned: dict[str, dict] = {}
+    used_tracks = set()
+    used_entries = set()
+    for _, track_index, entry_index in sorted(candidates):
+        if track_index in used_tracks or entry_index in used_entries:
+            continue
+        assigned[track_key(tracks[track_index], track_index)] = entries[entry_index]
+        used_tracks.add(track_index)
+        used_entries.add(entry_index)
+    return assigned
 
 
 def _panel_needs_v5_multitrack(records: list[SeriesRecord]) -> bool:
@@ -2195,29 +2259,46 @@ def _v5_multitrack_series_records(
     legend_entries = _legend_entries_with_swatch_color(
         image_path, legend_exclusion
     )
+    legend_bindings = _assign_legend_entries_to_tracks(tracks, legend_entries)
     positional_legend: dict[str, dict] = {}
-    if len(legend_entries) == len(tracks):
-        def track_center_y(track: dict) -> float:
-            ys = [
-                float(point["pixel_y"])
-                for point in track.get("point_records", [])
-                if isinstance(point, dict) and point.get("pixel_y") is not None
-            ]
-            return sum(ys) / len(ys) if ys else 0.0
+    if len(tracks) > 1 and len(legend_entries) == len(tracks):
+        def track_key(track: dict, index: int) -> str:
+            return str(track.get("track_id") or f"TR{index + 1:02d}")
 
-        def entry_center_y(entry: dict) -> float:
-            box = entry.get("box")
-            if isinstance(box, (list, tuple)) and len(box) == 4:
-                return (float(box[1]) + float(box[3])) / 2.0
-            return 0.0
+        used_entry_ids = {id(entry) for entry in legend_bindings.values()}
+        remaining_tracks = [
+            (index, track)
+            for index, track in enumerate(tracks)
+            if track_key(track, index) not in legend_bindings
+        ]
+        remaining_entries = [
+            entry for entry in legend_entries if id(entry) not in used_entry_ids
+        ]
 
-        positional_legend = {
-            str(track.get("track_id")): entry
-            for track, entry in zip(
-                sorted(tracks, key=track_center_y),
-                sorted(legend_entries, key=entry_center_y),
-            )
-        }
+        if len(remaining_tracks) == len(remaining_entries):
+            def track_center_y(item: tuple[int, dict]) -> float:
+                _, track = item
+                ys = [
+                    float(point["pixel_y"])
+                    for point in track.get("point_records", [])
+                    if isinstance(point, dict) and point.get("pixel_y") is not None
+                ]
+                return sum(ys) / len(ys) if ys else 0.0
+
+            def entry_center_y(entry: dict) -> float:
+                box = entry.get("box")
+                if isinstance(box, (list, tuple)) and len(box) == 4:
+                    return (float(box[1]) + float(box[3])) / 2.0
+                return 0.0
+
+            positional_legend = {
+                track_key(track, index): entry
+                for (index, track), entry in zip(
+                    sorted(remaining_tracks, key=track_center_y),
+                    sorted(remaining_entries, key=entry_center_y),
+                )
+            }
+            legend_bindings.update(positional_legend)
     legend_summary = {
         "status": legend_exclusion.get("status"),
         "reason": legend_exclusion.get("reason"),
@@ -2308,8 +2389,8 @@ def _v5_multitrack_series_records(
     )
 
     produced: list[SeriesRecord] = []
-    for track in tracks:
-        track_id = str(track.get("track_id") or f"TR{len(produced) + 1:02d}")
+    for track_index, track in enumerate(tracks):
+        track_id = str(track.get("track_id") or f"TR{track_index + 1:02d}")
         track_status = str(track.get("status"))
         point_records = [
             point for point in track.get("point_records", [])
@@ -2332,10 +2413,7 @@ def _v5_multitrack_series_records(
         if not points:
             continue
 
-        legend_entry = (
-            _match_legend_entry(track, legend_entries)
-            or positional_legend.get(track_id)
-        )
+        legend_entry = legend_bindings.get(track_id)
         legend_text = legend_entry["text"] if legend_entry else None
         series_id = namespaced_id(
             paper_id, f"{figure_id}_{panel_id}_v5_{track_id}"
