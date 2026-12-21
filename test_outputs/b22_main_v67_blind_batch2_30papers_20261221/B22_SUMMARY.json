@@ -1,0 +1,105 @@
+{
+ "schema_version": "1.0",
+ "task": "B22 main V6.7 Batch 2 blind generalization (30 unseen papers)",
+ "locked_sha": "15f08a42c79bd2d3f8be3ee94baeeb4ccc854a2e",
+ "sampling": {
+  "seed": 20261221,
+  "source_pool": "papers_pdf (3,305 PDF)",
+  "selected": 30,
+  "si_paired": 10,
+  "batch1_overlap": 0,
+  "duplicate_main_pdfs": 0,
+  "rule": "filename-sorted deterministic shuffle, no manual CE selection"
+ },
+ "composition": {
+  "papers_with_si": 10,
+  "papers_without_si": 20
+ },
+ "run": {
+  "elapsed_s": 7146.9,
+  "avg_s_per_paper": 238.2,
+  "max_paper_s": 549.0,
+  "max_paper_id": "B2-P03",
+  "peak_rss_mib": 1119.9,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel": {
+  "ce_candidate_papers": 12,
+  "match_sources": {
+   "POSITIVE_PATTERN_MATCH": {
+    "papers": 6,
+    "figures": 11
+   },
+   "VECTOR_AXIS_TITLE_MATCH": {
+    "papers": 2,
+    "figures": 2
+   },
+   "RASTER_AXIS_TITLE_MATCH": {
+    "papers": 9,
+    "figures": 14
+   }
+  },
+  "papers_with_physical_series": 11,
+  "ready_papers": 8,
+  "ready_panels": 16,
+  "physical_series": 134,
+  "physical_points": 25465,
+  "both_calibrated_series": 131,
+  "si_caption_rate": "216/228",
+  "si_x_calibrated": 56,
+  "si_both_calibrated": 52,
+  "si_ready_panels": 10
+ },
+ "batch1_b21_comparison": {
+  "papers": 20,
+  "ce_candidate_papers": 12,
+  "ready_papers": 8,
+  "ready_panels": 18,
+  "physical_series": 84,
+  "physical_points": 17528,
+  "si_caption_rate": "290/312",
+  "si_x_calibrated": 57,
+  "si_both_calibrated": 37,
+  "si_ready_panels": 9,
+  "elapsed_s": 5754.9,
+  "peak_rss_mib": 1500.7
+ },
+ "purity": {
+  "suspicious_ready_panels": 0,
+  "guard_panels_target_side_mismatch": 5,
+  "double_anchor_x_series": 211,
+  "x_calibrated_series": 211,
+  "single_anchor_x_series": 0,
+  "flagged_series": 0,
+  "fake_ready": 0
+ },
+ "blocking_top5": [
+  [
+   "CURVES_MISSING_OR_UNCALIBRATED",
+   54
+  ],
+  [
+   "NO_REPORTED_CONDITIONS",
+   25
+  ],
+  [
+   "NON_TARGET_PANEL_AXIS_MISMATCH",
+   9
+  ],
+  [
+   "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH",
+   5
+  ],
+  [
+   "PANEL_Y_RANGE_BELOW_TARGET_MIN",
+   2
+  ]
+ ]
+}
