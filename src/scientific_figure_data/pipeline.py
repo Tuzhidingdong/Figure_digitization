@@ -2152,6 +2152,8 @@ def _assign_legend_entries_to_tracks(
         used_tracks.add(track_index)
         used_entries.add(entry_index)
     return assigned
+
+
 def _panel_needs_v5_multitrack(records: list[SeriesRecord]) -> bool:
     """Detect panels whose monochrome trace stage produced no usable curve."""
     if not records or any(record.points for record in records):
