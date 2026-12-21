@@ -2259,7 +2259,7 @@ def _v5_multitrack_series_records(
     )
     legend_bindings = _assign_legend_entries_to_tracks(tracks, legend_entries)
     positional_legend: dict[str, dict] = {}
-    if len(legend_entries) == len(tracks):
+    if len(tracks) > 1 and len(legend_entries) == len(tracks):
         def track_key(track: dict, index: int) -> str:
             return str(track.get("track_id") or f"TR{index + 1:02d}")
 
