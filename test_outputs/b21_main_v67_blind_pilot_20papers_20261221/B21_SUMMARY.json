@@ -1,0 +1,387 @@
+{
+ "schema_version": "1.0",
+ "task": "B21 main V6.7-T1 + V6.7-T2 blind pilot (20 papers)",
+ "locked_sha": "15f08a42c79bd2d3f8be3ee94baeeb4ccc854a2e",
+ "input_lock": {
+  "reference": "B18_EVIDENCE_SHA256",
+  "main": "20/20",
+  "si": "12/12"
+ },
+ "run": {
+  "elapsed_s": 5754.9,
+  "peak_rss_mib": 1500.7,
+  "completed": 7,
+  "needs_review": 13,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel": {
+  "ce_candidate_papers": 12,
+  "ce_true_denominator": 16,
+  "ce_recall": "75%",
+  "papers_with_physical_series": 8,
+  "ready_papers": 8,
+  "ready_panels": 18,
+  "physical_series": 84,
+  "physical_points": 17528,
+  "si_series_x_calibrated": 57,
+  "si_series_both_calibrated": 37,
+  "si_ready_panels": 9,
+  "flagged_series": 0,
+  "fake_ready_panels": 0
+ },
+ "deltas_vs_b18": {
+  "ce_candidate_papers": 0,
+  "papers_with_physical_series": 0,
+  "ready_papers": 1,
+  "ready_panels": 1,
+  "physical_series": 0,
+  "physical_points": 0,
+  "si_x": 0,
+  "si_both": 0,
+  "si_ready": 1,
+  "elapsed_s": -48.3
+ },
+ "v67_t1_si_captions": {
+  "total_b21": "290/312",
+  "total_b18": "238/313",
+  "per_paper": {
+   "B1-P01": {
+    "b18": "22/23",
+    "b21": "22/23"
+   },
+   "B1-P02": {
+    "b18": "23/25",
+    "b21": "23/25"
+   },
+   "B1-P05": {
+    "b18": "18/21",
+    "b21": "18/21"
+   },
+   "B1-P06": {
+    "b18": "14/15",
+    "b21": "14/14"
+   },
+   "B1-P08": {
+    "b18": "24/35",
+    "b21": "24/35"
+   },
+   "B1-P09": {
+    "b18": "29/30",
+    "b21": "29/30"
+   },
+   "B1-P10": {
+    "b18": "0/22",
+    "b21": "20/22"
+   },
+   "B1-P11": {
+    "b18": "27/27",
+    "b21": "27/27"
+   },
+   "B1-P13": {
+    "b18": "2/34",
+    "b21": "34/34"
+   },
+   "B1-P15": {
+    "b18": "20/21",
+    "b21": "20/21"
+   },
+   "B1-P16": {
+    "b18": "13/13",
+    "b21": "13/13"
+   },
+   "B1-P18": {
+    "b18": "46/47",
+    "b21": "46/47"
+   }
+  }
+ },
+ "v67_t1_new_ready": [
+  {
+   "paper_id": "B1-P13",
+   "figure_id": "SI_01_FIG_P0034_001",
+   "panel_id": "auto-single-frame",
+   "physical_points": 2178,
+   "both_calibrated": 9,
+   "reported_slots": 10
+  }
+ ],
+ "v67_t2_f1_targets": {
+  "targets": 24,
+  "exact_panel_present": 23,
+  "x": 9,
+  "both": 2,
+  "ready": 2,
+  "b18": {
+   "x": 9,
+   "both": 2,
+   "ready": 2
+  },
+  "by_class": {
+   "G1": {
+    "targets": 7,
+    "recovered_x": 1,
+    "recovered_both": 1,
+    "recovered_ready": 1
+   },
+   "G2": {
+    "targets": 10,
+    "recovered_x": 1,
+    "recovered_both": 1,
+    "recovered_ready": 1
+   },
+   "G5": {
+    "targets": 7,
+    "recovered_x": 7,
+    "recovered_both": 0,
+    "recovered_ready": 0
+   }
+  }
+ },
+ "true_negatives": {
+  "B1-P02": {
+   "raster_axis_title_match": 0,
+   "positive_pattern_match": 0,
+   "ready": 0
+  },
+  "B1-P03": {
+   "raster_axis_title_match": 0,
+   "positive_pattern_match": 0,
+   "ready": 0
+  },
+  "B1-P04": {
+   "raster_axis_title_match": 0,
+   "positive_pattern_match": 0,
+   "ready": 0
+  },
+  "B1-P05": {
+   "raster_axis_title_match": 0,
+   "positive_pattern_match": 0,
+   "ready": 0
+  }
+ },
+ "retention": {
+  "b11_b12_ready": "8/8",
+  "b18_ready": "17/17",
+  "ready_panels_now": 18
+ },
+ "guards": [
+  {
+   "paper_id": "B1-P01",
+   "figure_id": "MAIN_FIG_P4_02",
+   "panel_id": "auto-frame-11",
+   "readiness": "NOT_READY_PROFILE_PANEL_GATE",
+   "blocking": [
+    "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH"
+   ]
+  },
+  {
+   "paper_id": "B1-P10",
+   "figure_id": "VEC_MAIN_P42_01",
+   "panel_id": "auto-frame-07",
+   "readiness": "NOT_READY_PROFILE_PANEL_GATE",
+   "blocking": [
+    "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH"
+   ]
+  }
+ ],
+ "ready_panel_checks": {
+  "y_range_within_0_110": 18,
+  "reported_ge_1": 18,
+  "x_monotonic_all": 18,
+  "both_calibrated_ge_1": 18,
+  "fake_ready": 0
+ },
+ "double_anchor_x": {
+  "x_calibrated_series": 151,
+  "double_anchor_series": 151,
+  "single_anchor": 0
+ },
+ "five_paper_followup": {
+  "B1-P08": {
+   "b18": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 0
+   },
+   "b21": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 0
+   },
+   "panels": [
+    {
+     "figure_id": "SI_FIG_P20_19",
+     "panel_id": "auto-frame-01",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    },
+    {
+     "figure_id": "SI_FIG_P20_19",
+     "panel_id": "auto-frame-03",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    },
+    {
+     "figure_id": "SI_FIG_P20_19",
+     "panel_id": "auto-frame-04",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    }
+   ]
+  },
+  "B1-P13": {
+   "b18": {
+    "ready": 0,
+    "points": 2178,
+    "both_calibrated": 11
+   },
+   "b21": {
+    "ready": 1,
+    "points": 2178,
+    "both_calibrated": 11
+   },
+   "panels": [
+    {
+     "figure_id": "SI_01_FIG_P0034_001",
+     "panel_id": "auto-single-frame",
+     "readiness": "READY_FOR_CAUSAL_REVIEW",
+     "blocking": [],
+     "both_calibrated": 9,
+     "physical_points": 2178
+    },
+    {
+     "figure_id": "SI_01_FIG_P0035_001",
+     "panel_id": "auto-single-frame",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 2,
+     "physical_points": 0
+    }
+   ]
+  },
+  "B1-P15": {
+   "b18": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 2
+   },
+   "b21": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 2
+   },
+   "panels": [
+    {
+     "figure_id": "MAIN_FIG_P4_03",
+     "panel_id": "auto-frame-01",
+     "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+     "blocking": [
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    },
+    {
+     "figure_id": "MAIN_FIG_P4_03",
+     "panel_id": "auto-frame-02",
+     "readiness": "NOT_READY_PROFILE_PANEL_GATE",
+     "blocking": [
+      "NON_TARGET_PANEL_AXIS_MISMATCH",
+      "NO_REPORTED_CONDITIONS",
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    },
+    {
+     "figure_id": "SI_FIG_P12_15",
+     "panel_id": "auto-frame-01",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 2,
+     "physical_points": 0
+    }
+   ]
+  },
+  "B1-P16": {
+   "b18": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 0
+   },
+   "b21": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 0
+   },
+   "panels": [
+    {
+     "figure_id": "MAIN_FIG_P5_06",
+     "panel_id": "auto-frame-01",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    },
+    {
+     "figure_id": "MAIN_FIG_P5_06",
+     "panel_id": "auto-frame-08",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    }
+   ]
+  },
+  "B1-P17": {
+   "b18": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 0
+   },
+   "b21": {
+    "ready": 0,
+    "points": 0,
+    "both_calibrated": 0
+   },
+   "panels": [
+    {
+     "figure_id": "MAIN_FIG_P5_02",
+     "panel_id": "auto-frame-01",
+     "readiness": "NOT_READY_UNCALIBRATED_CURVES",
+     "blocking": [
+      "CURVES_MISSING_OR_UNCALIBRATED"
+     ],
+     "both_calibrated": 0,
+     "physical_points": 0
+    }
+   ]
+  }
+ }
+}
