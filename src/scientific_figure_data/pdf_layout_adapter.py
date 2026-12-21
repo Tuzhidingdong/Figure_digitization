@@ -12,7 +12,8 @@ from typing import Any, Iterable, Literal, Protocol, runtime_checkable
 
 SourceRole = Literal["main_pdf", "si_pdf"]
 _CAPTION_PREFIX_RE = re.compile(
-    r"^(?:(?:fig(?:ure)?|scheme|chart)\.?\s*[A-Z]?\d+(?:[.-]\d+)*(?:[A-Z])?"
+    r"^(?:(?:(?:supplementary|supporting|extended\s+data)\s+)?"
+    r"(?:fig(?:ure)?|scheme|chart)\.?\s*[A-Z]?\d+(?:[.-]\d+)*(?:[A-Z])?"
     r"|S\d+(?:\.\d+)*)(?=\s|[.:)]|$)",
     re.IGNORECASE,
 )
@@ -123,23 +124,60 @@ def _caption_distance(
     figure_bbox: tuple[float, float, float, float],
     caption_bbox: tuple[float, float, float, float],
 ) -> float | None:
-    """Euclidean edge distance for a caption directly above or below a figure."""
+    """Return the edge distance for a nearby caption above or below a figure."""
     fx0, fy0, fx1, fy1 = figure_bbox
     cx0, cy0, cx1, cy1 = caption_bbox
+    horizontal_gap = max(fx0 - cx1, cx0 - fx1, 0.0)
+
     if cy1 <= fy0:
         vertical_gap = fy0 - cy1
     elif cy0 >= fy1:
         vertical_gap = cy0 - fy1
     else:
-        return None
-    horizontal_gap = max(fx0 - cx1, cx0 - fx1, 0.0)
+        # Layout detectors can make adjacent caption boxes overlap a figure edge
+        # by a few points. Only tolerate this when the caption is horizontally
+        # aligned and remains confined to a small top/bottom edge region.
+        if horizontal_gap > 0.0:
+            return None
+
+        figure_height = fy1 - fy0
+        caption_height = cy1 - cy0
+        overlap = min(fy1, cy1) - max(fy0, cy0)
+        overlap_limit = min(36.0, 0.25 * figure_height)
+        center_y = (cy0 + cy1) / 2.0
+        middle_y = (fy0 + fy1) / 2.0
+        in_top_edge_band = center_y <= fy0 + 0.20 * figure_height
+        in_bottom_edge_band = center_y >= fy1 - 0.20 * figure_height
+        does_not_cover_middle = not (cy0 <= middle_y <= cy1)
+
+        lightly_overlapping_edge = (
+            overlap <= overlap_limit
+            and caption_height <= overlap_limit
+            and (in_top_edge_band or in_bottom_edge_band)
+            and does_not_cover_middle
+        )
+        entirely_in_edge_band = (
+            (
+                fy0 <= cy0
+                and cy1 <= fy0 + 0.20 * figure_height
+            )
+            or (
+                fy1 - 0.20 * figure_height <= cy0
+                and cy1 <= fy1
+            )
+        ) and does_not_cover_middle
+
+        if not (lightly_overlapping_edge or entirely_in_edge_band):
+            return None
+        vertical_gap = 0.0
+
     return math.hypot(vertical_gap, horizontal_gap)
 
 
 def _pair_captions_to_figures(
     figure_bboxes: list[tuple[float, float, float, float]],
     caption_candidates: list[dict[str, Any]],
-    max_distance_pt: float = 35.0,
+    max_distance_pt: float = 72.0,
 ) -> list[tuple[str | None, float | None]]:
     """Greedily assign each nearby caption to at most one figure, nearest first."""
     matches: list[tuple[str | None, float | None]] = [
@@ -234,7 +272,7 @@ class DocLayoutYoloPyMuPdfBackend:
     def __init__(
         self,
         dpi: int = 220,
-        caption_distance_pt: float = 35.0,
+        caption_distance_pt: float = 72.0,
         confidence_threshold: float = 0.20,
         model_name: str = "juliozhao/DocLayout-YOLO-DocStructBench",
         model_path: str | Path | None = None,
@@ -538,7 +576,7 @@ def extract_figures_from_pdfs(
     backend: str | PdfLayoutBackend = "auto",
     *,
     dpi: int = 220,
-    caption_distance_pt: float = 35.0,
+    caption_distance_pt: float = 72.0,
     confidence_threshold: float = 0.20,
     model_name: str = "juliozhao/DocLayout-YOLO-DocStructBench",
     model_path: str | Path | None = None,
