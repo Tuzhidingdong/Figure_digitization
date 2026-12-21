@@ -26,9 +26,9 @@ def _ocr_number(
     }
 
 
-def test_downward_band_recovers_linear_x_ticks_beyond_original_22_percent_band():
+def test_t65_lower_band_recovers_linear_x_ticks_beyond_original_22_percent_band():
     # The row is 35% of plot height below the plot bottom: outside the default
-    # 22% band and outside T65's upward-only extension.
+    # 22% band but inside T65's newly symmetric 40% lower extension.
     rows = [
         _ocr_number(str(value), x, 370.0)
         for value, x in zip(
@@ -45,17 +45,21 @@ def test_downward_band_recovers_linear_x_ticks_beyond_original_22_percent_band()
     assert all(item["pixel"] in {125.0, 210.0, 295.0, 380.0, 465.0}
                for item in extracted["x_anchors"])
     assert fit_linear_axis("x", extracted["x_anchors"]).status == "CALIBRATED_NUMERIC"
-    fallback = extracted["diagnostics"]["x"]["downward_band_fallback"]
+    fallback = extracted["diagnostics"]["x"]["band_fallback"]
     assert fallback["applied"] is True
     assert fallback["accepted"] is True
     assert fallback["selected_count"] == 5
-    assert fallback["selected_row_y"] == 370.0
+    assert fallback["lower_y"] == PLOT_BOX[3] + 0.40 * (
+        PLOT_BOX[3] - PLOT_BOX[1]
+    )
+    assert "downward_band_fallback" not in extracted["diagnostics"]["x"]
 
 
 def test_downward_band_rejects_only_two_scattered_numeric_anchors():
+    # Keep this case below T65's 40% band so it continues to exercise V6.1.
     rows = [
-        _ocr_number("1.0", 150.0, 370.0),
-        _ocr_number("2.0", 450.0, 370.0),
+        _ocr_number("1.0", 150.0, 430.0),
+        _ocr_number("2.0", 450.0, 430.0),
     ]
 
     extracted = extract_numeric_axis_anchors(rows, PLOT_BOX)

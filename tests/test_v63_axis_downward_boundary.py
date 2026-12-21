@@ -28,28 +28,28 @@ def _ocr_number(
 
 
 @pytest.mark.parametrize(
-    ("row_y", "uses_downward_fallback"),
+    ("row_y", "expected_fallback"),
     [
         pytest.param(
             PLOT_BOX[3] + max(8.0, (PLOT_BOX[3] - PLOT_BOX[1]) * 0.22) - 1.5,
-            False,
+            None,
             id="inside-normal-band-edge",
         ),
         pytest.param(
             PLOT_BOX[3] + max(8.0, (PLOT_BOX[3] - PLOT_BOX[1]) * 0.22) + 1.1,
-            True,
+            "band_fallback",
             id="1.1px-beyond-normal-band",
         ),
         pytest.param(
             PLOT_BOX[3] + 0.65 * (PLOT_BOX[3] - PLOT_BOX[1]),
-            True,
+            "downward_band_fallback",
             id="65-percent-below-plot",
         ),
     ],
 )
 def test_x_tick_rows_are_recovered_without_a_downward_band_seam(
     row_y: float,
-    uses_downward_fallback: bool,
+    expected_fallback: str | None,
 ):
     values = (0, 25, 50, 75, 100)
     positions = (125.0, 210.0, 295.0, 380.0, 465.0)
@@ -69,15 +69,25 @@ def test_x_tick_rows_are_recovered_without_a_downward_band_seam(
     ]
 
     diagnostics = extracted["diagnostics"]["x"]
-    if uses_downward_fallback:
+    if expected_fallback == "band_fallback":
+        fallback = diagnostics["band_fallback"]
+        assert fallback["applied"] is True
+        assert fallback["accepted"] is True
+        assert fallback["lower_y"] == (
+            PLOT_BOX[3] + max(8.0, (PLOT_BOX[3] - PLOT_BOX[1]) * 0.40)
+        )
+        assert "downward_band_fallback" not in diagnostics
+    elif expected_fallback == "downward_band_fallback":
         fallback = diagnostics["downward_band_fallback"]
         assert fallback["applied"] is True
         assert fallback["accepted"] is True
         assert fallback["lower_y"] == PLOT_BOX[3]
         assert fallback["selected_row_y"] == row_y
         assert fallback["selected_count"] == 5
+        assert "band_fallback" not in diagnostics
     else:
-        # This row is still in the normal band and must retain normal-path priority.
+        # A row in the normal narrow band must retain normal-path priority.
+        assert "band_fallback" not in diagnostics
         assert "downward_band_fallback" not in diagnostics
 
 
