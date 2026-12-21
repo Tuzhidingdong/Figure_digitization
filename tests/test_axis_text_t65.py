@@ -122,3 +122,57 @@ def test_explicit_legacy_margin_override_disables_wide_band_fallback():
     assert extracted["x_anchors"] == []
     assert extracted["diagnostics"]["x"]["status"] == "NO_ROBUST_LINEAR_CONSENSUS"
     assert "band_fallback" not in extracted["diagnostics"]["x"]
+
+def test_lower_fallback_band_recovers_four_strictly_increasing_x_ticks():
+    row_y = PLOT_BOX[3] + 0.30 * (PLOT_BOX[3] - PLOT_BOX[1])
+    rows = [
+        _ocr_number(str(value), x, row_y)
+        for value, x in zip((0, 10, 20, 30), (120.0, 280.0, 440.0, 600.0))
+    ]
+
+    extracted = extract_numeric_axis_anchors(rows, PLOT_BOX)
+
+    assert [item["value"] for item in extracted["x_anchors"]] == [
+        0.0, 10.0, 20.0, 30.0,
+    ], extracted["diagnostics"]
+    assert [item["pixel_y"] for item in extracted["x_evidence"]] == [row_y] * 4
+    assert fit_linear_axis("x", extracted["x_anchors"]).status == "CALIBRATED_NUMERIC"
+    fallback = extracted["diagnostics"]["x"]["band_fallback"]
+    assert fallback["applied"] is True
+    assert fallback["accepted"] is True
+    assert fallback["selected_count"] == 4
+    assert fallback["lower_y"] == (
+        PLOT_BOX[3] + max(8.0, (PLOT_BOX[3] - PLOT_BOX[1]) * 0.40)
+    )
+
+
+def test_lower_fallback_band_rejects_only_two_numeric_anchors():
+    row_y = PLOT_BOX[3] + 0.30 * (PLOT_BOX[3] - PLOT_BOX[1])
+    rows = [
+        _ocr_number("0", 140.0, row_y),
+        _ocr_number("100", 560.0, row_y),
+    ]
+
+    extracted = extract_numeric_axis_anchors(rows, PLOT_BOX)
+
+    assert extracted["x_anchors"] == []
+    fallback = extracted["diagnostics"]["x"]["band_fallback"]
+    assert fallback["applied"] is True
+    assert fallback["accepted"] is False
+    assert fallback["selected_count"] == 0
+
+
+def test_lower_fallback_band_rejects_non_monotonic_numeric_noise():
+    row_y = PLOT_BOX[3] + 0.30 * (PLOT_BOX[3] - PLOT_BOX[1])
+    rows = [
+        _ocr_number(str(value), x, row_y)
+        for value, x in zip((0, 20, 10, 30), (120.0, 280.0, 440.0, 600.0))
+    ]
+
+    extracted = extract_numeric_axis_anchors(rows, PLOT_BOX)
+
+    assert extracted["x_anchors"] == []
+    fallback = extracted["diagnostics"]["x"]["band_fallback"]
+    assert fallback["applied"] is True
+    assert fallback["accepted"] is False
+    assert fallback["linear_consensus_count"] < 3
