@@ -48,6 +48,27 @@ def _decode_json(value: Any, fallback: Any):
 
 
 
+def _is_synthetic_series_identity(value: str) -> bool:
+    """Return whether a candidate identity is a generated or empty placeholder."""
+    if not isinstance(value, str):
+        return False
+    normalized = value.strip().casefold()
+    if not normalized:
+        return False
+    return (
+        normalized.startswith("marker:")
+        or re.fullmatch(r"(?:track|series|curve|trace)[-_ ]?\d+", normalized) is not None
+        or re.match(r"auto[-_ ].*", normalized) is not None
+        or re.match(r"v5_track.*", normalized) is not None
+        or re.match(r"unnamed.*", normalized) is not None
+        or re.match(r"unlabeled.*", normalized) is not None
+        or re.match(r"unlabelled.*", normalized) is not None
+        or normalized == "unknown"
+        or re.match(r"placeholder.*", normalized) is not None
+        or normalized in {"null", "none", "n/a"}
+    )
+
+
 def _merge_verified_semantic_bindings(bound_conditions: dict, metadata: dict) -> dict:
     """Supplement unresolved rule bindings with independently verified semantic values."""
     merged = dict(bound_conditions)
@@ -1286,8 +1307,12 @@ def export_causal_ready_bundle(
                 (data_object.get("object_name"), "data_object.object_name"),
                 (data_object.get("series_label"), "data_object.series_label"),
             ):
-                if candidate not in (None, "") and str(candidate).strip():
-                    identity = str(candidate).strip()
+                candidate_text = str(candidate).strip() if candidate is not None else ""
+                if (
+                    candidate_text
+                    and not _is_synthetic_series_identity(candidate_text)
+                ):
+                    identity = candidate_text
                     identity_source = source
                     break
             if identity is None:
