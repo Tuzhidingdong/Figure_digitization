@@ -387,6 +387,38 @@ def _profile_panel_gate_reasons(
             if text:
                 axis_text_parts.append(text)
 
+        y_unit_text = _profile_gate_text(item.get("y_unit"))
+        if y_unit_text:
+            axis_text_parts.append(y_unit_text)
+
+        # Axis calibration may be attached to the exported series or carried
+        # in trace metadata. Preserve the profile's existing two-sided rule by
+        # adding only the unit evidence to the same aggregate text.
+        for calibration_container in (
+            item.get("axis_calibration"),
+            metadata.get("axis_calibration"),
+        ):
+            if not isinstance(calibration_container, dict):
+                continue
+            y_calibration = calibration_container.get("y")
+            if isinstance(y_calibration, dict):
+                text = _profile_gate_text(y_calibration.get("unit"))
+                if text:
+                    axis_text_parts.append(text)
+
+        metadata_y_calibration = metadata.get("y_calibration")
+        if isinstance(metadata_y_calibration, dict):
+            text = _profile_gate_text(metadata_y_calibration.get("unit"))
+            if text:
+                axis_text_parts.append(text)
+        side_calibrations = metadata.get("y_axis_calibrations")
+        if isinstance(side_calibrations, dict):
+            for side_calibration in side_calibrations.values():
+                if isinstance(side_calibration, dict):
+                    text = _profile_gate_text(side_calibration.get("unit"))
+                    if text:
+                        axis_text_parts.append(text)
+
         label_evidence = metadata.get("axis_label_evidence")
         if isinstance(label_evidence, dict):
             side = str(provenance.get("y_axis_side") or "").upper()
