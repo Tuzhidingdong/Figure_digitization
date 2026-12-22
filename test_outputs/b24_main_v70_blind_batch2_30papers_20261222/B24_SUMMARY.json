@@ -1,0 +1,155 @@
+{
+ "schema_version": "1.0",
+ "task": "B24 main V7.0 (T1+T2+T2b+T3) Batch 2 end-to-end (30 papers)",
+ "locked_sha": "96e6090bb3d8fa9161e38e2f93fc7917c13552b3",
+ "input_lock": {
+  "reference": "B22_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "run": {
+  "elapsed_s": 7490.2,
+  "avg_s_per_paper": 249.7,
+  "max_paper_s": 592.0,
+  "max_paper_id": "B2-P27",
+  "peak_rss_mib": 1298.2,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel_b22_b24": {
+  "ce_candidate_papers": [
+   12,
+   12
+  ],
+  "papers_with_physical_series": [
+   11,
+   11
+  ],
+  "ready_papers": [
+   8,
+   7
+  ],
+  "ready_panels": [
+   16,
+   16
+  ],
+  "physical_series": [
+   134,
+   134
+  ],
+  "physical_points": [
+   25465,
+   25465
+  ],
+  "si_ready_panels": [
+   10,
+   11
+  ],
+  "elapsed_s": [
+   7146.9,
+   7490.2
+  ],
+  "peak_rss_mib": [
+   1119.9,
+   1298.2
+  ]
+ },
+ "v7_legend": {
+  "ready_panels": 16,
+  "distinct_names_ge_2": 7,
+  "distinct_real_names_ge_2": 5,
+  "confirmed_difference_literal": 5,
+  "confirmed_difference_b22_literal": 7,
+  "confirmed_difference_real_baseline_b22": 0,
+  "p03_af03_labels": [
+   "BE"
+  ],
+  "p03_af03_duplicates": [],
+  "p15_af01_labels": [
+   "IHF/Zn 0 GP/Zn",
+   "series_01"
+  ],
+  "p15_af01_annotation_strings_filtered": true
+ },
+ "v7_t3_units": {
+  "ready_continuous_curves": 76,
+  "y_unit_non_empty": 27,
+  "y_unit_distribution": {
+   "%": 27,
+   "null": 49
+  },
+  "y_calibration_unit_non_empty": 27,
+  "non_target_panel_axis_mismatch": [
+   9,
+   15
+  ],
+  "target_y_axis_side_mismatch": [
+   5,
+   5
+  ],
+  "b2_p09": {
+   "y_label": "M",
+   "y_unit": null,
+   "y_ranges": [
+    [
+     0.447,
+     1.3182
+    ],
+    [
+     0.1696,
+     0.2297
+    ]
+   ],
+   "status": "NOT_READY (PANEL_Y_RANGE_BELOW_TARGET_MIN / NO_REPORTED_CONDITIONS / CURVES_MISSING)"
+  }
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "marker_overlap": 0,
+  "track_placeholders": 0,
+  "unnamed_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 3107,
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "suspicious_ready": 0
+ },
+ "changes_vs_b22": {
+  "ready_lost": [
+   "B2-P19/MAIN_FIG_P0008_001/auto-frame-06 (NON_TARGET_PANEL_AXIS_MISMATCH)"
+  ],
+  "ready_gained": [
+   "B2-P17/SI_01_FIG_P0015_001/auto-frame-04"
+  ],
+  "ready_papers_delta": -1,
+  "note": "B2-P19 af06 loss is a possible false negative of the T3 non-target gate; needs Owner review"
+ },
+ "blocking_top5": [
+  [
+   "CURVES_MISSING_OR_UNCALIBRATED",
+   54
+  ],
+  [
+   "NO_REPORTED_CONDITIONS",
+   25
+  ],
+  [
+   "NON_TARGET_PANEL_AXIS_MISMATCH",
+   15
+  ],
+  [
+   "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH",
+   5
+  ],
+  [
+   "PANEL_Y_RANGE_BELOW_TARGET_MIN",
+   2
+  ]
+ ]
+}
