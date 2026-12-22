@@ -2220,7 +2220,7 @@ def _bind_panel_legend_identities_to_records(
         candidate = metadata.get("legend_exclusion")
         if isinstance(candidate, dict) and any(
             key in candidate
-            for key in ("candidates", "legend_exclusion_boxes", "ocr_text_rows")
+            for key in ("candidates", "legend_exclusion_boxes")
         ):
             legend_exclusion = candidate
             break

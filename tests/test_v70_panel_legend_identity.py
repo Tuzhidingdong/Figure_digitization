@@ -412,9 +412,15 @@ def test_panel_binder_prefers_longest_curve_for_shared_color(tmp_path, monkeypat
         ],
     )
     plot_box = (25, 80, 195, 155)
+    detector_calls = []
+
+    def read_only_detector(*args, **kwargs):
+        detector_calls.append((args, kwargs))
+        return {"candidates": [], "legend_exclusion_boxes": []}
+
     monkeypatch.setattr(
         "scientific_figure_data.legend_mask.detect_inplot_legend_exclusion",
-        lambda *args, **kwargs: {"candidates": [], "legend_exclusion_boxes": []},
+        read_only_detector,
     )
     shorter = _series_record(
         "series-short",
@@ -430,6 +436,11 @@ def test_panel_binder_prefers_longest_curve_for_shared_color(tmp_path, monkeypat
         metadata={
             "plot_box_pixels": list(plot_box),
             "v5_multitrack": {"median_source_rgb": [255, 0, 0]},
+            "legend_exclusion": {
+                "status": "SUMMARY_ONLY",
+                "exclusion_boxes": [],
+                "ocr_text_rows": [],
+            },
         },
     )
 
@@ -442,6 +453,7 @@ def test_panel_binder_prefers_longest_curve_for_shared_color(tmp_path, monkeypat
     assert longer.metadata["legend_identity_binding"]["status"] == "BOUND"
     assert longer.label == "Sample A"
     assert longer.metadata["legend_identity_binding"]["entry_count"] == 2
+    assert len(detector_calls) == 1
 
 
 def test_exporter_filters_marker_overlap_candidates_before_loading(tmp_path):
