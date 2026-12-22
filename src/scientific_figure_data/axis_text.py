@@ -2220,7 +2220,7 @@ def split_axis_label_unit(label: str | None) -> tuple[str | None, str | None]:
 
     # A spaced slash is an explicit unit separator. The no-space form is
     # accepted only for a terminal percent sign (e.g. "Efficiency/%"), so
-    # Slash-separated labels and ordinary phrases stay intact.
+    # chemical/sample names and ordinary slash-separated phrases stay intact.
     slash_match = re.match(
         r"^(?P<label>.+?)\s+/\s*(?P<unit>[^/]{1,48})$",
         value,
