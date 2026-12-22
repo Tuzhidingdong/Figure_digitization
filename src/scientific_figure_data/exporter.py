@@ -1553,6 +1553,7 @@ def export_causal_ready_bundle(
             }
             panel_series.append({
                 "series_id": series_id,
+                "y_unit": record.get("y_unit"),
                 "data_object": data_object,
                 "conditions": {
                     "rule_bound_conditions": bound_conditions,

@@ -3534,9 +3534,7 @@ def _extract_panel(
             y_cal = None
             if len(y_axis_anchors) >= 2:
                 try:
-                    y_cal = fit_linear_axis(
-                        "y", y_axis_anchors, record.y_unit or definition.get("y_unit")
-                    )
+                    y_cal = fit_linear_axis("y", y_axis_anchors, record.y_unit or definition.get("y_unit"))
                 except (ValueError, TypeError) as exc:
                     calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
             elif requested_y_side in {"LEFT", "RIGHT"}:
