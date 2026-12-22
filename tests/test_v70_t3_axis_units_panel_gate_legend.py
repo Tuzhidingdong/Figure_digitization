@@ -100,18 +100,28 @@ def test_panel_gate_keeps_dual_y_panel_when_target_axis_evidence_is_present():
         / "configs" / "profiles" / "example_azib_ce.yaml"
     )
     target_selection = load_task_profile(profile_path)["target_selection"]
-    panel_series = [{
-        "y_unit": "mV",
-        "axis_calibration": {"y": {"unit": "mV"}},
-        "trace_provenance": {
-            "metadata": {
-                "axis_label_evidence": {
-                    "y_left_label": "Voltage (mV)",
-                    "y_right_label": "Coulombic efficiency (%)",
-                }
-            }
+    axis_label_evidence = {
+        "y_left_label": "Voltage (mV)",
+        "y_right_label": "Coulombic efficiency (%)",
+    }
+    panel_series = [
+        {
+            "y_unit": "mV",
+            "axis_calibration": {"y": {"unit": "mV"}},
+            "trace_provenance": {
+                "y_axis_side": "LEFT",
+                "metadata": {"axis_label_evidence": axis_label_evidence},
+            },
         },
-    }]
+        {
+            "y_unit": "%",
+            "axis_calibration": {"y": {"unit": "%"}},
+            "trace_provenance": {
+                "y_axis_side": "RIGHT",
+                "metadata": {"axis_label_evidence": axis_label_evidence},
+            },
+        },
+    ]
 
     assert "NON_TARGET_PANEL_AXIS_MISMATCH" not in _profile_panel_gate_reasons(
         panel_series, target_selection
