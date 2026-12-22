@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from PIL import Image, ImageDraw
 
@@ -7,6 +9,7 @@ from scientific_figure_data.axis_text import split_axis_label_unit
 from scientific_figure_data.exporter import _profile_panel_gate_reasons
 from scientific_figure_data.legend_mask import extract_panel_legend_entries
 from scientific_figure_data.pipeline import _extract_panel
+from scientific_figure_data.profiles import load_task_profile
 
 
 @pytest.mark.parametrize(
@@ -15,6 +18,7 @@ from scientific_figure_data.pipeline import _extract_panel
         ("Coulombic Efficiency (%)", ("Coulombic Efficiency", "%")),
         ("Retention [%]", ("Retention", "%")),
         ("Coulombic efficiency /%", ("Coulombic efficiency", "%")),
+        ("Coulombic efficiency / %", ("Coulombic efficiency", "%")),
         ("Voltage / V", ("Voltage", "V")),
         ("Capacity / mAh g-1", ("Capacity", "mAh g-1")),
         ("Zn/Cu", ("Zn/Cu", None)),
@@ -72,13 +76,16 @@ def test_pipeline_parses_units_from_prepopulated_axis_titles_and_calibrates_them
 
 
 def test_panel_gate_rejects_non_target_unit_without_target_axis_evidence():
-    target_selection = {
-        "panel_exclude_y_axis_patterns": [r"(?i)\bmV\b"],
-        "y_axis_patterns": [r"(?i)coulombic\s+efficiency|\bCE\b"],
-    }
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    profile = load_task_profile(profile_path)
+    target_selection = profile["target_selection"]
     direct_unit = [{"y_unit": "mV"}]
     calibrated_unit = [{"axis_calibration": {"y": {"unit": "mV"}}}]
 
+    assert target_selection["min_expected_y_max"] == 10.0
     assert "NON_TARGET_PANEL_AXIS_MISMATCH" in _profile_panel_gate_reasons(
         direct_unit, target_selection
     )
@@ -88,22 +95,33 @@ def test_panel_gate_rejects_non_target_unit_without_target_axis_evidence():
 
 
 def test_panel_gate_keeps_dual_y_panel_when_target_axis_evidence_is_present():
-    target_selection = {
-        "panel_exclude_y_axis_patterns": [r"(?i)\bmV\b"],
-        "y_axis_patterns": [r"(?i)coulombic\s+efficiency|\bCE\b"],
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    target_selection = load_task_profile(profile_path)["target_selection"]
+    axis_label_evidence = {
+        "y_left_label": "Voltage (mV)",
+        "y_right_label": "Coulombic efficiency (%)",
     }
-    panel_series = [{
-        "y_unit": "mV",
-        "axis_calibration": {"y": {"unit": "mV"}},
-        "trace_provenance": {
-            "metadata": {
-                "axis_label_evidence": {
-                    "y_left_label": "Voltage (mV)",
-                    "y_right_label": "Coulombic efficiency (%)",
-                }
-            }
+    panel_series = [
+        {
+            "y_unit": "mV",
+            "axis_calibration": {"y": {"unit": "mV"}},
+            "trace_provenance": {
+                "y_axis_side": "LEFT",
+                "metadata": {"axis_label_evidence": axis_label_evidence},
+            },
         },
-    }]
+        {
+            "y_unit": "%",
+            "axis_calibration": {"y": {"unit": "%"}},
+            "trace_provenance": {
+                "y_axis_side": "RIGHT",
+                "metadata": {"axis_label_evidence": axis_label_evidence},
+            },
+        },
+    ]
 
     assert "NON_TARGET_PANEL_AXIS_MISMATCH" not in _profile_panel_gate_reasons(
         panel_series, target_selection

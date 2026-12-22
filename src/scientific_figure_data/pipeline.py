@@ -3504,7 +3504,9 @@ def _extract_panel(
             "status": "NOT_NEEDED",
         }
         try:
-            x_cal = fit_linear_axis("x", x_axis_anchors, record.x_unit or definition.get("x_unit"))
+            x_cal = fit_linear_axis(
+                "x", x_axis_anchors, record.x_unit or definition.get("x_unit")
+            )
         except (ValueError, TypeError) as exc:
             calibration_errors["x"] = f"{type(exc).__name__}: {exc}"
 
@@ -3534,7 +3536,9 @@ def _extract_panel(
             y_cal = None
             if len(y_axis_anchors) >= 2:
                 try:
-                    y_cal = fit_linear_axis("y", y_axis_anchors, record.y_unit or definition.get("y_unit"))
+                    y_cal = fit_linear_axis(
+                        "y", y_axis_anchors, record.y_unit or definition.get("y_unit")
+                    )
                 except (ValueError, TypeError) as exc:
                     calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
             elif requested_y_side in {"LEFT", "RIGHT"}:
@@ -3562,7 +3566,9 @@ def _extract_panel(
                     )
             else:
                 try:
-                    y_cal = fit_linear_axis("y", y_axis_anchors, definition.get("y_unit"))
+                    y_cal = fit_linear_axis(
+                        "y", y_axis_anchors, record.y_unit or definition.get("y_unit")
+                    )
                 except (ValueError, TypeError) as exc:
                     calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
 
@@ -3620,7 +3626,7 @@ def _extract_panel(
                         x_axis_anchors = rescue_x
                         try:
                             x_cal = fit_linear_axis(
-                                "x", x_axis_anchors, definition.get("x_unit")
+                                "x", x_axis_anchors, record.x_unit or definition.get("x_unit")
                             )
                             calibration_errors.pop("x", None)
                             x_anchor_source = "OCR_AXIS_MARGIN_STRIP"
@@ -3642,7 +3648,7 @@ def _extract_panel(
                             continue
                         try:
                             y_axis_calibrations[side] = fit_linear_axis(
-                                "y", anchors, definition.get("y_unit")
+                                "y", anchors, record.y_unit or definition.get("y_unit")
                             )
                         except (ValueError, TypeError) as exc:
                             calibration_errors[f"y_{side.lower()}"] = (
@@ -3652,7 +3658,7 @@ def _extract_panel(
                     if len(y_axis_anchors) >= 2:
                         try:
                             y_cal = fit_linear_axis(
-                                "y", y_axis_anchors, definition.get("y_unit")
+                                "y", y_axis_anchors, record.y_unit or definition.get("y_unit")
                             )
                         except (ValueError, TypeError) as exc:
                             calibration_errors["y"] = f"{type(exc).__name__}: {exc}"
