@@ -380,7 +380,9 @@ def test_profile_run_exports_marker_candidates_and_causal_bundle(
     marker_axis_calibration = direct_marker_series[0]["trace_provenance"]["metadata"]["axis_calibration"]
     assert marker_axis_calibration["x"]["status"] == "CALIBRATED_NUMERIC"
     assert marker_axis_calibration["y"]["status"] == "CALIBRATED_NUMERIC"
-    assert any(
+    # Dense-overlap diagnostics remain in digitization.json above, but
+    # marker-overlap-* placeholders must not become exported causal series.
+    assert not any(
         item["trace_provenance"]["point_provenance"] == "DENSE_OVERLAP_UNCERTAIN"
         for item in marker_series
     )

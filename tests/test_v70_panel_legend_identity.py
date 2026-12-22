@@ -300,3 +300,222 @@ def test_exporter_removes_dangling_series_references_and_redundant_contrasts():
     for variables in (contrasts, unresolved):
         for slot in variables.values():
             assert set(slot["by_series"]).issubset(valid_series_ids)
+
+
+def _series_record(series_id, *, metadata=None, point_count=0, label=None):
+    return pipeline.SeriesRecord(
+        series_id=series_id,
+        paper_id="paper-1",
+        figure_id="figure-1",
+        panel_id="panel-1",
+        technique=None,
+        domain=None,
+        label=label,
+        x_label=None,
+        y_label=None,
+        x_unit=None,
+        y_unit=None,
+        points=[
+            pipeline.SeriesPoint(point_index=index, x=None, y=None)
+            for index in range(point_count)
+        ],
+        metadata=dict(metadata or {}),
+    )
+
+
+def _write_above_plot_legend(image_path, labels_and_colors):
+    image = Image.new("RGB", (220, 170), "white")
+    draw = ImageDraw.Draw(image)
+    rows = []
+    for index, (label, color) in enumerate(labels_and_colors):
+        y = 32 + index * 20
+        draw.rectangle((35, y, 48, y + 5), fill=color)
+        bounds = draw.textbbox((54, y - 3), label)
+        draw.text((54, y - 3), label, fill=color)
+        rows.append((label, bounds))
+    image.save(image_path)
+    return _rows(rows)
+
+
+def test_panel_binder_wires_primary_raster_and_reserves_existing_legend_labels(
+    tmp_path, monkeypatch
+):
+    image_path = tmp_path / "primary-raster-legend.png"
+    ocr_rows = _write_above_plot_legend(
+        image_path,
+        [
+            ("Sample A", (255, 0, 0)),
+            ("Sample B", (0, 0, 255)),
+        ],
+    )
+    plot_box = (25, 80, 195, 155)
+    detector_calls = []
+
+    def read_only_detector(path, box, *, ocr_rows=None):
+        detector_calls.append((path, box, ocr_rows))
+        return {"candidates": [], "legend_exclusion_boxes": []}
+
+    monkeypatch.setattr(
+        "scientific_figure_data.legend_mask.detect_inplot_legend_exclusion",
+        read_only_detector,
+    )
+    already_bound = _series_record(
+        "series-bound",
+        label="Sample A",
+        metadata={
+            "plot_box_pixels": list(plot_box),
+            "legend_label": "Sample A",
+            "color_detection": {"color_rgb": [255, 0, 0]},
+        },
+    )
+    primary_raster = _series_record(
+        "series-blue",
+        metadata={
+            "plot_box_pixels": list(plot_box),
+            "color_detection": {
+                "color_rgb": [0, 0, 255],
+                "target_rgb": [255, 0, 0],
+            },
+        },
+    )
+
+    pipeline._bind_panel_legend_identities_to_records(
+        [already_bound, primary_raster], image_path, ocr_rows,
+    )
+
+    assert len(detector_calls) == 1
+    assert already_bound.label == "Sample A"
+    assert primary_raster.label == "Sample B"
+    assert primary_raster.metadata["legend_label"] == "Sample B"
+    assert primary_raster.metadata["series_context"] == "Sample B"
+    assert already_bound.metadata["legend_identity_binding"] == {
+        "status": "BOUND",
+        "source": "OUT_OF_PLOT_SWATCH",
+        "entry_count": 2,
+        "sources_available": ["OUT_OF_PLOT_SWATCH"],
+    }
+    assert primary_raster.metadata["legend_identity_binding"] == {
+        "status": "BOUND",
+        "source": "OUT_OF_PLOT_SWATCH",
+        "entry_count": 2,
+        "sources_available": ["OUT_OF_PLOT_SWATCH"],
+    }
+
+
+def test_panel_binder_prefers_longest_curve_for_shared_color(tmp_path, monkeypatch):
+    image_path = tmp_path / "duplicate-color-legend.png"
+    ocr_rows = _write_above_plot_legend(
+        image_path,
+        [
+            ("Sample A", (255, 0, 0)),
+            ("Sample B", (255, 0, 0)),
+        ],
+    )
+    plot_box = (25, 80, 195, 155)
+    detector_calls = []
+
+    def read_only_detector(*args, **kwargs):
+        detector_calls.append((args, kwargs))
+        return {"candidates": [], "legend_exclusion_boxes": []}
+
+    monkeypatch.setattr(
+        "scientific_figure_data.legend_mask.detect_inplot_legend_exclusion",
+        read_only_detector,
+    )
+    shorter = _series_record(
+        "series-short",
+        point_count=3,
+        metadata={
+            "plot_box_pixels": list(plot_box),
+            "color_detection": {"color_rgb": [255, 0, 0]},
+        },
+    )
+    longer = _series_record(
+        "series-long",
+        point_count=10,
+        metadata={
+            "plot_box_pixels": list(plot_box),
+            "v5_multitrack": {"median_source_rgb": [255, 0, 0]},
+            "legend_exclusion": {
+                "status": "SUMMARY_ONLY",
+                "exclusion_boxes": [],
+                "ocr_text_rows": [],
+            },
+        },
+    )
+
+    pipeline._bind_panel_legend_identities_to_records(
+        [shorter, longer], image_path, ocr_rows,
+    )
+
+    assert shorter.metadata["legend_identity_binding"]["status"] == "UNBOUND"
+    assert shorter.metadata.get("legend_label") is None
+    assert longer.metadata["legend_identity_binding"]["status"] == "BOUND"
+    assert longer.label == "Sample A"
+    assert longer.metadata["legend_identity_binding"]["entry_count"] == 2
+    assert len(detector_calls) == 1
+
+
+def test_exporter_filters_marker_overlap_candidates_before_loading(tmp_path):
+    destination = tmp_path / "destination"
+    destination.mkdir()
+    (destination / "digitization.json").write_text(
+        json.dumps({
+            "extra": {
+                "marker_series_candidates": [
+                    {
+                        "candidate_id": "marker-overlap-run-1",
+                        "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+                        "paper_id": "paper-1",
+                        "figure_id": "figure-1",
+                        "panel_id": "panel-1",
+                    },
+                    {
+                        "candidate_id": "marker-kept-1",
+                        "candidate_type": "RASTER_MARKER_SERIES",
+                        "paper_id": "paper-1",
+                        "figure_id": "figure-1",
+                        "panel_id": "panel-1",
+                    },
+                ],
+            },
+        }),
+        encoding="utf-8",
+    )
+
+    loaded = exporter._load_marker_candidates_by_panel(destination, {})
+
+    assert [item["candidate_id"] for item in loaded[("paper-1", "figure-1", "panel-1")]] == [
+        "marker-kept-1"
+    ]
+    assert exporter._is_synthetic_series_identity("marker-overlap-run-1")
+
+
+def test_exporter_defensively_skips_preloaded_marker_overlap_candidates(
+    tmp_path, monkeypatch
+):
+    overlap_candidate = {
+        "candidate_id": "marker-overlap-preloaded",
+        "candidate_type": "UNRESOLVED_RASTER_MARKER_REGION",
+        "paper_id": "paper-1",
+        "figure_id": "figure-1",
+        "panel_id": "panel-1",
+        "points": [],
+    }
+    monkeypatch.setattr(
+        exporter,
+        "_load_marker_candidates_by_panel",
+        lambda *args, **kwargs: {
+            ("paper-1", "figure-1", "panel-1"): [overlap_candidate]
+        },
+    )
+
+    exported = exporter.export_causal_ready_bundle(
+        _StubCatalog([]),
+        tmp_path / "source",
+        tmp_path / "destination",
+        include_review_required=True,
+    )
+
+    assert exported["bundle"]["panels"] == []
+    assert exported["bundle"]["series_count"] == 0

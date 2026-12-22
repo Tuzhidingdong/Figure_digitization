@@ -2105,10 +2105,17 @@ def _assign_legend_entries_to_tracks(
     tracks: list[dict],
     entries: list[dict],
     max_color_distance: float = 96.0,
+    used_labels: set[str] | None = None,
 ) -> dict[str, dict]:
     """Assign legend entries to tracks with strict one-to-one colour matching."""
     if not tracks or not entries:
         return {}
+
+    used_label_keys = {
+        " ".join(str(label).casefold().split())
+        for label in (used_labels or set())
+        if str(label).strip()
+    }
 
     def track_key(track: dict, index: int) -> str:
         return str(track.get("track_id") or f"TR{index + 1:02d}")
@@ -2131,8 +2138,16 @@ def _assign_legend_entries_to_tracks(
 
     limit = float(max_color_distance)
     if len(tracks) == 1 and len(entries) == 1:
+        entry_label = " ".join(
+            str(entries[0].get("text") or "").casefold().split()
+        )
         distance = color_distance(tracks[0], entries[0])
-        if distance is not None and distance <= limit:
+        if (
+            distance is not None
+            and distance <= limit
+            and entry_label
+            and entry_label not in used_label_keys
+        ):
             return {track_key(tracks[0], 0): entries[0]}
         return {}
 
@@ -2146,20 +2161,225 @@ def _assign_legend_entries_to_tracks(
     assigned: dict[str, dict] = {}
     used_tracks = set()
     used_entries = set()
-    used_labels = set()
     for _, track_index, entry_index in sorted(candidates):
         if track_index in used_tracks or entry_index in used_entries:
             continue
         label_key = " ".join(
             str(entries[entry_index].get("text") or "").casefold().split()
         )
-        if not label_key or label_key in used_labels:
+        if not label_key or label_key in used_label_keys:
             continue
         assigned[track_key(tracks[track_index], track_index)] = entries[entry_index]
         used_tracks.add(track_index)
         used_entries.add(entry_index)
-        used_labels.add(label_key)
+        used_label_keys.add(label_key)
     return assigned
+
+
+def _bind_panel_legend_identities_to_records(
+    records: list[SeriesRecord],
+    image_path: Path | None,
+    ocr_evidence: list[dict] | None,
+) -> None:
+    """Bind panel legend entries to extracted records without changing raster masks."""
+    if not records:
+        return
+
+    metadata_rows: list[dict] = []
+    plot_box_pixels: tuple[int, int, int, int] | None = None
+
+    def coerce_plot_box(value: Any) -> tuple[int, int, int, int] | None:
+        if not isinstance(value, (list, tuple)) or len(value) != 4:
+            return None
+        try:
+            box = tuple(int(round(float(item))) for item in value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if box[2] <= box[0] or box[3] <= box[1]:
+            return None
+        return box
+
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        if metadata is not record.metadata:
+            record.metadata = metadata
+        metadata_rows.append(metadata)
+        if plot_box_pixels is None:
+            plot_box_pixels = coerce_plot_box(metadata.get("plot_box_pixels"))
+        if plot_box_pixels is None:
+            plot_detection = metadata.get("plot_detection")
+            if isinstance(plot_detection, dict):
+                plot_box_pixels = coerce_plot_box(
+                    plot_detection.get("plot_box_pixels")
+                )
+
+    # Prefer the complete detector evidence, not the compact V5 summary. The
+    # detector below is read-only: no mask application or curve-pixel mutation.
+    legend_exclusion = None
+    for metadata in metadata_rows:
+        candidate = metadata.get("legend_exclusion")
+        if isinstance(candidate, dict) and any(
+            key in candidate
+            for key in ("candidates", "legend_exclusion_boxes")
+        ):
+            legend_exclusion = candidate
+            break
+
+    normalized_ocr = ocr_evidence if isinstance(ocr_evidence, list) else None
+    if (
+        legend_exclusion is None
+        and image_path is not None
+        and plot_box_pixels is not None
+    ):
+        try:
+            from .legend_mask import detect_inplot_legend_exclusion
+
+            legend_exclusion = detect_inplot_legend_exclusion(
+                image_path,
+                plot_box_pixels,
+                ocr_rows=normalized_ocr if normalized_ocr else None,
+            )
+        except (
+            OSError, ValueError, TypeError, ImportError, RuntimeError,
+            OptionalDependencyError,
+        ):
+            legend_exclusion = {}
+
+    legend_entries: list[dict] = []
+    if image_path is not None:
+        try:
+            legend_entries = extract_panel_legend_entries(
+                Path(image_path),
+                plot_box_pixels,
+                normalized_ocr,
+                legend_exclusion if isinstance(legend_exclusion, dict) else {},
+            )
+        except (
+            OSError, ValueError, TypeError, ImportError, RuntimeError,
+            OptionalDependencyError,
+        ):
+            legend_entries = []
+
+    def normalized_label(value: Any) -> str:
+        return " ".join(str(value or "").casefold().split())
+
+    def record_color(metadata: dict) -> tuple[float, float, float] | None:
+        detection = metadata.get("color_detection")
+        detection = detection if isinstance(detection, dict) else {}
+        multitrack = metadata.get("v5_multitrack")
+        multitrack = multitrack if isinstance(multitrack, dict) else {}
+        for candidate in (
+            detection.get("color_rgb"),
+            detection.get("target_rgb"),
+            multitrack.get("median_source_rgb"),
+        ):
+            if not isinstance(candidate, (list, tuple)) or len(candidate) != 3:
+                continue
+            try:
+                rgb = tuple(float(channel) for channel in candidate)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if all(math.isfinite(channel) for channel in rgb):
+                return rgb
+        return None
+
+    used_labels = {
+        normalized_label(metadata.get("legend_label"))
+        for metadata in metadata_rows
+        if normalized_label(metadata.get("legend_label"))
+    }
+    existing_sources = {
+        normalized_label(entry.get("text")): entry.get("source")
+        for entry in legend_entries
+        if normalized_label(entry.get("text")) and entry.get("source")
+    }
+
+    candidate_groups: dict[tuple[int, int, int], list[int]] = {}
+    candidate_colors: dict[int, tuple[float, float, float]] = {}
+    for index, metadata in enumerate(metadata_rows):
+        if normalized_label(metadata.get("legend_label")):
+            continue
+        color = record_color(metadata)
+        if color is None:
+            continue
+        color_key = tuple(int(round(channel)) for channel in color)
+        candidate_groups.setdefault(color_key, []).append(index)
+        candidate_colors[index] = color
+
+    # Several extraction routes can describe the same curve colour. If there
+    # are calibrated points, only the longest source curve competes for that
+    # colour's one-to-one legend assignment.
+    selected_indices: set[int] = set()
+    for indices in candidate_groups.values():
+        if len(indices) > 1:
+            with_points = [
+                index for index in indices
+                if len(getattr(records[index], "points", None) or []) > 0
+            ]
+            if with_points:
+                selected_indices.add(max(
+                    with_points,
+                    key=lambda index: len(records[index].points or []),
+                ))
+                continue
+        selected_indices.update(indices)
+
+    tracks: list[dict] = []
+    track_to_record: dict[str, SeriesRecord] = {}
+    for index in sorted(selected_indices):
+        record = records[index]
+        track_id = str(record.series_id or f"panel-series-{index + 1}")
+        if track_id in track_to_record:
+            track_id = f"{track_id}#{index + 1}"
+        track_to_record[track_id] = record
+        tracks.append({
+            "track_id": track_id,
+            "median_source_rgb": list(candidate_colors[index]),
+        })
+
+    assignments = _assign_legend_entries_to_tracks(
+        tracks,
+        legend_entries,
+        max_color_distance=96.0,
+        used_labels=used_labels,
+    )
+    assigned_sources: dict[int, Any] = {}
+    record_indices = {id(record): index for index, record in enumerate(records)}
+    for track_id, entry in assignments.items():
+        record = track_to_record.get(track_id)
+        if record is None or not isinstance(entry, dict):
+            continue
+        legend_text = " ".join(str(entry.get("text") or "").split()).strip()
+        label_key = normalized_label(legend_text)
+        if not legend_text or not label_key or label_key in used_labels:
+            continue
+        record.label = legend_text
+        record.metadata["legend_label"] = legend_text
+        record.metadata["series_context"] = legend_text
+        assigned_sources[record_indices[id(record)]] = entry.get("source")
+        used_labels.add(label_key)
+
+    sources_available = sorted({
+        str(entry["source"])
+        for entry in legend_entries
+        if isinstance(entry, dict) and entry.get("source")
+    })
+    for index, (record, metadata) in enumerate(zip(records, metadata_rows)):
+        legend_text = metadata.get("legend_label")
+        label_key = normalized_label(legend_text)
+        is_bound = bool(label_key)
+        source = assigned_sources.get(index)
+        if is_bound and source is None:
+            source = metadata.get("legend_identity_binding", {}).get("source") \
+                if isinstance(metadata.get("legend_identity_binding"), dict) else None
+        if is_bound and source is None:
+            source = existing_sources.get(label_key)
+        metadata["legend_identity_binding"] = {
+            "status": "BOUND" if is_bound else "UNBOUND",
+            "source": source if is_bound else None,
+            "entry_count": len(legend_entries),
+            "sources_available": sources_available,
+        }
 
 
 def _panel_needs_v5_multitrack(records: list[SeriesRecord]) -> bool:
@@ -6870,6 +7090,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         if isinstance(task_profile, dict) else None
                     ),
                 )
+            )
+            _bind_panel_legend_identities_to_records(
+                extracted, saved_crop, ocr_evidence,
             )
             for item in extracted:
                 if target_y_axis_side in {"LEFT", "RIGHT"}:

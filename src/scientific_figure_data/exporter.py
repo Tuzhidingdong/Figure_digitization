@@ -57,6 +57,7 @@ def _is_synthetic_series_identity(value: str) -> bool:
         return False
     return (
         normalized.startswith("marker:")
+        or normalized.startswith("marker-overlap-")
         or re.fullmatch(r"(?:track|series|curve|trace)[-_ ]?\d+", normalized) is not None
         or re.match(r"auto[-_ ].*", normalized) is not None
         or re.match(r"v5_track.*", normalized) is not None
@@ -1101,6 +1102,8 @@ def export_causal_ready_bundle(
             return
         for candidate in marker_candidates_by_panel.pop(key, []):
             candidate_id = str(candidate.get("candidate_id") or "marker-candidate")
+            if candidate_id.strip().casefold().startswith("marker-overlap-"):
+                continue
             marker_series_id = f"marker:{candidate_id}"
             paper_id, figure_id, panel_id = key
             marker_label = (
@@ -1621,6 +1624,9 @@ def _load_marker_candidates_by_panel(
         if not paper_id or not figure_id or not panel_id:
             continue
         if selected_paper is not None and paper_id != str(selected_paper):
+            continue
+        candidate_id = str(candidate.get("candidate_id") or "").strip().casefold()
+        if candidate_id.startswith("marker-overlap-"):
             continue
         if candidate.get("candidate_type") not in {
             "RASTER_MARKER_SERIES", "UNRESOLVED_RASTER_MARKER_REGION",
