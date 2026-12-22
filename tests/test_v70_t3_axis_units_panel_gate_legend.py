@@ -15,6 +15,7 @@ from scientific_figure_data.pipeline import _extract_panel
         ("Coulombic Efficiency (%)", ("Coulombic Efficiency", "%")),
         ("Retention [%]", ("Retention", "%")),
         ("Coulombic efficiency /%", ("Coulombic efficiency", "%")),
+        ("Coulombic efficiency / %", ("Coulombic efficiency", "%")),
         ("Voltage / V", ("Voltage", "V")),
         ("Capacity / mAh g-1", ("Capacity", "mAh g-1")),
         ("Zn/Cu", ("Zn/Cu", None)),
