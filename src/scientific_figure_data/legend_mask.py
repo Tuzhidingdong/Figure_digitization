@@ -754,7 +754,7 @@ def extract_panel_legend_entries(
             return False
         if box is None or panel_box is None:
             return True
-        x0, _, x1, _ = panel_box
+        x0, _y0, x1, y1 = panel_box
         left, top, right, bottom = box
         center_x = (left + right) / 2.0
         center_y = (top + bottom) / 2.0
