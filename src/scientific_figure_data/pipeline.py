@@ -39,6 +39,7 @@ from .plot_region import (
     detect_achromatic_trace_family, detect_colored_y_axis_spines,
     estimate_ocr_text_ink_color,
 )
+from .legend_mask import extract_panel_legend_entries
 from .panel_segmentation import detect_panel_regions
 from .trace_spec import (
     generate_trace_specification, generate_vector_geometry_trace_specification,
@@ -2131,7 +2132,7 @@ def _assign_legend_entries_to_tracks(
     limit = float(max_color_distance)
     if len(tracks) == 1 and len(entries) == 1:
         distance = color_distance(tracks[0], entries[0])
-        if distance is None or distance <= limit:
+        if distance is not None and distance <= limit:
             return {track_key(tracks[0], 0): entries[0]}
         return {}
 
@@ -2145,12 +2146,19 @@ def _assign_legend_entries_to_tracks(
     assigned: dict[str, dict] = {}
     used_tracks = set()
     used_entries = set()
+    used_labels = set()
     for _, track_index, entry_index in sorted(candidates):
         if track_index in used_tracks or entry_index in used_entries:
+            continue
+        label_key = " ".join(
+            str(entries[entry_index].get("text") or "").casefold().split()
+        )
+        if not label_key or label_key in used_labels:
             continue
         assigned[track_key(tracks[track_index], track_index)] = entries[entry_index]
         used_tracks.add(track_index)
         used_entries.add(entry_index)
+        used_labels.add(label_key)
     return assigned
 
 
@@ -2256,49 +2264,14 @@ def _v5_multitrack_series_records(
         multitrack.get("legend_exclusion")
         if isinstance(multitrack.get("legend_exclusion"), dict) else {}
     )
-    legend_entries = _legend_entries_with_swatch_color(
-        image_path, legend_exclusion
+    panel_ocr_rows = ocr_evidence if isinstance(ocr_evidence, list) else None
+    legend_entries = extract_panel_legend_entries(
+        image_path,
+        tuple(int(value) for value in plot_box_pixels),
+        panel_ocr_rows,
+        legend_exclusion,
     )
     legend_bindings = _assign_legend_entries_to_tracks(tracks, legend_entries)
-    positional_legend: dict[str, dict] = {}
-    if len(tracks) > 1 and len(legend_entries) == len(tracks):
-        def track_key(track: dict, index: int) -> str:
-            return str(track.get("track_id") or f"TR{index + 1:02d}")
-
-        used_entry_ids = {id(entry) for entry in legend_bindings.values()}
-        remaining_tracks = [
-            (index, track)
-            for index, track in enumerate(tracks)
-            if track_key(track, index) not in legend_bindings
-        ]
-        remaining_entries = [
-            entry for entry in legend_entries if id(entry) not in used_entry_ids
-        ]
-
-        if len(remaining_tracks) == len(remaining_entries):
-            def track_center_y(item: tuple[int, dict]) -> float:
-                _, track = item
-                ys = [
-                    float(point["pixel_y"])
-                    for point in track.get("point_records", [])
-                    if isinstance(point, dict) and point.get("pixel_y") is not None
-                ]
-                return sum(ys) / len(ys) if ys else 0.0
-
-            def entry_center_y(entry: dict) -> float:
-                box = entry.get("box")
-                if isinstance(box, (list, tuple)) and len(box) == 4:
-                    return (float(box[1]) + float(box[3])) / 2.0
-                return 0.0
-
-            positional_legend = {
-                track_key(track, index): entry
-                for (index, track), entry in zip(
-                    sorted(remaining_tracks, key=track_center_y),
-                    sorted(remaining_entries, key=entry_center_y),
-                )
-            }
-            legend_bindings.update(positional_legend)
     legend_summary = {
         "status": legend_exclusion.get("status"),
         "reason": legend_exclusion.get("reason"),
@@ -2414,7 +2387,13 @@ def _v5_multitrack_series_records(
             continue
 
         legend_entry = legend_bindings.get(track_id)
-        legend_text = legend_entry["text"] if legend_entry else None
+        raw_legend_text = legend_entry.get("text") if isinstance(legend_entry, dict) else None
+        legend_text = (
+            " ".join(str(raw_legend_text).split()).strip()
+            if raw_legend_text is not None else None
+        )
+        if not legend_text:
+            legend_text = None
         series_id = namespaced_id(
             paper_id, f"{figure_id}_{panel_id}_v5_{track_id}"
         )

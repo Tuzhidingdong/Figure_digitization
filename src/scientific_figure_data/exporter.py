@@ -69,6 +69,41 @@ def _is_synthetic_series_identity(value: str) -> bool:
     )
 
 
+
+
+
+def _prune_by_series_references(
+    variables: dict,
+    valid_series_ids: set[str],
+    *,
+    drop_redundant_contrasts: bool = False,
+) -> None:
+    """Remove absent panel-series references and optionally redundant contrasts."""
+    if not isinstance(variables, dict):
+        return
+    for slot_name, slot in list(variables.items()):
+        if not isinstance(slot, dict):
+            continue
+        by_series = slot.get("by_series")
+        if not isinstance(by_series, dict):
+            continue
+        cleaned = {
+            str(series_id): value
+            for series_id, value in by_series.items()
+            if str(series_id) in valid_series_ids
+        }
+        slot["by_series"] = cleaned
+        if drop_redundant_contrasts:
+            distinct = {
+                json.dumps(
+                    value, ensure_ascii=False, sort_keys=True, default=str,
+                )
+                for value in cleaned.values()
+            }
+            if len(distinct) <= 1:
+                variables.pop(slot_name, None)
+
+
 def _merge_verified_semantic_bindings(bound_conditions: dict, metadata: dict) -> dict:
     """Supplement unresolved rule bindings with independently verified semantic values."""
     merged = dict(bound_conditions)
@@ -1330,6 +1365,22 @@ def export_causal_ready_bundle(
                 "source_level": "SERIES",
                 "by_series": object_identity_by_series,
             }
+
+        valid_series_ids = {
+            str(item["series_id"])
+            for item in panel_series
+            if item.get("series_id") is not None
+        }
+        _prune_by_series_references(
+            contrast_variables,
+            valid_series_ids,
+            drop_redundant_contrasts=True,
+        )
+        _prune_by_series_references(
+            unresolved_variables,
+            valid_series_ids,
+            drop_redundant_contrasts=False,
+        )
 
         for item in panel_series:
             item["panel_contrast_group_id"] = panel_contrast_group_id
