@@ -187,7 +187,7 @@ def test_chromatic_text_direct_binds_but_black_text_is_not_a_color_entry(tmp_pat
         ("Sample B", 75, (0, 0, 255)),
         ("Black text", 105, (0, 0, 0)),
     ):
-        bounds = draw.textbbox((50, y), text, fill=color)
+        bounds = draw.textbbox((50, y), text)
         draw.text((50, y), text, fill=color)
         boxes.append((text, bounds))
     image.save(image_path)
@@ -227,7 +227,7 @@ def test_numeric_ticks_and_panel_markers_are_not_legend_entries(tmp_path):
     ]
     rows = []
     for text, x, y in labels:
-        bounds = draw.textbbox((x, y), text, fill=(255, 0, 0))
+        bounds = draw.textbbox((x, y), text)
         draw.text((x, y), text, fill=(255, 0, 0))
         rows.append((text, bounds))
     image.save(image_path)
