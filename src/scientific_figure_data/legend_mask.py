@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -229,24 +230,28 @@ def _find_adjacent_swatch(
     text_box: tuple[float, float, float, float],
     text_height: float,
     side: str,
+    *,
+    search_bounds: tuple[int, int, int, int] | None = None,
 ) -> dict[str, Any] | None:
     import numpy as np
 
-    plot_x0, plot_y0, plot_x1, plot_y1 = plot_box
+    search_x0, search_y0, search_x1, search_y1 = (
+        search_bounds if search_bounds is not None else plot_box
+    )
     text_x0, text_y0, text_x1, text_y1 = text_box
-    plot_width = plot_x1 - plot_x0
+    plot_width = search_x1 - search_x0
     radius = max(8, min(round(plot_width * 0.18), round(text_height * 10.0)))
     vertical_pad = max(2, round(text_height * 0.30))
-    y_start = max(plot_y0, math.floor(text_y0) - vertical_pad)
-    y_end = min(plot_y1, math.ceil(text_y1) + vertical_pad)
+    y_start = max(search_y0, math.floor(text_y0) - vertical_pad)
+    y_end = min(search_y1, math.ceil(text_y1) + vertical_pad)
     gap_exclusion = max(1, round(text_height * 0.12))
 
     if side == "left":
-        x_start = max(plot_x0, math.floor(text_x0) - radius)
-        x_end = min(plot_x1, math.floor(text_x0) - gap_exclusion)
+        x_start = max(search_x0, math.floor(text_x0) - radius)
+        x_end = min(search_x1, math.floor(text_x0) - gap_exclusion)
     else:
-        x_start = max(plot_x0, math.ceil(text_x1) + gap_exclusion)
-        x_end = min(plot_x1, math.ceil(text_x1) + radius)
+        x_start = max(search_x0, math.ceil(text_x1) + gap_exclusion)
+        x_end = min(search_x1, math.ceil(text_x1) + radius)
     if x_end <= x_start or y_end <= y_start:
         return None
 
@@ -677,3 +682,263 @@ def apply_legend_exclusion_boxes(
         region[:] = False
         removed.append(count)
     return removed
+
+
+
+def extract_panel_legend_entries(
+    image_path: Path,
+    plot_box: tuple[int, int, int, int] | None,
+    ocr_rows: list[dict] | None,
+    legend_exclusion: dict | None = None,
+) -> list[dict]:
+    """Read panel legend identities without changing pixel-exclusion decisions.
+
+    Exclusion candidates are identity evidence only. Rejected candidates with a
+    valid swatch may be read, but no exclusion boxes are created or applied.
+    """
+    import numpy as np
+    from PIL import Image
+
+    try:
+        with Image.open(Path(image_path)) as source:
+            rgb = np.asarray(source.convert("RGB"), dtype=np.uint8)
+    except (ImportError, OSError, TypeError, ValueError):
+        return []
+
+    image_height, image_width = rgb.shape[:2]
+    full_bounds = (0, 0, image_width, image_height)
+    try:
+        panel_box = (
+            tuple(round(float(value)) for value in plot_box)
+            if isinstance(plot_box, (list, tuple)) and len(plot_box) == 4
+            else None
+        )
+    except (TypeError, ValueError, OverflowError):
+        panel_box = None
+    if panel_box is not None and (
+        panel_box[2] <= panel_box[0] or panel_box[3] <= panel_box[1]
+    ):
+        panel_box = None
+
+    def coerce_box(value: Any) -> list[float] | None:
+        try:
+            values = [float(item) for item in value]
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if len(values) != 4 or not all(math.isfinite(item) for item in values):
+            return None
+        if values[2] <= values[0] or values[3] <= values[1]:
+            return None
+        return values
+
+    def row_box(row: dict) -> list[float] | None:
+        polygon_box = _polygon_bounds(row.get("polygon"))
+        if polygon_box is not None:
+            return [float(value) for value in polygon_box]
+        return coerce_box(row.get("box"))
+
+    numeric_pattern = re.compile(
+        r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+        r"(?:[eE][+\-]?\d+)?(?:\s*(?:\^\s*[+\-]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+))?$"
+    )
+    panel_pattern = re.compile(r"^\(?[A-Za-z]\)?$")
+
+    def clean_text(value: Any) -> str:
+        return " ".join(str(value or "").split()).strip()
+
+    def eligible_text(value: Any, box: list[float] | None) -> bool:
+        text = clean_text(value)
+        if not text or numeric_pattern.fullmatch(text) or panel_pattern.fullmatch(text):
+            return False
+        if sum(character.isalnum() for character in text) < 2:
+            return False
+        if box is None or panel_box is None:
+            return True
+        x0, _y0, x1, y1 = panel_box
+        left, top, right, bottom = box
+        center_x = (left + right) / 2.0
+        center_y = (top + bottom) / 2.0
+        width = right - left
+        height = bottom - top
+        if center_y > y1:
+            return False
+        vertical_axis_band = height > max(10.0, width * 1.15)
+        side_margin = max(18.0, (x1 - x0) * 0.20)
+        return not (
+            vertical_axis_band and (
+                (center_x < x0 and x0 - center_x <= side_margin)
+                or (center_x > x1 and center_x - x1 <= side_margin)
+            )
+        )
+
+    def sample_color(
+        box: list[float],
+        *,
+        chroma_threshold: float = 24.0,
+        require_chromatic: bool = False,
+        direct_text: bool = False,
+    ) -> list[int] | None:
+        left = max(0, math.floor(box[0]))
+        top = max(0, math.floor(box[1]))
+        right = min(image_width, math.ceil(box[2]))
+        bottom = min(image_height, math.ceil(box[3]))
+        if right <= left or bottom <= top:
+            return None
+        pixels = rgb[top:bottom, left:right].reshape(-1, 3).astype(np.float32)
+        if not len(pixels):
+            return None
+        distance = np.sqrt(((pixels - 255.0) ** 2).mean(axis=1))
+        ink = pixels[distance >= 18.0]
+        if not len(ink):
+            return None
+        chroma = ink.max(axis=1) - ink.min(axis=1)
+        chromatic = ink[chroma >= float(chroma_threshold)]
+        if direct_text:
+            if len(chromatic) < 6 or len(chromatic) / max(1, len(ink)) < 0.25:
+                return None
+            selected = chromatic
+        elif require_chromatic:
+            if len(chromatic) < 3:
+                return None
+            selected = chromatic
+        else:
+            selected = (
+                chromatic
+                if len(chromatic) >= max(3, int(len(ink) * 0.15))
+                else ink
+            )
+        return [
+            round(value)
+            for value in np.median(selected, axis=0)
+        ]
+
+    entries: list[dict] = []
+
+    def append_entry(text: str, box: list[float], color: list[int] | None, source: str):
+        entries.append({
+            "text": clean_text(text),
+            "box": [round(float(value), 2) for value in box],
+            "color_rgb": color,
+            "source": source,
+        })
+
+    candidates = (
+        legend_exclusion.get("candidates")
+        if isinstance(legend_exclusion, dict) else None
+    )
+    for candidate in candidates if isinstance(candidates, list) else []:
+        if not isinstance(candidate, dict):
+            continue
+        text = clean_text(candidate.get("text"))
+        swatch = candidate.get("swatch")
+        swatch = swatch if isinstance(swatch, dict) else {}
+        swatch_box = coerce_box(swatch.get("box"))
+        candidate_box = coerce_box(candidate.get("box")) or swatch_box
+        if not text or swatch_box is None:
+            continue
+        if not eligible_text(text, candidate_box):
+            continue
+        color = sample_color(swatch_box, chroma_threshold=24.0)
+        append_entry(text, candidate_box, color, "INPLOT_SWATCH")
+
+    raw_rows = ocr_rows if isinstance(ocr_rows, list) else []
+    for row in raw_rows:
+        if not isinstance(row, dict):
+            continue
+        text = clean_text(row.get("text"))
+        box = row_box(row)
+        if box is None or not eligible_text(text, box):
+            continue
+        left, top, right, bottom = box
+        width, height = right - left, bottom - top
+        center_x = (left + right) / 2.0
+        center_y = (top + bottom) / 2.0
+        horizontal = width >= height
+        above_plot = panel_box is not None and center_y < panel_box[1]
+        right_of_plot = (
+            panel_box is not None and center_x > panel_box[2] and horizontal
+        )
+
+        adjacent = []
+        if horizontal:
+            for side in ("left", "right"):
+                swatch = _find_adjacent_swatch(
+                    rgb,
+                    panel_box or full_bounds,
+                    (left, top, right, bottom),
+                    max(3.0, height),
+                    side,
+                    search_bounds=full_bounds,
+                )
+                if swatch is not None:
+                    adjacent.append(swatch)
+
+        if (above_plot or right_of_plot) and horizontal and adjacent:
+            selected_swatch = max(
+                adjacent, key=lambda item: float(item.get("confidence", 0.0))
+            )
+            color = sample_color(
+                selected_swatch["box"],
+                chroma_threshold=24.0,
+                require_chromatic=True,
+            )
+            if color is not None:
+                append_entry(text, box, color, "OUT_OF_PLOT_SWATCH")
+                continue
+
+        inside_plot = (
+            panel_box is not None
+            and panel_box[0] <= center_x <= panel_box[2]
+            and panel_box[1] <= center_y <= panel_box[3]
+        )
+        if (
+            horizontal
+            and panel_box is not None
+            and (inside_plot or above_plot)
+            and not adjacent
+        ):
+            color = sample_color(
+                box,
+                chroma_threshold=35.0,
+                direct_text=True,
+            )
+            if color is not None:
+                append_entry(text, box, color, "CHROMATIC_TEXT_DIRECT")
+
+    priority = {
+        "INPLOT_SWATCH": 0,
+        "OUT_OF_PLOT_SWATCH": 1,
+        "CHROMATIC_TEXT_DIRECT": 2,
+    }
+
+    def normalised_text(value: str) -> str:
+        return " ".join(value.casefold().split())
+
+    def center(box: list[float]) -> tuple[float, float]:
+        return ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0)
+
+    deduplicated: list[dict] = []
+    for entry in entries:
+        key = normalised_text(entry["text"])
+        cx, cy = center(entry["box"])
+        match_index = None
+        for index, existing in enumerate(deduplicated):
+            if normalised_text(existing["text"]) != key:
+                continue
+            ex, ey = center(existing["box"])
+            tolerance = max(
+                8.0,
+                1.5 * max(
+                    entry["box"][3] - entry["box"][1],
+                    existing["box"][3] - existing["box"][1],
+                ),
+            )
+            if math.hypot(cx - ex, cy - ey) <= tolerance:
+                match_index = index
+                break
+        if match_index is None:
+            deduplicated.append(entry)
+        elif priority[entry["source"]] < priority[deduplicated[match_index]["source"]]:
+            deduplicated[match_index] = entry
+
+    return deduplicated
