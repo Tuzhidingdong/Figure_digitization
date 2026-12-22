@@ -235,7 +235,6 @@ def _find_adjacent_swatch(
 ) -> dict[str, Any] | None:
     import numpy as np
 
-    plot_x0, plot_y0, plot_x1, plot_y1 = plot_box
     search_x0, search_y0, search_x1, search_y1 = (
         search_bounds if search_bounds is not None else plot_box
     )
@@ -710,7 +709,7 @@ def extract_panel_legend_entries(
     full_bounds = (0, 0, image_width, image_height)
     try:
         panel_box = (
-            tuple(int(round(float(value))) for value in plot_box)
+            tuple(round(float(value)) for value in plot_box)
             if isinstance(plot_box, (list, tuple)) and len(plot_box) == 4
             else None
         )
@@ -755,7 +754,7 @@ def extract_panel_legend_entries(
             return False
         if box is None or panel_box is None:
             return True
-        x0, y0, x1, y1 = panel_box
+        x0, _, x1, _ = panel_box
         left, top, right, bottom = box
         center_x = (left + right) / 2.0
         center_y = (top + bottom) / 2.0
@@ -765,12 +764,12 @@ def extract_panel_legend_entries(
             return False
         vertical_axis_band = height > max(10.0, width * 1.15)
         side_margin = max(18.0, (x1 - x0) * 0.20)
-        if vertical_axis_band and (
-            (center_x < x0 and x0 - center_x <= side_margin)
-            or (center_x > x1 and center_x - x1 <= side_margin)
-        ):
-            return False
-        return True
+        return not (
+            vertical_axis_band and (
+                (center_x < x0 and x0 - center_x <= side_margin)
+                or (center_x > x1 and center_x - x1 <= side_margin)
+            )
+        )
 
     def sample_color(
         box: list[float],
@@ -779,10 +778,10 @@ def extract_panel_legend_entries(
         require_chromatic: bool = False,
         direct_text: bool = False,
     ) -> list[int] | None:
-        left = max(0, int(math.floor(box[0])))
-        top = max(0, int(math.floor(box[1])))
-        right = min(image_width, int(math.ceil(box[2])))
-        bottom = min(image_height, int(math.ceil(box[3])))
+        left = max(0, math.floor(box[0]))
+        top = max(0, math.floor(box[1]))
+        right = min(image_width, math.ceil(box[2]))
+        bottom = min(image_height, math.ceil(box[3]))
         if right <= left or bottom <= top:
             return None
         pixels = rgb[top:bottom, left:right].reshape(-1, 3).astype(np.float32)
@@ -809,7 +808,7 @@ def extract_panel_legend_entries(
                 else ink
             )
         return [
-            int(round(value))
+            round(value)
             for value in np.median(selected, axis=0)
         ]
 
