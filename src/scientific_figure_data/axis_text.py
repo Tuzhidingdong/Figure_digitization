@@ -2204,15 +2204,35 @@ def extract_axis_labels(
 
 
 def split_axis_label_unit(label: str | None) -> tuple[str | None, str | None]:
-    """Split a trailing parenthesized/bracketed unit without guessing a unit."""
+    """Split an explicitly written trailing axis unit without guessing."""
     if not isinstance(label, str) or not label.strip():
         return None, None
     value = " ".join(label.strip().split())
-    match = re.match(r"^(.*?)\s*[\(\[]\s*([^\)\]]{1,48})\s*[\)\]]\s*$", value)
-    if not match or not match.group(1).strip():
-        return value, None
-    unit = match.group(2).strip()
-    if not re.search(r"[A-Za-zµμΩ°]", unit):
-        return value, None
-    return match.group(1).strip(), unit
+
+    bracket_match = re.match(
+        r"^(.*?)\s*[\(\[]\s*([^\)\]]{1,48})\s*[\)\]]\s*$",
+        value,
+    )
+    if bracket_match and bracket_match.group(1).strip():
+        unit = bracket_match.group(2).strip()
+        if re.search(r"[A-Za-z%µμΩ°]", unit):
+            return bracket_match.group(1).strip(), unit
+
+    # A spaced slash is an explicit unit separator. The no-space form is
+    # accepted only for a terminal percent sign (e.g. "Efficiency/%"), so
+    # Slash-separated labels and ordinary phrases stay intact.
+    slash_match = re.match(
+        r"^(?P<label>.+?)\s+/\s*(?P<unit>[^/]{1,48})$",
+        value,
+    )
+    if slash_match is None:
+        slash_match = re.match(
+            r"^(?P<label>.+?)/(?P<unit>%)$",
+            value,
+        )
+    if slash_match and slash_match.group("label").strip():
+        unit = slash_match.group("unit").strip()
+        if re.search(r"[A-Za-z%µμΩ°]", unit):
+            return slash_match.group("label").strip(), unit
+    return value, None
 
