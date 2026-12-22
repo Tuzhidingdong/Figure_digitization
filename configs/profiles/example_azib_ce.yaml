@@ -19,6 +19,7 @@ target_selection:
   panel_exclude_y_axis_patterns:
     - '(?i)\b(?:voltage|potential|overpotential)\s*\(\s*m?V\s*\)'
     - '(?i)\b(?:voltage|potential|overpotential)\b'
+    - '(?i)\bmV\b'
     - '(?i)\b(?:specific|discharge|charge|areal)\s+capacity\b'
     - '(?i)\bmAh\s*(?:/|·|\s)\s*(?:g|cm)'
     - '(?i)\babsorbance\b'
