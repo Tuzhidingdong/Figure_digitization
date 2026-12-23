@@ -1363,7 +1363,7 @@ def export_causal_ready_bundle(
         if catalog_connection is not None:
             try:
                 panel_count_row = catalog_connection.execute(
-                    "SELECT COUNT(DISTINCT panel_id) FROM panels WHERE paper_id=? AND figure_id=?",
+                    "SELECT COUNT(DISTINCT panel_id) FROM series WHERE paper_id=? AND figure_id=?",
                     (key[0], key[1]),
                 ).fetchone()
             except Exception:
