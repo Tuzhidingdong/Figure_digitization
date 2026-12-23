@@ -740,11 +740,16 @@ def _profile_raster_axis_scan(
                 "plot_box": segmentation["plot_frame_bbox_pixels"],
                 "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
             }]
-        return scan_figure_axis_strips(
+        scan_result = scan_figure_axis_strips(
             image_path,
             panels=panels if isinstance(panels, list) else None,
             max_recognition_calls=max_recognition_calls,
         )
+        if isinstance(scan_result, dict):
+            scan_result["panel_count"] = (
+                len(panels) if isinstance(panels, list) else 0
+            )
+        return scan_result
     except Exception as exc:
         return {
             "status": "UNAVAILABLE",

@@ -745,9 +745,39 @@ def extract_panel_legend_entries(
     numeric_unit_clause_pattern = re.compile(
         r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
         r"(?:[eE][+\-]?\d+)?\s*"
-        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-]*"
-        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-]*)*$"
+        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
     )
+    numeric_unit_space_segment_pattern = re.compile(
+        r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+        r"(?:[eE][+\-]?\d+)?\s+"
+        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*",
+        re.IGNORECASE,
+    )
+    statistical_summary_pattern = re.compile(
+        r"(?:=|≈)\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+    )
+    generic_axis_words = {
+        "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
+        "capacity", "efficiency", "intensity", "current", "frequency",
+        "wavelength", "temperature", "absorbance", "retention",
+    }
+
+    def _space_separated_numeric_unit_segments(value: str) -> bool:
+        position = 0
+        segment_count = 0
+        while position < len(value):
+            while position < len(value) and value[position].isspace():
+                position += 1
+            if position >= len(value):
+                break
+            match = numeric_unit_space_segment_pattern.match(value, position)
+            if match is None:
+                return False
+            segment_count += 1
+            position = match.end()
+        return segment_count >= 2
 
     def clean_text(value: Any) -> str:
         return " ".join(str(value or "").split()).strip()
@@ -755,6 +785,11 @@ def extract_panel_legend_entries(
     def eligible_text(value: Any, box: list[float] | None) -> bool:
         text = clean_text(value)
         if not text or numeric_pattern.fullmatch(text) or panel_pattern.fullmatch(text):
+            return False
+        if statistical_summary_pattern.search(text):
+            return False
+        normalized_word = re.sub(r"[^a-z]", "", text.casefold())
+        if normalized_word in generic_axis_words:
             return False
         if not any(character.isalpha() for character in text):
             return False
@@ -764,10 +799,13 @@ def extract_panel_legend_entries(
             text,
             flags=re.IGNORECASE,
         )
-        if len(clauses) >= 2 and all(
-            numeric_unit_clause_pattern.fullmatch(clause.strip())
-            for clause in clauses
-        ):
+        if (
+            len(clauses) >= 2
+            and all(
+                numeric_unit_clause_pattern.fullmatch(clause.strip())
+                for clause in clauses
+            )
+        ) or _space_separated_numeric_unit_segments(text):
             return False
         if sum(character.isalnum() for character in text) < 2:
             return False
@@ -899,7 +937,7 @@ def extract_panel_legend_entries(
             color = sample_color(
                 selected_swatch["box"],
                 chroma_threshold=24.0,
-                require_chromatic=True,
+                require_chromatic=False,
             )
             if color is not None:
                 append_entry(text, box, color, "OUT_OF_PLOT_SWATCH")
@@ -910,6 +948,18 @@ def extract_panel_legend_entries(
             and panel_box[0] <= center_x <= panel_box[2]
             and panel_box[1] <= center_y <= panel_box[3]
         )
+        if inside_plot and horizontal and adjacent:
+            selected_swatch = max(
+                adjacent, key=lambda item: float(item.get("confidence", 0.0))
+            )
+            color = sample_color(
+                selected_swatch["box"],
+                chroma_threshold=24.0,
+                require_chromatic=False,
+            )
+            if color is not None:
+                append_entry(text, box, color, "INPLOT_SWATCH")
+                continue
         if (
             horizontal
             and panel_box is not None

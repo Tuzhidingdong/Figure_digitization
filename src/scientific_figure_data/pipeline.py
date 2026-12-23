@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import colorsys
 import os
 import re
 import shutil
@@ -2120,7 +2121,7 @@ def _assign_legend_entries_to_tracks(
     def track_key(track: dict, index: int) -> str:
         return str(track.get("track_id") or f"TR{index + 1:02d}")
 
-    def color_distance(track: dict, entry: dict) -> float | None:
+    def color_match(track: dict, entry: dict) -> tuple[float, float] | None:
         track_rgb = track.get("median_source_rgb")
         entry_rgb = entry.get("color_rgb")
         if not (
@@ -2129,22 +2130,46 @@ def _assign_legend_entries_to_tracks(
         ):
             return None
         try:
-            return math.sqrt(sum(
-                (float(track_rgb[channel]) - float(entry_rgb[channel])) ** 2
+            track_values = tuple(float(track_rgb[channel]) for channel in range(3))
+            entry_values = tuple(float(entry_rgb[channel]) for channel in range(3))
+            if not all(math.isfinite(value) for value in (*track_values, *entry_values)):
+                return None
+            track_chroma = max(track_values) - min(track_values)
+            entry_chroma = max(entry_values) - min(entry_values)
+            if track_chroma < 24.0 or entry_chroma < 24.0:
+                if track_chroma >= 24.0 or entry_chroma >= 24.0:
+                    return None
+                track_lightness = sum(track_values) / 3.0
+                entry_lightness = sum(entry_values) / 3.0
+                if abs(track_lightness - entry_lightness) > min(float(max_color_distance), 48.0):
+                    return None
+                pair_limit = float(max_color_distance)
+            else:
+                track_hue = colorsys.rgb_to_hsv(
+                    *(value / 255.0 for value in track_values)
+                )[0]
+                entry_hue = colorsys.rgb_to_hsv(
+                    *(value / 255.0 for value in entry_values)
+                )[0]
+                hue_delta = abs(track_hue - entry_hue) * 360.0
+                hue_delta = min(hue_delta, 360.0 - hue_delta)
+                pair_limit = 130.0 if hue_delta <= 22.0 else float(max_color_distance)
+            distance = math.sqrt(sum(
+                (track_values[channel] - entry_values[channel]) ** 2
                 for channel in range(3)
             ))
+            return distance, pair_limit
         except (TypeError, ValueError, OverflowError):
             return None
 
-    limit = float(max_color_distance)
     if len(tracks) == 1 and len(entries) == 1:
         entry_label = " ".join(
             str(entries[0].get("text") or "").casefold().split()
         )
-        distance = color_distance(tracks[0], entries[0])
+        match = color_match(tracks[0], entries[0])
         if (
-            distance is not None
-            and distance <= limit
+            match is not None
+            and match[0] <= match[1]
             and entry_label
             and entry_label not in used_label_keys
         ):
@@ -2154,9 +2179,9 @@ def _assign_legend_entries_to_tracks(
     candidates = []
     for track_index, track in enumerate(tracks):
         for entry_index, entry in enumerate(entries):
-            distance = color_distance(track, entry)
-            if distance is not None and distance <= limit:
-                candidates.append((distance, track_index, entry_index))
+            match = color_match(track, entry)
+            if match is not None and match[0] <= match[1]:
+                candidates.append((match[0], track_index, entry_index))
 
     assigned: dict[str, dict] = {}
     used_tracks = set()
@@ -5442,6 +5467,185 @@ def _profile_sided_y_texts(ocr_evidence: list[dict], image_width: int | float | 
     return sided if sided["LEFT"] or sided["RIGHT"] else None
 
 
+def _panel_scoped_sided_y_texts(
+    figure: dict,
+    panel: dict,
+    panel_index: int,
+    panel_count: int,
+    ocr_evidence: list[dict] | None = None,
+    image_width: int | float | None = None,
+) -> tuple[dict[str, list[str]] | None, str | None]:
+    """Collect Y-axis text only from the current panel's own evidence."""
+    sided: dict[str, list[str]] = {"LEFT": [], "RIGHT": []}
+    source = None
+
+    def add_values(side: str, raw: Any) -> None:
+        values = [raw] if isinstance(raw, str) else raw
+        if not isinstance(values, (list, tuple)):
+            return
+        for value in values:
+            text = " ".join(str(value or "").split()).strip()
+            if text and text.casefold() not in {
+                item.casefold() for item in sided[side]
+            }:
+                sided[side].append(text)
+
+    if panel_count <= 1:
+        axis_hints = figure.get("axis_hints")
+        axis_hints = axis_hints if isinstance(axis_hints, dict) else {}
+        for side in ("LEFT", "RIGHT"):
+            suffix = side.lower()
+            add_values(side, axis_hints.get(f"y_{suffix}"))
+            vector_values = axis_hints.get(f"vector_y_{suffix}")
+            add_values(side, vector_values)
+            if vector_values:
+                source = "VECTOR_AXIS_TITLE_MATCH"
+        axis_strip = figure.get("axis_strip_ocr")
+        axis_strip = axis_strip if isinstance(axis_strip, dict) else {}
+        sided_strip = axis_strip.get("sided_y_texts")
+        if isinstance(sided_strip, dict):
+            for side in ("LEFT", "RIGHT"):
+                add_values(side, sided_strip.get(side))
+            if any(sided.values()) and axis_strip.get("status") == "MATCHED":
+                source = "RASTER_AXIS_TITLE_MATCH"
+        if (
+            figure.get("profile_match_reason") == "VECTOR_AXIS_TITLE_MATCH"
+            and any(sided.values())
+        ):
+            source = "VECTOR_AXIS_TITLE_MATCH"
+    else:
+        panel_hints = panel.get("axis_hints")
+        panel_hints = panel_hints if isinstance(panel_hints, dict) else {}
+        for side in ("LEFT", "RIGHT"):
+            suffix = side.lower()
+            for key in (f"y_{suffix}", f"y_{suffix}_label", f"vector_y_{suffix}"):
+                add_values(side, panel_hints.get(key))
+                if key.startswith("vector_") and panel_hints.get(key):
+                    source = "VECTOR_AXIS_TITLE_MATCH"
+            for key in (f"y_{suffix}", f"y_{suffix}_label"):
+                add_values(side, panel.get(key))
+        axis_strip = figure.get("axis_strip_ocr")
+        axis_strip = axis_strip if isinstance(axis_strip, dict) else {}
+        records = axis_strip.get("records")
+        try:
+            mapped_panel_count = int(axis_strip.get("panel_count") or 0)
+        except (TypeError, ValueError, OverflowError):
+            mapped_panel_count = 0
+        if mapped_panel_count == panel_count and isinstance(records, list):
+            for item in records:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    item_panel_index = int(item.get("panel_index"))
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                side = str(item.get("side") or "").upper()
+                if item_panel_index != panel_index - 1 or side not in sided:
+                    continue
+                add_values(side, item.get("text"))
+                source = "RASTER_AXIS_TITLE_MATCH"
+
+    if ocr_evidence and image_width:
+        local_ocr_sides = _profile_sided_y_texts(ocr_evidence, image_width)
+        if isinstance(local_ocr_sides, dict):
+            for side in ("LEFT", "RIGHT"):
+                add_values(side, local_ocr_sides.get(side))
+            if source is None and any(local_ocr_sides.values()):
+                source = "PANEL_LOCAL_OCR"
+    return (sided if any(sided.values()) else None), source
+
+
+def _panel_axis_title_from_match(
+    sided_y_texts: dict[str, list[str]] | None,
+    panel_match: dict | None,
+    task_profile: dict | None,
+) -> str | None:
+    """Return a target Y-axis title only when this panel's side matched it."""
+    if (
+        not isinstance(sided_y_texts, dict)
+        or not isinstance(panel_match, dict)
+        or panel_match.get("positive_match") is not True
+        or not isinstance(task_profile, dict)
+    ):
+        return None
+    evidence = panel_match.get("evidence")
+    if not isinstance(evidence, list) or not any(
+        isinstance(item, dict)
+        and item.get("field") in {"y_axis_patterns", "y_axis_title_patterns"}
+        for item in evidence
+    ):
+        return None
+    selection = task_profile.get("target_selection")
+    if not isinstance(selection, dict):
+        return None
+    patterns = [
+        pattern
+        for field in ("y_axis_patterns", "y_axis_title_patterns")
+        for pattern in (selection.get(field) or [])
+        if isinstance(pattern, str) and pattern
+    ]
+    if not patterns:
+        return None
+    matched_side = str(panel_match.get("target_y_axis_side") or "").upper()
+    sides = [matched_side] if matched_side in {"LEFT", "RIGHT"} else ["LEFT", "RIGHT"]
+    candidates = []
+    for side in sides:
+        values = sided_y_texts.get(side, [])
+        values = [values] if isinstance(values, str) else values
+        if not isinstance(values, (list, tuple)):
+            continue
+        for value in values:
+            title = " ".join(str(value or "").split()).strip()
+            if not title or not any(character.isalpha() for character in title):
+                continue
+            matched = False
+            for pattern in patterns:
+                try:
+                    if re.search(pattern, title, flags=re.IGNORECASE):
+                        matched = True
+                        break
+                except re.error:
+                    continue
+            if matched and title.casefold() not in {
+                candidate.casefold() for candidate in candidates
+            }:
+                candidates.append(title)
+    return candidates[0] if len(candidates) == 1 else None
+
+
+def _backfill_panel_y_axis_fields(
+    record: SeriesRecord,
+    axis_title: str,
+    source: str | None = None,
+) -> None:
+    """Backfill only missing Y-axis label/unit fields from a panel-local title."""
+    title = " ".join(str(axis_title or "").split()).strip()
+    if not title:
+        return
+    parsed_label, parsed_unit = split_axis_label_unit(title)
+    if not getattr(record, "y_label", None) and parsed_label:
+        record.y_label = parsed_label
+    if not getattr(record, "y_unit", None) and parsed_unit:
+        record.y_unit = parsed_unit
+    metadata = record.metadata if isinstance(record.metadata, dict) else {}
+    record.metadata = metadata
+    if record.y_label:
+        metadata["y_label"] = record.y_label
+    metadata["panel_target_y_axis_title_evidence"] = {
+        "text": title,
+        "source": source or "PANEL_PROFILE_AXIS_MATCH",
+    }
+    y_calibration = metadata.get("y_calibration")
+    if isinstance(y_calibration, dict) and record.y_unit and not y_calibration.get("unit"):
+        y_calibration["unit"] = record.y_unit
+    axis_calibration = metadata.get("axis_calibration")
+    axis_calibration = dict(axis_calibration) if isinstance(axis_calibration, dict) else {}
+    if isinstance(y_calibration, dict):
+        axis_calibration["y"] = dict(y_calibration)
+    if axis_calibration:
+        metadata["axis_calibration"] = axis_calibration
+
+
 def _semantic_figure_budget_selection(
     figures_raw: list[Any],
     task_profile: Any,
@@ -5597,6 +5801,8 @@ def _semantic_figure_budget_selection(
                     "method": "RAPIDOCR_REC_ONLY",
                     "recognition_count": used_calls,
                     "sided_y_texts": raster_scan.get("sided_y_texts", {}),
+                    "records": raster_scan.get("records", []),
+                    "panel_count": raster_scan.get("panel_count", 0),
                 }
                 profile_match = raster_match
                 raster_axis_title_match = True
@@ -7007,16 +7213,27 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             # Panel-level semantic assessments are metadata only. Deterministic
             # OCR matching remains the sole source of profile_ocr_evidence.
             panel_profile_ocr_match = None
+            panel_axis_match_source = None
+            panel_target_y_axis_label = None
             raster_axis_ocr = (
                 figure.get("axis_strip_ocr")
                 if isinstance(figure.get("axis_strip_ocr"), dict) else {}
             )
             has_raster_axis_ocr = raster_axis_ocr.get("status") == "MATCHED"
+            figure_axis_hints = (
+                figure.get("axis_hints")
+                if isinstance(figure.get("axis_hints"), dict) else {}
+            )
+            has_vector_axis_hints = any(
+                figure_axis_hints.get(key)
+                for key in ("y_left", "y_right", "vector_y_left", "vector_y_right")
+            )
             if (
                 isinstance(task_profile, dict)
                 and (
                     (len(panel_sources) > 1 and options.get("ocr"))
                     or has_raster_axis_ocr
+                    or has_vector_axis_hints
                 )
             ):
                 panel_ocr_texts_for_match = [
@@ -7029,19 +7246,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     and task_profile["target_selection"].get("allow_axis_title_override") is True
                 )
                 if allow_sided_panel_ocr:
-                    sided_y_texts = {"LEFT": [], "RIGHT": []}
-                    figure_axis_hints = (
-                        figure.get("axis_hints")
-                        if isinstance(figure.get("axis_hints"), dict) else {}
-                    )
-                    for side in ("LEFT", "RIGHT"):
-                        values = figure_axis_hints.get(f"y_{side.lower()}")
-                        if isinstance(values, str):
-                            values = [values]
-                        if isinstance(values, (list, tuple)):
-                            sided_y_texts[side].extend(
-                                str(value).strip() for value in values if str(value).strip()
-                            )
+                    panel_image_width = None
                     has_ocr_bboxes = any(
                         isinstance(row, dict) and row.get("bbox") is not None
                         for row in ocr_evidence
@@ -7054,23 +7259,25 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 from PIL import Image
                                 with Image.open(image_candidate) as panel_image:
                                     panel_image_width = panel_image.width
-                                detected_sides = _profile_sided_y_texts(
-                                    ocr_evidence, panel_image_width,
-                                )
-                                if isinstance(detected_sides, dict):
-                                    for side in ("LEFT", "RIGHT"):
-                                        sided_y_texts[side].extend(
-                                            detected_sides.get(side, [])
-                                        )
                                 break
                             except (OSError, ImportError, TypeError, ValueError):
                                 continue
-                    if not any(sided_y_texts.values()):
-                        sided_y_texts = None
-                match_kwargs = {"sided_y_texts": sided_y_texts} if sided_y_texts is not None else {}
+                    sided_y_texts, panel_axis_match_source = _panel_scoped_sided_y_texts(
+                        figure, panel, panel_index, len(panel_sources),
+                        ocr_evidence, panel_image_width,
+                    )
+                match_kwargs = (
+                    {"sided_y_texts": sided_y_texts}
+                    if sided_y_texts is not None else {}
+                )
                 panel_profile_ocr_match = match_panel_ocr_evidence(
                     panel_ocr_texts_for_match, task_profile, **match_kwargs,
                 )
+                panel_target_y_axis_label = _panel_axis_title_from_match(
+                    sided_y_texts, panel_profile_ocr_match, task_profile,
+                )
+                if panel_target_y_axis_label and panel_axis_match_source is None:
+                    panel_axis_match_source = "PANEL_PROFILE_AXIS_MATCH"
             panel_semantic_profile_signal = (
                 _semantic_profile_signal(semantic_panel_assessment)
                 if semantic_panel_assessment is not None else None
@@ -7093,6 +7300,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 domain_taxonomy=options.get("domain_taxonomy"),
                 axis_ocr_evidence=axis_ocr_evidence,
             )
+            if panel_target_y_axis_label:
+                for item in extracted:
+                    _backfill_panel_y_axis_fields(
+                        item, panel_target_y_axis_label, panel_axis_match_source,
+                    )
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""
             )
@@ -7118,6 +7330,13 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 extracted, saved_crop, ocr_evidence,
             )
             for item in extracted:
+                if (
+                    panel_target_y_axis_label
+                    and panel_axis_match_source in {
+                        "RASTER_AXIS_TITLE_MATCH", "VECTOR_AXIS_TITLE_MATCH",
+                    }
+                ):
+                    item.metadata["panel_axis_title_match_reason"] = panel_axis_match_source
                 if target_y_axis_side in {"LEFT", "RIGHT"}:
                     item.metadata["target_y_axis_side"] = target_y_axis_side
                 item.metadata["ocr_status"] = ocr_status
