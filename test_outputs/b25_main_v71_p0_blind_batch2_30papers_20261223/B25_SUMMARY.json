@@ -1,0 +1,157 @@
+{
+ "schema_version": "1.0",
+ "task": "B25 main V7.1-P0 Batch 2 blind acceptance (30 papers)",
+ "locked_sha": "3d99154742fedc0eaa2b4dacdcded448a7d4cab8",
+ "input_lock": {
+  "reference": "B22_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "run": {
+  "elapsed_s": 7596.2,
+  "avg_s_per_paper": 253.2,
+  "max_paper_s": 590.0,
+  "max_paper_id": "B2-P17",
+  "peak_rss_mib": 1198.0,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel_b22_b24_b25": {
+  "ce_candidate_papers": [
+   12,
+   12,
+   12
+  ],
+  "papers_with_physical_series": [
+   11,
+   11,
+   11
+  ],
+  "ready_papers": [
+   8,
+   7,
+   7
+  ],
+  "ready_panels": [
+   16,
+   16,
+   15
+  ],
+  "si_ready_panels": [
+   10,
+   11,
+   11
+  ],
+  "physical_series": [
+   134,
+   134,
+   133
+  ],
+  "physical_points": [
+   25465,
+   25465,
+   25436
+  ],
+  "elapsed_s": [
+   7146.9,
+   7490.2,
+   7596.2
+  ],
+  "peak_rss_mib": [
+   1119.9,
+   1298.2,
+   1198.0
+  ]
+ },
+ "p0_1_legend_identity": {
+  "unnamed_series": "228/326 = 69.9%",
+  "b24_unnamed_baseline": "248/339 = 73.2%",
+  "named_series_total": 98,
+  "b24_named_baseline": 63,
+  "ready_distinct_ge_2_excluding_synthetic": 8,
+  "b24_distinct_ge_2_baseline": 5,
+  "ready_confirmed_difference": 8,
+  "b24_confirmed_baseline": 5,
+  "annotation_or_axis_word_misbindings": 0,
+  "bound_sources": {
+   "INPLOT_SWATCH": 44,
+   "OUT_OF_PLOT_SWATCH": 9,
+   "CHROMATIC_TEXT_DIRECT": 19
+  },
+  "achromatic_bound_series": 10,
+  "chromatic_bound_series": 62,
+  "p03_af03_labels": [
+   "BE/10Cor"
+  ],
+  "p03_af03_duplicate_labels": []
+ },
+ "p0_2_target_gate_units": {
+  "all_series_y_unit": "55/359 = 15.3%",
+  "all_series_y_unit_distribution": {
+   "%": 44,
+   "n": 7,
+   "mAh g^1": 4
+  },
+  "b24_all_series_baseline": "31/339 = 9.1%",
+  "ready_continuous_y_unit": "35/128 = 27.3%",
+  "b24_ready_continuous_baseline": "27/76 = 35.5%",
+  "panel_missing_primary_target_evidence_panels": 20,
+  "p03_auto_frame_02": "intercepted (both panels NOT_READY)",
+  "p10_auto_02": "STILL READY (not intercepted)",
+  "p19_af06": "NOT restored (NON_TARGET_PANEL_AXIS_MISMATCH + PANEL_MISSING_PRIMARY_TARGET_EVIDENCE)",
+  "suspicious_ready": 0,
+  "non_ce_escape_suspects": 1
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "marker_overlap": 0,
+  "track_placeholders": 0,
+  "unnamed_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 3053,
+  "flagged_series": 0,
+  "fake_ready": 0
+ },
+ "blocking_top5": [
+  [
+   "CURVES_MISSING_OR_UNCALIBRATED",
+   51
+  ],
+  [
+   "NO_REPORTED_CONDITIONS",
+   34
+  ],
+  [
+   "PANEL_MISSING_PRIMARY_TARGET_EVIDENCE",
+   20
+  ],
+  [
+   "NON_TARGET_PANEL_AXIS_MISMATCH",
+   14
+  ],
+  [
+   "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH",
+   5
+  ]
+ ],
+ "changes_vs_b24": {
+  "ready_lost": [
+   "B2-P28/MAIN_FIG_P0011_001/af06",
+   "B2-P28/MAIN_FIG_P0011_001/af07"
+  ],
+  "ready_gained": [
+   "B2-P28/MAIN_FIG_P0011_001/af04"
+  ],
+  "note": "B2-P10/auto-02 non-CE escape remains READY; B2-P19/af06 not restored"
+ }
+}

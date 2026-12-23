@@ -1,0 +1,482 @@
+{
+ "schema_version": "1.0",
+ "note": "Redacted READY panel sample (V7.1-P0); no caption, title, paper text or local path.",
+ "ready_panels": [
+  {
+   "paper_id": "B2-P03",
+   "figure_id": "SI_01_FIG_P0009_001",
+   "panel_id": "auto-frame-03",
+   "si_panel": true,
+   "dual_xy_curves": 8,
+   "named_curves": 1,
+   "distinct_names": 1,
+   "distinct_real_names": 1,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    2
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 1
+   },
+   "y_units": {
+    "%": 8
+   },
+   "y_calibration_units": {
+    "%": 8
+   },
+   "reported_condition_slots": 24,
+   "y_range": [
+    25.437,
+    41.7435
+   ],
+   "x_monotonic_series": "8/8"
+  },
+  {
+   "paper_id": "B2-P03",
+   "figure_id": "SI_01_FIG_P0016_003",
+   "panel_id": "auto-02",
+   "si_panel": true,
+   "dual_xy_curves": 4,
+   "named_curves": 1,
+   "distinct_names": 1,
+   "distinct_real_names": 1,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    2
+   ],
+   "legend_sources_available": [
+    "CHROMATIC_TEXT_DIRECT",
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 1
+   },
+   "y_units": {
+    "%": 4
+   },
+   "y_calibration_units": {
+    "%": 4
+   },
+   "reported_condition_slots": 4,
+   "y_range": [
+    63.2151,
+    101.2811
+   ],
+   "x_monotonic_series": "4/4"
+  },
+  {
+   "paper_id": "B2-P10",
+   "figure_id": "MAIN_FIG_P0010_001",
+   "panel_id": "auto-02",
+   "si_panel": false,
+   "dual_xy_curves": 13,
+   "named_curves": 3,
+   "distinct_names": 3,
+   "distinct_real_names": 3,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    6
+   ],
+   "legend_sources_available": [
+    "CHROMATIC_TEXT_DIRECT",
+    "INPLOT_SWATCH",
+    "OUT_OF_PLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 3
+   },
+   "y_units": {
+    "": 13
+   },
+   "y_calibration_units": {
+    "": 13
+   },
+   "reported_condition_slots": 27,
+   "y_range": [
+    52.7535,
+    99.2532
+   ],
+   "x_monotonic_series": "13/13"
+  },
+  {
+   "paper_id": "B2-P10",
+   "figure_id": "MAIN_FIG_P0010_001",
+   "panel_id": "auto-05",
+   "si_panel": false,
+   "dual_xy_curves": 2,
+   "named_curves": 0,
+   "distinct_names": 0,
+   "distinct_real_names": 0,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    0
+   ],
+   "legend_sources_available": [],
+   "bound_sources": {},
+   "y_units": {
+    "": 2
+   },
+   "y_calibration_units": {
+    "": 2
+   },
+   "reported_condition_slots": 4,
+   "y_range": [
+    82.7723,
+    99.3019
+   ],
+   "x_monotonic_series": "2/2"
+  },
+  {
+   "paper_id": "B2-P12",
+   "figure_id": "MAIN_FIG_P0009_001",
+   "panel_id": "auto-frame-03",
+   "si_panel": false,
+   "dual_xy_curves": 9,
+   "named_curves": 4,
+   "distinct_names": 4,
+   "distinct_real_names": 2,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    4
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 2
+   },
+   "y_units": {
+    "": 9
+   },
+   "y_calibration_units": {
+    "": 9
+   },
+   "reported_condition_slots": 33,
+   "y_range": [
+    0.9006,
+    92.8558
+   ],
+   "x_monotonic_series": "9/9"
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0014_001",
+   "panel_id": "auto-single-frame",
+   "si_panel": true,
+   "dual_xy_curves": 3,
+   "named_curves": 4,
+   "distinct_names": 4,
+   "distinct_real_names": 3,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    3
+   ],
+   "legend_sources_available": [
+    "CHROMATIC_TEXT_DIRECT"
+   ],
+   "bound_sources": {
+    "CHROMATIC_TEXT_DIRECT": 3
+   },
+   "y_units": {
+    "": 3
+   },
+   "y_calibration_units": {
+    "": 3
+   },
+   "reported_condition_slots": 4,
+   "y_range": [
+    67.4404,
+    99.769
+   ],
+   "x_monotonic_series": "2/2"
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0015_001",
+   "panel_id": "auto-frame-06",
+   "si_panel": true,
+   "dual_xy_curves": 2,
+   "named_curves": 1,
+   "distinct_names": 1,
+   "distinct_real_names": 1,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    6
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 1
+   },
+   "y_units": {
+    "": 2
+   },
+   "y_calibration_units": {
+    "": 2
+   },
+   "reported_condition_slots": 2,
+   "y_range": [
+    88.595,
+    96.1001
+   ],
+   "x_monotonic_series": "2/2"
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0020_001",
+   "panel_id": "auto-frame-02",
+   "si_panel": true,
+   "dual_xy_curves": 3,
+   "named_curves": 3,
+   "distinct_names": 3,
+   "distinct_real_names": 2,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    2
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 2
+   },
+   "y_units": {
+    "": 3
+   },
+   "y_calibration_units": {
+    "": 3
+   },
+   "reported_condition_slots": 4,
+   "y_range": [
+    9.7434,
+    105.9985
+   ],
+   "x_monotonic_series": "3/3"
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0021_001",
+   "panel_id": "auto-frame-03",
+   "si_panel": true,
+   "dual_xy_curves": 4,
+   "named_curves": 1,
+   "distinct_names": 1,
+   "distinct_real_names": 0,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    1
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {},
+   "y_units": {
+    "": 4
+   },
+   "y_calibration_units": {
+    "": 4
+   },
+   "reported_condition_slots": 5,
+   "y_range": [
+    7.9257,
+    53.3552
+   ],
+   "x_monotonic_series": "4/4"
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0032_001",
+   "panel_id": "auto-single-frame",
+   "si_panel": true,
+   "dual_xy_curves": 2,
+   "named_curves": 1,
+   "distinct_names": 1,
+   "distinct_real_names": 1,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    1
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 1
+   },
+   "y_units": {
+    "": 2
+   },
+   "y_calibration_units": {
+    "": 2
+   },
+   "reported_condition_slots": 2,
+   "y_range": [
+    53.4079,
+    99.735
+   ],
+   "x_monotonic_series": "2/2"
+  },
+  {
+   "paper_id": "B2-P15",
+   "figure_id": "SI_01_FIG_P0030_001",
+   "panel_id": "auto-frame-01",
+   "si_panel": true,
+   "dual_xy_curves": 6,
+   "named_curves": 5,
+   "distinct_names": 5,
+   "distinct_real_names": 4,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    6
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 4
+   },
+   "y_units": {
+    "%": 6
+   },
+   "y_calibration_units": {
+    "%": 6
+   },
+   "reported_condition_slots": 3,
+   "y_range": [
+    54.3399,
+    100.7475
+   ],
+   "x_monotonic_series": "4/4"
+  },
+  {
+   "paper_id": "B2-P15",
+   "figure_id": "SI_01_FIG_P0030_001",
+   "panel_id": "auto-frame-02",
+   "si_panel": true,
+   "dual_xy_curves": 9,
+   "named_curves": 4,
+   "distinct_names": 4,
+   "distinct_real_names": 3,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    4
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 3
+   },
+   "y_units": {
+    "%": 9
+   },
+   "y_calibration_units": {
+    "%": 9
+   },
+   "reported_condition_slots": 9,
+   "y_range": [
+    29.8975,
+    96.4349
+   ],
+   "x_monotonic_series": "8/8"
+  },
+  {
+   "paper_id": "B2-P17",
+   "figure_id": "SI_01_FIG_P0015_001",
+   "panel_id": "auto-frame-03",
+   "si_panel": true,
+   "dual_xy_curves": 5,
+   "named_curves": 0,
+   "distinct_names": 0,
+   "distinct_real_names": 0,
+   "data_object_identity": null,
+   "legend_entry_count": [
+    0
+   ],
+   "legend_sources_available": [],
+   "bound_sources": {},
+   "y_units": {
+    "": 5
+   },
+   "y_calibration_units": {
+    "": 5
+   },
+   "reported_condition_slots": 10,
+   "y_range": [
+    11.6699,
+    20.6559
+   ],
+   "x_monotonic_series": "5/5"
+  },
+  {
+   "paper_id": "B2-P17",
+   "figure_id": "SI_01_FIG_P0015_001",
+   "panel_id": "auto-frame-04",
+   "si_panel": true,
+   "dual_xy_curves": 3,
+   "named_curves": 3,
+   "distinct_names": 3,
+   "distinct_real_names": 2,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    2
+   ],
+   "legend_sources_available": [
+    "INPLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "INPLOT_SWATCH": 2
+   },
+   "y_units": {
+    "": 3
+   },
+   "y_calibration_units": {
+    "": 3
+   },
+   "reported_condition_slots": 4,
+   "y_range": [
+    17.2558,
+    98.3726
+   ],
+   "x_monotonic_series": "3/3"
+  },
+  {
+   "paper_id": "B2-P28",
+   "figure_id": "MAIN_FIG_P0011_001",
+   "panel_id": "auto-frame-04",
+   "si_panel": false,
+   "dual_xy_curves": 2,
+   "named_curves": 2,
+   "distinct_names": 2,
+   "distinct_real_names": 2,
+   "data_object_identity": "CONFIRMED_DIFFERENCE",
+   "legend_entry_count": [
+    6
+   ],
+   "legend_sources_available": [
+    "CHROMATIC_TEXT_DIRECT",
+    "INPLOT_SWATCH",
+    "OUT_OF_PLOT_SWATCH"
+   ],
+   "bound_sources": {
+    "OUT_OF_PLOT_SWATCH": 1,
+    "CHROMATIC_TEXT_DIRECT": 1
+   },
+   "y_units": {
+    "": 2
+   },
+   "y_calibration_units": {
+    "": 2
+   },
+   "reported_condition_slots": 2,
+   "y_range": [
+    49.0137,
+    72.0775
+   ],
+   "x_monotonic_series": "1/1"
+  }
+ ]
+}
