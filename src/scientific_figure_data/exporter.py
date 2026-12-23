@@ -323,7 +323,10 @@ def _profile_pattern_matches(patterns: Any, text: str) -> bool:
 
 
 def _profile_panel_gate_reasons(
-    panel_series: list[dict], target_selection: Any,
+    panel_series: list[dict],
+    target_selection: Any,
+    *,
+    multi_panel_figure: bool = False,
 ) -> list[str]:
     """Apply optional, domain-neutral Panel constraints from an external profile."""
     if not isinstance(target_selection, dict):
@@ -383,9 +386,17 @@ def _profile_panel_gate_reasons(
         metadata = metadata if isinstance(metadata, dict) else {}
 
         for field in ("y_axis_label", "y_label", "y_axis_text", "y_axis", "axis_text"):
-            text = _profile_gate_text(metadata.get(field))
+            text = _profile_gate_text(
+                metadata.get(field) or (item.get("y_label") if field == "y_label" else None)
+            )
             if text:
                 axis_text_parts.append(text)
+
+        panel_target_title = _profile_gate_text(
+            metadata.get("panel_target_y_axis_title_evidence")
+        )
+        if panel_target_title:
+            axis_text_parts.append(panel_target_title)
 
         y_unit_text = _profile_gate_text(item.get("y_unit"))
         if y_unit_text:
@@ -464,6 +475,39 @@ def _profile_panel_gate_reasons(
         and not _profile_pattern_matches(target_patterns, exclusion_text)
     ):
         reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
+
+    if multi_panel_figure and target_selection.get("require_primary_target_match") is True:
+        primary_patterns = [
+            *(
+                target_selection.get("y_axis_patterns")
+                if isinstance(target_selection.get("y_axis_patterns"), list) else []
+            ),
+            *(
+                target_selection.get("y_axis_title_patterns")
+                if isinstance(target_selection.get("y_axis_title_patterns"), list) else []
+            ),
+        ]
+        primary_match = (
+            _profile_pattern_matches(primary_patterns, axis_text)
+            or _profile_pattern_matches(primary_patterns, panel_ocr)
+        )
+        expected_unit_match = _profile_pattern_matches(
+            target_selection.get("expected_units"), exclusion_text,
+        )
+        direct_axis_match = False
+        for item in panel_series:
+            provenance = item.get("trace_provenance")
+            provenance = provenance if isinstance(provenance, dict) else {}
+            metadata = provenance.get("metadata")
+            metadata = metadata if isinstance(metadata, dict) else {}
+            reason = str(
+                metadata.get("panel_axis_title_match_reason") or ""
+            ).strip().upper()
+            if reason in {"RASTER_AXIS_TITLE_MATCH", "VECTOR_AXIS_TITLE_MATCH"}:
+                direct_axis_match = True
+                break
+        if not primary_match and not expected_unit_match and not direct_axis_match:
+            reasons.append("PANEL_MISSING_PRIMARY_TARGET_EVIDENCE")
     return reasons
 
 
@@ -1314,8 +1358,22 @@ def export_causal_ready_bundle(
             else:
                 in_bounds_panel_series.append(item)
         panel_series = in_bounds_panel_series
+        panel_count_row = None
+        catalog_connection = getattr(catalog, "con", None)
+        if catalog_connection is not None:
+            try:
+                panel_count_row = catalog_connection.execute(
+                    "SELECT COUNT(DISTINCT panel_id) FROM series WHERE paper_id=? AND figure_id=?",
+                    (key[0], key[1]),
+                ).fetchone()
+            except Exception:
+                panel_count_row = None
+        is_multi_panel_figure = bool(
+            panel_count_row and int(panel_count_row[0] or 0) > 1
+        )
         profile_gate_reasons = _profile_panel_gate_reasons(
-            panel_series, profile_target_selection
+            panel_series, profile_target_selection,
+            multi_panel_figure=is_multi_panel_figure,
         )
         for item in panel_series:
             curve = item.get("raw_curve") or {}
