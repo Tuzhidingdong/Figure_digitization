@@ -6959,6 +6959,14 @@ def _read_and_apply_panel_semantics(
                 contexts["PANEL_OCR"] = "\n".join(
                     value for value in (existing_ocr, inline_text) if value
                 )
+            # PANEL_OCR remains the verbatim OCR audit context. Mirror the
+            # independently read Panel text into PANEL so existing deterministic
+            # Panel-scoped regex slots can consume it without changing OCR policy.
+            existing_panel = str(contexts.get("PANEL") or "").strip()
+            if inline_text not in existing_panel:
+                contexts["PANEL"] = "\n".join(
+                    value for value in (existing_panel, inline_text) if value
+                )
         label = str(metadata.get("legend_label") or "").strip()
         if label:
             contexts["SERIES"] = label
