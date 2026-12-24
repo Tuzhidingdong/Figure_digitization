@@ -13,6 +13,7 @@ from scientific_figure_data.pipeline import (
     _backfill_panel_y_axis_fields,
     _panel_axis_title_from_match,
     _panel_scoped_sided_y_texts,
+    _extract_panel,
     _stitch_calibrated_branch_series,
     _supplement_panel_y_axis_from_vertical_strips,
 )
@@ -151,6 +152,42 @@ def test_x_axis_sequence_label_below_plot_never_becomes_y_unit():
     assert record.y_label is None
     assert record.y_unit is None
     assert record.metadata["axis_calibration"] == {}
+
+
+def test_prepopulated_x_sequence_title_cannot_become_y_unit():
+    class EmptyContext:
+        def search(self, kind, text=""):
+            return []
+
+    definition = {
+        "series_id": "sequence-axis-series",
+        "x_label": "Time / s",
+        "y_label": "Cycle number (n)",
+        "plot_box": [20, 20, 180, 120],
+        "pixel_points": [[20, 120], [100, 70], [180, 20]],
+        "x_axis_anchors": [
+            {"pixel": 20, "value": 0},
+            {"pixel": 180, "value": 100},
+        ],
+        "y_axis_anchors": [
+            {"pixel": 120, "value": 0},
+            {"pixel": 20, "value": 100},
+        ],
+    }
+    records = _extract_panel(
+        None,
+        "paper-sequence-axis",
+        "Figure1",
+        "a",
+        {},
+        {},
+        {"figures": {"Figure1": {"panels": {"a": {"series": [definition]}}}}},
+        EmptyContext(),
+        1,
+    )
+    assert len(records) == 1
+    assert records[0].y_unit is None
+    assert records[0].y_label is None
 
 
 def test_panel_local_ocr_excludes_text_below_plot_bottom():
