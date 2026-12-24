@@ -1,0 +1,172 @@
+{
+ "schema_version": "1.0",
+ "task": "B26 main V7.1-P1 Batch 2 blind acceptance (30 papers)",
+ "locked_sha": "0667048bb590f83b7330f79d485ad1960e9008ae",
+ "input_lock": {
+  "reference": "B22/B25_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "run": {
+  "elapsed_s": 7908.9,
+  "avg_s_per_paper": 263.5,
+  "max_paper_s": 635.0,
+  "max_paper_id": "B2-P03",
+  "peak_rss_mib": 1154.6,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel_b22_b24_b25_b26": {
+  "ce_candidate_papers": [
+   12,
+   12,
+   12,
+   12
+  ],
+  "papers_with_physical_series": [
+   11,
+   11,
+   11,
+   11
+  ],
+  "ready_papers": [
+   8,
+   7,
+   7,
+   7
+  ],
+  "ready_panels": [
+   16,
+   16,
+   15,
+   15
+  ],
+  "si_ready_panels": [
+   10,
+   11,
+   11,
+   11
+  ],
+  "physical_series": [
+   134,
+   134,
+   133,
+   11
+  ],
+  "physical_points": [
+   25465,
+   25465,
+   25436,
+   25436
+  ],
+  "elapsed_s": [
+   7146.9,
+   7490.2,
+   7596.2,
+   7908.9
+  ],
+  "peak_rss_mib": [
+   1119.9,
+   1298.2,
+   1198.0,
+   1154.6
+  ]
+ },
+ "t1_legend_annotation_and_x_unit": {
+  "misbind_count": 0,
+  "misbind_breakdown": {
+   "colon_kv": 0,
+   "avg_summary": 0,
+   "axis_word": 0
+  },
+  "b25_misbind_count": 10,
+  "y_unit_n_count": 0,
+  "b25_y_unit_n_count": 7,
+  "b2_p12_af03_y_unit_n": 0
+ },
+ "t2_y_unit_backfill": {
+  "all_series_y_unit": "70/345 = 20.3%",
+  "b25_all_series_y_unit": "55/359 = 15.3%",
+  "all_series_y_unit_dist": {
+   "%": 45,
+   "mAh g^1": 4,
+   "°": 6,
+   "mAh g-1": 12,
+   "mAh g{1": 3
+  },
+  "ready_continuous_y_unit": "24/67 = 35.8%",
+  "b25_ready_continuous_y_unit": "27/75 = 36.0%",
+  "backfill_panel_count": 5,
+  "backfill_units": {
+   "%": 4,
+   "deg": 6,
+   "mAh g{1": 2
+  },
+  "b2_p13_five_ready_y_unit_recovered": 0,
+  "b2_p10_auto_02": "still READY (non-CE escape persists)",
+  "b2_p19_af06": "not restored (NON_TARGET_PANEL_AXIS_MISMATCH + PANEL_MISSING_PRIMARY_TARGET_EVIDENCE)"
+ },
+ "t3_branch_stitch_and_cell_config": {
+  "merged_series_count": 5,
+  "merged_groups": 5,
+  "branch_fragments_before": 73,
+  "branch_fragments_after": 59,
+  "b25_branch_fragments": 68,
+  "interpolated_point_count": 0,
+  "unnamed_series": "226/317 = 71.3%",
+  "b25_unnamed": "228/326 = 69.9%",
+  "named_series_total": 91,
+  "ready_distinct_ge_2_excluding_synthetic": 6,
+  "ready_confirmed_difference": 6,
+  "b25_confirmed_baseline": 8,
+  "np_misbound": 0,
+  "as_ihf_zn_occurrences": 8,
+  "b2_p15_af02_as_ihf_zn": 4,
+  "zn_cu_config_total": 67,
+  "zn_zn_config_total": 2
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "marker_overlap": 0,
+  "track_placeholders": 0,
+  "unnamed_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 2965,
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "suspicious_ready": 0,
+  "non_ce_unit_ready_observation": "B2-P28/MAIN_FIG_P0011_001/af04 (mAh g{1)"
+ },
+ "blocking_top5": [
+  [
+   "CURVES_MISSING_OR_UNCALIBRATED",
+   51
+  ],
+  [
+   "NO_REPORTED_CONDITIONS",
+   34
+  ],
+  [
+   "PANEL_MISSING_PRIMARY_TARGET_EVIDENCE",
+   20
+  ],
+  [
+   "NON_TARGET_PANEL_AXIS_MISMATCH",
+   14
+  ],
+  [
+   "TARGET_Y_AXIS_SIDE_SERIES_MISMATCH",
+   5
+  ]
+ ]
+}
