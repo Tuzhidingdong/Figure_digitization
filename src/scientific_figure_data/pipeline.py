@@ -8299,6 +8299,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
                         panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
                     ]
+                    panel_legend_labels = sorted({
+                        str((candidate.metadata if isinstance(candidate.metadata, dict) else {}).get("legend_label") or "").strip()
+                        for candidate in extracted
+                        if str((candidate.metadata if isinstance(candidate.metadata, dict) else {}).get("legend_label") or "").strip()
+                    }, key=str.casefold)
                     proposed_contexts = {
                         "PAPER": paper_condition_text,
                         "FIGURE": figure_caption,
@@ -8313,6 +8318,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             or item.metadata.get("series_context")
                             or item.label or ""
                         ),
+                        "PANEL_LEGEND": "\n".join(panel_legend_labels),
                         "FIGURE_ID": str(figure_id),
                     }
                     existing_contexts = item.metadata.get("condition_contexts")
@@ -8333,15 +8339,19 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     figure_profile_match.get("status") == "MATCHED"
                     if isinstance(figure_profile_match, dict) else False
                 )
-                if panel_profile_ocr_match is not None:
-                    profile_selected_for_panel = (
-                        isinstance(panel_profile_ocr_match, dict)
-                        and panel_profile_ocr_match.get("positive_match") is True
+                if isinstance(panel_profile_ocr_match, dict):
+                    if panel_profile_ocr_match.get("excluded") is True:
+                        profile_selected_for_panel = False
+                    elif panel_profile_ocr_match.get("positive_match") is True:
+                        profile_selected_for_panel = True
+                if semantic_panel_assessment is not None:
+                    semantic_panel_match = getattr(
+                        semantic_panel_assessment, "matches_target", None,
                     )
-                elif semantic_panel_assessment is not None:
-                    profile_selected_for_panel = bool(
-                        getattr(semantic_panel_assessment, "matches_target", False)
-                    )
+                    if semantic_panel_match is False:
+                        profile_selected_for_panel = False
+                    elif semantic_panel_match is True:
+                        profile_selected_for_panel = True
                 extracted, panel_semantic_read = _read_and_apply_panel_semantics(
                     extracted,
                     semantic_provider,
