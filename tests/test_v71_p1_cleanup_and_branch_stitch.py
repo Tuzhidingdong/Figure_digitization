@@ -349,7 +349,7 @@ def test_same_parent_smooth_calibrated_branches_merge_without_new_points():
         ],
         [
             ("family_branch_01", [(0, 10), (1, 11), (2, 12)], (100, 20, 20)),
-            ("family_branch_02", [(2.5, 12.5), (4, 13), (5, 13.5)], (100, 20, 20)),
+            ("family_branch_02", [(1.5, 12.5), (4, 13), (5, 13.5)], (100, 20, 20)),
         ],
     ],
 )
