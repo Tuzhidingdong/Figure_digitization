@@ -347,6 +347,8 @@ def test_causal_object_name_clears_synthetic_placeholders(value):
     assert _causal_object_name(value) is None
 
 
-@pytest.mark.parametrize("value", ["Zn/Cu", "Zn//Zn", "Sample-A", "Black carbon"])
+@pytest.mark.parametrize(
+    "value", ["Zn/Cu", "Zn//Zn", "Sample-A", "Black carbon", "Series 1"]
+)
 def test_causal_object_name_preserves_real_legend_names(value):
     assert _causal_object_name(value) == value
