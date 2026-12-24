@@ -74,6 +74,7 @@ def test_legend_filter_rejects_numeric_annotations_and_axis_titles(tmp_path, lab
         "BE+BT",
         "IHF/Zn",
         "AS-IHF/Zn",
+        "Sample (Zn/Cu)",
         "GP/Zn",
         "SCZ",
         "75% PEGDME",
