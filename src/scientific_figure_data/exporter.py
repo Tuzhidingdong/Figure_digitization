@@ -69,6 +69,16 @@ def _is_synthetic_series_identity(value: str) -> bool:
         or normalized in {"null", "none", "n/a"}
     )
 
+def _causal_object_name(value: Any) -> str | None:
+    """Return only a real source identity, never a generated trace placeholder."""
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip()
+    if not normalized or _is_synthetic_series_identity(normalized):
+        return None
+    return normalized
+
+
 
 
 
@@ -1292,8 +1302,8 @@ def export_causal_ready_bundle(
                 "data_object": {
                     "series_id": marker_series_id,
                     "measurement_id": None,
-                    "object_name": marker_label,
-                    "series_label": marker_label,
+                    "object_name": _causal_object_name(marker_label),
+                    "series_label": _causal_object_name(marker_label),
                     "technique": None,
                     "domain": None,
                     "object_type": candidate.get("candidate_type"),
@@ -1602,8 +1612,8 @@ def export_causal_ready_bundle(
             data_object = {
                 "series_id": series_id,
                 "measurement_id": record.get("measurement_id"),
-                "object_name": record.get("label"),
-                "series_label": record.get("label"),
+                "object_name": _causal_object_name(record.get("label")),
+                "series_label": _causal_object_name(record.get("label")),
                 "technique": record.get("technique"),
                 "domain": record.get("domain"),
                 "subject_links": associations["subject_links"],
