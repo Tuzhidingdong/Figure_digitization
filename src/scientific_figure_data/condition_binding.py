@@ -646,6 +646,31 @@ def _slot_value_matches(
     return value_matches
 
 
+def _cell_configuration_noise_filtered_text(
+    text: str,
+    contexts: Mapping[str, Any],
+) -> str:
+    """Remove ratio tokens and this Series' already-bound slash legend identity."""
+    cleaned = re.sub(
+        r"(?<![A-Za-z0-9])[A-Z]{1,2}\s*/\s*[A-Z]{1,2}(?![A-Za-z0-9])",
+        " ",
+        text,
+        flags=re.IGNORECASE,
+    )
+    series_text = _context_text(contexts, "SERIES")
+    for raw_label in series_text.splitlines():
+        label = " ".join(raw_label.split()).strip()
+        if not label or "/" not in label:
+            continue
+        cleaned = re.sub(
+            rf"(?<![A-Za-z0-9]){re.escape(label)}(?![A-Za-z0-9])",
+            " ",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+    return normalize_condition_text(cleaned)
+
+
 def _extract_at_level(
     slot_name: str, spec: Mapping[str, Any], text: str, level: str,
 ) -> dict[str, Any] | None:
@@ -805,6 +830,10 @@ def bind_conditions(
         # corroborated against a conflicting Figure-level candidate set.
         for level in reversed(active_levels):
             level_text = _context_text(contexts, level)
+            if slot_name.casefold() == "cell_configuration":
+                level_text = _cell_configuration_noise_filtered_text(
+                    level_text, contexts,
+                )
             if level == "PANEL":
                 panel_extracted = _extract_at_level(
                     slot_name, spec, level_text, "PANEL"
@@ -815,6 +844,10 @@ def bind_conditions(
                         and "FIGURE" in active_levels
                     ):
                         figure_text = _context_text(contexts, "FIGURE")
+                        if slot_name.casefold() == "cell_configuration":
+                            figure_text = _cell_configuration_noise_filtered_text(
+                                figure_text, contexts,
+                            )
                         figure_extracted = _extract_at_level(
                             slot_name, spec, figure_text, "FIGURE"
                         )
