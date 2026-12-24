@@ -8372,9 +8372,17 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         )
 
             if isinstance(task_profile, dict):
-                profile_selected_for_panel = (
-                    figure_profile_match.get("status") == "MATCHED"
-                    if isinstance(figure_profile_match, dict) else False
+                figure_level_selected = (
+                    isinstance(figure_profile_match, dict)
+                    and figure_profile_match.get("status") == "MATCHED"
+                )
+                panel_label_profile_selected = str(panel_label or "").strip().upper() in (
+                    profile_matched_panel_labels
+                    if isinstance(profile_matched_panel_labels, set) else set()
+                )
+                profile_selected_for_panel = bool(
+                    figure_level_selected
+                    and (len(panel_sources) <= 1 or panel_label_profile_selected)
                 )
                 panel_profile_excluded = (
                     isinstance(panel_profile_ocr_match, dict)
