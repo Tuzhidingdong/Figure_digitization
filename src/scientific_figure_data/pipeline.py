@@ -3283,6 +3283,8 @@ def _extract_panel(
         }
         x_axis_label_text = definition.get("x_label") or panel.get("x_label")
         y_axis_label_text = definition.get("y_label") or panel.get("y_label")
+        if _is_obvious_x_axis_sequence_title(y_axis_label_text):
+            y_axis_label_text = None
 
         # Resolve only units explicitly present in the selected axis-title text.
         # This also covers labels supplied upstream by definitions or panels,
@@ -3329,6 +3331,8 @@ def _extract_panel(
                 left_y_label if left_y_label and not right_y_label else
                 right_y_label if right_y_label and not left_y_label else None
             )
+            if _is_obvious_x_axis_sequence_title(selected_y_label):
+                selected_y_label = None
             if not y_axis_label_text and selected_y_label:
                 y_axis_label_text = selected_y_label
                 parsed_label, parsed_unit = split_axis_label_unit(selected_y_label)
@@ -6019,6 +6023,8 @@ def _stitch_calibrated_branch_series(
                 for item in fragment["points"]
             ]
             merged_points.sort(key=lambda point: float(point.x))
+            for point_index, point in enumerate(merged_points):
+                point.point_index = point_index
             primary.points = merged_points
             branch_ids = [item.series_id for item in cluster_records]
             primary_metadata = (
