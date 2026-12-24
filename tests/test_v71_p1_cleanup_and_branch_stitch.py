@@ -323,6 +323,9 @@ def test_same_parent_smooth_calibrated_branches_merge_without_new_points():
     assert len(merged) == 1
     assert len(merged[0].points) == sum(len(branch.points) for branch in branches)
     assert {id(point) for point in merged[0].points} == original_ids
+    assert [point.point_index for point in merged[0].points] == list(
+        range(len(original_points))
+    )
     assert merged[0].metadata["trace_provenance"]["merged_branch_ids"] == [
         "family_branch_01", "family_branch_02", "family_branch_03",
     ]
