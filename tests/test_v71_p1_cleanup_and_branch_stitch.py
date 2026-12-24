@@ -329,6 +329,12 @@ def test_same_parent_smooth_calibrated_branches_merge_without_new_points():
     assert merged[0].metadata["trace_provenance"]["merged_branch_ids"] == [
         "family_branch_01", "family_branch_02", "family_branch_03",
     ]
+    assert merged[0].metadata["branch_stitch"]["point_count_before"] == len(
+        original_points
+    )
+    assert merged[0].metadata["branch_stitch"]["point_count_after"] == len(
+        original_points
+    )
     assert merged[0].metadata["branch_stitch"]["interpolated_point_count"] == 0
 
 
