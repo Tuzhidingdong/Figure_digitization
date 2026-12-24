@@ -105,6 +105,13 @@ def test_opencode_panel_reader_fails_closed_on_timeout(tmp_path, monkeypatch):
     monkeypatch.setattr(provider, "_run_prompt", timeout)
     assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
 
+    def timed_out_with_partial_json(*args, **kwargs):
+        provider._last_run_timed_out = True
+        return _payload()
+
+    monkeypatch.setattr(provider, "_run_prompt", timed_out_with_partial_json)
+    assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+
 
 def test_panel_response_rejects_coordinate_keys_and_unknown_schema_fields():
     forbidden = _payload()
@@ -120,8 +127,8 @@ def test_panel_response_rejects_coordinate_keys_and_unknown_schema_fields():
 
 def test_vlm_legend_binding_is_one_to_one_and_branches_inherit_parent_identity():
     parent = _record("series_A", (210, 35, 35))
-    branch_1 = _record("series_A_branch_01", (210, 35, 35))
-    branch_2 = _record("series_A_branch_02", (210, 35, 35))
+    branch_1 = _record("series_A_branch_01", (210, 35, 35), points=[object(), object()])
+    branch_2 = _record("series_A_branch_02", (210, 35, 35), points=[object()])
     blue = _record("series_B", (35, 80, 190))
 
     assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
