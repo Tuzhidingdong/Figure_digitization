@@ -4,7 +4,7 @@ import pytest
 from PIL import Image
 
 from scientific_figure_data import pipeline
-from scientific_figure_data.exporter import _causal_object_name
+from scientific_figure_data.exporter import _causal_contexts_for_series, _causal_object_name
 from scientific_figure_data.models import SeriesRecord
 from scientific_figure_data.semantic_provider import (
     OpencodeCliSemanticProvider,
@@ -321,6 +321,21 @@ def test_panel_reader_respects_profile_gate_and_budget(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("value", ["series_01", "series-02", "marker:dot-01", "marker-overlap-03"])
+def test_exporter_preserves_panel_wide_legend_names_for_rule_binding():
+    contexts = _causal_contexts_for_series(
+        {"series_id": "series_02", "label": None},
+        {
+            "condition_contexts": {
+                "PANEL": "Cell configuration: AS-IHF/Zn",
+                "PANEL_LEGEND": ["AS-IHF/Zn", "Other sample"],
+                "SERIES": "Other sample",
+            }
+        },
+        None,
+    )
+    assert contexts["PANEL_LEGEND"] == "AS-IHF/Zn\nOther sample"
+
+
 def test_causal_object_name_clears_synthetic_placeholders(value):
     assert _causal_object_name(value) is None
 
