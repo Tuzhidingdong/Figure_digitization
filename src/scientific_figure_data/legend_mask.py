@@ -773,7 +773,7 @@ def extract_panel_legend_entries(
     )
     axis_unit_title_pattern = re.compile(
         r"(?i)^[A-Za-z][A-Za-z0-9 /_-]{1,48}\s*\([^)]*"
-        r"(?:/|[\^\{\-−]\s*\d|[⁻¹²³]|%)"
+        r"(?:[\^\{\-−]\s*\d|[⁻¹²³]|%)"
         r"[^)]*\)$"
     )
     trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
