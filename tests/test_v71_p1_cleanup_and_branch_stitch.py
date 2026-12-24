@@ -321,7 +321,7 @@ def test_same_parent_smooth_calibrated_branches_merge_without_new_points():
     merged = _stitch_calibrated_branch_series(branches)
 
     assert len(merged) == 1
-    assert len(merged[0].points) == sum(len(branch.points) for branch in branches)
+    assert len(merged[0].points) == len(original_points)
     assert {id(point) for point in merged[0].points} == original_ids
     assert [point.point_index for point in merged[0].points] == list(
         range(len(original_points))
