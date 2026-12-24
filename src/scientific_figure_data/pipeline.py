@@ -6958,9 +6958,9 @@ def _read_and_apply_panel_semantics(
         return records, result
 
     legend_entries = payload.get("legend_entries", [])
-    assigned = _bind_vlm_panel_legend_identities_to_records(records, legend_entries)
+    assigned = _bind_vlm_panel_legend_identities_to_records(valid_records, legend_entries)
     axes = payload.get("axes", {})
-    _backfill_vlm_panel_axis_fields(records, axes)
+    _backfill_vlm_panel_axis_fields(valid_records, axes)
     filtered_records = _filter_vlm_non_target_axis_records(records, axes, task_profile)
     inline_text = "\n".join(
         item["text"] for item in payload.get("inline_conditions", [])
