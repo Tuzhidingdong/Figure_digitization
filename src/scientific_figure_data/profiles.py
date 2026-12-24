@@ -16,7 +16,7 @@ _TASK_PROFILE_REQUIRED = ("profile_id", "version", "target_selection", "chart_mo
 _SELECTION_PATTERN_FIELDS = (
     "caption_include_patterns", "caption_exclude_patterns", "x_axis_patterns",
     "y_axis_patterns", "y_axis_title_patterns", "exclude_axis_title_patterns",
-    "expected_units", "panel_exclude_y_axis_patterns",
+    "expected_units", "panel_exclude_y_axis_patterns", "legend_exclude_patterns",
 )
 _SELECTION_FIELDS = (
     *_SELECTION_PATTERN_FIELDS, "require_caption_match",
