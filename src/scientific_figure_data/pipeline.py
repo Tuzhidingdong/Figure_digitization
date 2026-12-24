@@ -654,6 +654,9 @@ def processing_stage_state(
         relevant_options["semantic_max_figure_calls_per_paper"] = int(
             options.get("semantic_max_figure_calls_per_paper", 8)
         )
+        relevant_options["semantic_max_panel_calls"] = int(
+            options.get("semantic_max_panel_calls", 30)
+        )
         relevant_options["semantic_figure_fallback_policy"] = str(
             options.get("semantic_figure_fallback_policy", "zero-match-only")
         )
@@ -7225,6 +7228,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             "semantic_figure_fallback_policy must be zero-match-only or always"
         )
     semantic_figure_call_state = {"calls": 0}
+    semantic_panel_call_limit = int(options.get("semantic_max_panel_calls", 30))
+    if semantic_panel_call_limit < 0:
+        raise ValueError("semantic_max_panel_calls must be non-negative")
+    semantic_panel_call_state = {"calls": 0}
 
     layout_backend = str(options.get("layout_backend", "none"))
     layout_dpi = int(options.get("layout_dpi", 200))
@@ -8322,6 +8329,29 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         )
 
             if isinstance(task_profile, dict):
+                profile_selected_for_panel = (
+                    figure_profile_match.get("status") == "MATCHED"
+                    if isinstance(figure_profile_match, dict) else False
+                )
+                if panel_profile_ocr_match is not None:
+                    profile_selected_for_panel = (
+                        isinstance(panel_profile_ocr_match, dict)
+                        and panel_profile_ocr_match.get("positive_match") is True
+                    )
+                elif semantic_panel_assessment is not None:
+                    profile_selected_for_panel = bool(
+                        getattr(semantic_panel_assessment, "matches_target", False)
+                    )
+                extracted, panel_semantic_read = _read_and_apply_panel_semantics(
+                    extracted,
+                    semantic_provider,
+                    task_profile,
+                    saved_crop,
+                    semantic_panel_call_state,
+                    semantic_panel_call_limit,
+                    profile_selected=profile_selected_for_panel,
+                )
+                panel["panel_semantic_read"] = panel_semantic_read
                 _apply_panel_semantic_condition_fallback_for_mode(
                     semantic_mode, extracted, task_profile, semantic_provider,
                 )
