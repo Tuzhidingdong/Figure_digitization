@@ -5442,7 +5442,7 @@ def _profile_sided_y_texts(
             or plot_values[3] <= plot_values[1]
         ):
             return None
-        plot_x0, plot_y0, plot_x1, plot_y1 = plot_values
+        plot_y0, plot_y1 = plot_values[1], plot_values[3]
     except (TypeError, ValueError, OverflowError):
         return None
     sided = {"LEFT": [], "RIGHT": []}
@@ -5709,6 +5709,7 @@ def _backfill_panel_y_axis_fields(
         axis_calibration["y"] = axis_y_calibration
     if axis_calibration:
         metadata["axis_calibration"] = axis_calibration
+
 
 def _supplement_panel_y_axis_from_vertical_strips(
     image_path: Path | str | None,
