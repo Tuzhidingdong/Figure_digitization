@@ -6637,14 +6637,31 @@ def _bind_vlm_panel_legend_identities_to_records(
         grouped.setdefault(color_key, []).append(index)
         colors[index] = color
 
+    branch_parent_ids = set()
+    for record in records:
+        match = re.match(
+            r"^(?P<parent>.+)_branch_\d+$",
+            str(record.series_id or ""), re.IGNORECASE,
+        )
+        if match:
+            branch_parent_ids.add(match.group("parent"))
     selected: set[int] = set()
     for indices in grouped.values():
+        parent_indices = [
+            index for index in indices
+            if str(records[index].series_id or "") in branch_parent_ids
+        ]
+        if len(parent_indices) == 1:
+            selected.add(parent_indices[0])
+            continue
+        if len(parent_indices) > 1:
+            # Multiple independent same-colour parents cannot be disambiguated.
+            continue
         with_points = [
             index for index in indices
             if len(getattr(records[index], "points", None) or []) > 0
         ]
-        # Same-colour tracks are ambiguous unless they are later proven to be
-        # branches of the same parent. Only one representative may compete.
+        # Same-colour tracks are ambiguous unless they share a proven parent.
         selected.add(
             max(with_points, key=lambda index: len(records[index].points or []))
             if with_points else min(indices)
@@ -6884,8 +6901,8 @@ def _read_and_apply_panel_semantics(
         bindings = record.metadata.get("condition_bindings") if isinstance(record.metadata, dict) else {}
         bindings = bindings if isinstance(bindings, dict) else {}
         if any(
-            isinstance(bindings.get(name), dict)
-            and bindings[name].get("status") in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
+            not isinstance(bindings.get(name), dict)
+            or bindings[name].get("status") in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
             for name in panel_slot_names if name
         ):
             missing_panel_condition = True
