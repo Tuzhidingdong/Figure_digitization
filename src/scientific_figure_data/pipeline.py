@@ -2212,6 +2212,7 @@ def _bind_panel_legend_identities_to_records(
     records: list[SeriesRecord],
     image_path: Path | None,
     ocr_evidence: list[dict] | None,
+    task_profile: dict | None = None,
 ) -> None:
     """Bind panel legend entries to extracted records without changing raster masks."""
     if not records:
@@ -2277,6 +2278,15 @@ def _bind_panel_legend_identities_to_records(
         ):
             legend_exclusion = {}
 
+    selection = task_profile.get("target_selection") if isinstance(task_profile, dict) else {}
+    profile_legend_patterns = (
+        selection.get("legend_exclude_patterns")
+        if isinstance(selection, dict) else None
+    )
+    legend_exclusion = dict(legend_exclusion) if isinstance(legend_exclusion, dict) else {}
+    if isinstance(profile_legend_patterns, list) and profile_legend_patterns:
+        legend_exclusion["profile_exclude_patterns"] = profile_legend_patterns
+
     legend_entries: list[dict] = []
     if image_path is not None:
         try:
@@ -2284,7 +2294,7 @@ def _bind_panel_legend_identities_to_records(
                 Path(image_path),
                 plot_box_pixels,
                 normalized_ocr,
-                legend_exclusion if isinstance(legend_exclusion, dict) else {},
+                legend_exclusion,
             )
         except (
             OSError, ValueError, TypeError, ImportError, RuntimeError,
@@ -2476,6 +2486,7 @@ def _v5_multitrack_series_records(
     ocr_evidence: list[dict] | None,
     evidence: dict,
     classification: dict | None = None,
+    task_profile: dict | None = None,
 ) -> list[SeriesRecord]:
     """Convert V5 global multi-track hypotheses into review-only series records.
 
@@ -2516,6 +2527,14 @@ def _v5_multitrack_series_records(
         multitrack.get("legend_exclusion")
         if isinstance(multitrack.get("legend_exclusion"), dict) else {}
     )
+    legend_exclusion = dict(legend_exclusion)
+    selection = task_profile.get("target_selection") if isinstance(task_profile, dict) else {}
+    profile_legend_patterns = (
+        selection.get("legend_exclude_patterns")
+        if isinstance(selection, dict) else None
+    )
+    if isinstance(profile_legend_patterns, list) and profile_legend_patterns:
+        legend_exclusion["profile_exclude_patterns"] = profile_legend_patterns
     panel_ocr_rows = ocr_evidence if isinstance(ocr_evidence, list) else None
     legend_entries = extract_panel_legend_entries(
         image_path,
@@ -4490,6 +4509,7 @@ def _extract_panel(
                 results[0].metadata.get("chart_family_classification")
                 if results and isinstance(results[0].metadata, dict) else None
             ),
+            task_profile=task_profile,
         )
         if multitrack_records:
             # Geometry-only placeholders carry no curve identity or points; the
@@ -8308,7 +8328,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             extracted = _stitch_calibrated_branch_series(extracted)
             _bind_panel_legend_identities_to_records(
-                extracted, saved_crop, ocr_evidence,
+                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
             )
             for item in extracted:
                 if (
