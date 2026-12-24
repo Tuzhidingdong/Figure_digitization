@@ -2281,7 +2281,7 @@ def _bind_panel_legend_identities_to_records(
     )
     profile_legend_exclusions = []
     if isinstance(target_selection, dict):
-        for field in ("panel_exclude_legend_patterns", "panel_exclude_y_axis_patterns"):
+        for field in ("panel_exclude_y_axis_patterns",):
             values = target_selection.get(field)
             if isinstance(values, list):
                 profile_legend_exclusions.extend(

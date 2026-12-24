@@ -320,10 +320,7 @@ def test_legend_filter_rejects_ocr_damaged_rates_and_axis_titles(tmp_path):
         / "configs" / "profiles" / "example_azib_ce.yaml"
     )
     selection = load_task_profile(profile_path)["target_selection"]
-    profile_patterns = [
-        *selection.get("panel_exclude_legend_patterns", []),
-        *selection.get("panel_exclude_y_axis_patterns", []),
-    ]
+    profile_patterns = selection.get("panel_exclude_y_axis_patterns", [])
     entries = extract_panel_legend_entries(
         image_path,
         (10, 8, 630, 315),
