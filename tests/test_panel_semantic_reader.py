@@ -320,7 +320,6 @@ def test_panel_reader_respects_profile_gate_and_budget(tmp_path, monkeypatch):
     assert calls == []
 
 
-@pytest.mark.parametrize("value", ["series_01", "series-02", "marker:dot-01", "marker-overlap-03"])
 def test_exporter_preserves_panel_wide_legend_names_for_rule_binding():
     contexts = _causal_contexts_for_series(
         {"series_id": "series_02", "label": None},
@@ -336,6 +335,7 @@ def test_exporter_preserves_panel_wide_legend_names_for_rule_binding():
     assert contexts["PANEL_LEGEND"] == "AS-IHF/Zn\nOther sample"
 
 
+@pytest.mark.parametrize("value", ["series_01", "series-02", "marker:dot-01", "marker-overlap-03"])
 def test_causal_object_name_clears_synthetic_placeholders(value):
     assert _causal_object_name(value) is None
 
