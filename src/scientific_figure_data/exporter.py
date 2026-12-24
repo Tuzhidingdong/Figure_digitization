@@ -1045,6 +1045,16 @@ def _causal_contexts_for_series(
         ),
     )
     result["PANEL_OCR"] = str(panel_ocr or "")
+    panel_legend = supplied.get(
+        "PANEL_LEGEND",
+        supplied.get("panel_legend", metadata.get("panel_legend") or ""),
+    )
+    if isinstance(panel_legend, (list, tuple)):
+        result["PANEL_LEGEND"] = "\n".join(
+            str(part) for part in panel_legend if part is not None
+        )
+    else:
+        result["PANEL_LEGEND"] = str(panel_legend or "")
     return result
 
 
