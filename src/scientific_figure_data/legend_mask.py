@@ -766,6 +766,11 @@ def extract_panel_legend_entries(
         r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))",
         re.IGNORECASE,
     )
+    axis_unit_title_pattern = re.compile(
+        r"(?i)^[A-Za-z][A-Za-z0-9 /_-]{1,48}\s*\([^)]*"
+        r"(?:[\^\{\-−]\s*\d|[⁻¹²³]|%)"
+        r"[^)]*\)$"
+    )
     trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
     generic_axis_words = {
         "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
@@ -795,14 +800,36 @@ def extract_panel_legend_entries(
     def clean_text(value: Any) -> str:
         return " ".join(str(value or "").split()).strip()
 
+    profile_exclude_patterns = (
+        legend_exclusion.get("profile_exclude_patterns")
+        if isinstance(legend_exclusion, dict) else None
+    )
+
+    def excluded_by_profile(text: str) -> bool:
+        if not isinstance(profile_exclude_patterns, (list, tuple)):
+            return False
+        for pattern in profile_exclude_patterns:
+            try:
+                if re.search(str(pattern), text, flags=re.IGNORECASE):
+                    return True
+            except re.error:
+                continue
+        return False
+
     def eligible_text(value: Any, box: list[float] | None) -> bool:
         text = clean_text(value)
-        if not text or numeric_pattern.fullmatch(text) or panel_pattern.fullmatch(text):
+        if (
+            excluded_by_profile(text)
+            or not text
+            or numeric_pattern.fullmatch(text)
+            or panel_pattern.fullmatch(text)
+        ):
             return False
         if (
             statistical_summary_pattern.search(text)
             or colon_numeric_annotation_pattern.search(text)
             or leading_statistical_value_pattern.search(text)
+            or axis_unit_title_pattern.fullmatch(text)
         ):
             return False
         axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()

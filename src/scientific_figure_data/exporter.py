@@ -69,6 +69,22 @@ def _is_synthetic_series_identity(value: str) -> bool:
         or normalized in {"null", "none", "n/a"}
     )
 
+def _causal_object_name(value: Any) -> str | None:
+    """Return a real source identity while clearing machine-generated placeholders."""
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip()
+    if not normalized:
+        return None
+    # Keep human-readable labels such as "Series 1" for backward compatibility.
+    # Generated placeholder IDs use compact separators (series_01 / series-01).
+    if re.fullmatch(r"series\s+\d+", normalized, flags=re.IGNORECASE):
+        return normalized
+    if _is_synthetic_series_identity(normalized):
+        return None
+    return normalized
+
+
 
 
 
@@ -1035,6 +1051,16 @@ def _causal_contexts_for_series(
         ),
     )
     result["PANEL_OCR"] = str(panel_ocr or "")
+    panel_legend = supplied.get(
+        "PANEL_LEGEND",
+        supplied.get("panel_legend", metadata.get("panel_legend") or ""),
+    )
+    if isinstance(panel_legend, (list, tuple)):
+        result["PANEL_LEGEND"] = "\n".join(
+            str(part) for part in panel_legend if part is not None
+        )
+    else:
+        result["PANEL_LEGEND"] = str(panel_legend or "")
     return result
 
 
@@ -1229,6 +1255,21 @@ def export_causal_ready_bundle(
             contexts = _causal_contexts_for_series(
                 marker_record, candidate_metadata, contexts_by_series
             )
+            panel_legend_labels = set(
+                identity
+                for line in str(contexts.get("PANEL_LEGEND") or "").splitlines()
+                if (identity := _causal_object_name(line)) is not None
+            )
+            for panel_item in panel_series:
+                data_object = panel_item.get("data_object")
+                data_object = data_object if isinstance(data_object, dict) else {}
+                panel_label = data_object.get("object_name") or data_object.get("series_label")
+                panel_identity = _causal_object_name(panel_label)
+                if panel_identity is not None:
+                    panel_legend_labels.add(panel_identity)
+            contexts["PANEL_LEGEND"] = "\n".join(sorted(
+                panel_legend_labels, key=str.casefold,
+            ))
             bound_conditions = bind_conditions(condition_slots or [], contexts)
             bound_conditions = _merge_verified_semantic_bindings(
                 bound_conditions, candidate_metadata
@@ -1292,8 +1333,8 @@ def export_causal_ready_bundle(
                 "data_object": {
                     "series_id": marker_series_id,
                     "measurement_id": None,
-                    "object_name": marker_label,
-                    "series_label": marker_label,
+                    "object_name": _causal_object_name(marker_label),
+                    "series_label": _causal_object_name(marker_label),
                     "technique": None,
                     "domain": None,
                     "object_type": candidate.get("candidate_type"),
@@ -1602,8 +1643,8 @@ def export_causal_ready_bundle(
             data_object = {
                 "series_id": series_id,
                 "measurement_id": record.get("measurement_id"),
-                "object_name": record.get("label"),
-                "series_label": record.get("label"),
+                "object_name": _causal_object_name(record.get("label")),
+                "series_label": _causal_object_name(record.get("label")),
                 "technique": record.get("technique"),
                 "domain": record.get("domain"),
                 "subject_links": associations["subject_links"],

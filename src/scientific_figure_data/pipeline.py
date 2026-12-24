@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import colorsys
+import logging
 import os
 import re
 import shutil
@@ -50,6 +51,9 @@ from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .taxonomy import context_pattern_kind
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _rmtree_readonly_onerror(func, path, exc_info):
@@ -653,6 +657,9 @@ def processing_stage_state(
         relevant_options["semantic_provider"] = semantic_provider_mode
         relevant_options["semantic_max_figure_calls_per_paper"] = int(
             options.get("semantic_max_figure_calls_per_paper", 8)
+        )
+        relevant_options["semantic_max_panel_calls"] = int(
+            options.get("semantic_max_panel_calls", 30)
         )
         relevant_options["semantic_figure_fallback_policy"] = str(
             options.get("semantic_figure_fallback_policy", "zero-match-only")
@@ -2205,6 +2212,7 @@ def _bind_panel_legend_identities_to_records(
     records: list[SeriesRecord],
     image_path: Path | None,
     ocr_evidence: list[dict] | None,
+    task_profile: dict | None = None,
 ) -> None:
     """Bind panel legend entries to extracted records without changing raster masks."""
     if not records:
@@ -2270,6 +2278,15 @@ def _bind_panel_legend_identities_to_records(
         ):
             legend_exclusion = {}
 
+    selection = task_profile.get("target_selection") if isinstance(task_profile, dict) else {}
+    profile_legend_patterns = (
+        selection.get("legend_exclude_patterns")
+        if isinstance(selection, dict) else None
+    )
+    legend_exclusion = dict(legend_exclusion) if isinstance(legend_exclusion, dict) else {}
+    if isinstance(profile_legend_patterns, list) and profile_legend_patterns:
+        legend_exclusion["profile_exclude_patterns"] = profile_legend_patterns
+
     legend_entries: list[dict] = []
     if image_path is not None:
         try:
@@ -2277,7 +2294,7 @@ def _bind_panel_legend_identities_to_records(
                 Path(image_path),
                 plot_box_pixels,
                 normalized_ocr,
-                legend_exclusion if isinstance(legend_exclusion, dict) else {},
+                legend_exclusion,
             )
         except (
             OSError, ValueError, TypeError, ImportError, RuntimeError,
@@ -2469,6 +2486,7 @@ def _v5_multitrack_series_records(
     ocr_evidence: list[dict] | None,
     evidence: dict,
     classification: dict | None = None,
+    task_profile: dict | None = None,
 ) -> list[SeriesRecord]:
     """Convert V5 global multi-track hypotheses into review-only series records.
 
@@ -2509,6 +2527,14 @@ def _v5_multitrack_series_records(
         multitrack.get("legend_exclusion")
         if isinstance(multitrack.get("legend_exclusion"), dict) else {}
     )
+    legend_exclusion = dict(legend_exclusion)
+    selection = task_profile.get("target_selection") if isinstance(task_profile, dict) else {}
+    profile_legend_patterns = (
+        selection.get("legend_exclude_patterns")
+        if isinstance(selection, dict) else None
+    )
+    if isinstance(profile_legend_patterns, list) and profile_legend_patterns:
+        legend_exclusion["profile_exclude_patterns"] = profile_legend_patterns
     panel_ocr_rows = ocr_evidence if isinstance(ocr_evidence, list) else None
     legend_entries = extract_panel_legend_entries(
         image_path,
@@ -4483,6 +4509,7 @@ def _extract_panel(
                 results[0].metadata.get("chart_family_classification")
                 if results and isinstance(results[0].metadata, dict) else None
             ),
+            task_profile=task_profile,
         )
         if multitrack_records:
             # Geometry-only placeholders carry no curve identity or points; the
@@ -6499,6 +6526,529 @@ def _has_calibrated_physical_xy(record: SeriesRecord) -> bool:
     return False
 
 
+def _record_main_color_rgb(record: SeriesRecord) -> tuple[float, float, float] | None:
+    metadata = record.metadata if isinstance(record.metadata, dict) else {}
+    detection = metadata.get("color_detection")
+    detection = detection if isinstance(detection, dict) else {}
+    multitrack = metadata.get("v5_multitrack")
+    multitrack = multitrack if isinstance(multitrack, dict) else {}
+    for candidate in (
+        detection.get("color_rgb"), detection.get("target_rgb"),
+        multitrack.get("median_source_rgb"),
+    ):
+        if not isinstance(candidate, (list, tuple)) or len(candidate) != 3:
+            continue
+        try:
+            rgb = tuple(float(channel) for channel in candidate)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if all(math.isfinite(channel) and 0 <= channel <= 255 for channel in rgb):
+            return rgb
+    return None
+
+
+def _panel_series_visual_summary(records: list[SeriesRecord]) -> list[dict[str, Any]]:
+    """Describe extracted appearance only; never serialize curve points or geometry."""
+    palette = (
+        ("red", (210, 35, 35)), ("orange", (230, 125, 25)),
+        ("yellow", (220, 190, 35)), ("green", (35, 150, 65)),
+        ("cyan", (35, 165, 175)), ("blue", (35, 80, 190)),
+        ("purple", (125, 55, 165)), ("magenta", (190, 45, 145)),
+        ("brown", (130, 85, 45)), ("gray", (125, 125, 125)),
+        ("black", (25, 25, 25)),
+    )
+    summary: list[dict[str, Any]] = []
+    for index, record in enumerate(records):
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        rgb = _record_main_color_rgb(record)
+        color_name = None
+        if rgb is not None:
+            color_name = min(
+                palette,
+                key=lambda item: sum((rgb[channel] - item[1][channel]) ** 2 for channel in range(3)),
+            )[0]
+        classification = metadata.get("chart_family_classification")
+        classification = classification if isinstance(classification, dict) else {}
+        style = (
+            metadata.get("marker_or_style")
+            or metadata.get("line_style")
+            or metadata.get("trace_style")
+        )
+        scatter = (
+            metadata.get("scatter_features")
+            or classification.get("chart_family")
+            or metadata.get("marker_characteristics")
+        )
+        row: dict[str, Any] = {"series_index": index}
+        if rgb is not None:
+            row["color_rgb"] = [int(round(value)) for value in rgb]
+        if color_name:
+            row["color_name"] = color_name
+        if isinstance(style, str) and style.strip():
+            row["marker_or_style"] = style.strip()[:160]
+        if isinstance(scatter, str) and scatter.strip():
+            row["scatter_features"] = scatter.strip()[:160]
+        summary.append(row)
+    return summary
+
+
+def _vlm_color_description_rgb(value: Any) -> tuple[int, int, int] | None:
+    """Map plain colour words to representative RGB values for deterministic matching."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    text = re.sub(r"[^a-z]+", " ", value.casefold()).strip()
+    palette = (
+        (("black",), (25, 25, 25)),
+        (("gray", "grey", "silver"), (125, 125, 125)),
+        (("red", "crimson", "scarlet"), (210, 35, 35)),
+        (("orange",), (230, 125, 25)),
+        (("yellow", "gold"), (220, 190, 35)),
+        (("green",), (35, 150, 65)),
+        (("cyan", "turquoise", "teal"), (35, 165, 175)),
+        (("blue", "navy", "indigo"), (35, 80, 190)),
+        (("purple", "violet"), (125, 55, 165)),
+        (("magenta", "pink"), (190, 45, 145)),
+        (("brown",), (130, 85, 45)),
+    )
+    words = set(text.split())
+    matches = [rgb for names, rgb in palette if words.intersection(names)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _bind_vlm_panel_legend_identities_to_records(
+    records: list[SeriesRecord],
+    legend_entries: list[dict[str, Any]],
+) -> int:
+    """Bind VLM SERIES_IDENTITY labels through the existing one-to-one colour matcher."""
+    if not records or not legend_entries:
+        return 0
+    entries = []
+    for item in legend_entries:
+        if not isinstance(item, dict) or item.get("entry_kind") != "SERIES_IDENTITY":
+            continue
+        label = " ".join(str(item.get("label") or "").split()).strip()
+        color_rgb = _vlm_color_description_rgb(item.get("color_description"))
+        if label and color_rgb is not None:
+            entries.append({
+                "text": label,
+                "color_rgb": list(color_rgb),
+                "source": "VLM_PANEL_SEMANTIC_READER",
+            })
+    if not entries:
+        return 0
+
+    used_labels = {
+        " ".join(str(
+            (record.metadata if isinstance(record.metadata, dict) else {}).get("legend_label") or ""
+        ).casefold().split())
+        for record in records
+    }
+    used_labels.discard("")
+    grouped: dict[tuple[int, int, int], list[int]] = {}
+    colors: dict[int, tuple[float, float, float]] = {}
+    for index, record in enumerate(records):
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        if str(metadata.get("legend_label") or "").strip():
+            continue
+        color = _record_main_color_rgb(record)
+        if color is None:
+            continue
+        color_key = tuple(int(round(channel)) for channel in color)
+        grouped.setdefault(color_key, []).append(index)
+        colors[index] = color
+
+    branch_parent_ids = set()
+    for record in records:
+        match = re.match(
+            r"^(?P<parent>.+)_branch_\d+$",
+            str(record.series_id or ""), re.IGNORECASE,
+        )
+        if match:
+            branch_parent_ids.add(match.group("parent"))
+    selected: set[int] = set()
+    for indices in grouped.values():
+        parent_indices = [
+            index for index in indices
+            if str(records[index].series_id or "") in branch_parent_ids
+        ]
+        if len(parent_indices) == 1:
+            selected.add(parent_indices[0])
+            continue
+        if len(parent_indices) > 1:
+            # Multiple independent same-colour parents cannot be disambiguated.
+            continue
+        with_points = [
+            index for index in indices
+            if len(getattr(records[index], "points", None) or []) > 0
+        ]
+        # Same-colour tracks are ambiguous unless they share a proven parent.
+        selected.add(
+            max(with_points, key=lambda index: len(records[index].points or []))
+            if with_points else min(indices)
+        )
+
+    tracks = []
+    track_to_record: dict[str, SeriesRecord] = {}
+    for index in sorted(selected):
+        track_id = str(records[index].series_id or f"panel-series-{index + 1}")
+        if track_id in track_to_record:
+            track_id = f"{track_id}#{index + 1}"
+        tracks.append({
+            "track_id": track_id,
+            "median_source_rgb": list(colors[index]),
+        })
+        track_to_record[track_id] = records[index]
+    assignments = _assign_legend_entries_to_tracks(
+        tracks, entries, max_color_distance=96.0, used_labels=used_labels,
+    )
+    assigned = 0
+    for track_id, entry in assignments.items():
+        record = track_to_record.get(track_id)
+        if record is None:
+            continue
+        label = str(entry.get("text") or "").strip()
+        label_key = " ".join(label.casefold().split())
+        if not label_key or label_key in used_labels:
+            continue
+        record.label = label
+        record.metadata["legend_label"] = label
+        record.metadata["series_context"] = label
+        record.metadata["legend_identity_binding"] = {
+            "status": "BOUND",
+            "source": "VLM_PANEL_SEMANTIC_READER",
+            "entry_count": len(entries),
+            "sources_available": ["VLM_PANEL_SEMANTIC_READER"],
+        }
+        used_labels.add(label_key)
+        assigned += 1
+
+    # A stitched parent may retain separate same-colour branch records. Those
+    # branches inherit only their own parent's established identity.
+    branch_groups: dict[str, list[SeriesRecord]] = {}
+    for record in records:
+        series_id = str(record.series_id or "")
+        match = re.match(r"^(?P<parent>.+)_branch_\d+$", series_id, re.IGNORECASE)
+        if match:
+            branch_groups.setdefault(match.group("parent"), []).append(record)
+    by_id = {str(record.series_id or ""): record for record in records}
+    for parent_id, branches in branch_groups.items():
+        parent = by_id.get(parent_id)
+        identity_source = parent if parent is not None else next(
+            (
+                item for item in branches
+                if str((item.metadata if isinstance(item.metadata, dict) else {}).get("legend_label") or "").strip()
+            ),
+            None,
+        )
+        if identity_source is None:
+            continue
+        parent_metadata = identity_source.metadata if isinstance(identity_source.metadata, dict) else {}
+        parent_label = str(parent_metadata.get("legend_label") or "").strip()
+        parent_color = _record_main_color_rgb(identity_source)
+        parent_binding = parent_metadata.get("legend_identity_binding")
+        parent_binding = parent_binding if isinstance(parent_binding, dict) else {}
+        inherited_source = str(
+            parent_binding.get("source") or "PARENT_BRANCH_IDENTITY_INHERITANCE"
+        )
+        if not parent_label or parent_color is None:
+            continue
+        for branch_record in branches:
+            branch_metadata = branch_record.metadata if isinstance(branch_record.metadata, dict) else {}
+            if str(branch_metadata.get("legend_label") or "").strip():
+                continue
+            branch_color = _record_main_color_rgb(branch_record)
+            if branch_color is None or math.dist(parent_color, branch_color) > 12.0:
+                continue
+            branch_record.label = parent_label
+            branch_metadata["legend_label"] = parent_label
+            branch_metadata["series_context"] = parent_label
+            branch_metadata["legend_identity_binding"] = {
+                "status": "BOUND",
+                "source": inherited_source,
+                "entry_count": len(entries),
+                "sources_available": [inherited_source],
+                "inherited_from": str(identity_source.series_id or parent_id),
+            }
+            branch_record.metadata = branch_metadata
+    return assigned
+
+
+def _backfill_vlm_panel_axis_fields(
+    records: list[SeriesRecord],
+    axes: dict[str, Any],
+) -> list[SeriesRecord]:
+    """Backfill missing axis labels/units and reapply configured axis exclusions."""
+    axis_values = axes if isinstance(axes, dict) else {}
+    for record in records:
+        side = str(getattr(record, "y_axis_side", "") or "").upper()
+        side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
+        if side_key is not None:
+            title = axis_values.get(f"{side_key}_y_title")
+            unit = axis_values.get(f"{side_key}_y_unit")
+            if isinstance(title, str) and title.strip() and not str(record.y_label or "").strip():
+                record.y_label = title.strip()
+            if isinstance(unit, str) and unit.strip() and not str(record.y_unit or "").strip():
+                record.y_unit = unit.strip()
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            metadata.setdefault("panel_axis_titles", {})
+            if isinstance(metadata["panel_axis_titles"], dict):
+                metadata["panel_axis_titles"][side] = {
+                    "title": title.strip() if isinstance(title, str) else None,
+                    "unit": unit.strip() if isinstance(unit, str) else None,
+                    "source": "VLM_PANEL_SEMANTIC_READER",
+                }
+            y_calibration = metadata.get("y_calibration")
+            if isinstance(y_calibration, dict) and unit and not y_calibration.get("unit"):
+                y_calibration["unit"] = unit.strip()
+            record.metadata = metadata
+
+        if isinstance(axis_values.get("x_title"), str) and axis_values["x_title"].strip():
+            if not str(record.x_label or "").strip():
+                record.x_label = axis_values["x_title"].strip()
+        if isinstance(axis_values.get("x_unit"), str) and axis_values["x_unit"].strip():
+            if not str(record.x_unit or "").strip():
+                record.x_unit = axis_values["x_unit"].strip()
+
+    return records
+
+
+def _filter_vlm_non_target_axis_records(
+    records: list[SeriesRecord],
+    axes: dict[str, Any],
+    task_profile: dict[str, Any],
+) -> list[SeriesRecord]:
+    """Re-run Task Profile axis exclusions independently for each assigned Y side."""
+    selection = task_profile.get("target_selection")
+    selection = selection if isinstance(selection, dict) else {}
+    patterns = [
+        *(selection.get("exclude_axis_title_patterns") or []),
+        *(selection.get("panel_exclude_y_axis_patterns") or []),
+    ]
+    if not patterns:
+        return records
+    axes = axes if isinstance(axes, dict) else {}
+    kept: list[SeriesRecord] = []
+    for record in records:
+        side = str(getattr(record, "y_axis_side", "") or "").upper()
+        side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
+        side_text = ""
+        if side_key is not None:
+            side_text = " ".join(
+                str(axes.get(f"{side_key}_y_{field}") or "")
+                for field in ("title", "unit")
+            )
+        side_text = " ".join(
+            part for part in (side_text, str(record.y_label or ""), str(record.y_unit or ""))
+            if part
+        )
+        excluded_by = None
+        for pattern in patterns:
+            try:
+                if re.search(str(pattern), side_text, flags=re.IGNORECASE):
+                    excluded_by = str(pattern)
+                    break
+            except re.error:
+                continue
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        if excluded_by is not None:
+            metadata["panel_semantic_axis_exclusion"] = {
+                "status": "EXCLUDED_BY_PROFILE_PATTERN",
+                "pattern": excluded_by,
+                "axis_side": side,
+                "axis_text": side_text,
+            }
+            record.metadata = metadata
+            continue
+        metadata["panel_semantic_axis_exclusion"] = {
+            "status": "RETAINED",
+            "axis_side": side,
+            "axis_text": side_text,
+        }
+        record.metadata = metadata
+        kept.append(record)
+    return kept
+
+
+def _panel_was_explicitly_excluded_by_profile(panel: Any) -> bool:
+    """Respect a prior Panel-level rejection before considering semantic signals."""
+    if not isinstance(panel, dict):
+        return False
+    rejected_statuses = {
+        "SKIPPED_NON_TARGET_SIBLING_PANEL",
+        "REJECTED_BY_TASK_PROFILE",
+    }
+    return any(
+        str(panel.get(key) or "").strip().upper() in rejected_statuses
+        for key in ("status", "profile_filter_status", "profile_layout_decision")
+    )
+
+
+def _read_and_apply_panel_semantics(
+    records: list[SeriesRecord],
+    provider: Any,
+    task_profile: dict[str, Any],
+    panel_image_path: Path | None,
+    call_state: dict[str, int],
+    max_calls: int,
+    *,
+    profile_selected: bool,
+) -> tuple[list[SeriesRecord], dict[str, Any]]:
+    """Run one fail-closed semantic read for a selected Panel with a concrete gap."""
+    result = {"status": "SKIPPED", "reason": "NO_ELIGIBLE_PANEL"}
+    if not profile_selected or not records or panel_image_path is None:
+        return records, result
+    from .semantic_provider import NullSemanticProvider
+    reader = getattr(provider, "read_panel_semantics", None)
+    if isinstance(provider, NullSemanticProvider) or not callable(reader):
+        result["reason"] = "PANEL_READER_NOT_ENABLED"
+        return records, result
+    valid_records = [record for record in records if _has_calibrated_physical_xy(record)]
+    if not valid_records:
+        result["reason"] = "NO_CALIBRATED_PHYSICAL_SERIES"
+        return records, result
+
+    anonymous = False
+    missing_unit = any(not str(record.y_unit or "").strip() for record in valid_records)
+    sides = {
+        str(getattr(record, "y_axis_side", "") or "").upper()
+        for record in valid_records
+        if str(getattr(record, "y_axis_side", "") or "").upper() in {"LEFT", "RIGHT"}
+    }
+    for record in valid_records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        binding = metadata.get("legend_identity_binding")
+        binding = binding if isinstance(binding, dict) else {}
+        label = str(metadata.get("legend_label") or "").strip()
+        if not label or binding.get("entry_count", 0) == 0:
+            anonymous = True
+            break
+
+    slot_specs = task_profile.get("condition_slots", [])
+    panel_slot_names = {
+        str(slot.get("slot_name") or slot.get("name") or "")
+        for slot in slot_specs if isinstance(slot, dict)
+        and str(slot.get("inheritance_scope", slot.get("scope", "paper"))).casefold()
+        in {"panel", "figure"}
+    } if isinstance(slot_specs, list) else set()
+    missing_panel_condition = False
+    for record in valid_records:
+        bindings = record.metadata.get("condition_bindings") if isinstance(record.metadata, dict) else {}
+        bindings = bindings if isinstance(bindings, dict) else {}
+        if any(
+            not isinstance(bindings.get(name), dict)
+            or bindings[name].get("status") in {"NOT_REPORTED", "CONFLICTING_EVIDENCE"}
+            for name in panel_slot_names if name
+        ):
+            missing_panel_condition = True
+            break
+
+    side_titles = {}
+    # Axis ambiguity is actionable when both sides carry curves but at least one
+    # side has no corresponding title, preventing a side-agnostic unit guess.
+    for side in sides:
+        side_records = [record for record in valid_records if str(record.y_axis_side).upper() == side]
+        side_titles[side] = any(
+            str(record.y_label or "").strip()
+            or str((record.metadata if isinstance(record.metadata, dict) else {}).get("y_axis_title") or "").strip()
+            for record in side_records
+        )
+    dual_axis_ambiguity = len(sides) > 1 and not all(side_titles.values())
+    if not (anonymous or missing_unit or dual_axis_ambiguity or missing_panel_condition):
+        result["reason"] = "NO_SEMANTIC_GAP"
+        return records, result
+    if max_calls <= 0 or call_state.get("calls", 0) >= max_calls:
+        result["reason"] = "PANEL_CALL_BUDGET_EXHAUSTED"
+        return records, result
+    try:
+        if not Path(panel_image_path).is_file():
+            result["reason"] = "PANEL_IMAGE_UNAVAILABLE"
+            return records, result
+        image_path = Path(panel_image_path)
+        if image_path.suffix.casefold() != ".png":
+            try:
+                from PIL import Image
+                png_path = image_path.with_name(image_path.stem + "_semantic.png")
+                with Image.open(image_path) as source_image:
+                    source_image.convert("RGB").save(png_path, format="PNG")
+                image_path = png_path
+            except Exception:
+                result["reason"] = "PANEL_PNG_CONVERSION_FAILED"
+                return records, result
+        summary = _panel_series_visual_summary(valid_records)
+        call_state["calls"] = call_state.get("calls", 0) + 1
+        payload = reader(image_path, summary)
+    except Exception as exc:
+        _LOGGER.warning("Panel semantic read failed; retaining CV result (%s)", type(exc).__name__)
+        result["reason"] = "PANEL_READER_FAILURE"
+        return records, result
+    if not isinstance(payload, dict):
+        result["reason"] = "PANEL_READER_ABSTAINED"
+        return records, result
+    try:
+        from .semantic_provider import parse_panel_semantics_payload
+        payload = parse_panel_semantics_payload(payload)
+    except Exception:
+        result["reason"] = "PANEL_READER_INVALID_RESPONSE"
+        return records, result
+
+    legend_entries = payload.get("legend_entries", [])
+    assigned = _bind_vlm_panel_legend_identities_to_records(valid_records, legend_entries)
+    axes = payload.get("axes", {})
+    _backfill_vlm_panel_axis_fields(valid_records, axes)
+    filtered_records = _filter_vlm_non_target_axis_records(records, axes, task_profile)
+    inline_text = "\n".join(
+        item["text"] for item in payload.get("inline_conditions", [])
+        if isinstance(item, dict) and isinstance(item.get("text"), str) and item["text"].strip()
+    )
+    panel_legend_labels = sorted({
+        str((record.metadata if isinstance(record.metadata, dict) else {}).get("legend_label") or "").strip()
+        for record in filtered_records
+        if str((record.metadata if isinstance(record.metadata, dict) else {}).get("legend_label") or "").strip()
+    }, key=str.casefold)
+    usage_metadata = _semantic_usage_metadata(provider)
+    for record in filtered_records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        contexts = metadata.get("condition_contexts")
+        contexts = dict(contexts) if isinstance(contexts, dict) else {}
+        contexts["PANEL_LEGEND"] = "\n".join(panel_legend_labels)
+        if inline_text:
+            existing_ocr = str(contexts.get("PANEL_OCR") or "").strip()
+            if inline_text not in existing_ocr:
+                contexts["PANEL_OCR"] = "\n".join(
+                    value for value in (existing_ocr, inline_text) if value
+                )
+            # PANEL_OCR remains the verbatim OCR audit context. Mirror the
+            # independently read Panel text into PANEL so existing deterministic
+            # Panel-scoped regex slots can consume it without changing OCR policy.
+            existing_panel = str(contexts.get("PANEL") or "").strip()
+            if inline_text not in existing_panel:
+                contexts["PANEL"] = "\n".join(
+                    value for value in (existing_panel, inline_text) if value
+                )
+        label = str(metadata.get("legend_label") or "").strip()
+        if label:
+            contexts["SERIES"] = label
+        metadata["condition_contexts"] = contexts
+        metadata["panel_semantics"] = {
+            "status": "READ",
+            "legend_identity_bindings": assigned,
+            "inline_condition_text": [item for item in inline_text.splitlines() if item],
+            "axis_fields": dict(axes) if isinstance(axes, dict) else {},
+        }
+        if usage_metadata is not None:
+            metadata["semantic_usage"] = usage_metadata
+        record.metadata = metadata
+        _prepare_semantic_condition_bindings(record, task_profile, contexts)
+    result = {
+        "status": "READ",
+        "reason": None,
+        "legend_identity_bindings": assigned,
+        "retained_series_count": len(filtered_records),
+        "excluded_series_count": len(records) - len(filtered_records),
+    }
+    return filtered_records, result
+
+
 def _apply_panel_semantic_condition_fallback_for_mode(
     semantic_mode: str,
     records: list[SeriesRecord],
@@ -6749,6 +7299,10 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             "semantic_figure_fallback_policy must be zero-match-only or always"
         )
     semantic_figure_call_state = {"calls": 0}
+    semantic_panel_call_limit = int(options.get("semantic_max_panel_calls", 30))
+    if semantic_panel_call_limit < 0:
+        raise ValueError("semantic_max_panel_calls must be non-negative")
+    semantic_panel_call_state = {"calls": 0}
 
     layout_backend = str(options.get("layout_backend", "none"))
     layout_dpi = int(options.get("layout_dpi", 200))
@@ -7774,7 +8328,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             extracted = _stitch_calibrated_branch_series(extracted)
             _bind_panel_legend_identities_to_records(
-                extracted, saved_crop, ocr_evidence,
+                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
             )
             for item in extracted:
                 if (
@@ -7816,6 +8370,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         panel.get("x_axis_label") or panel.get("x_label") or item.x_label,
                         panel.get("y_axis_label") or panel.get("y_label") or item.y_label,
                     ]
+                    panel_legend_labels = sorted({
+                        str((candidate.metadata if isinstance(candidate.metadata, dict) else {}).get("legend_label") or "").strip()
+                        for candidate in extracted
+                        if str((candidate.metadata if isinstance(candidate.metadata, dict) else {}).get("legend_label") or "").strip()
+                    }, key=str.casefold)
                     proposed_contexts = {
                         "PAPER": paper_condition_text,
                         "FIGURE": figure_caption,
@@ -7830,6 +8389,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                             or item.metadata.get("series_context")
                             or item.label or ""
                         ),
+                        "PANEL_LEGEND": "\n".join(panel_legend_labels),
                         "FIGURE_ID": str(figure_id),
                     }
                     existing_contexts = item.metadata.get("condition_contexts")
@@ -7846,6 +8406,51 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         )
 
             if isinstance(task_profile, dict):
+                figure_level_selected = (
+                    isinstance(figure_profile_match, dict)
+                    and figure_profile_match.get("status") == "MATCHED"
+                )
+                panel_label_profile_selected = str(panel_label or "").strip().upper() in (
+                    profile_matched_panel_labels
+                    if isinstance(profile_matched_panel_labels, set) else set()
+                )
+                profile_selected_for_panel = bool(
+                    figure_level_selected
+                    and (len(panel_sources) <= 1 or panel_label_profile_selected)
+                )
+                panel_profile_excluded = (
+                    _panel_was_explicitly_excluded_by_profile(panel)
+                    or (
+                        isinstance(panel_profile_ocr_match, dict)
+                        and panel_profile_ocr_match.get("excluded") is True
+                    )
+                )
+                if panel_profile_excluded:
+                    profile_selected_for_panel = False
+                else:
+                    if (
+                        isinstance(panel_profile_ocr_match, dict)
+                        and panel_profile_ocr_match.get("positive_match") is True
+                    ):
+                        profile_selected_for_panel = True
+                    if semantic_panel_assessment is not None:
+                        semantic_panel_match = getattr(
+                            semantic_panel_assessment, "matches_target", None,
+                        )
+                        if semantic_panel_match is False:
+                            profile_selected_for_panel = False
+                        elif semantic_panel_match is True:
+                            profile_selected_for_panel = True
+                extracted, panel_semantic_read = _read_and_apply_panel_semantics(
+                    extracted,
+                    semantic_provider,
+                    task_profile,
+                    saved_crop,
+                    semantic_panel_call_state,
+                    semantic_panel_call_limit,
+                    profile_selected=profile_selected_for_panel,
+                )
+                panel["panel_semantic_read"] = panel_semantic_read
                 _apply_panel_semantic_condition_fallback_for_mode(
                     semantic_mode, extracted, task_profile, semantic_provider,
                 )

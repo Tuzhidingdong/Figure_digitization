@@ -22,6 +22,9 @@ target_selection:
     - '(?i)\bmV\b'
     - '(?i)\b(?:specific|discharge|charge|areal)\s+capacity\b'
     - '(?i)\bmAh\s*(?:/|·|\s)\s*(?:g|cm)'
+    - '(?i)\bmAh\s*g\s*[\{\^\-]?\s*1'
+    - '(?i)\bmAh\s*\*?\s*g\s*[\{\^\-]?\s*1'
+    - '(?i)(?:°|2\s*θ|2θ|degree|degrees|2\s*theta)'
     - '(?i)\babsorbance\b'
     - '(?i)\bintensity\s*\(\s*a\.?\s*u\.?\s*\)'
   expected_x_range:
@@ -49,6 +52,8 @@ target_selection:
   expected_units:
     - '(?i)%'
     - '(?i)percent'
+  legend_exclude_patterns:
+    - '(?i)^\s*[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*(?:(?:mA)\s*)?(?:A\s*)?g\s*[\{\^\-−]?\s*(?:1|¹)?\s*$'
 
 chart_morphology:
   continuous_line: true
