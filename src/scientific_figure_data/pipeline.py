@@ -6575,8 +6575,8 @@ def _panel_semantic_visual_summary(
             item["marker_features"] = marker_features.strip()
         elif isinstance(marker_features, (list, tuple)):
             item["marker_features"] = [
-                str(value) for value in marker_features
-                if isinstance(value, (str, int, float))
+                value.strip() for value in marker_features
+                if isinstance(value, str) and value.strip()
             ][:12]
         summary.append(item)
     return summary
