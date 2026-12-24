@@ -657,17 +657,26 @@ def _filter_configuration_noise_text(
     text: str,
     contexts: Mapping[str, Any],
 ) -> str:
-    """Remove ratio tokens and this Series' already-bound slash legend identity."""
+    """Remove ratios and all already-bound Panel/Series legend identities."""
     cleaned = re.sub(
         r"(?<![A-Za-z0-9])[A-Z]\s*/\s*[A-Z](?![A-Za-z0-9])",
         " ",
         text,
     )
-    series_text = _context_text(contexts, "SERIES")
-    for raw_label in series_text.splitlines():
+    # Panel-level legend labels must be removed even when the current record is
+    # a different Series; SERIES remains as a compatibility fallback.
+    labels = []
+    for context_key in ("PANEL_LEGEND", "SERIES"):
+        raw_value = contexts.get(context_key, "")
+        raw_text = _context_text(contexts, context_key) if context_key == "SERIES" else str(raw_value or "")
+        labels.extend(raw_text.splitlines())
+    seen = set()
+    for raw_label in labels:
         label = " ".join(raw_label.split()).strip()
-        if not label or "/" not in label:
+        key = label.casefold()
+        if not label or key in seen:
             continue
+        seen.add(key)
         cleaned = re.sub(
             rf"(?<![A-Za-z0-9]){re.escape(label)}(?![A-Za-z0-9])",
             " ",
