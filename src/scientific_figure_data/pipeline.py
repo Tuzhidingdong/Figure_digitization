@@ -5764,7 +5764,9 @@ def _supplement_panel_y_axis_from_vertical_strips(
             "reason": f"{type(exc).__name__}: {exc}",
             "recognition_count": 0,
         }
-    sided = scan.get("sided_y_texts") if isinstance(scan, dict) else None
+    if not isinstance(scan, dict):
+        return {"status": "NO_TEXT", "recognition_count": 0}
+    sided = scan.get("sided_y_texts")
     if not isinstance(sided, dict):
         return {"status": "NO_TEXT", "recognition_count": scan.get("recognition_count", 0)}
     parsed_by_side: dict[str, dict[str, tuple[str, str]]] = {"LEFT": {}, "RIGHT": {}}
@@ -5810,7 +5812,28 @@ def _supplement_panel_y_axis_from_vertical_strips(
         if pair == (parsed_label, parsed_unit)
     ]
     title = max(selected_titles, key=len)
+    selected_records = []
+    unassigned_records = []
     for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        side = str(record.y_axis_side or "").upper()
+        assignment = metadata.get("series_axis_assignment")
+        if side not in {"LEFT", "RIGHT"} and isinstance(assignment, dict):
+            side = str(assignment.get("selected_side") or "").upper()
+        if side == selected_side:
+            selected_records.append(record)
+        elif side not in {"LEFT", "RIGHT"}:
+            unassigned_records.append(record)
+    if not selected_records and len(records) == 1 and len(unassigned_records) == 1:
+        selected_records = unassigned_records
+        selected_records[0].y_axis_side = selected_side
+    if not selected_records:
+        return {
+            "status": "NO_RECORD_ASSIGNED_TO_SELECTED_SIDE",
+            "side": selected_side,
+            "recognition_count": scan.get("recognition_count", 0),
+        }
+    for record in selected_records:
         _backfill_panel_y_axis_fields(
             record, title, "PANEL_LOCAL_VERTICAL_STRIP_REC_ONLY",
         )
