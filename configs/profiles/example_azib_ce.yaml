@@ -28,7 +28,8 @@ target_selection:
     - '(?i)\babsorbance\b'
     - '(?i)\bintensity\s*\(\s*a\.?\s*u\.?\s*\)'
   legend_exclude_patterns:
-    - '(?i)^\s*[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*(?:(?:mA)\s*)?(?:A\s*)?g\s*[\{\^\-−]?\s*(?:1|¹)?\s*  expected_x_range:
+    - '(?i)^\s*[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*(?:(?:mA)\s*)?(?:A\s*)?g\s*[\{\^\-−]?\s*(?:1|¹)?\s*$'
+  expected_x_range:
     min: 0.0
     max: 100000.0
   caption_include_patterns:
