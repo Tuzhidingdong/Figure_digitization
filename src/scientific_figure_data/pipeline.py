@@ -2208,6 +2208,7 @@ def _bind_panel_legend_identities_to_records(
     records: list[SeriesRecord],
     image_path: Path | None,
     ocr_evidence: list[dict] | None,
+    task_profile: dict[str, Any] | None = None,
 ) -> None:
     """Bind panel legend entries to extracted records without changing raster masks."""
     if not records:
@@ -2274,6 +2275,18 @@ def _bind_panel_legend_identities_to_records(
             legend_exclusion = {}
 
     legend_entries: list[dict] = []
+    target_selection = (
+        task_profile.get("target_selection")
+        if isinstance(task_profile, dict) else {}
+    )
+    profile_legend_exclusions = []
+    if isinstance(target_selection, dict):
+        for field in ("panel_exclude_legend_patterns", "panel_exclude_y_axis_patterns"):
+            values = target_selection.get(field)
+            if isinstance(values, list):
+                profile_legend_exclusions.extend(
+                    value for value in values if isinstance(value, str) and value
+                )
     if image_path is not None:
         try:
             legend_entries = extract_panel_legend_entries(
@@ -2281,6 +2294,7 @@ def _bind_panel_legend_identities_to_records(
                 plot_box_pixels,
                 normalized_ocr,
                 legend_exclusion if isinstance(legend_exclusion, dict) else {},
+                exclude_text_patterns=profile_legend_exclusions,
             )
         except (
             OSError, ValueError, TypeError, ImportError, RuntimeError,
@@ -6735,7 +6749,8 @@ def _apply_panel_semantic_reading(
     for root, indices in grouped_indices.items():
         records_with_identity = [
             records[index] for index in indices
-            if str(records[index].metadata.get("legend_label") or "").strip()
+            if isinstance(records[index].metadata, dict)
+            and str(records[index].metadata.get("legend_label") or "").strip()
         ]
         if records_with_identity:
             parent_label = str(
@@ -6761,6 +6776,22 @@ def _apply_panel_semantic_reading(
                                 records_with_identity[0].metadata.get(
                                     "legend_identity_binding", {}
                                 ).get("source")
+                                if isinstance(
+                                    records_with_identity[0].metadata.get("legend_identity_binding"),
+                                    dict,
+                                ) else None
+                            ),
+                            "entry_count": max(
+                                1,
+                                (
+                                    records_with_identity[0].metadata.get(
+                                        "legend_identity_binding", {}
+                                    ).get("entry_count", 0)
+                                    if isinstance(
+                                        records_with_identity[0].metadata.get("legend_identity_binding"),
+                                        dict,
+                                    ) else 0
+                                ),
                             ),
                         }
                         record.metadata = metadata
@@ -6860,8 +6891,10 @@ def _apply_panel_semantic_reading(
             if isinstance(x_calibration, dict) and not x_calibration.get("unit"):
                 x_calibration["unit"] = axes["x_unit"]
 
+        effective_title = side_title or getattr(record, "y_label", None)
+        effective_unit = side_unit or getattr(record, "y_unit", None)
         title_and_unit = " ".join(
-            str(value) for value in (side_title, side_unit) if value
+            str(value) for value in (effective_title, effective_unit) if value
         )
         selection = task_profile.get("target_selection")
         selection = selection if isinstance(selection, dict) else {}
@@ -8184,7 +8217,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             extracted = _stitch_calibrated_branch_series(extracted)
             _bind_panel_legend_identities_to_records(
-                extracted, saved_crop, ocr_evidence,
+                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
             )
             panel_semantic_inline_conditions: list[str] = []
             panel_read_provider = getattr(semantic_provider, "read_panel_semantics", None)

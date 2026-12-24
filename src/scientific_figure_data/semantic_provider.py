@@ -44,7 +44,11 @@ def _contains_forbidden_output_key(value: Any, path: str='$') -> str | None:
                     r'(^|_)(?:points?|point_values|point_list|point_records|xy|x_y|coordinates?|coordinate_values|coordinate_list)(_|$)',
                     normalized,
                 )
-                or re.search(r'(^|_)[xy]_(?:values|points|coordinates?)(_|$)', normalized)
+                or re.search(r'(^|_)[xy]_(?:data|values|points|coordinates?|samples?|positions?)(_|$)', normalized)
+                or re.search(
+                    r'(^|_)(?:samples?|sample_values|curve_samples|trace_samples|pixel_positions?)(_|$)',
+                    normalized,
+                )
                 or 'curve_points' in normalized
                 or 'series_values' in normalized
             ):

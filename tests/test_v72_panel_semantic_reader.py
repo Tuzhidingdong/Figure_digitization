@@ -315,11 +315,21 @@ def test_legend_filter_rejects_ocr_damaged_rates_and_axis_titles(tmp_path):
         })
     image.save(image_path)
 
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    selection = load_task_profile(profile_path)["target_selection"]
+    profile_patterns = [
+        *selection.get("panel_exclude_legend_patterns", []),
+        *selection.get("panel_exclude_y_axis_patterns", []),
+    ]
     entries = extract_panel_legend_entries(
         image_path,
         (10, 8, 630, 315),
         [],
         {"candidates": candidates, "legend_exclusion_boxes": []},
+        exclude_text_patterns=profile_patterns,
     )
     assert {item["text"] for item in entries} == {"Sample A"}
 

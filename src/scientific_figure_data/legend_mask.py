@@ -690,6 +690,8 @@ def extract_panel_legend_entries(
     plot_box: tuple[int, int, int, int] | None,
     ocr_rows: list[dict] | None,
     legend_exclusion: dict | None = None,
+    *,
+    exclude_text_patterns: list[str] | None = None,
 ) -> list[dict]:
     """Read panel legend identities without changing pixel-exclusion decisions.
 
@@ -767,17 +769,14 @@ def extract_panel_legend_entries(
         re.IGNORECASE,
     )
     trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,30}\)\s*$")
-    damaged_rate_unit_pattern = re.compile(
-        r"(?i)^[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
-        r"(?:mA|A|µA|μA|uA)\s*(?:g|cm)"
-        r"(?:\s*(?:\{\s*)?(?:\^\s*)?(?:[-−]?\s*)?(?:1|2|⁻¹|⁻²))?$"
-    )
-    angle_axis_pattern = re.compile(r"(?i)(?:°|2\s*[θΘ]|\bdegrees?\b|2\s*theta)")
+    profile_exclusion_patterns = [
+        pattern for pattern in (exclude_text_patterns or [])
+        if isinstance(pattern, str) and pattern
+    ]
     generic_axis_words = {
         "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
-        "capacity", "capacitance", "efficiency", "intensity", "current", "frequency",
+        "capacity", "efficiency", "intensity", "current", "frequency",
         "wavelength", "temperature", "absorbance", "retention",
-        "angle", "degree", "degrees", "diffraction",
     }
     generic_axis_phrases = {
         "cycle number", "cycle life", "scan rate", "flow rate",
@@ -810,10 +809,14 @@ def extract_panel_legend_entries(
             statistical_summary_pattern.search(text)
             or colon_numeric_annotation_pattern.search(text)
             or leading_statistical_value_pattern.search(text)
-            or damaged_rate_unit_pattern.fullmatch(text)
-            or angle_axis_pattern.search(text)
         ):
             return False
+        for pattern in profile_exclusion_patterns:
+            try:
+                if re.search(pattern, text):
+                    return False
+            except re.error:
+                continue
         axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()
         normalized_word = re.sub(r"[^a-z]", "", axis_phrase.casefold())
         normalized_phrase = " ".join(
