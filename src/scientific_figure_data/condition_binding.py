@@ -663,7 +663,12 @@ def _filter_configuration_noise_text(
         " ",
         text,
     )
-    series_text = _context_text(contexts, "SERIES")
+    series_text = "\n".join(
+        part for part in (
+            _context_text(contexts, "SERIES"),
+            _context_text(contexts, "PANEL_SERIES"),
+        ) if part
+    )
     for raw_label in series_text.splitlines():
         label = " ".join(raw_label.split()).strip()
         if not label or "/" not in label:

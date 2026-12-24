@@ -96,6 +96,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum semantic figure assessments per paper; 0 disables the limit",
     )
     run.add_argument(
+        "--semantic-max-panel-calls", type=int, default=30,
+        help="maximum panel semantic reads per paper; 0 disables the limit",
+    )
+    run.add_argument(
         "--semantic-figure-fallback-policy",
         choices=("zero-match-only", "always"),
         default="zero-match-only",
@@ -331,6 +335,7 @@ def _run(args) -> int:
         "semantic_base_url": args.semantic_base_url,
         "semantic_timeout_s": args.semantic_timeout_s,
         "semantic_max_figure_calls_per_paper": args.semantic_max_figure_calls_per_paper,
+        "semantic_max_panel_calls": args.semantic_max_panel_calls,
         "semantic_figure_fallback_policy": args.semantic_figure_fallback_policy,
         "force_recompute_reviewed": args.force_recompute_reviewed,
         "resume_cached_skipped": 0,

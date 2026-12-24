@@ -38,7 +38,16 @@ def _contains_forbidden_output_key(value: Any, path: str='$') -> str | None:
     if isinstance(value, Mapping):
         for key, child in value.items():
             normalized = str(key).strip().casefold().replace('-', '_')
-            if normalized in _FORBIDDEN_OUTPUT_KEYS:
+            if (
+                normalized in _FORBIDDEN_OUTPUT_KEYS
+                or re.search(
+                    r'(^|_)(?:points?|point_values|point_list|point_records|xy|x_y|coordinates?|coordinate_values|coordinate_list)(_|$)',
+                    normalized,
+                )
+                or re.search(r'(^|_)[xy]_(?:values|points|coordinates?)(_|$)', normalized)
+                or 'curve_points' in normalized
+                or 'series_values' in normalized
+            ):
                 return f'{path}.{key}'
             nested = _contains_forbidden_output_key(child, f'{path}.{key}')
             if nested:
@@ -735,6 +744,129 @@ def _assistant_event_text(event: Any) -> str:
     return ""
 
 
+
+def build_panel_semantics_prompt(
+    visual_summary: Sequence[Mapping[str, Any]],
+) -> str:
+    """Build a domain-neutral prompt for labels, axes, and inline panel text."""
+    allowed_fields = (
+        "series_index", "main_color_rgb", "main_color_name",
+        "line_style", "marker_features",
+    )
+    compact_summary = []
+    for item in visual_summary:
+        if not isinstance(item, Mapping):
+            continue
+        compact_item = {
+            key: item[key]
+            for key in allowed_fields
+            if key in item
+            and isinstance(item[key], (str, int, float, list, tuple))
+            and not isinstance(item[key], bool)
+        }
+        if "series_index" in compact_item:
+            compact_summary.append(compact_item)
+    return f"""Read the supplied single scientific-chart panel image. Return visible semantic metadata only.
+Do not estimate, transcribe, create, or return curve samples, pixel positions, coordinates, or point arrays.
+Use the extracted-series visual summary only to distinguish already-extracted series. Do not infer identity from curve shape.
+Preserve every visible label and inline parameter as printed. Use null when an axis title or unit is not visible.
+Classify each legend entry as SERIES_IDENTITY, INLINE_ANNOTATION, or STATISTICAL_SUMMARY.
+Never treat an inline parameter or statistical summary as a series identity.
+
+EXTRACTED_SERIES_VISUAL_SUMMARY:
+{_json_text(compact_summary)}
+
+Return JSON only, with exactly this shape:
+{{
+  "legend_entries": [
+    {{
+      "label": "verbatim visible legend label",
+      "color_description": "visible color name",
+      "marker_or_style": "visible marker or line style",
+      "entry_kind": "SERIES_IDENTITY"
+    }}
+  ],
+  "axes": {{
+    "x_title": null,
+    "x_unit": null,
+    "left_y_title": null,
+    "left_y_unit": null,
+    "right_y_title": null,
+    "right_y_unit": null
+  }},
+  "inline_conditions": [
+    {{"text": "exact verbatim parameter text printed inside the panel"}}
+  ]
+}}"""
+
+
+def _parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
+    forbidden = _contains_forbidden_output_key(payload)
+    if forbidden:
+        raise ValueError(f"numeric payload field is forbidden: {forbidden}")
+    if not isinstance(payload, Mapping):
+        raise ValueError("panel semantic response must be an object")
+    allowed = {"legend_entries", "axes", "inline_conditions"}
+    extra = set(payload) - allowed
+    if extra:
+        raise ValueError(
+            f"unsupported panel semantic fields: {', '.join(sorted(map(str, extra)))}"
+        )
+    raw_entries = payload.get("legend_entries", [])
+    raw_axes = payload.get("axes", {})
+    raw_conditions = payload.get("inline_conditions", [])
+    if not isinstance(raw_entries, list) or not isinstance(raw_axes, Mapping):
+        raise ValueError("panel semantic legend_entries or axes has an invalid type")
+    if not isinstance(raw_conditions, list):
+        raise ValueError("panel semantic inline_conditions must be an array")
+    entries = []
+    for item in raw_entries:
+        if not isinstance(item, Mapping):
+            raise ValueError("legend entry must be an object")
+        if set(item) - {
+            "label", "color_description", "marker_or_style", "entry_kind",
+        }:
+            raise ValueError("legend entry contains unsupported fields")
+        label = _optional_text(item.get("label"), "label")
+        entry_kind = item.get("entry_kind")
+        if not label or entry_kind not in {
+            "SERIES_IDENTITY", "INLINE_ANNOTATION", "STATISTICAL_SUMMARY",
+        }:
+            raise ValueError("legend entry identity or kind is invalid")
+        entries.append({
+            "label": label,
+            "color_description": _optional_text(
+                item.get("color_description"), "color_description",
+            ),
+            "marker_or_style": _optional_text(
+                item.get("marker_or_style"), "marker_or_style",
+            ),
+            "entry_kind": entry_kind,
+        })
+    axis_fields = (
+        "x_title", "x_unit", "left_y_title", "left_y_unit",
+        "right_y_title", "right_y_unit",
+    )
+    if set(raw_axes) - set(axis_fields):
+        raise ValueError("axes contains unsupported fields")
+    axes = {
+        name: _optional_text(raw_axes.get(name), name)
+        for name in axis_fields
+    }
+    conditions = []
+    for item in raw_conditions:
+        if not isinstance(item, Mapping) or set(item) != {"text"}:
+            raise ValueError("inline condition must contain only a text field")
+        text = _optional_text(item.get("text"), "inline condition text")
+        if text:
+            conditions.append({"text": text})
+    return {
+        "legend_entries": entries,
+        "axes": axes,
+        "inline_conditions": conditions,
+    }
+
+
 def _parse_json_document(text: str) -> Any:
     """Parse JSON returned directly or inside a Markdown JSON code fence."""
     candidate = text.strip()
@@ -748,6 +880,7 @@ def _parse_json_document(text: str) -> Any:
         result = decoded.get("result")
         if isinstance(result, Mapping) and (
             "status" in result or "attributions" in result
+            or "legend_entries" in result
         ):
             return result
     return decoded
@@ -1000,12 +1133,14 @@ class OpencodeCliSemanticProvider:
             decoded = None
         if isinstance(decoded, Mapping) and (
             "status" in decoded or "attributions" in decoded
+            or "legend_entries" in decoded
         ):
             return decoded, OpencodeCliSemanticProvider._extract_usage([decoded])
         if isinstance(decoded, Mapping):
             result = decoded.get("result")
             if isinstance(result, Mapping) and (
                 "status" in result or "attributions" in result
+                or "legend_entries" in result
             ):
                 return result, OpencodeCliSemanticProvider._extract_usage([decoded])
         events: list[Any]
@@ -1399,6 +1534,29 @@ class OpencodeCliSemanticProvider:
             return SemanticFigureAssessment.abstain(
                 "OPENCODE_CLI_FAILURE", "Semantic assessment unavailable",
             )
+
+
+    def read_panel_semantics(
+        self,
+        panel_png: str | Path,
+        visual_summary: Sequence[Mapping[str, Any]],
+    ) -> dict[str, Any] | None:
+        """Read non-numeric panel semantics in one bounded CLI call."""
+        self.last_usage = {}
+        try:
+            image_path = Path(panel_png)
+            if not image_path.is_file():
+                raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
+            prompt = build_panel_semantics_prompt(visual_summary)
+            payload = self._run_prompt(prompt, image_path=image_path)
+            return _parse_panel_semantics_payload(payload)
+        except Exception as exc:
+            code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
+            _LOGGER.warning(
+                "OpenCode CLI panel semantic read failed; keeping deterministic CV result (%s)",
+                code,
+            )
+            return None
 
     def attribute_conditions(
         self,

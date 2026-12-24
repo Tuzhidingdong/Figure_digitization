@@ -766,11 +766,18 @@ def extract_panel_legend_entries(
         r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))",
         re.IGNORECASE,
     )
-    trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
+    trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,30}\)\s*$")
+    damaged_rate_unit_pattern = re.compile(
+        r"(?i)^[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
+        r"(?:mA|A|µA|μA|uA)\s*(?:g|cm)"
+        r"(?:\s*(?:\{\s*)?(?:\^\s*)?(?:[-−]?\s*)?(?:1|2|⁻¹|⁻²))?$"
+    )
+    angle_axis_pattern = re.compile(r"(?i)(?:°|2\s*[θΘ]|\bdegrees?\b|2\s*theta)")
     generic_axis_words = {
         "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
-        "capacity", "efficiency", "intensity", "current", "frequency",
+        "capacity", "capacitance", "efficiency", "intensity", "current", "frequency",
         "wavelength", "temperature", "absorbance", "retention",
+        "angle", "degree", "degrees", "diffraction",
     }
     generic_axis_phrases = {
         "cycle number", "cycle life", "scan rate", "flow rate",
@@ -803,6 +810,8 @@ def extract_panel_legend_entries(
             statistical_summary_pattern.search(text)
             or colon_numeric_annotation_pattern.search(text)
             or leading_statistical_value_pattern.search(text)
+            or damaged_rate_unit_pattern.fullmatch(text)
+            or angle_axis_pattern.search(text)
         ):
             return False
         axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()

@@ -22,6 +22,8 @@ target_selection:
     - '(?i)\bmV\b'
     - '(?i)\b(?:specific|discharge|charge|areal)\s+capacity\b'
     - '(?i)\bmAh\s*(?:/|·|\s)\s*(?:g|cm)'
+    - '(?i)mAh\s*g\s*[\{\^\-]?1'
+    - '(?i)\b(?:angle|degree|degrees|diffraction)\b|°|2\s*[θΘ]|2\s*theta'
     - '(?i)\babsorbance\b'
     - '(?i)\bintensity\s*\(\s*a\.?\s*u\.?\s*\)'
   expected_x_range:

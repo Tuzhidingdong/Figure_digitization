@@ -57,6 +57,8 @@ def _is_synthetic_series_identity(value: str) -> bool:
         return False
     return (
         normalized.startswith("marker:")
+        or normalized.startswith("marker-")
+        or normalized.startswith("marker_")
         or normalized.startswith("marker-overlap-")
         or re.fullmatch(r"(?:track|series|curve|trace)[-_ ]?\d+", normalized) is not None
         or re.match(r"auto[-_ ].*", normalized) is not None
@@ -1010,6 +1012,10 @@ def _causal_contexts_for_series(
         "PAPER": metadata.get("paper_context") or metadata.get("paper_text") or "",
         "FIGURE": metadata.get("figure_caption") or metadata.get("figure_context") or "",
         "PANEL": "\n".join(str(value) for value in panel_parts if value),
+        "PANEL_SERIES": (
+            metadata.get("panel_series_context")
+            or metadata.get("panel_legend_context") or ""
+        ),
         "SERIES": (
             metadata.get("series_context") or metadata.get("legend_label")
             or record.get("label") or ""
@@ -1292,8 +1298,14 @@ def export_causal_ready_bundle(
                 "data_object": {
                     "series_id": marker_series_id,
                     "measurement_id": None,
-                    "object_name": marker_label,
-                    "series_label": marker_label,
+                    "object_name": (
+                        None if _is_synthetic_series_identity(str(marker_label or ""))
+                        else marker_label
+                    ),
+                    "series_label": (
+                        None if _is_synthetic_series_identity(str(marker_label or ""))
+                        else marker_label
+                    ),
                     "technique": None,
                     "domain": None,
                     "object_type": candidate.get("candidate_type"),
@@ -1575,10 +1587,16 @@ def export_causal_ready_bundle(
     for key, grouped_records in groupby(series_iterator, key=panel_key):
         panel_series = []
         for record in list(grouped_records):
-            series_count += 1
             series_id = str(record["series_id"])
             metadata = _decode_json(record.get("metadata_json"), {})
             metadata = metadata if isinstance(metadata, dict) else {}
+            profile_axis_gate = metadata.get("profile_axis_gate")
+            if (
+                isinstance(profile_axis_gate, dict)
+                and profile_axis_gate.get("status") == "EXCLUDED"
+            ):
+                continue
+            series_count += 1
             metadata_trace_provenance = metadata.get("trace_provenance")
             metadata_extraction_method = (
                 metadata_trace_provenance.get("extraction_method")
@@ -1602,8 +1620,14 @@ def export_causal_ready_bundle(
             data_object = {
                 "series_id": series_id,
                 "measurement_id": record.get("measurement_id"),
-                "object_name": record.get("label"),
-                "series_label": record.get("label"),
+                "object_name": (
+                    None if _is_synthetic_series_identity(str(record.get("label") or ""))
+                    else record.get("label")
+                ),
+                "series_label": (
+                    None if _is_synthetic_series_identity(str(record.get("label") or ""))
+                    else record.get("label")
+                ),
                 "technique": record.get("technique"),
                 "domain": record.get("domain"),
                 "subject_links": associations["subject_links"],
