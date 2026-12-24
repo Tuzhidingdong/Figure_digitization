@@ -361,3 +361,24 @@ def test_cell_configuration_ignores_ratio_and_bound_slash_legend(panel_text):
     )["cell_configuration"]
     assert bound["status"] == "NOT_REPORTED"
     assert bound["value"] is None
+
+
+def test_cell_configuration_keeps_unbound_generic_value():
+    bound = bind_conditions(
+        [{
+            "name": "cell_configuration",
+            "regex": (
+                r"Cell configuration\s*[:=]\s*"
+                r"(?P<value>[A-Za-z0-9/+_-]+)"
+            ),
+            "inheritance_scope": "panel",
+        }],
+        {
+            "PAPER": "",
+            "FIGURE": "",
+            "PANEL": "Cell configuration: type-a",
+            "SERIES": "",
+        },
+    )["cell_configuration"]
+    assert bound["status"] == "REPORTED"
+    assert bound["value"] == "type-a"
