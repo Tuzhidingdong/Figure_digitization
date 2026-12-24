@@ -5583,11 +5583,13 @@ def _panel_scoped_sided_y_texts(
 def _is_obvious_x_axis_sequence_title(value: str | None) -> bool:
     """Recognize common X-axis sequence captions without domain-specific terms."""
     text = " ".join(str(value or "").split()).strip()
+    parsed_label, _parsed_unit = split_axis_label_unit(text)
+    if parsed_label:
+        text = parsed_label
     text = re.sub(r"\s*\([^)]{1,20}\)\s*$", "", text)
     normalized = " ".join(re.sub(r"[^a-z0-9]+", " ", text.casefold()).split())
     return normalized in {
         "cycle number", "sample number", "iteration number",
-        "cycle", "cycles", "time", "scan rate", "flow rate",
     }
 
 
