@@ -370,4 +370,6 @@ def test_causal_bundle_clears_synthetic_series_object_name(tmp_path):
     assert len(panel_series) == 1
     assert panel_series[0]["data_object"]["object_name"] is None
     assert panel_series[0]["data_object"]["series_label"] is None
+    assert exporter._is_synthetic_series_identity("series_01")
     assert exporter._is_synthetic_series_identity("marker:generated-placeholder")
+    assert not exporter._is_synthetic_series_identity("Series 1")
