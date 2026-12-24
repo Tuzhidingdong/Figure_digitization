@@ -6641,25 +6641,24 @@ def _bind_vlm_panel_legend_identities_to_records(
             index for index in indices
             if len(getattr(records[index], "points", None) or []) > 0
         ]
-        if len(indices) > 1 and with_points:
-            selected.add(max(
-                with_points,
-                key=lambda index: len(records[index].points or []),
-            ))
-        else:
-            selected.update(indices)
+        # Same-colour tracks are ambiguous unless they are later proven to be
+        # branches of the same parent. Only one representative may compete.
+        selected.add(
+            max(with_points, key=lambda index: len(records[index].points or []))
+            if with_points else min(indices)
+        )
 
-    tracks = [
-        {
-            "track_id": str(records[index].series_id or f"panel-series-{index + 1}"),
+    tracks = []
+    track_to_record: dict[str, SeriesRecord] = {}
+    for index in sorted(selected):
+        track_id = str(records[index].series_id or f"panel-series-{index + 1}")
+        if track_id in track_to_record:
+            track_id = f"{track_id}#{index + 1}"
+        tracks.append({
+            "track_id": track_id,
             "median_source_rgb": list(colors[index]),
-        }
-        for index in sorted(selected)
-    ]
-    track_to_record = {
-        str(records[index].series_id or f"panel-series-{index + 1}"): records[index]
-        for index in sorted(selected)
-    }
+        })
+        track_to_record[track_id] = records[index]
     assignments = _assign_legend_entries_to_tracks(
         tracks, entries, max_color_distance=96.0, used_labels=used_labels,
     )
@@ -6926,6 +6925,12 @@ def _read_and_apply_panel_semantics(
         return records, result
     if not isinstance(payload, dict):
         result["reason"] = "PANEL_READER_ABSTAINED"
+        return records, result
+    try:
+        from .semantic_provider import parse_panel_semantics_payload
+        payload = parse_panel_semantics_payload(payload)
+    except Exception:
+        result["reason"] = "PANEL_READER_INVALID_RESPONSE"
         return records, result
 
     legend_entries = payload.get("legend_entries", [])
