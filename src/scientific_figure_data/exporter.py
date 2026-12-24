@@ -70,11 +70,17 @@ def _is_synthetic_series_identity(value: str) -> bool:
     )
 
 def _causal_object_name(value: Any) -> str | None:
-    """Return only a real source identity, never a generated trace placeholder."""
+    """Return a real source identity while clearing machine-generated placeholders."""
     if not isinstance(value, str):
         return None
     normalized = value.strip()
-    if not normalized or _is_synthetic_series_identity(normalized):
+    if not normalized:
+        return None
+    # Keep human-readable labels such as "Series 1" for backward compatibility.
+    # Generated placeholder IDs use compact separators (series_01 / series-01).
+    if re.fullmatch(r"series\s+\d+", normalized, flags=re.IGNORECASE):
+        return normalized
+    if _is_synthetic_series_identity(normalized):
         return None
     return normalized
 
