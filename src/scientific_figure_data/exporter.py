@@ -60,7 +60,7 @@ def _is_synthetic_series_identity(value: str) -> bool:
         or normalized.startswith("marker-")
         or normalized.startswith("marker_")
         or normalized.startswith("marker-overlap-")
-        or re.fullmatch(r"(?:track|series|curve|trace)(?:[-_]\d+|0\d+)", normalized) is not None
+        or re.fullmatch(r"(?:track|series|curve|trace)(?:[-_]\d+|\s0\d+|0\d+)", normalized) is not None
         or re.match(r"auto[-_ ].*", normalized) is not None
         or re.match(r"v5_track.*", normalized) is not None
         or re.match(r"unnamed.*", normalized) is not None

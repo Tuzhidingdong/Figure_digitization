@@ -6724,7 +6724,7 @@ def _apply_panel_semantic_reading(
         label = " ".join(str(item.get("label") or "").split()).strip()
         if (
             not label
-            or re.fullmatch(r"(?:series|track|curve|trace)(?:[-_]\d+|0\d+)", label, re.IGNORECASE)
+            or re.fullmatch(r"(?:series|track|curve|trace)(?:[-_]\d+|\s0\d+|0\d+)", label, re.IGNORECASE)
             or re.match(r"marker[-_:]", label, re.IGNORECASE)
         ):
             continue
@@ -8323,7 +8323,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     ]
                     if label
                     and not re.fullmatch(
-                        r"(?:series|track|curve|trace)(?:[-_]\d+|0\d+)",
+                        r"(?:series|track|curve|trace)(?:[-_]\d+|\s0\d+|0\d+)",
                         label, re.IGNORECASE,
                     )
                     and not re.match(r"marker[-_:]", label, re.IGNORECASE)
