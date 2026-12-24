@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import colorsys
+import logging
 import os
 import re
 import shutil
@@ -50,6 +51,9 @@ from .qc import build_series_qc_report, load_thresholds
 from .storage import write_paper_artifacts, append_panel_series_csv
 from .taxonomy import context_pattern_kind
 from .vector_paths import choose_vector_paths, pdf_points_to_crop_pixels
+
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _rmtree_readonly_onerror(func, path, exc_info):
@@ -6777,8 +6781,8 @@ def _filter_vlm_non_target_axis_records(
     selection = task_profile.get("target_selection")
     selection = selection if isinstance(selection, dict) else {}
     patterns = [
-        *selection.get("exclude_axis_title_patterns", []),
-        *selection.get("panel_exclude_y_axis_patterns", []),
+        *(selection.get("exclude_axis_title_patterns") or []),
+        *(selection.get("panel_exclude_y_axis_patterns") or []),
     ]
     if not patterns:
         return records
