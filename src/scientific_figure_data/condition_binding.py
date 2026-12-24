@@ -646,7 +646,14 @@ def _slot_value_matches(
     return value_matches
 
 
-def _cell_configuration_noise_filtered_text(
+def _is_configuration_slot(slot_name: str) -> bool:
+    components = tuple(
+        part for part in re.split(r"[^a-z0-9]+", slot_name.casefold()) if part
+    )
+    return components == ("cell", "configuration")
+
+
+def _filter_configuration_noise_text(
     text: str,
     contexts: Mapping[str, Any],
 ) -> str:
@@ -830,8 +837,8 @@ def bind_conditions(
         # corroborated against a conflicting Figure-level candidate set.
         for level in reversed(active_levels):
             level_text = _context_text(contexts, level)
-            if slot_name.casefold() == "cell_configuration":
-                level_text = _cell_configuration_noise_filtered_text(
+            if _is_configuration_slot(slot_name):
+                level_text = _filter_configuration_noise_text(
                     level_text, contexts,
                 )
             if level == "PANEL":
@@ -844,8 +851,8 @@ def bind_conditions(
                         and "FIGURE" in active_levels
                     ):
                         figure_text = _context_text(contexts, "FIGURE")
-                        if slot_name.casefold() == "cell_configuration":
-                            figure_text = _cell_configuration_noise_filtered_text(
+                        if _is_configuration_slot(slot_name):
+                            figure_text = _filter_configuration_noise_text(
                                 figure_text, contexts,
                             )
                         figure_extracted = _extract_at_level(
@@ -856,8 +863,8 @@ def bind_conditions(
                             and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
                         ):
                             corroboration_text = _panel_corroboration_text(contexts)
-                            if slot_name.casefold() == "cell_configuration":
-                                corroboration_text = _cell_configuration_noise_filtered_text(
+                            if _is_configuration_slot(slot_name):
+                                corroboration_text = _filter_configuration_noise_text(
                                     corroboration_text, contexts,
                                 )
                             binding = _corroborate_figure_conflict_with_panel(
