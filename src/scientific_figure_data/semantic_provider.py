@@ -994,6 +994,7 @@ class OpencodeCliSemanticProvider:
             raise ValueError("OpenCode semantic timeout configuration is invalid") from exc
         self.timeout_s = float(configured_timeout)
         self.last_usage: dict[str, int | float] = {}
+        self._last_run_timed_out = False
         self._usage_totals: dict[str, int | float] = {}
         # Keep the established public attribute as an alias for compatibility.
         self.usage_totals = self._usage_totals
@@ -1414,6 +1415,7 @@ class OpencodeCliSemanticProvider:
                     timed_out = True
 
             if timed_out:
+                self._last_run_timed_out = True
                 cleanup(terminate=True)
                 # The reader thread may have queued its final buffered bytes on EOF.
                 while True:
@@ -1459,6 +1461,7 @@ class OpencodeCliSemanticProvider:
         image_path: str | Path | None = None,
     ) -> Any:
         self.last_usage = {}
+        self._last_run_timed_out = False
         command = self._resolve_command()
         command.extend(["run", "--format", "json"])
         if self.model:
@@ -1533,6 +1536,8 @@ class OpencodeCliSemanticProvider:
         try:
             prompt = build_panel_semantics_prompt(series_visual_summary)
             payload = self._run_prompt(prompt, image_path=panel_image_path)
+            if self._last_run_timed_out:
+                raise _OpencodeCliFailure("TIMEOUT_EXPIRED")
             return parse_panel_semantics_payload(payload)
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
