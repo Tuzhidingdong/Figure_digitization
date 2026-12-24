@@ -856,6 +856,10 @@ def bind_conditions(
                             and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
                         ):
                             corroboration_text = _panel_corroboration_text(contexts)
+                            if slot_name.casefold() == "cell_configuration":
+                                corroboration_text = _cell_configuration_noise_filtered_text(
+                                    corroboration_text, contexts,
+                                )
                             binding = _corroborate_figure_conflict_with_panel(
                                 slot_name, spec, figure_extracted,
                                 figure_text, corroboration_text,
