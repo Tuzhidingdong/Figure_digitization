@@ -42,6 +42,14 @@ def _legend_candidate(tmp_path: Path, label: str) -> list[dict]:
     [
         "current density: 5 A/g",
         "Average 99.4%",
+        "Average 98.9%",
+        "Average 99%",
+        "Average 98.7%",
+        "avg. 97.2%",
+        "mean 95.1%",
+        "median 94.0%",
+        "std. 1.2%",
+        "sd 0.4%",
         "10 min Average CE: 97.85%",
         "Cycle number (n)",
         "Voltage (V)",
@@ -299,6 +307,10 @@ def test_same_parent_smooth_calibrated_branches_merge_without_new_points():
             ("family_branch_01", [(0, 10), (1, 11), (2, 12)], (100, 20, 20)),
             ("family_branch_02", [(3, 12.5), (4, 13), (5, 13.5)], (20, 100, 20)),
         ],
+        [
+            ("family_branch_01", [(0, 10), (1, 11), (2, 12)], (100, 20, 20)),
+            ("family_branch_02", [(2.5, 12.5), (4, 13), (5, 13.5)], (100, 20, 20)),
+        ],
     ],
 )
 def test_branch_stitch_refuses_different_parent_colour_or_large_y_jump(branches):
@@ -309,6 +321,17 @@ def test_branch_stitch_refuses_different_parent_colour_or_large_y_jump(branches)
     result = _stitch_calibrated_branch_series(records)
     assert len(result) == 2
     assert [len(item.points) for item in result] == [3, 3]
+
+
+def test_branch_stitch_requires_matching_y_axis_side():
+    left = _series_record("family_branch_01", [(0, 10), (1, 11), (2, 12)])
+    right = _series_record("family_branch_02", [(3, 12.5), (4, 13), (5, 13.5)])
+    right.y_axis_side = "RIGHT"
+    right.metadata["y_axis_calibrations"] = {
+        "RIGHT": right.metadata["y_axis_calibrations"]["LEFT"],
+    }
+    result = _stitch_calibrated_branch_series([left, right])
+    assert len(result) == 2
 
 
 @pytest.mark.parametrize(
