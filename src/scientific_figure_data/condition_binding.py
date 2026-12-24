@@ -659,10 +659,9 @@ def _filter_configuration_noise_text(
 ) -> str:
     """Remove ratio tokens and this Series' already-bound slash legend identity."""
     cleaned = re.sub(
-        r"(?<![A-Za-z0-9])[A-Z]{1,2}\s*/\s*[A-Z]{1,2}(?![A-Za-z0-9])",
+        r"(?<![A-Za-z0-9])[A-Z]\s*/\s*[A-Z](?![A-Za-z0-9])",
         " ",
         text,
-        flags=re.IGNORECASE,
     )
     series_text = _context_text(contexts, "SERIES")
     for raw_label in series_text.splitlines():

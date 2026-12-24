@@ -428,3 +428,33 @@ def test_cell_configuration_keeps_unbound_generic_value():
     )["cell_configuration"]
     assert bound["status"] == "REPORTED"
     assert bound["value"] == "type-a"
+
+def test_cell_configuration_preserves_mixed_case_multi_letter_configuration():
+    slots = [{
+        "name": "cell_configuration",
+        "regex": (
+            r"Cell configuration\s*[:=]\s*"
+            r"(?P<value>[A-Za-z0-9/+_-]+)"
+        ),
+        "inheritance_scope": "panel",
+    }]
+
+    def bind(panel_text):
+        return bind_conditions(
+            slots,
+            {
+                "PAPER": "",
+                "FIGURE": "",
+                "PANEL": panel_text,
+                "SERIES": "",
+            },
+        )["cell_configuration"]
+
+    reported = bind("Cell configuration: Aa/Bb")
+    assert reported["status"] == "REPORTED"
+    assert reported["value"] == "Aa/Bb"
+
+    filtered = bind("Cell configuration: N/P")
+    assert filtered["status"] == "NOT_REPORTED"
+    assert filtered["value"] is None
+
