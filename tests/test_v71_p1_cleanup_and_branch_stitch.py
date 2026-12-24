@@ -54,6 +54,12 @@ def _legend_candidate(tmp_path: Path, label: str) -> list[dict]:
         "10 min Average CE: 97.85%",
         "Cycle number (n)",
         "Voltage (V)",
+        "0.5 A g{1",
+        "0.5Ag",
+        "1Ag1",
+        "0.2 A g1",
+        "3000 mA g{1",
+        "Capacitance (mAh g-1)",
     ],
 )
 def test_legend_filter_rejects_numeric_annotations_and_axis_titles(tmp_path, label):
@@ -408,6 +414,39 @@ def test_cell_configuration_ignores_ratio_and_bound_slash_legend(panel_text):
     assert bound["status"] == "NOT_REPORTED"
     assert bound["value"] is None
 
+
+
+@pytest.mark.parametrize(
+    ("panel_text", "panel_legend", "expected_status", "expected_value"),
+    [
+        ("Cell configuration: AS-IHF/Zn", "AS-IHF/Zn\nOther sample", "NOT_REPORTED", None),
+        ("Cell configuration: Zn/Cu", "AS-IHF/Zn\nOther sample", "REPORTED", "Zn/Cu"),
+        ("Cell configuration: Zn//Zn", "AS-IHF/Zn\nOther sample", "REPORTED", "Zn//Zn"),
+    ],
+)
+def test_cell_configuration_uses_all_panel_legends_without_slash_name_regression(
+    panel_text, panel_legend, expected_status, expected_value,
+):
+    bound = bind_conditions(
+        [{
+            "name": "cell_configuration",
+            "regex": (
+                r"Cell configuration\s*[:=]\s*"
+                r"(?P<value>[A-Za-z0-9/+_-]+)"
+            ),
+            "inheritance_scope": "panel",
+        }],
+        {
+            "PAPER": "",
+            "FIGURE": "",
+            "PANEL": panel_text,
+            "PANEL_OCR": "",
+            "PANEL_LEGEND": panel_legend,
+            "SERIES": "Different series",
+        },
+    )["cell_configuration"]
+    assert bound["status"] == expected_status
+    assert bound["value"] == expected_value
 
 def test_cell_configuration_keeps_unbound_generic_value():
     bound = bind_conditions(
