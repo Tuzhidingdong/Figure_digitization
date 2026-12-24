@@ -6849,6 +6849,20 @@ def _filter_vlm_non_target_axis_records(
     return kept
 
 
+def _panel_was_explicitly_excluded_by_profile(panel: Any) -> bool:
+    """Respect a prior Panel-level rejection before considering semantic signals."""
+    if not isinstance(panel, dict):
+        return False
+    rejected_statuses = {
+        "SKIPPED_NON_TARGET_SIBLING_PANEL",
+        "REJECTED_BY_TASK_PROFILE",
+    }
+    return any(
+        str(panel.get(key) or "").strip().upper() in rejected_statuses
+        for key in ("status", "profile_filter_status", "profile_layout_decision")
+    )
+
+
 def _read_and_apply_panel_semantics(
     records: list[SeriesRecord],
     provider: Any,
@@ -8385,8 +8399,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     and (len(panel_sources) <= 1 or panel_label_profile_selected)
                 )
                 panel_profile_excluded = (
-                    isinstance(panel_profile_ocr_match, dict)
-                    and panel_profile_ocr_match.get("excluded") is True
+                    _panel_was_explicitly_excluded_by_profile(panel)
+                    or (
+                        isinstance(panel_profile_ocr_match, dict)
+                        and panel_profile_ocr_match.get("excluded") is True
+                    )
                 )
                 if panel_profile_excluded:
                     profile_selected_for_panel = False
