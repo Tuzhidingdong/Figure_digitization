@@ -1636,6 +1636,7 @@ def export_causal_ready_bundle(
                     "qc_status": record.get("qc_status"),
                     "review_state": record.get("review_state"),
                     "y_axis_side": record.get("y_axis_side"),
+                    "merged_branch_ids": metadata.get("merged_branch_ids"),
                     "metadata": metadata,
                     "source_digitization": f"papers/{record['paper_id']}/digitization.json",
                 },

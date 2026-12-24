@@ -646,6 +646,37 @@ def _slot_value_matches(
     return value_matches
 
 
+def _is_configuration_slot(slot_name: str) -> bool:
+    components = tuple(
+        part for part in re.split(r"[^a-z0-9]+", slot_name.casefold()) if part
+    )
+    return components == ("cell", "configuration")
+
+
+def _filter_configuration_noise_text(
+    text: str,
+    contexts: Mapping[str, Any],
+) -> str:
+    """Remove ratio tokens and this Series' already-bound slash legend identity."""
+    cleaned = re.sub(
+        r"(?<![A-Za-z0-9])[A-Z]\s*/\s*[A-Z](?![A-Za-z0-9])",
+        " ",
+        text,
+    )
+    series_text = _context_text(contexts, "SERIES")
+    for raw_label in series_text.splitlines():
+        label = " ".join(raw_label.split()).strip()
+        if not label or "/" not in label:
+            continue
+        cleaned = re.sub(
+            rf"(?<![A-Za-z0-9]){re.escape(label)}(?![A-Za-z0-9])",
+            " ",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+    return normalize_condition_text(cleaned)
+
+
 def _extract_at_level(
     slot_name: str, spec: Mapping[str, Any], text: str, level: str,
 ) -> dict[str, Any] | None:
@@ -805,6 +836,10 @@ def bind_conditions(
         # corroborated against a conflicting Figure-level candidate set.
         for level in reversed(active_levels):
             level_text = _context_text(contexts, level)
+            if _is_configuration_slot(slot_name):
+                level_text = _filter_configuration_noise_text(
+                    level_text, contexts,
+                )
             if level == "PANEL":
                 panel_extracted = _extract_at_level(
                     slot_name, spec, level_text, "PANEL"
@@ -815,6 +850,10 @@ def bind_conditions(
                         and "FIGURE" in active_levels
                     ):
                         figure_text = _context_text(contexts, "FIGURE")
+                        if _is_configuration_slot(slot_name):
+                            figure_text = _filter_configuration_noise_text(
+                                figure_text, contexts,
+                            )
                         figure_extracted = _extract_at_level(
                             slot_name, spec, figure_text, "FIGURE"
                         )
@@ -823,6 +862,10 @@ def bind_conditions(
                             and figure_extracted["status"] == "CONFLICTING_EVIDENCE"
                         ):
                             corroboration_text = _panel_corroboration_text(contexts)
+                            if _is_configuration_slot(slot_name):
+                                corroboration_text = _filter_configuration_noise_text(
+                                    corroboration_text, contexts,
+                                )
                             binding = _corroborate_figure_conflict_with_panel(
                                 slot_name, spec, figure_extracted,
                                 figure_text, corroboration_text,
