@@ -1,0 +1,330 @@
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from scientific_figure_data import pipeline
+from scientific_figure_data.exporter import _causal_object_name
+from scientific_figure_data.models import SeriesRecord
+from scientific_figure_data.semantic_provider import (
+    OpencodeCliSemanticProvider,
+    parse_panel_semantics_payload,
+)
+
+
+def _payload(*, legends=None, axes=None, inline=None):
+    return {
+        "legend_entries": legends or [],
+        "axes": axes or {
+            "x_title": "Time",
+            "x_unit": "s",
+            "left_y_title": "Efficiency",
+            "left_y_unit": "%",
+            "right_y_title": None,
+            "right_y_unit": None,
+        },
+        "inline_conditions": inline or [],
+    }
+
+
+def _record(series_id, color, *, side="LEFT", label=None, y_unit=None, points=None):
+    return SeriesRecord(
+        series_id=series_id,
+        paper_id="paper",
+        figure_id="figure-1",
+        panel_id="panel-a",
+        technique=None,
+        domain=None,
+        label=label,
+        x_label=None,
+        y_label=None,
+        x_unit=None,
+        y_unit=y_unit,
+        y_axis_side=side,
+        points=list(points or []),
+        metadata={
+            "x_calibration": {"status": "CALIBRATED_NUMERIC"},
+            "y_calibration": {"status": "CALIBRATED_NUMERIC"},
+            "color_detection": {"color_rgb": list(color)},
+            "legend_identity_binding": {"status": "UNBOUND", "entry_count": 0},
+            "condition_contexts": {"PANEL": "Panel", "PANEL_OCR": ""},
+            "condition_bindings": {"setting": {"status": "NOT_REPORTED"}},
+        },
+    )
+
+
+def _panel_image(path: Path) -> Path:
+    Image.new("RGB", (64, 48), "white").save(path, format="PNG")
+    return path
+
+
+def test_opencode_panel_reader_uses_one_image_call_and_strict_schema(tmp_path, monkeypatch):
+    provider = OpencodeCliSemanticProvider(model="test-model")
+    image_path = _panel_image(tmp_path / "panel.png")
+    captured = {}
+
+    def fake_run(prompt, *, image_path=None):
+        captured["prompt"] = prompt
+        captured["image_path"] = image_path
+        return _payload(
+            legends=[{
+                "label": "Sample A",
+                "color_description": "red",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            }],
+            inline=[{"text": "Setting: 2.5 units"}],
+        )
+
+    monkeypatch.setattr(provider, "_run_prompt", fake_run)
+    result = provider.read_panel_semantics(
+        image_path,
+        [{
+            "series_index": 0,
+            "color_rgb": [210, 35, 35],
+            "color_name": "red",
+            "line_style": "solid",
+            "scatter_features": "no markers",
+        }],
+    )
+
+    assert result["legend_entries"][0]["label"] == "Sample A"
+    assert captured["image_path"] == image_path
+    assert captured["prompt"].count("SERIES_VISUAL_SUMMARY") == 1
+    assert '"series_index": 0' in captured["prompt"]
+    assert '"points"' not in captured["prompt"]
+
+
+def test_opencode_panel_reader_fails_closed_on_timeout(tmp_path, monkeypatch):
+    provider = OpencodeCliSemanticProvider(timeout_s=0.01)
+    image_path = _panel_image(tmp_path / "panel.png")
+
+    def timeout(*args, **kwargs):
+        raise TimeoutError("simulated timeout")
+
+    monkeypatch.setattr(provider, "_run_prompt", timeout)
+    assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+
+
+def test_panel_response_rejects_coordinate_keys_and_unknown_schema_fields():
+    forbidden = _payload()
+    forbidden["points"] = [[1, 2]]
+    with pytest.raises(ValueError, match="numeric payload"):
+        parse_panel_semantics_payload(forbidden)
+
+    extra = _payload()
+    extra["curve_values"] = [1, 2]
+    with pytest.raises(ValueError, match="exactly"):
+        parse_panel_semantics_payload(extra)
+
+
+def test_vlm_legend_binding_is_one_to_one_and_branches_inherit_parent_identity():
+    parent = _record("series_A", (210, 35, 35))
+    branch_1 = _record("series_A_branch_01", (210, 35, 35))
+    branch_2 = _record("series_A_branch_02", (210, 35, 35))
+    blue = _record("series_B", (35, 80, 190))
+
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [parent, branch_1, branch_2, blue],
+        [
+            {
+                "label": "Red sample",
+                "color_description": "red",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+            {
+                "label": "Blue sample",
+                "color_description": "blue",
+                "marker_or_style": "hollow circle",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+            {
+                "label": "Inline note",
+                "color_description": "green",
+                "marker_or_style": "text",
+                "entry_kind": "INLINE_ANNOTATION",
+            },
+            {
+                "label": "Average",
+                "color_description": "orange",
+                "marker_or_style": "text",
+                "entry_kind": "STATISTICAL_SUMMARY",
+            },
+        ],
+    )
+
+    assert assigned == 2
+    assert parent.metadata["legend_label"] == "Red sample"
+    assert branch_1.metadata["legend_label"] == "Red sample"
+    assert branch_2.metadata["legend_label"] == "Red sample"
+    assert blue.metadata["legend_label"] == "Blue sample"
+    assert parent.metadata["legend_identity_binding"]["source"] == "VLM_PANEL_SEMANTIC_READER"
+    assert branch_1.metadata["legend_identity_binding"]["inherited_from"] == "series_A"
+
+
+def test_panel_reader_backfills_side_unit_and_injects_inline_conditions(tmp_path, monkeypatch):
+    record = _record("series_A", (210, 35, 35))
+    record.metadata["condition_bindings"] = {"setting": {"status": "NOT_REPORTED"}}
+    profile = {
+        "condition_slots": [{
+            "slot_name": "setting",
+            "regex": r"Setting\s*:\s*(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>units)",
+            "inheritance_scope": "panel",
+        }],
+        "target_selection": {"panel_exclude_y_axis_patterns": []},
+    }
+    provider = type("Provider", (), {})()
+    provider.read_panel_semantics = lambda image_path, summary: _payload(
+        legends=[{
+            "label": "Sample A",
+            "color_description": "red",
+            "marker_or_style": "solid line",
+            "entry_kind": "SERIES_IDENTITY",
+        }],
+        axes={
+            "x_title": "Time",
+            "x_unit": "s",
+            "left_y_title": "Efficiency",
+            "left_y_unit": "%",
+            "right_y_title": None,
+            "right_y_unit": None,
+        },
+        inline=[{"text": "Setting: 2.5 units"}],
+    )
+    monkeypatch.setattr(pipeline, "_has_calibrated_physical_xy", lambda _record: True)
+
+    records, result = pipeline._read_and_apply_panel_semantics(
+        [record], provider, profile, _panel_image(tmp_path / "panel.png"),
+        {"calls": 0}, 30, profile_selected=True,
+    )
+
+    assert result["status"] == "READ"
+    assert record.label == "Sample A"
+    assert record.y_unit == "%"
+    assert record.y_label == "Efficiency"
+    contexts = record.metadata["condition_contexts"]
+    assert "Setting: 2.5 units" in contexts["PANEL_OCR"]
+    assert "Setting: 2.5 units" in contexts["PANEL"]
+    assert record.metadata["condition_bindings"]["setting"]["status"] == "REPORTED"
+    assert record.metadata["condition_bindings"]["setting"]["value"] == "2.5"
+    assert records == [record]
+
+
+def test_panel_reader_reapplies_profile_exclusions_per_y_axis_side(tmp_path, monkeypatch):
+    left = _record("left-series", (210, 35, 35), side="LEFT")
+    right = _record("right-series", (35, 80, 190), side="RIGHT")
+    profile = {
+        "condition_slots": [],
+        "target_selection": {
+            "panel_exclude_y_axis_patterns": [r"mAh\s*g", r"°", r"2\s*θ"],
+        },
+    }
+    provider = type("Provider", (), {})()
+    provider.read_panel_semantics = lambda image_path, summary: _payload(
+        legends=[
+            {
+                "label": "Left sample",
+                "color_description": "red",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+            {
+                "label": "Right sample",
+                "color_description": "blue",
+                "marker_or_style": "dashed line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+        ],
+        axes={
+            "x_title": "Time",
+            "x_unit": "s",
+            "left_y_title": "Efficiency",
+            "left_y_unit": "%",
+            "right_y_title": "Capacity",
+            "right_y_unit": "mAh g-1",
+        },
+    )
+    monkeypatch.setattr(pipeline, "_has_calibrated_physical_xy", lambda _record: True)
+
+    kept, result = pipeline._read_and_apply_panel_semantics(
+        [left, right], provider, profile, _panel_image(tmp_path / "dual.png"),
+        {"calls": 0}, 30, profile_selected=True,
+    )
+
+    assert result["status"] == "READ"
+    assert kept == [left]
+    assert left.y_unit == "%"
+    assert right.metadata["panel_semantic_axis_exclusion"]["status"] == "EXCLUDED_BY_PROFILE_PATTERN"
+
+
+def test_panel_reader_timeout_and_forbidden_payload_preserve_cv_records(tmp_path, monkeypatch):
+    record = _record("series_A", (210, 35, 35))
+    profile = {"condition_slots": [], "target_selection": {}}
+    image_path = _panel_image(tmp_path / "panel.png")
+    monkeypatch.setattr(pipeline, "_has_calibrated_physical_xy", lambda _record: True)
+
+    failing = type("Provider", (), {})()
+    def raise_timeout(_image, _summary):
+        raise TimeoutError("offline mock")
+    failing.read_panel_semantics = raise_timeout
+
+    calls = {"calls": 0}
+    kept, outcome = pipeline._read_and_apply_panel_semantics(
+        [record], failing, profile, image_path, calls, 30, profile_selected=True,
+    )
+    assert kept == [record]
+    assert calls["calls"] == 1
+    assert outcome["reason"] == "PANEL_READER_FAILURE"
+    assert record.label is None
+    assert record.y_unit is None
+
+    forbidden = type("Provider", (), {})()
+    def with_points(_image, _summary):
+        response = _payload()
+        response["points"] = [[0, 1]]
+        return response
+    forbidden.read_panel_semantics = with_points
+
+    kept, outcome = pipeline._read_and_apply_panel_semantics(
+        [record], forbidden, profile, image_path, {"calls": 0}, 30,
+        profile_selected=True,
+    )
+    assert kept == [record]
+    assert outcome["reason"] == "PANEL_READER_INVALID_RESPONSE"
+    assert record.label is None
+    assert record.y_unit is None
+
+
+def test_panel_reader_respects_profile_gate_and_budget(tmp_path, monkeypatch):
+    record = _record("series_A", (210, 35, 35))
+    provider = type("Provider", (), {})()
+    calls = []
+    provider.read_panel_semantics = lambda image, summary: calls.append(image) or _payload()
+    monkeypatch.setattr(pipeline, "_has_calibrated_physical_xy", lambda _record: True)
+    image_path = _panel_image(tmp_path / "panel.png")
+    profile = {"condition_slots": [], "target_selection": {}}
+
+    _, skipped = pipeline._read_and_apply_panel_semantics(
+        [record], provider, profile, image_path, {"calls": 0}, 30,
+        profile_selected=False,
+    )
+    assert skipped["reason"] == "NO_ELIGIBLE_PANEL"
+    assert calls == []
+
+    _, exhausted = pipeline._read_and_apply_panel_semantics(
+        [record], provider, profile, image_path, {"calls": 30}, 30,
+        profile_selected=True,
+    )
+    assert exhausted["reason"] == "PANEL_CALL_BUDGET_EXHAUSTED"
+    assert calls == []
+
+
+@pytest.mark.parametrize("value", ["series_01", "series-02", "marker:dot-01", "marker-overlap-03"])
+def test_causal_object_name_clears_synthetic_placeholders(value):
+    assert _causal_object_name(value) is None
+
+
+@pytest.mark.parametrize("value", ["Zn/Cu", "Zn//Zn", "Sample-A", "Black carbon"])
+def test_causal_object_name_preserves_real_legend_names(value):
+    assert _causal_object_name(value) == value
