@@ -6714,6 +6714,9 @@ def _apply_panel_semantic_reading(
     if not records or not isinstance(semantic_payload, dict):
         return []
     raw_entries = semantic_payload.get("legend_entries", [])
+    selection = task_profile.get("target_selection")
+    selection = selection if isinstance(selection, dict) else {}
+    profile_legend_exclusions = selection.get("panel_exclude_y_axis_patterns", [])
     identity_entries = []
     for item in raw_entries if isinstance(raw_entries, list) else []:
         if not isinstance(item, dict) or item.get("entry_kind") != "SERIES_IDENTITY":
@@ -6724,6 +6727,18 @@ def _apply_panel_semantic_reading(
             or re.fullmatch(r"(?:series|track|curve|trace)[-_ ]?\d+", label, re.IGNORECASE)
             or re.match(r"marker[-_:]", label, re.IGNORECASE)
         ):
+            continue
+        excluded_by_profile = False
+        for pattern in profile_legend_exclusions if isinstance(profile_legend_exclusions, list) else []:
+            if not isinstance(pattern, str):
+                continue
+            try:
+                if re.search(pattern, label):
+                    excluded_by_profile = True
+                    break
+            except re.error:
+                continue
+        if excluded_by_profile:
             continue
         rgb = _panel_semantic_rgb_from_description(item.get("color_description"))
         if rgb is None:

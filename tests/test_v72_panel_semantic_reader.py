@@ -112,6 +112,7 @@ def test_opencode_panel_reader_rejects_coordinate_payloads_fail_closed(
     image_path.write_bytes(b"test-image")
     provider = _provider(monkeypatch)
     payload = _panel_payload()
+    payload["x"] = [1, 2, 3]
     payload["coordinates"] = [[1, 2], [3, 4]]
 
     def fake_run(command, **kwargs):

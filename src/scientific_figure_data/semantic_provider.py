@@ -30,7 +30,11 @@ _LOGGER = logging.getLogger(__name__)
 _ORIGINAL_SUBPROCESS_RUN = subprocess.run
 _SCOPES = {'PAPER', 'FIGURE', 'PANEL', 'SERIES'}
 _CONDITION_STATUSES = {'REPORTED', 'EXPLICIT_ABSENT', 'AMBIGUOUS', 'ABSTAIN'}
-_FORBIDDEN_OUTPUT_KEYS = {'points', 'xy', 'series_values', 'coordinates', 'coordinate', 'curve_points', 'data_points', 'xy_values', 'coordinate_values'}
+_FORBIDDEN_OUTPUT_KEYS = {
+    'x', 'y', 'points', 'xy', 'series_values', 'coordinates', 'coordinate',
+    'curve_points', 'data_points', 'xy_values', 'coordinate_values',
+    'pixel_x', 'pixel_y', 'x_coords', 'y_coords',
+}
 _NUMERIC_TOKEN = re.compile('(?<![A-Za-z0-9_.])[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?(?![A-Za-z0-9_.])')
 
 def _contains_forbidden_output_key(value: Any, path: str='$') -> str | None:
@@ -44,7 +48,7 @@ def _contains_forbidden_output_key(value: Any, path: str='$') -> str | None:
                     r'(^|_)(?:points?|point_values|point_list|point_records|xy|x_y|coordinates?|coordinate_values|coordinate_list)(_|$)',
                     normalized,
                 )
-                or re.search(r'(^|_)[xy]_(?:data|values|points|coordinates?|samples?|positions?)(_|$)', normalized)
+                or re.search(r'(^|_)[xy]_(?:data|values|points|coordinates?|coords?|samples?|positions?)(_|$)', normalized)
                 or re.search(
                     r'(^|_)(?:samples?|sample_values|curve_samples|trace_samples|pixel_positions?)(_|$)',
                     normalized,
