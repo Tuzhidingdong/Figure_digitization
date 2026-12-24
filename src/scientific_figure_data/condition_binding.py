@@ -829,7 +829,7 @@ def bind_conditions(
         scope_levels = {
             "NONE": (),
             "SERIES": ("SERIES",),
-            "PANEL": ("FIGURE", "PANEL", "SERIES"),
+            "PANEL": ("FIGURE", "PANEL", "PANEL_OCR", "SERIES"),
             "FIGURE": ("FIGURE", "PANEL", "SERIES"),
             "PAPER": CONTEXT_LEVELS,
         }
@@ -880,8 +880,8 @@ def bind_conditions(
                     else:
                         binding = panel_extracted
                     break
-                # No PANEL match: continue to FIGURE. PANEL_OCR remains
-                # corroboration-only and is considered only for a Figure conflict.
+                # No PANEL match: try exact panel-local OCR text before broadening
+                # to Figure context; the extracted source span retains PANEL_OCR provenance.
                 continue
 
             if level == "PAPER":

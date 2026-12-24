@@ -8345,6 +8345,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     for context_key, context_value in proposed_contexts.items():
                         if condition_contexts.get(context_key) in (None, ""):
                             condition_contexts[context_key] = context_value
+                    existing_panel_ocr = str(condition_contexts.get("PANEL_OCR") or "")
+                    for inline_text in panel_semantic_inline_conditions:
+                        if inline_text and inline_text not in existing_panel_ocr:
+                            existing_panel_ocr = "\n".join(
+                                part for part in (existing_panel_ocr, inline_text) if part
+                            )
+                    if existing_panel_ocr:
+                        condition_contexts["PANEL_OCR"] = existing_panel_ocr
                     condition_contexts["PANEL_SERIES"] = panel_series_legend_context
                     item.metadata["panel_series_context"] = panel_series_legend_context
                     item.metadata["condition_contexts"] = condition_contexts
