@@ -8359,19 +8359,26 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     figure_profile_match.get("status") == "MATCHED"
                     if isinstance(figure_profile_match, dict) else False
                 )
-                if isinstance(panel_profile_ocr_match, dict):
-                    if panel_profile_ocr_match.get("excluded") is True:
-                        profile_selected_for_panel = False
-                    elif panel_profile_ocr_match.get("positive_match") is True:
+                panel_profile_excluded = (
+                    isinstance(panel_profile_ocr_match, dict)
+                    and panel_profile_ocr_match.get("excluded") is True
+                )
+                if panel_profile_excluded:
+                    profile_selected_for_panel = False
+                else:
+                    if (
+                        isinstance(panel_profile_ocr_match, dict)
+                        and panel_profile_ocr_match.get("positive_match") is True
+                    ):
                         profile_selected_for_panel = True
-                if semantic_panel_assessment is not None:
-                    semantic_panel_match = getattr(
-                        semantic_panel_assessment, "matches_target", None,
-                    )
-                    if semantic_panel_match is False:
-                        profile_selected_for_panel = False
-                    elif semantic_panel_match is True:
-                        profile_selected_for_panel = True
+                    if semantic_panel_assessment is not None:
+                        semantic_panel_match = getattr(
+                            semantic_panel_assessment, "matches_target", None,
+                        )
+                        if semantic_panel_match is False:
+                            profile_selected_for_panel = False
+                        elif semantic_panel_match is True:
+                            profile_selected_for_panel = True
                 extracted, panel_semantic_read = _read_and_apply_panel_semantics(
                     extracted,
                     semantic_provider,
