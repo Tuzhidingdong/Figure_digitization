@@ -214,7 +214,8 @@ def test_panel_reader_backfills_side_unit_and_injects_inline_conditions(tmp_path
     assert "Setting: 2.5 units" in contexts["PANEL_OCR"]
     assert "Setting: 2.5 units" in contexts["PANEL"]
     assert record.metadata["condition_bindings"]["setting"]["status"] == "REPORTED"
-    assert record.metadata["condition_bindings"]["setting"]["value"] == "2.5"
+    assert record.metadata["condition_bindings"]["setting"]["value"] == 2.5
+    assert record.metadata["condition_bindings"]["setting"]["unit"] == "units"
     assert records == [record]
 
 
