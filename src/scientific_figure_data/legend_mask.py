@@ -758,10 +758,23 @@ def extract_panel_legend_entries(
     statistical_summary_pattern = re.compile(
         r"(?:=|≈)\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
     )
+    colon_numeric_annotation_pattern = re.compile(
+        r"[:：]\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+    )
+    leading_statistical_value_pattern = re.compile(
+        r"^(?:avg\.?|average|mean|median|std\.?|sd)\s+"
+        r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))",
+        re.IGNORECASE,
+    )
+    trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
     generic_axis_words = {
         "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
         "capacity", "efficiency", "intensity", "current", "frequency",
         "wavelength", "temperature", "absorbance", "retention",
+    }
+    generic_axis_phrases = {
+        "cycle number", "cycle life", "scan rate", "flow rate",
+        "sample number", "iteration number",
     }
 
     def _space_separated_numeric_unit_segments(value: str) -> bool:
@@ -786,10 +799,21 @@ def extract_panel_legend_entries(
         text = clean_text(value)
         if not text or numeric_pattern.fullmatch(text) or panel_pattern.fullmatch(text):
             return False
-        if statistical_summary_pattern.search(text):
+        if (
+            statistical_summary_pattern.search(text)
+            or colon_numeric_annotation_pattern.search(text)
+            or leading_statistical_value_pattern.search(text)
+        ):
             return False
-        normalized_word = re.sub(r"[^a-z]", "", text.casefold())
-        if normalized_word in generic_axis_words:
+        axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()
+        normalized_word = re.sub(r"[^a-z]", "", axis_phrase.casefold())
+        normalized_phrase = " ".join(
+            re.sub(r"[^a-z0-9]+", " ", axis_phrase.casefold()).split()
+        )
+        if (
+            normalized_word in generic_axis_words
+            or normalized_phrase in generic_axis_phrases
+        ):
             return False
         if not any(character.isalpha() for character in text):
             return False
