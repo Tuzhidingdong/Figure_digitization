@@ -766,6 +766,16 @@ def extract_panel_legend_entries(
         r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))",
         re.IGNORECASE,
     )
+    # OCR often drops superscripts/braces from compact numeric-unit labels.
+    damaged_numeric_unit_pattern = re.compile(
+        r"(?i)^\s*[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
+        r"(?:(?:mA)\s*)?(?:A\s*)?g\s*[\{\^\-−]?\s*(?:1|¹)?\s*$"
+    )
+    axis_unit_title_pattern = re.compile(
+        r"(?i)^[A-Za-z][A-Za-z0-9 /_-]{1,48}\s*\([^)]*"
+        r"(?:/|[\^\{\-−]\s*\d|[⁻¹²³]|%)"
+        r"[^)]*\)$"
+    )
     trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
     generic_axis_words = {
         "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
@@ -803,6 +813,8 @@ def extract_panel_legend_entries(
             statistical_summary_pattern.search(text)
             or colon_numeric_annotation_pattern.search(text)
             or leading_statistical_value_pattern.search(text)
+            or damaged_numeric_unit_pattern.fullmatch(text)
+            or axis_unit_title_pattern.fullmatch(text)
         ):
             return False
         axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()
