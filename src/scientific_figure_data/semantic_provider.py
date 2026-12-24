@@ -268,6 +268,129 @@ def build_figure_assessment_prompt(task_profile: Mapping[str, Any], caption: str
     profile_view = _profile_prompt_view(task_profile)
     return f"""Assess the supplied figure only against the external Task Profile below. Use the profile's target description, expected units, axis patterns, and morphology as the complete task definition. Identify axis quantity names and units from visible labels or supplied OCR; do not infer them from curve shape. Map labelled panels and explicitly reject panels that do not match, with a structured reason and confidence. Return JSON only. Do not generate, estimate, transcribe, or include sampled numeric curve values or any coordinate arrays. Use null when evidence is insufficient.\n\nTASK_PROFILE:\n{_json_text(profile_view)}\n\nCAPTION:\n{caption}\n\nOCR_TEXT:\n{ocr_text}\n\nRequired JSON object: {{"status":"ASSESSED|ABSTAIN","matches_target":true|false|null,"confidence":0.0,"reason_code":"...","reason":"...","x_axis":{{"quantity":null,"unit":null,"evidence_quote":null,"confidence":0.0}},"y_axis":{{"quantity":null,"unit":null,"evidence_quote":null,"confidence":0.0}},"panels":[{{"label":"a","matches_target":false,"reason_code":"...","reason":"...","confidence":0.0,"x_axis":{{}},"y_axis":{{}}}}]}}"""
 
+def _panel_visual_summary_for_prompt(series_visual_summary: Any) -> list[dict[str, Any]]:
+    """Keep Panel-reader inputs to visual descriptors; never accept point payloads."""
+    if not isinstance(series_visual_summary, Sequence) or isinstance(
+        series_visual_summary, (str, bytes, bytearray)
+    ):
+        raise ValueError("series_visual_summary must be a sequence")
+    allowed = {
+        "series_index", "color_rgb", "color_name",
+        "line_style", "marker_or_style", "scatter_features",
+    }
+    output: list[dict[str, Any]] = []
+    for row in series_visual_summary:
+        if not isinstance(row, Mapping) or set(row) - allowed:
+            raise ValueError("unsupported series visual summary fields")
+        index = row.get("series_index")
+        if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+            raise ValueError("series_index must be a non-negative integer")
+        item: dict[str, Any] = {"series_index": index}
+        rgb = row.get("color_rgb")
+        if rgb is not None:
+            if not isinstance(rgb, (list, tuple)) or len(rgb) != 3:
+                raise ValueError("color_rgb must contain three channels")
+            channels = []
+            for channel in rgb:
+                if isinstance(channel, bool) or not isinstance(channel, (int, float)):
+                    raise ValueError("color_rgb channels must be numeric")
+                number = float(channel)
+                if not math.isfinite(number) or not 0 <= number <= 255:
+                    raise ValueError("color_rgb channel is outside 0..255")
+                channels.append(int(round(number)))
+            item["color_rgb"] = channels
+        for key in ("color_name", "line_style", "marker_or_style", "scatter_features"):
+            value = row.get(key)
+            if value is not None:
+                if not isinstance(value, str):
+                    raise ValueError(f"{key} must be text or null")
+                item[key] = value.strip()[:160]
+        output.append(item)
+    return output
+
+
+def build_panel_semantics_prompt(series_visual_summary: Any) -> str:
+    """Build a domain-neutral Panel prompt using visual descriptors only."""
+    visual_summary = _panel_visual_summary_for_prompt(series_visual_summary)
+    return f"""Read the supplied single chart panel as a visual document. Report only text and visual identity metadata that is directly legible in the image. Use the supplied series visual summary to associate legend entries with extracted series by their main colour and visible line/marker appearance. Do not infer identity from curve shape. Preserve printed wording verbatim. Distinguish a series identity from an inline annotation and a statistical summary. Read the horizontal axis and both vertical axis titles and units when visible. Copy inline test or operating parameter text exactly as printed. Use null for any axis field that is not legible.
+
+The supplied series descriptors contain no sampled values or geometry. Never produce, estimate, reconstruct, or transcribe any curve coordinates, point sequences, sampled values, arrays, or plotted measurements. Return JSON only, with exactly the schema shown below and no additional keys.
+
+SERIES_VISUAL_SUMMARY:
+{_json_text(visual_summary)}
+
+Required JSON object:
+{{"legend_entries":[{{"label":"verbatim legend text","color_description":"visible colour name","marker_or_style":"visible line or marker appearance","entry_kind":"SERIES_IDENTITY|INLINE_ANNOTATION|STATISTICAL_SUMMARY"}}],"axes":{{"x_title":null,"x_unit":null,"left_y_title":null,"left_y_unit":null,"right_y_title":null,"right_y_unit":null}},"inline_conditions":[{{"text":"exact printed text"}}]}}"""
+
+
+def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
+    """Validate the strict text-only Panel response and reject numeric payload keys."""
+    forbidden = _contains_forbidden_output_key(payload)
+    if forbidden:
+        raise ValueError(f"numeric payload field is forbidden: {forbidden}")
+    if not isinstance(payload, Mapping) or set(payload) != {
+        "legend_entries", "axes", "inline_conditions",
+    }:
+        raise ValueError("Panel response must contain exactly legend_entries, axes, inline_conditions")
+    legend_entries = payload.get("legend_entries")
+    if not isinstance(legend_entries, list):
+        raise ValueError("legend_entries must be an array")
+    parsed_entries: list[dict[str, str]] = []
+    allowed_kinds = {"SERIES_IDENTITY", "INLINE_ANNOTATION", "STATISTICAL_SUMMARY"}
+    for item in legend_entries:
+        if not isinstance(item, Mapping) or set(item) != {
+            "label", "color_description", "marker_or_style", "entry_kind",
+        }:
+            raise ValueError("invalid legend entry schema")
+        label = item.get("label")
+        color_description = item.get("color_description")
+        marker_or_style = item.get("marker_or_style")
+        entry_kind = item.get("entry_kind")
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("legend label must be non-empty text")
+        if not isinstance(color_description, str):
+            raise ValueError("color_description must be text")
+        if not isinstance(marker_or_style, str):
+            raise ValueError("marker_or_style must be text")
+        if entry_kind not in allowed_kinds:
+            raise ValueError("unsupported legend entry kind")
+        parsed_entries.append({
+            "label": label.strip(),
+            "color_description": color_description.strip(),
+            "marker_or_style": marker_or_style.strip(),
+            "entry_kind": entry_kind,
+        })
+    axes = payload.get("axes")
+    axis_fields = (
+        "x_title", "x_unit", "left_y_title", "left_y_unit",
+        "right_y_title", "right_y_unit",
+    )
+    if not isinstance(axes, Mapping) or set(axes) != set(axis_fields):
+        raise ValueError("axes must contain exactly the six declared axis fields")
+    parsed_axes: dict[str, str | None] = {}
+    for key in axis_fields:
+        value = axes.get(key)
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{key} must be text or null")
+        parsed_axes[key] = value.strip() or None if isinstance(value, str) else None
+    inline_conditions = payload.get("inline_conditions")
+    if not isinstance(inline_conditions, list):
+        raise ValueError("inline_conditions must be an array")
+    parsed_conditions: list[dict[str, str]] = []
+    for item in inline_conditions:
+        if not isinstance(item, Mapping) or set(item) != {"text"}:
+            raise ValueError("invalid inline condition schema")
+        value = item.get("text")
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("inline condition text must be non-empty")
+        parsed_conditions.append({"text": value.strip()})
+    return {
+        "legend_entries": parsed_entries,
+        "axes": parsed_axes,
+        "inline_conditions": parsed_conditions,
+    }
+
+
 def build_condition_attribution_prompt(task_profile: Mapping[str, Any], context_blocks: Any) -> str:
     """Build a slot-specific prompt whose allowed vocabulary comes from the profile."""
     profile_view = _profile_prompt_view(task_profile)
@@ -1399,6 +1522,25 @@ class OpencodeCliSemanticProvider:
             return SemanticFigureAssessment.abstain(
                 "OPENCODE_CLI_FAILURE", "Semantic assessment unavailable",
             )
+
+    def read_panel_semantics(
+        self,
+        panel_image_path: str | Path,
+        series_visual_summary: Any,
+    ) -> dict[str, Any] | None:
+        """Read one Panel image once; failures preserve deterministic CV output."""
+        self.last_usage = {}
+        try:
+            prompt = build_panel_semantics_prompt(series_visual_summary)
+            payload = self._run_prompt(prompt, image_path=panel_image_path)
+            return parse_panel_semantics_payload(payload)
+        except Exception as exc:
+            code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
+            _LOGGER.warning(
+                "OpenCode CLI Panel request failed; preserving deterministic output (%s)",
+                code,
+            )
+            return None
 
     def attribute_conditions(
         self,
