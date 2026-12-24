@@ -6591,10 +6591,8 @@ def _vlm_color_description_rgb(value: Any) -> tuple[int, int, int] | None:
         (("brown",), (130, 85, 45)),
     )
     words = set(text.split())
-    for names, rgb in palette:
-        if words.intersection(names):
-            return rgb
-    return None
+    matches = [rgb for names, rgb in palette if words.intersection(names)]
+    return matches[0] if len(matches) == 1 else None
 
 
 def _bind_vlm_panel_legend_identities_to_records(
@@ -6710,6 +6708,11 @@ def _bind_vlm_panel_legend_identities_to_records(
         parent_metadata = identity_source.metadata if isinstance(identity_source.metadata, dict) else {}
         parent_label = str(parent_metadata.get("legend_label") or "").strip()
         parent_color = _record_main_color_rgb(identity_source)
+        parent_binding = parent_metadata.get("legend_identity_binding")
+        parent_binding = parent_binding if isinstance(parent_binding, dict) else {}
+        inherited_source = str(
+            parent_binding.get("source") or "PARENT_BRANCH_IDENTITY_INHERITANCE"
+        )
         if not parent_label or parent_color is None:
             continue
         for branch_record in branches:
@@ -6724,9 +6727,9 @@ def _bind_vlm_panel_legend_identities_to_records(
             branch_metadata["series_context"] = parent_label
             branch_metadata["legend_identity_binding"] = {
                 "status": "BOUND",
-                "source": "VLM_PANEL_SEMANTIC_READER",
+                "source": inherited_source,
                 "entry_count": len(entries),
-                "sources_available": ["VLM_PANEL_SEMANTIC_READER"],
+                "sources_available": [inherited_source],
                 "inherited_from": str(identity_source.series_id or parent_id),
             }
             branch_record.metadata = branch_metadata
