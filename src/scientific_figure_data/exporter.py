@@ -1256,20 +1256,17 @@ def export_causal_ready_bundle(
                 marker_record, candidate_metadata, contexts_by_series
             )
             panel_legend_labels = set(
-                line.strip()
+                identity
                 for line in str(contexts.get("PANEL_LEGEND") or "").splitlines()
-                if line.strip() and not _is_synthetic_series_identity(line)
+                if (identity := _causal_object_name(line)) is not None
             )
             for panel_item in panel_series:
                 data_object = panel_item.get("data_object")
                 data_object = data_object if isinstance(data_object, dict) else {}
                 panel_label = data_object.get("object_name") or data_object.get("series_label")
-                if (
-                    isinstance(panel_label, str)
-                    and panel_label.strip()
-                    and not _is_synthetic_series_identity(panel_label)
-                ):
-                    panel_legend_labels.add(panel_label.strip())
+                panel_identity = _causal_object_name(panel_label)
+                if panel_identity is not None:
+                    panel_legend_labels.add(panel_identity)
             contexts["PANEL_LEGEND"] = "\n".join(sorted(
                 panel_legend_labels, key=str.casefold,
             ))
