@@ -5426,12 +5426,23 @@ def _profile_preferred_y_side(requested_y_side: str, target_y_axis_side: str, ha
     return requested
 
 
-def _profile_sided_y_texts(ocr_evidence: list[dict], image_width: int | float | None) -> dict[str, list[str]] | None:
-    """Split existing OCR text rows by horizontal position; never invoke OCR here."""
+def _profile_sided_y_texts(
+    ocr_evidence: list[dict],
+    image_width: int | float | None,
+    plot_box: Any = None,
+) -> dict[str, list[str]] | None:
+    """Split OCR rows by side while requiring their centers inside the plot box."""
     try:
         width = float(image_width)
-        if not math.isfinite(width) or width <= 0:
+        plot_values = tuple(float(value) for value in plot_box)
+        if (
+            not math.isfinite(width) or width <= 0 or len(plot_values) != 4
+            or not all(math.isfinite(value) for value in plot_values)
+            or plot_values[2] <= plot_values[0]
+            or plot_values[3] <= plot_values[1]
+        ):
             return None
+        plot_x0, plot_y0, plot_x1, plot_y1 = plot_values
     except (TypeError, ValueError, OverflowError):
         return None
     sided = {"LEFT": [], "RIGHT": []}
@@ -5442,19 +5453,30 @@ def _profile_sided_y_texts(ocr_evidence: list[dict], image_width: int | float | 
         try:
             if isinstance(raw_bbox, dict):
                 if all(key in raw_bbox for key in ("x0", "y0", "x1", "y1")):
-                    x0, x1 = float(raw_bbox["x0"]), float(raw_bbox["x1"])
-                elif all(key in raw_bbox for key in ("left", "right")):
-                    x0, x1 = float(raw_bbox["left"]), float(raw_bbox["right"])
+                    x0, y0, x1, y1 = (
+                        float(raw_bbox["x0"]), float(raw_bbox["y0"]),
+                        float(raw_bbox["x1"]), float(raw_bbox["y1"]),
+                    )
+                elif all(key in raw_bbox for key in ("left", "top", "right", "bottom")):
+                    x0, y0, x1, y1 = (
+                        float(raw_bbox["left"]), float(raw_bbox["top"]),
+                        float(raw_bbox["right"]), float(raw_bbox["bottom"]),
+                    )
                 else:
                     continue
             else:
                 values = tuple(float(value) for value in raw_bbox)
                 if len(values) != 4:
                     continue
-                x0, x1 = values[0], values[2]
-            if not math.isfinite(x0) or not math.isfinite(x1) or x1 < x0:
+                x0, y0, x1, y1 = values
+            if (
+                not all(math.isfinite(value) for value in (x0, y0, x1, y1))
+                or x1 < x0 or y1 < y0
+            ):
                 continue
-            center_x = (x0 + x1) / 2.0
+            center_x, center_y = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+            if not (plot_y0 <= center_y <= plot_y1):
+                continue
         except (TypeError, ValueError, OverflowError):
             continue
         text_value = str(row.get("text") or row.get("txt") or row.get("label") or "").strip()
@@ -5474,6 +5496,7 @@ def _panel_scoped_sided_y_texts(
     panel_count: int,
     ocr_evidence: list[dict] | None = None,
     image_width: int | float | None = None,
+    plot_box: Any = None,
 ) -> tuple[dict[str, list[str]] | None, str | None]:
     """Collect Y-axis text only from the current panel's own evidence."""
     sided: dict[str, list[str]] = {"LEFT": [], "RIGHT": []}
@@ -5546,7 +5569,9 @@ def _panel_scoped_sided_y_texts(
                 source = "RASTER_AXIS_TITLE_MATCH"
 
     if ocr_evidence and image_width:
-        local_ocr_sides = _profile_sided_y_texts(ocr_evidence, image_width)
+        local_ocr_sides = _profile_sided_y_texts(
+            ocr_evidence, image_width, plot_box,
+        )
         if isinstance(local_ocr_sides, dict):
             for side in ("LEFT", "RIGHT"):
                 add_values(side, local_ocr_sides.get(side))
@@ -5555,12 +5580,23 @@ def _panel_scoped_sided_y_texts(
     return (sided if any(sided.values()) else None), source
 
 
+def _is_obvious_x_axis_sequence_title(value: str | None) -> bool:
+    """Recognize common X-axis sequence captions without domain-specific terms."""
+    text = " ".join(str(value or "").split()).strip()
+    text = re.sub(r"\s*\([^)]{1,20}\)\s*$", "", text)
+    normalized = " ".join(re.sub(r"[^a-z0-9]+", " ", text.casefold()).split())
+    return normalized in {
+        "cycle number", "sample number", "iteration number",
+        "cycle", "cycles", "time", "scan rate", "flow rate",
+    }
+
+
 def _panel_axis_title_from_match(
     sided_y_texts: dict[str, list[str]] | None,
     panel_match: dict | None,
     task_profile: dict | None,
 ) -> str | None:
-    """Return a target Y-axis title only when this panel's side matched it."""
+    """Return a unique target-side Y title, preferring the one with an explicit unit."""
     if (
         not isinstance(sided_y_texts, dict)
         or not isinstance(panel_match, dict)
@@ -5589,6 +5625,7 @@ def _panel_axis_title_from_match(
     matched_side = str(panel_match.get("target_y_axis_side") or "").upper()
     sides = [matched_side] if matched_side in {"LEFT", "RIGHT"} else ["LEFT", "RIGHT"]
     candidates = []
+    seen = set()
     for side in sides:
         values = sided_y_texts.get(side, [])
         values = [values] if isinstance(values, str) else values
@@ -5596,7 +5633,10 @@ def _panel_axis_title_from_match(
             continue
         for value in values:
             title = " ".join(str(value or "").split()).strip()
-            if not title or not any(character.isalpha() for character in title):
+            if (
+                not title or not any(character.isalpha() for character in title)
+                or _is_obvious_x_axis_sequence_title(title)
+            ):
                 continue
             matched = False
             for pattern in patterns:
@@ -5606,11 +5646,22 @@ def _panel_axis_title_from_match(
                         break
                 except re.error:
                     continue
-            if matched and title.casefold() not in {
-                candidate.casefold() for candidate in candidates
-            }:
-                candidates.append(title)
-    return candidates[0] if len(candidates) == 1 else None
+            key = title.casefold()
+            if matched and key not in seen:
+                seen.add(key)
+                label, unit = split_axis_label_unit(title)
+                if _is_obvious_x_axis_sequence_title(label):
+                    continue
+                candidates.append((title, label, unit))
+    if len(candidates) == 1:
+        return candidates[0][0]
+    unitful = [candidate for candidate in candidates if candidate[2]]
+    units = {str(candidate[2]).casefold() for candidate in unitful}
+    if len(unitful) == 1 and len(units) == 1:
+        return unitful[0][0]
+    if len(units) > 1:
+        return None
+    return None
 
 
 def _backfill_panel_y_axis_fields(
@@ -5622,7 +5673,11 @@ def _backfill_panel_y_axis_fields(
     title = " ".join(str(axis_title or "").split()).strip()
     if not title:
         return
+    if _is_obvious_x_axis_sequence_title(title):
+        return
     parsed_label, parsed_unit = split_axis_label_unit(title)
+    if _is_obvious_x_axis_sequence_title(parsed_label):
+        return
     if not getattr(record, "y_label", None) and parsed_label:
         record.y_label = parsed_label
     if not getattr(record, "y_unit", None) and parsed_unit:
@@ -5640,10 +5695,342 @@ def _backfill_panel_y_axis_fields(
         y_calibration["unit"] = record.y_unit
     axis_calibration = metadata.get("axis_calibration")
     axis_calibration = dict(axis_calibration) if isinstance(axis_calibration, dict) else {}
+    axis_y_calibration = axis_calibration.get("y")
+    axis_y_calibration = (
+        dict(axis_y_calibration) if isinstance(axis_y_calibration, dict) else {}
+    )
     if isinstance(y_calibration, dict):
-        axis_calibration["y"] = dict(y_calibration)
+        axis_y_calibration.update(y_calibration)
+    if record.y_unit:
+        axis_y_calibration["unit"] = record.y_unit
+    if axis_y_calibration:
+        axis_calibration["y"] = axis_y_calibration
     if axis_calibration:
         metadata["axis_calibration"] = axis_calibration
+
+def _supplement_panel_y_axis_from_vertical_strips(
+    image_path: Path | str | None,
+    records: list[SeriesRecord],
+    panel: dict,
+    figure: dict,
+    *,
+    target_side: str | None = None,
+    ocr_runner=None,
+    scanner=None,
+) -> dict[str, Any]:
+    """Use a strictly panel-local Rec-only vertical-strip scan as a final fallback."""
+    if not image_path or not records:
+        return {"status": "NOT_APPLIED", "reason": "PANEL_IMAGE_OR_RECORDS_UNAVAILABLE"}
+    if any(record.y_label or record.y_unit for record in records):
+        return {"status": "NOT_APPLIED", "reason": "Y_AXIS_FIELDS_ALREADY_PRESENT"}
+    try:
+        from PIL import Image
+        with Image.open(image_path) as source:
+            width, height = source.size
+    except (ImportError, OSError, TypeError, ValueError):
+        return {"status": "NOT_APPLIED", "reason": "PANEL_IMAGE_UNAVAILABLE"}
+
+    plot_box = None
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        candidate = metadata.get("plot_box_pixels")
+        if isinstance(candidate, (list, tuple)) and len(candidate) == 4:
+            plot_box = candidate
+            break
+    if plot_box is None:
+        candidate = panel.get("plot_box") or panel.get("plot_box_pixels")
+        if isinstance(candidate, (list, tuple)) and len(candidate) == 4:
+            plot_box = candidate
+    if scanner is None:
+        from .axis_strip_ocr import scan_figure_axis_strips
+        scanner = scan_figure_axis_strips
+    try:
+        scan = scanner(
+            image_path,
+            panels=[{
+                "bbox": [0, 0, width, height],
+                "plot_box": plot_box,
+                "plot_box_coordinate_space": "PANEL_IMAGE_PIXELS",
+            }],
+            ocr_runner=ocr_runner,
+            max_strips=2,
+            max_recognition_calls=24,
+        )
+    except Exception as exc:
+        return {
+            "status": "UNAVAILABLE",
+            "reason": f"{type(exc).__name__}: {exc}",
+            "recognition_count": 0,
+        }
+    sided = scan.get("sided_y_texts") if isinstance(scan, dict) else None
+    if not isinstance(sided, dict):
+        return {"status": "NO_TEXT", "recognition_count": scan.get("recognition_count", 0)}
+    parsed_by_side: dict[str, dict[str, tuple[str, str]]] = {"LEFT": {}, "RIGHT": {}}
+    for side in ("LEFT", "RIGHT"):
+        values = sided.get(side, [])
+        values = [values] if isinstance(values, str) else values
+        if not isinstance(values, (list, tuple)):
+            continue
+        for value in values:
+            title = " ".join(str(value or "").split()).strip()
+            label, unit = split_axis_label_unit(title)
+            if label and unit and not _is_obvious_x_axis_sequence_title(label):
+                parsed_by_side[side][title] = (label, unit)
+    preferred = str(
+        target_side or panel.get("target_y_axis_side")
+        or figure.get("target_y_axis_side") or ""
+    ).upper()
+    if preferred in {"LEFT", "RIGHT"}:
+        selected_side = preferred
+    else:
+        valid_sides = [
+            side for side, values in parsed_by_side.items() if values
+        ]
+        selected_side = valid_sides[0] if len(valid_sides) == 1 else None
+    if selected_side not in {"LEFT", "RIGHT"}:
+        return {
+            "status": "AMBIGUOUS_OR_NO_EXPLICIT_UNIT",
+            "recognition_count": scan.get("recognition_count", 0),
+            "sided_y_texts": sided,
+        }
+    candidates = parsed_by_side[selected_side]
+    distinct_pairs = set(candidates.values())
+    if len(distinct_pairs) != 1:
+        return {
+            "status": "AMBIGUOUS_OR_NO_EXPLICIT_UNIT",
+            "side": selected_side,
+            "recognition_count": scan.get("recognition_count", 0),
+            "sided_y_texts": sided,
+        }
+    parsed_label, parsed_unit = next(iter(distinct_pairs))
+    selected_titles = [
+        title for title, pair in candidates.items()
+        if pair == (parsed_label, parsed_unit)
+    ]
+    title = max(selected_titles, key=len)
+    for record in records:
+        _backfill_panel_y_axis_fields(
+            record, title, "PANEL_LOCAL_VERTICAL_STRIP_REC_ONLY",
+        )
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        metadata["panel_vertical_axis_strip_ocr"] = {
+            "status": scan.get("status"),
+            "side": selected_side,
+            "text": title,
+            "recognition_count": scan.get("recognition_count", 0),
+            "recognition_limit": 24,
+            "method": "RAPIDOCR_REC_ONLY",
+        }
+    return {
+        "status": "BACKFILLED",
+        "side": selected_side,
+        "text": title,
+        "recognition_count": scan.get("recognition_count", 0),
+    }
+
+
+def _branch_numeric_calibration_span(calibration: Any) -> float | None:
+    if not isinstance(calibration, dict) or calibration.get("status") != "CALIBRATED_NUMERIC":
+        return None
+    anchors = calibration.get("anchors")
+    if not isinstance(anchors, list) or len(anchors) < 2:
+        return None
+    try:
+        values = [float(item["value"]) for item in anchors if isinstance(item, dict)]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if len(values) < 2 or not all(math.isfinite(value) for value in values):
+        return None
+    span = max(values) - min(values)
+    return span if span > 0 else None
+
+
+def _branch_numeric_calibration_signature(calibration: dict) -> tuple[Any, ...] | None:
+    span = _branch_numeric_calibration_span(calibration)
+    if span is None:
+        return None
+    try:
+        slope = float(calibration["slope"])
+        intercept = float(calibration["intercept"])
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(slope) or not math.isfinite(intercept):
+        return None
+    return (
+        round(slope, 9), round(intercept, 7),
+        str(calibration.get("unit") or "").casefold(),
+    )
+
+
+def _stitch_calibrated_branch_series(
+    records: list[SeriesRecord],
+) -> list[SeriesRecord]:
+    """Join only same-parent, same-colour, same-side calibrated branch fragments."""
+    branch_pattern = re.compile(r"^(?P<parent>.+)_branch_(?P<index>\d{2,})$")
+    grouped: dict[tuple[str, str, tuple[int, int, int]], list[tuple[int, SeriesRecord]]] = {}
+    for position, record in enumerate(records):
+        match = branch_pattern.fullmatch(str(record.series_id or ""))
+        if match is None:
+            continue
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        side = str(record.y_axis_side or "").upper()
+        if side not in {"LEFT", "RIGHT"}:
+            continue
+        detection = metadata.get("color_detection")
+        detection = detection if isinstance(detection, dict) else {}
+        specification = metadata.get("trace_specification")
+        specification = specification if isinstance(specification, dict) else {}
+        specification = specification.get("specification")
+        specification = specification if isinstance(specification, dict) else {}
+        raw_color = detection.get("color_rgb") or specification.get("color_rgb")
+        try:
+            color = tuple(int(value) for value in raw_color)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if len(color) != 3 or any(value < 0 or value > 255 for value in color):
+            continue
+        grouped.setdefault((match.group("parent"), side, color), []).append(
+            (position, record)
+        )
+
+    replacements: dict[int, SeriesRecord] = {}
+    consumed: set[int] = set()
+    for (parent, side, _color), entries in grouped.items():
+        if len(entries) < 2:
+            continue
+        valid = []
+        reference_x_signature = reference_y_signature = None
+        x_span = y_span = None
+        for position, record in entries:
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            x_calibration = metadata.get("x_calibration")
+            y_calibrations = metadata.get("y_axis_calibrations")
+            y_calibration = (
+                y_calibrations.get(side)
+                if isinstance(y_calibrations, dict) else None
+            )
+            if not isinstance(y_calibration, dict):
+                y_calibration = metadata.get("y_calibration")
+            x_signature = (
+                _branch_numeric_calibration_signature(x_calibration)
+                if isinstance(x_calibration, dict) else None
+            )
+            y_signature = (
+                _branch_numeric_calibration_signature(y_calibration)
+                if isinstance(y_calibration, dict) else None
+            )
+            current_x_span = _branch_numeric_calibration_span(x_calibration)
+            current_y_span = _branch_numeric_calibration_span(y_calibration)
+            if (
+                x_signature is None or y_signature is None
+                or current_x_span is None or current_y_span is None
+                or not record.points
+            ):
+                valid = []
+                break
+            if reference_x_signature is None:
+                reference_x_signature = x_signature
+                reference_y_signature = y_signature
+                x_span, y_span = current_x_span, current_y_span
+            elif (
+                x_signature != reference_x_signature
+                or y_signature != reference_y_signature
+            ):
+                valid = []
+                break
+            numeric_points = []
+            try:
+                for point in record.points:
+                    x_value, y_value = float(point.x), float(point.y)
+                    if not math.isfinite(x_value) or not math.isfinite(y_value):
+                        raise ValueError("non-finite physical point")
+                    numeric_points.append((x_value, y_value, point))
+            except (TypeError, ValueError, OverflowError):
+                valid = []
+                break
+            numeric_points.sort(key=lambda item: item[0])
+            valid.append({
+                "position": position,
+                "record": record,
+                "branch_index": int(branch_pattern.fullmatch(record.series_id).group("index")),
+                "points": numeric_points,
+                "x0": numeric_points[0][0],
+                "x1": numeric_points[-1][0],
+                "y0": numeric_points[0][1],
+                "y1": numeric_points[-1][1],
+            })
+        if len(valid) < 2 or x_span is None or y_span is None:
+            continue
+        valid.sort(key=lambda item: (item["x0"], item["branch_index"], item["record"].series_id))
+        clusters: list[list[dict]] = []
+        current_cluster: list[dict] = []
+        for fragment in valid:
+            if not current_cluster:
+                current_cluster = [fragment]
+                continue
+            previous = current_cluster[-1]
+            overlap = max(0.0, min(previous["x1"], fragment["x1"])
+                          - max(previous["x0"], fragment["x0"]))
+            endpoint_jump = abs(fragment["y0"] - previous["y1"])
+            if overlap <= 0.01 * x_span and endpoint_jump <= 0.15 * y_span:
+                current_cluster.append(fragment)
+            else:
+                if len(current_cluster) > 1:
+                    clusters.append(current_cluster)
+                current_cluster = [fragment]
+        if len(current_cluster) > 1:
+            clusters.append(current_cluster)
+        for cluster in clusters:
+            cluster_records = [item["record"] for item in cluster]
+            labels = {" ".join(str(item.label or "").split()).casefold()
+                      for item in cluster_records}
+            if len(labels) > 1:
+                continue
+            primary = cluster_records[0]
+            merged_points = [
+                item[2]
+                for fragment in cluster
+                for item in fragment["points"]
+            ]
+            merged_points.sort(key=lambda point: float(point.x))
+            primary.points = merged_points
+            branch_ids = [item.series_id for item in cluster_records]
+            primary_metadata = (
+                primary.metadata if isinstance(primary.metadata, dict) else {}
+            )
+            primary.metadata = primary_metadata
+            provenance = primary_metadata.get("trace_provenance")
+            provenance = dict(provenance) if isinstance(provenance, dict) else {}
+            provenance["merged_branch_ids"] = branch_ids
+            provenance["stitch_parent_id"] = parent
+            primary_metadata["trace_provenance"] = provenance
+            primary_metadata["merged_branch_ids"] = branch_ids
+            primary_metadata["branch_stitch"] = {
+                "status": "MERGED",
+                "merged_branch_ids": branch_ids,
+                "point_count_before": sum(len(item.points) for item in cluster_records),
+                "point_count_after": len(merged_points),
+                "interpolated_point_count": 0,
+                "same_y_axis_side": side,
+            }
+            for removed in cluster_records[1:]:
+                removed_position = next(
+                    item["position"] for item in cluster if item["record"] is removed
+                )
+                consumed.add(removed_position)
+                replacements[min(item["position"] for item in cluster)] = primary
+    output = []
+    seen_replacements = set()
+    for position, record in enumerate(records):
+        if position in consumed:
+            continue
+        replacement = replacements.get(position, record)
+        if id(replacement) in seen_replacements:
+            continue
+        seen_replacements.add(id(replacement))
+        output.append(replacement)
+    return output
+
 
 
 def _semantic_figure_budget_selection(
@@ -7262,9 +7649,12 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 break
                             except (OSError, ImportError, TypeError, ValueError):
                                 continue
+                    panel_plot_box_for_ocr = (
+                        panel.get("plot_box") or panel.get("plot_box_pixels")
+                    )
                     sided_y_texts, panel_axis_match_source = _panel_scoped_sided_y_texts(
                         figure, panel, panel_index, len(panel_sources),
-                        ocr_evidence, panel_image_width,
+                        ocr_evidence, panel_image_width, panel_plot_box_for_ocr,
                     )
                 match_kwargs = (
                     {"sided_y_texts": sided_y_texts}
@@ -7305,6 +7695,20 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     _backfill_panel_y_axis_fields(
                         item, panel_target_y_axis_label, panel_axis_match_source,
                     )
+            vertical_axis_strip_backfill = _supplement_panel_y_axis_from_vertical_strips(
+                saved_crop,
+                extracted,
+                panel,
+                figure,
+                target_side=(
+                    panel_profile_ocr_match.get("target_y_axis_side")
+                    if isinstance(panel_profile_ocr_match, dict) else None
+                ) or target_y_axis_side,
+            )
+            if vertical_axis_strip_backfill.get("status") == "BACKFILLED":
+                snapshot.warnings.append(
+                    f"PANEL_VERTICAL_AXIS_STRIP_BACKFILL:{figure_id}/{panel_id}"
+                )
             figure_caption = str(
                 source_figure.get("caption") or source_figure.get("title") or ""
             )
@@ -7326,6 +7730,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     ),
                 )
             )
+            extracted = _stitch_calibrated_branch_series(extracted)
             _bind_panel_legend_identities_to_records(
                 extracted, saved_crop, ocr_evidence,
             )
