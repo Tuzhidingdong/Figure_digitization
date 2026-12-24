@@ -4,6 +4,7 @@ import pytest
 from PIL import Image
 
 from scientific_figure_data import pipeline
+from scientific_figure_data.pipeline import _panel_was_explicitly_excluded_by_profile
 from scientific_figure_data.exporter import _causal_contexts_for_series, _causal_object_name
 from scientific_figure_data.models import SeriesRecord
 from scientific_figure_data.semantic_provider import (
@@ -302,6 +303,25 @@ def test_panel_reader_timeout_and_forbidden_payload_preserve_cv_records(tmp_path
     assert outcome["reason"] == "PANEL_READER_INVALID_RESPONSE"
     assert record.label is None
     assert record.y_unit is None
+
+
+@pytest.mark.parametrize(
+    "panel",
+    [
+        {"status": "SKIPPED_NON_TARGET_SIBLING_PANEL"},
+        {"profile_filter_status": "SKIPPED_NON_TARGET_SIBLING_PANEL"},
+        {"profile_layout_decision": "REJECTED_BY_TASK_PROFILE"},
+    ],
+)
+def test_prior_explicit_profile_rejection_blocks_panel_reader(panel):
+    assert _panel_was_explicitly_excluded_by_profile(panel) is True
+
+
+def test_missing_or_retained_profile_status_does_not_imply_rejection():
+    assert _panel_was_explicitly_excluded_by_profile({}) is False
+    assert _panel_was_explicitly_excluded_by_profile(
+        {"profile_filter_status": "RETAINED_PROFILE_OCR_MATCH"}
+    ) is False
 
 
 def test_panel_reader_respects_profile_gate_and_budget(tmp_path, monkeypatch):
