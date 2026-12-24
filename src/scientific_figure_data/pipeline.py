@@ -5439,15 +5439,20 @@ def _profile_sided_y_texts(
     """Split OCR rows by side while requiring their centers inside the plot box."""
     try:
         width = float(image_width)
-        plot_values = tuple(float(value) for value in plot_box)
-        if (
-            not math.isfinite(width) or width <= 0 or len(plot_values) != 4
-            or not all(math.isfinite(value) for value in plot_values)
-            or plot_values[2] <= plot_values[0]
-            or plot_values[3] <= plot_values[1]
-        ):
+        if not math.isfinite(width) or width <= 0:
             return None
-        plot_y0, plot_y1 = plot_values[1], plot_values[3]
+        if plot_box is None:
+            plot_y_limits = None
+        else:
+            plot_values = tuple(float(value) for value in plot_box)
+            if (
+                len(plot_values) != 4
+                or not all(math.isfinite(value) for value in plot_values)
+                or plot_values[2] <= plot_values[0]
+                or plot_values[3] <= plot_values[1]
+            ):
+                return None
+            plot_y_limits = (plot_values[1], plot_values[3])
     except (TypeError, ValueError, OverflowError):
         return None
     sided = {"LEFT": [], "RIGHT": []}
@@ -5480,7 +5485,10 @@ def _profile_sided_y_texts(
             ):
                 continue
             center_x, center_y = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-            if not (plot_y0 <= center_y <= plot_y1):
+            if (
+                plot_y_limits is not None
+                and not (plot_y_limits[0] <= center_y <= plot_y_limits[1])
+            ):
                 continue
         except (TypeError, ValueError, OverflowError):
             continue
