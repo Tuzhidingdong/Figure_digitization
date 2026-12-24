@@ -3284,6 +3284,7 @@ def _extract_panel(
         x_axis_label_text = definition.get("x_label") or panel.get("x_label")
         y_axis_label_text = definition.get("y_label") or panel.get("y_label")
         if _is_obvious_x_axis_sequence_title(y_axis_label_text):
+            record.y_label = None
             y_axis_label_text = None
 
         # Resolve only units explicitly present in the selected axis-title text.
