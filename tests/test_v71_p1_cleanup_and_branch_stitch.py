@@ -195,6 +195,11 @@ def test_panel_vertical_strip_fallback_backfills_only_current_panel(tmp_path):
     current_panel.y_label = None
     current_panel.y_unit = None
     current_panel.metadata["axis_calibration"] = {}
+    opposite_axis = _series_record("opposite-axis-series", [(0, 15), (1, 16)])
+    opposite_axis.y_axis_side = "RIGHT"
+    opposite_axis.y_label = None
+    opposite_axis.y_unit = None
+    opposite_axis.metadata["axis_calibration"] = {}
     sibling_panel = _series_record("sibling-panel-series", [(0, 20), (1, 21)])
     sibling_panel.y_label = None
     sibling_panel.y_unit = None
@@ -213,7 +218,7 @@ def test_panel_vertical_strip_fallback_backfills_only_current_panel(tmp_path):
 
     result = _supplement_panel_y_axis_from_vertical_strips(
         crop,
-        [current_panel],
+        [current_panel, opposite_axis],
         {},
         {},
         scanner=fake_scanner,
@@ -229,6 +234,8 @@ def test_panel_vertical_strip_fallback_backfills_only_current_panel(tmp_path):
     assert current_panel.metadata["panel_target_y_axis_title_evidence"]["text"] == (
         "Efficiency (%)"
     )
+    assert opposite_axis.y_label is None
+    assert opposite_axis.y_unit is None
     assert sibling_panel.y_label is None
     assert sibling_panel.y_unit is None
 
