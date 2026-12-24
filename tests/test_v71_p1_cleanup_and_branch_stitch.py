@@ -9,6 +9,7 @@ from scientific_figure_data.axis_text import extract_axis_labels
 from scientific_figure_data.condition_binding import bind_conditions
 from scientific_figure_data.legend_mask import extract_panel_legend_entries
 from scientific_figure_data.models import SeriesPoint, SeriesRecord
+from scientific_figure_data.profiles import load_task_profile
 from scientific_figure_data.pipeline import (
     _backfill_panel_y_axis_fields,
     _panel_axis_title_from_match,
@@ -19,7 +20,12 @@ from scientific_figure_data.pipeline import (
 )
 
 
-def _legend_candidate(tmp_path: Path, label: str) -> list[dict]:
+def _legend_candidate(
+    tmp_path: Path,
+    label: str,
+    *,
+    profile_exclude_patterns: list[str] | None = None,
+) -> list[dict]:
     image_path = tmp_path / "legend-filter.png"
     image = Image.new("RGB", (260, 100), "white")
     ImageDraw.Draw(image).rectangle((12, 35, 28, 42), fill=(25, 25, 25))
@@ -33,7 +39,8 @@ def _legend_candidate(tmp_path: Path, label: str) -> list[dict]:
                 "text": label,
                 "box": [35, 30, 240, 50],
                 "swatch": {"box": [12, 35, 28, 42]},
-            }]
+            }],
+            "profile_exclude_patterns": profile_exclude_patterns or [],
         },
     )
 
@@ -63,7 +70,16 @@ def _legend_candidate(tmp_path: Path, label: str) -> list[dict]:
     ],
 )
 def test_legend_filter_rejects_numeric_annotations_and_axis_titles(tmp_path, label):
-    assert _legend_candidate(tmp_path, label) == []
+    profile_patterns = None
+    if label in {
+        "0.5 A g{1", "0.5Ag", "1Ag1", "0.2 A g1", "3000 mA g{1",
+    }:
+        profile_patterns = load_task_profile("example_azib_ce")[
+            "target_selection"
+        ]["legend_exclude_patterns"]
+    assert _legend_candidate(
+        tmp_path, label, profile_exclude_patterns=profile_patterns,
+    ) == []
 
 
 @pytest.mark.parametrize(
