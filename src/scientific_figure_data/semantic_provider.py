@@ -1209,6 +1209,8 @@ class OpencodeCliSemanticProvider:
         self,
         command: list[str],
         prompt: str,
+        *,
+        fail_closed_on_timeout: bool = False,
     ) -> Any:
         """Preserve callers and tests that deliberately replace subprocess.run."""
         try:
@@ -1222,6 +1224,11 @@ class OpencodeCliSemanticProvider:
             )
         except subprocess.TimeoutExpired as exc:
             captured = exc.stdout if exc.stdout is not None else exc.output
+            if fail_closed_on_timeout:
+                partial_usage = self._extract_partial_usage(captured)
+                if partial_usage:
+                    self._record_usage(partial_usage)
+                raise _OpencodeCliFailure("TIMEOUT_EXPIRED") from exc
             try:
                 if isinstance(captured, bytes):
                     stdout = captured.decode("utf-8")
@@ -1268,6 +1275,8 @@ class OpencodeCliSemanticProvider:
         self,
         command: list[str],
         prompt: str,
+        *,
+        fail_closed_on_timeout: bool = False,
     ) -> Any:
         """Stream NDJSON under a hard deadline and preserve complete timed-out output."""
         popen_kwargs: dict[str, Any] = {
@@ -1427,6 +1436,11 @@ class OpencodeCliSemanticProvider:
 
             if timed_out:
                 cleanup(terminate=True)
+                if fail_closed_on_timeout:
+                    partial_usage = self._extract_partial_usage(bytes(collected))
+                    if partial_usage:
+                        self._record_usage(partial_usage)
+                    raise _OpencodeCliFailure("TIMEOUT_EXPIRED")
                 # The reader thread may have queued its final buffered bytes on EOF.
                 while True:
                     try:
@@ -1469,6 +1483,7 @@ class OpencodeCliSemanticProvider:
         prompt: str,
         *,
         image_path: str | Path | None = None,
+        fail_closed_on_timeout: bool = False,
     ) -> Any:
         self.last_usage = {}
         command = self._resolve_command()
@@ -1484,8 +1499,12 @@ class OpencodeCliSemanticProvider:
         # Existing tests and integrations often patch subprocess.run to supply a CLI
         # response. Keep that established seam while production uses Popen streaming.
         if subprocess.run is not _ORIGINAL_SUBPROCESS_RUN:
-            return self._run_prompt_legacy(command, prompt)
-        return self._run_prompt_streaming(command, prompt)
+            return self._run_prompt_legacy(
+                command, prompt, fail_closed_on_timeout=fail_closed_on_timeout,
+            )
+        return self._run_prompt_streaming(
+            command, prompt, fail_closed_on_timeout=fail_closed_on_timeout,
+        )
 
     @staticmethod
     def _abstain_conditions(
@@ -1548,7 +1567,9 @@ class OpencodeCliSemanticProvider:
             if not image_path.is_file():
                 raise _OpencodeCliFailure("IMAGE_FILE_UNAVAILABLE")
             prompt = build_panel_semantics_prompt(visual_summary)
-            payload = self._run_prompt(prompt, image_path=image_path)
+            payload = self._run_prompt(
+                prompt, image_path=image_path, fail_closed_on_timeout=True,
+            )
             return _parse_panel_semantics_payload(payload)
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__

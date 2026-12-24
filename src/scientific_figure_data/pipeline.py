@@ -8171,7 +8171,6 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 row.get("text") or row.get("txt") or row.get("label") or ""
                 for row in ocr_evidence if isinstance(row, dict)
             ]
-            panel_ocr_texts.extend(panel_semantic_inline_conditions)
             panel_caption_clause, panel_caption_clause_provenance = (
                 _resolve_profile_matched_panel_caption_clause(
                     figure_caption, panel_caption_clause, panel_label,
@@ -8262,19 +8261,24 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                                 "source": "VLM_PANEL_SEMANTIC_READER",
                             })
                             item.metadata = metadata
+            panel_ocr_texts.extend(panel_semantic_inline_conditions)
             panel_series_legend_context = "\n".join(
                 sorted({
-                    str(
-                        item.metadata.get("legend_label")
-                        or item.metadata.get("series_context")
-                        or item.label or ""
-                    ).strip()
+                    label
                     for item in extracted
-                    if str(
-                        item.metadata.get("legend_label")
-                        or item.metadata.get("series_context")
-                        or item.label or ""
-                    ).strip()
+                    for label in [
+                        str(
+                            item.metadata.get("legend_label")
+                            or item.metadata.get("series_context")
+                            or item.label or ""
+                        ).strip()
+                    ]
+                    if label
+                    and not re.fullmatch(
+                        r"(?:series|track|curve|trace)[-_ ]?\d+",
+                        label, re.IGNORECASE,
+                    )
+                    and not re.match(r"marker[-_:]", label, re.IGNORECASE)
                 }, key=str.casefold)
             )
             for item in extracted:
