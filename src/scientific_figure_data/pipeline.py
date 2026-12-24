@@ -6018,6 +6018,7 @@ def _stitch_calibrated_branch_series(
             if len(labels) > 1:
                 continue
             primary = cluster_records[0]
+            point_count_before = sum(len(fragment["points"]) for fragment in cluster)
             merged_points = [
                 item[2]
                 for fragment in cluster
@@ -6041,7 +6042,7 @@ def _stitch_calibrated_branch_series(
             primary_metadata["branch_stitch"] = {
                 "status": "MERGED",
                 "merged_branch_ids": branch_ids,
-                "point_count_before": sum(len(item.points) for item in cluster_records),
+                "point_count_before": point_count_before,
                 "point_count_after": len(merged_points),
                 "interpolated_point_count": 0,
                 "same_y_axis_side": side,
