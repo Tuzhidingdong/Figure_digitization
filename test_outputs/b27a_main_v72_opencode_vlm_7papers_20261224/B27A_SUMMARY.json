@@ -1,0 +1,139 @@
+{
+ "schema_version": "1.0",
+ "task": "B27A main V7.2 opencode-cli panel VLM (7 READY papers)",
+ "locked_sha": "7b7d8f277c106f008a97e5623c0ae96a2c7c6d5c",
+ "semantic_provider": "opencode-cli",
+ "semantic_model": "opencode/hy4-flash-free",
+ "semantic_params": {
+  "timeout_s": 90,
+  "max_panel_calls": 15,
+  "figure_fallback_policy": "zero-match-only"
+ },
+ "input_lock": {
+  "reference": "B22/B26_EVIDENCE_SHA256",
+  "main": "7/7",
+  "si": "5/5"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "run": {
+  "elapsed_s": 4193.9,
+  "peak_rss_mib": 1139.0,
+  "completed": 0,
+  "needs_review": 7,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "vlm_calls": {
+  "total_semantic_cli_calls": 53,
+  "panel_semantics_read_panels": 2,
+  "panel_semantics_read_series": 11,
+  "vlm_legend_bindings": 0,
+  "timeout_or_failure_fallbacks": "not persisted in artifacts",
+  "avg_call_duration_s": "not persisted in artifacts",
+  "recorded_cost": 0,
+  "coordinate_point_delta_vs_b26": 0,
+  "interpolated_point_count": 0
+ },
+ "p0_1_legend": {
+  "anonymous_object_name": [
+   146,
+   171
+  ],
+  "total_series": [
+   204,
+   204
+  ],
+  "anonymous_rate_pct": [
+   71.6,
+   83.8
+  ],
+  "named_curves": [
+   36,
+   33
+  ],
+  "ready_distinct_ge_2": [
+   6,
+   4
+  ],
+  "ready_confirmed_difference": [
+   6,
+   4
+  ],
+  "ready_panels": [
+   15,
+   13
+  ],
+  "ready_papers": [
+   7,
+   6
+  ],
+  "branch_legend_inherited": 2,
+  "branch_legend_unbound": 3
+ },
+ "p0_2_units_and_intercepts": {
+  "all_y_unit": [
+   "38/204",
+   "49/204"
+  ],
+  "ready_continuous_y_unit": [
+   "24/67",
+   "25/57"
+  ],
+  "b2_p13_five_ready_yunit_recovered": 0,
+  "b2_p10_auto_05_yunit": "0 -> 2 %",
+  "b2_p12_af03_yunit": "0 -> 9 %",
+  "b2_p17_af03_af04_yunit": "0 -> 0",
+  "b2_p28_af04_intercepted": false,
+  "b2_p10_auto_02_intercepted": false,
+  "b2_p12_af03_intercepted": false
+ },
+ "t2_rule_cleanup": {
+  "series_01_02_object_names": [
+   22,
+   0
+  ],
+  "bad_label_hits": [
+   3,
+   0
+  ],
+  "as_ihf_zn_cell_configuration": [
+   8,
+   0
+  ],
+  "zn_cu_configs": [
+   67,
+   67
+  ],
+  "zn_zn_configs": [
+   2,
+   2
+  ],
+  "reported_coverage_b26": {
+   "current_density": "22/204",
+   "areal_capacity": "22/204",
+   "electrolyte_concentration": "37/204",
+   "voltage_window": "0/204"
+  },
+  "reported_coverage_b27a": {
+   "current_density": "32/204",
+   "areal_capacity": "22/204",
+   "electrolyte_concentration": "37/204",
+   "voltage_window": "0/204"
+  }
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 1871,
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "suspicious_ready": 0
+ }
+}
