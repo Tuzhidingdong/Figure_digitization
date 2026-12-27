@@ -377,6 +377,8 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         }
         if "matched_series_index" in item:
             matched_index = item.get("matched_series_index")
+            if entry_kind != "SERIES_IDENTITY":
+                raise ValueError("matched_series_index is only valid for SERIES_IDENTITY")
             if (
                 isinstance(matched_index, bool)
                 or not isinstance(matched_index, int)
@@ -1558,6 +1560,7 @@ class OpencodeCliSemanticProvider:
     ) -> dict[str, Any] | None:
         """Read one Panel image once; failures preserve deterministic CV output."""
         self.last_usage = {}
+        self.last_panel_error_type = None
         try:
             prompt = build_panel_semantics_prompt(series_visual_summary)
             payload = self._run_prompt(prompt, image_path=panel_image_path)
@@ -1566,6 +1569,9 @@ class OpencodeCliSemanticProvider:
             return parse_panel_semantics_payload(payload)
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
+            self.last_panel_error_type = (
+                "TimeoutError" if code == "TIMEOUT_EXPIRED" else type(exc).__name__
+            )
             _LOGGER.warning(
                 "OpenCode CLI Panel request failed; preserving deterministic output (%s)",
                 code,

@@ -6619,7 +6619,7 @@ def _vlm_color_description_rgb(value: Any) -> tuple[int, int, int] | None:
     )
     if hue_match is None:
         hue_match = re.search(
-            r"(?<![\w.])(-?\d+(?:\.\d+)?)\s*(?:°|deg(?:rees?)?)\b",
+            r"(?<![\w.])(-?\d+(?:\.\d+)?)\s*(?:°|deg(?:rees?)?)(?![a-z])",
             text,
         )
     if hue_match is not None:
@@ -6844,10 +6844,6 @@ def _bind_vlm_panel_legend_identities_to_records(
 
     # Every branch of a stitched parent may inherit only that parent's identity,
     # and only when its extracted colour agrees with the established parent colour.
-    by_id_records = {
-        str(record.series_id or ""): record
-        for record in records if str(record.series_id or "")
-    }
     for parent_id, branch_indices in branch_groups.items():
         root_index = root_by_parent[parent_id]
         candidate_sources = [records[root_index]] + [
@@ -7152,10 +7148,19 @@ def _read_and_apply_panel_semantics(
         return finish()
 
     if not isinstance(payload, dict):
+        provider_error_type = getattr(provider, "last_panel_error_type", None)
+        safe_error_types = {
+            "TimeoutError", "ConnectionError", "RuntimeError",
+            "ValueError", "TypeError", "OSError",
+        }
         result.update({
             "status": "FAILED",
             "reason": "PANEL_READER_ABSTAINED",
-            "error_type": "ProviderAbstained",
+            "error_type": (
+                provider_error_type
+                if provider_error_type in safe_error_types
+                else "ProviderAbstained"
+            ),
         })
         return finish()
 

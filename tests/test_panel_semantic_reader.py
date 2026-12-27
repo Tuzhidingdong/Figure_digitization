@@ -105,6 +105,7 @@ def test_opencode_panel_reader_fails_closed_on_timeout(tmp_path, monkeypatch):
 
     monkeypatch.setattr(provider, "_run_prompt", timeout)
     assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+    assert provider.last_panel_error_type == "TimeoutError"
 
     def timed_out_with_partial_json(*args, **kwargs):
         provider._last_run_timed_out = True
@@ -146,6 +147,11 @@ def test_panel_response_accepts_optional_matched_index_and_normal_axis_fields():
 
     response["legend_entries"][0]["matched_series_index"] = True
     with pytest.raises(ValueError, match="matched_series_index"):
+        parse_panel_semantics_payload(response)
+
+    response["legend_entries"][0]["entry_kind"] = "INLINE_ANNOTATION"
+    response["legend_entries"][0]["matched_series_index"] = 0
+    with pytest.raises(ValueError, match="only valid for SERIES_IDENTITY"):
         parse_panel_semantics_payload(response)
 
 
