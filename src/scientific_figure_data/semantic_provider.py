@@ -1561,17 +1561,25 @@ class OpencodeCliSemanticProvider:
         """Read one Panel image once; failures preserve deterministic CV output."""
         self.last_usage = {}
         self.last_panel_error_type = None
+        self.last_panel_error_status = None
         try:
             prompt = build_panel_semantics_prompt(series_visual_summary)
             payload = self._run_prompt(prompt, image_path=panel_image_path)
             if self._last_run_timed_out:
                 raise _OpencodeCliFailure("TIMEOUT_EXPIRED")
-            return parse_panel_semantics_payload(payload)
+            try:
+                return parse_panel_semantics_payload(payload)
+            except (TypeError, ValueError) as exc:
+                self.last_panel_error_status = "INVALID_RESPONSE"
+                self.last_panel_error_type = type(exc).__name__
+                raise
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
-            self.last_panel_error_type = (
-                "TimeoutError" if code == "TIMEOUT_EXPIRED" else type(exc).__name__
-            )
+            if self.last_panel_error_status is None:
+                self.last_panel_error_status = "FAILED"
+                self.last_panel_error_type = (
+                    "TimeoutError" if code == "TIMEOUT_EXPIRED" else type(exc).__name__
+                )
             _LOGGER.warning(
                 "OpenCode CLI Panel request failed; preserving deterministic output (%s)",
                 code,

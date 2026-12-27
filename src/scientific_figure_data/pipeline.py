@@ -7149,13 +7149,18 @@ def _read_and_apply_panel_semantics(
 
     if not isinstance(payload, dict):
         provider_error_type = getattr(provider, "last_panel_error_type", None)
+        provider_error_status = getattr(provider, "last_panel_error_status", None)
         safe_error_types = {
             "TimeoutError", "ConnectionError", "RuntimeError",
             "ValueError", "TypeError", "OSError",
         }
+        is_invalid_response = provider_error_status == "INVALID_RESPONSE"
         result.update({
-            "status": "FAILED",
-            "reason": "PANEL_READER_ABSTAINED",
+            "status": "INVALID_RESPONSE" if is_invalid_response else "FAILED",
+            "reason": (
+                "PANEL_READER_INVALID_RESPONSE"
+                if is_invalid_response else "PANEL_READER_ABSTAINED"
+            ),
             "error_type": (
                 provider_error_type
                 if provider_error_type in safe_error_types

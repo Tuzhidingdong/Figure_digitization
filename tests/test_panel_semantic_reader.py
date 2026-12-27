@@ -105,7 +105,18 @@ def test_opencode_panel_reader_fails_closed_on_timeout(tmp_path, monkeypatch):
 
     monkeypatch.setattr(provider, "_run_prompt", timeout)
     assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+    assert provider.last_panel_error_status == "FAILED"
     assert provider.last_panel_error_type == "TimeoutError"
+
+    def invalid_response(*args, **kwargs):
+        response = _payload()
+        response["points"] = [[1, 2]]
+        return response
+
+    monkeypatch.setattr(provider, "_run_prompt", invalid_response)
+    assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+    assert provider.last_panel_error_status == "INVALID_RESPONSE"
+    assert provider.last_panel_error_type == "ValueError"
 
     def timed_out_with_partial_json(*args, **kwargs):
         provider._last_run_timed_out = True
