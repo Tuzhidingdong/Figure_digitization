@@ -126,6 +126,29 @@ def test_panel_response_rejects_coordinate_keys_and_unknown_schema_fields():
         parse_panel_semantics_payload(extra)
 
 
+def test_panel_response_accepts_optional_matched_index_and_normal_axis_fields():
+    response = _payload(legends=[{
+        "label": "Sample A",
+        "color_description": "blue",
+        "marker_or_style": "solid line",
+        "entry_kind": "SERIES_IDENTITY",
+        "matched_series_index": 0,
+    }])
+    parsed = parse_panel_semantics_payload(response)
+    assert parsed["legend_entries"][0]["matched_series_index"] == 0
+    assert parsed["axes"]["x_title"] == "Time"
+    assert parsed["axes"]["x_unit"] == "s"
+    assert parsed["axes"]["left_y_title"] == "Efficiency"
+
+    response["legend_entries"][0]["matched_series_index"] = -1
+    with pytest.raises(ValueError, match="matched_series_index"):
+        parse_panel_semantics_payload(response)
+
+    response["legend_entries"][0]["matched_series_index"] = True
+    with pytest.raises(ValueError, match="matched_series_index"):
+        parse_panel_semantics_payload(response)
+
+
 def test_vlm_legend_binding_is_one_to_one_and_branches_inherit_parent_identity():
     parent = _record("series_A", (210, 35, 35))
     branch_1 = _record("series_A_branch_01", (210, 35, 35), points=[object(), object()])
@@ -169,6 +192,70 @@ def test_vlm_legend_binding_is_one_to_one_and_branches_inherit_parent_identity()
     assert blue.metadata["legend_label"] == "Blue sample"
     assert parent.metadata["legend_identity_binding"]["source"] == "VLM_PANEL_SEMANTIC_READER"
     assert branch_1.metadata["legend_identity_binding"]["inherited_from"] == "series_A"
+
+
+def test_vlm_matched_series_index_takes_priority_and_branch_identity_is_shared():
+    parent = _record("series_A", (210, 35, 35))
+    branch = _record("series_A_branch_01", (210, 35, 35), points=[object()])
+    gray = _record("series_B", (132, 132, 132))
+
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [parent, branch, gray],
+        [
+            {
+                "label": "Index-selected A",
+                "color_description": "blue",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+                "matched_series_index": 1,
+            },
+            {
+                "label": "Duplicate index must not bind",
+                "color_description": "red",
+                "marker_or_style": "dashed line",
+                "entry_kind": "SERIES_IDENTITY",
+                "matched_series_index": 0,
+            },
+            {
+                "label": "Gray fallback",
+                "color_description": "neutral gray",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+        ],
+    )
+
+    assert assigned == 2
+    assert parent.metadata["legend_label"] == "Index-selected A"
+    assert branch.metadata["legend_label"] == "Index-selected A"
+    assert gray.metadata["legend_label"] == "Gray fallback"
+    assert parent.metadata["legend_identity_binding"]["match_method"] == "MATCHED_SERIES_INDEX"
+    assert gray.metadata["legend_identity_binding"]["match_method"] == "COLOR_TOLERANCE_FALLBACK"
+
+
+def test_vlm_colour_fallback_accepts_hsv_hue_angles_and_achromatic_tolerance():
+    blue = _record("series_blue", (34, 94, 202))
+    gray = _record("series_gray", (136, 136, 136))
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [blue, gray],
+        [
+            {
+                "label": "Blue sample",
+                "color_description": "HSV hue 220 degrees",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+            {
+                "label": "Gray sample",
+                "color_description": "neutral grey",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+        ],
+    )
+    assert assigned == 2
+    assert blue.metadata["legend_label"] == "Blue sample"
+    assert gray.metadata["legend_label"] == "Gray sample"
 
 
 def test_panel_reader_backfills_side_unit_and_injects_inline_conditions(tmp_path, monkeypatch):
@@ -284,7 +371,13 @@ def test_panel_reader_timeout_and_forbidden_payload_preserve_cv_records(tmp_path
     )
     assert kept == [record]
     assert calls["calls"] == 1
+    assert outcome["status"] == "FAILED"
     assert outcome["reason"] == "PANEL_READER_FAILURE"
+    assert outcome["error_type"] == "TimeoutError"
+    assert isinstance(outcome["elapsed_s"], float)
+    assert record.metadata["panel_semantics"]["status"] == "FAILED"
+    assert record.metadata["panel_semantics"]["reason"] == "PANEL_READER_FAILURE"
+    assert record.metadata["panel_semantics"]["error_type"] == "TimeoutError"
     assert record.label is None
     assert record.y_unit is None
 
@@ -300,7 +393,10 @@ def test_panel_reader_timeout_and_forbidden_payload_preserve_cv_records(tmp_path
         profile_selected=True,
     )
     assert kept == [record]
+    assert outcome["status"] == "INVALID_RESPONSE"
     assert outcome["reason"] == "PANEL_READER_INVALID_RESPONSE"
+    assert record.metadata["panel_semantics"]["status"] == "INVALID_RESPONSE"
+    assert record.metadata["panel_semantics"]["error_type"] == "ValueError"
     assert record.label is None
     assert record.y_unit is None
 
@@ -337,7 +433,12 @@ def test_panel_reader_respects_profile_gate_and_budget(tmp_path, monkeypatch):
         [record], provider, profile, image_path, {"calls": 0}, 30,
         profile_selected=False,
     )
+    assert skipped["status"] == "SKIPPED"
     assert skipped["reason"] == "NO_ELIGIBLE_PANEL"
+    assert isinstance(skipped["elapsed_s"], float)
+    assert record.metadata["panel_semantics"]["status"] == "SKIPPED"
+    assert record.metadata["panel_semantics"]["reason"] == "NO_ELIGIBLE_PANEL"
+    assert isinstance(record.metadata["panel_semantics"]["elapsed_s"], float)
     assert calls == []
 
     _, exhausted = pipeline._read_and_apply_panel_semantics(

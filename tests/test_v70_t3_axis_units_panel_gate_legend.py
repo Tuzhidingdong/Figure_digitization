@@ -94,6 +94,37 @@ def test_panel_gate_rejects_non_target_unit_without_target_axis_evidence():
     )
 
 
+def test_panel_gate_excludes_non_target_axis_using_combined_label_and_unit():
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    target_selection = dict(load_task_profile(profile_path)["target_selection"])
+    target_selection["panel_exclude_y_axis_patterns"] = [
+        r"(?i)Capacity\s+mAh\s*g\s*\{\s*1",
+    ]
+    panel_series = [{
+        "y_label": "Capacity",
+        "y_unit": "mAh g{1",
+        "trace_provenance": {"metadata": {}},
+    }]
+    assert "NON_TARGET_PANEL_AXIS_MISMATCH" in _profile_panel_gate_reasons(
+        panel_series, target_selection
+    )
+
+    # The bundled profile must also reject the malformed unit form and degree axes.
+    bundled = load_task_profile(profile_path)["target_selection"]
+    for label, unit in (("Capacity", "mAh g{1"), ("Diffraction angle", "°")):
+        candidate = [{
+            "y_label": label,
+            "y_unit": unit,
+            "trace_provenance": {"metadata": {}},
+        }]
+        assert "NON_TARGET_PANEL_AXIS_MISMATCH" in _profile_panel_gate_reasons(
+            candidate, bundled
+        )
+
+
 def test_panel_gate_keeps_dual_y_panel_when_target_axis_evidence_is_present():
     profile_path = (
         Path(__file__).resolve().parents[1]

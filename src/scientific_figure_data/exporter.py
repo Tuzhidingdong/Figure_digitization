@@ -414,9 +414,21 @@ def _profile_panel_gate_reasons(
         if panel_target_title:
             axis_text_parts.append(panel_target_title)
 
-        y_unit_text = _profile_gate_text(item.get("y_unit"))
+        y_unit_text = _profile_gate_text(
+            item.get("y_unit") or metadata.get("y_unit")
+        )
+        y_label_text = _profile_gate_text(
+            item.get("y_label")
+            or metadata.get("y_axis_label")
+            or metadata.get("y_label")
+            or metadata.get("y_axis_text")
+        )
         if y_unit_text:
             axis_text_parts.append(y_unit_text)
+        # Evaluate the physical Y quantity and its unit as one expression too;
+        # some Task Profile exclusions intentionally span both fields.
+        if y_label_text and y_unit_text:
+            axis_text_parts.append(f"{y_label_text} {y_unit_text}")
 
         # Axis calibration may be attached to the exported series or carried
         # in trace metadata. Preserve the profile's existing two-sided rule by
