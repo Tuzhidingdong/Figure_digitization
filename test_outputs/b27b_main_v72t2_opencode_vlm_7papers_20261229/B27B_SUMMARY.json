@@ -1,0 +1,161 @@
+{
+ "schema_version": "1.0",
+ "task": "B27B main V7.2-T2 Panel VLM diagnostics and legend binding (7 papers)",
+ "locked_sha": "d17bb4935f596326bbe872ab5f101832880690e9",
+ "semantic_provider": "opencode-cli",
+ "semantic_model": "opencode/hy4-flash-free",
+ "semantic_params": {
+  "timeout_s": 90,
+  "max_panel_calls": 15,
+  "figure_fallback_policy": "zero-match-only"
+ },
+ "input_lock": {
+  "reference": "B22/B26/B27A_EVIDENCE_SHA256",
+  "main": "7/7",
+  "si": "5/5"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "run": {
+  "elapsed_s": 4295.2,
+  "peak_rss_mib": 1168.3,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "vlm_diagnostics": {
+  "statuses": {
+   "SKIPPED": 25,
+   "FAILED": 13,
+   "READ": 5,
+   "ABSENT": 4
+  },
+  "reasons": {
+   "NO_CALIBRATED_PHYSICAL_SERIES": 20,
+   "PANEL_READER_ABSTAINED": 13,
+   "NO_ELIGIBLE_PANEL": 5
+  },
+  "error_types": {
+   "TimeoutError": 6,
+   "ProviderAbstained": 7
+  },
+  "attempted_panels": 18,
+  "attempted_elapsed_mean_s": 45.829,
+  "attempted_elapsed_median_s": 44.674,
+  "all_panel_elapsed_mean_s": 19.184,
+  "all_panel_elapsed_median_s": 0.0,
+  "semantic_usage_calls_b27a": 53,
+  "semantic_usage_calls_b27b": 16,
+  "elapsed_s_b27a": 4193.9,
+  "elapsed_s_b27b": 4295.2,
+  "coordinate_point_delta_vs_b26": 0,
+  "interpolated_point_count": 0,
+  "recorded_cost": 0
+ },
+ "funnel_b26_b27a_b27b": {
+  "vlm_bound_curves": [
+   0,
+   0,
+   4
+  ],
+  "anonymous_rate_pct": [
+   71.6,
+   83.8,
+   81.9
+  ],
+  "named_curves": [
+   36,
+   33,
+   37
+  ],
+  "ready_distinct_ge_2": [
+   6,
+   4,
+   7
+  ],
+  "ready_confirmed_difference": [
+   6,
+   4,
+   7
+  ],
+  "ready_panels": [
+   15,
+   13,
+   13
+  ],
+  "all_y_unit": [
+   "38/204",
+   "49/204",
+   "43/204"
+  ],
+  "ready_continuous_y_unit": [
+   "24/67",
+   "25/57",
+   "18/57"
+  ]
+ },
+ "hard_gate": {
+  "b2_p28_af04_must_exit_ready": false,
+  "b2_p28_af04_status": "READY_FOR_CAUSAL_REVIEW (mAh g{1, vlm FAILED)",
+  "b2_p10_auto_02": "ready (VLM FAILED, y_unit all null)",
+  "b2_p12_af03": "ready (VLM FAILED, y_unit all null)",
+  "b2_p15_af01_af02": "NOT_READY_UNRESOLVED_CONDITIONS (VLM FAILED)"
+ },
+ "t2_rules": {
+  "series_01_02_object_names": [
+   22,
+   0,
+   0
+  ],
+  "bad_label_hits": [
+   3,
+   0,
+   0
+  ],
+  "as_ihf_zn": [
+   8,
+   0,
+   0
+  ],
+  "zn_cu": [
+   67,
+   67,
+   67
+  ],
+  "zn_zn": [
+   2,
+   2,
+   2
+  ],
+  "reported_coverage_b26": {
+   "current_density": "22/204",
+   "areal_capacity": "22/204",
+   "electrolyte_concentration": "37/204",
+   "voltage_window": "0/204"
+  },
+  "reported_coverage_b27a": {
+   "current_density": "32/204",
+   "areal_capacity": "22/204",
+   "electrolyte_concentration": "37/204",
+   "voltage_window": "0/204"
+  },
+  "reported_coverage_b27b": {
+   "current_density": "31/204",
+   "areal_capacity": "22/204",
+   "electrolyte_concentration": "37/204",
+   "voltage_window": "0/204"
+  }
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 1878,
+  "flagged_series": 0,
+  "fake_ready": 0
+ }
+}
