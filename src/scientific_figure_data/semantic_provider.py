@@ -30,7 +30,14 @@ _LOGGER = logging.getLogger(__name__)
 _ORIGINAL_SUBPROCESS_RUN = subprocess.run
 _SCOPES = {'PAPER', 'FIGURE', 'PANEL', 'SERIES'}
 _CONDITION_STATUSES = {'REPORTED', 'EXPLICIT_ABSENT', 'AMBIGUOUS', 'ABSTAIN'}
-_FORBIDDEN_OUTPUT_KEYS = {'points', 'xy', 'series_values', 'coordinates', 'coordinate', 'curve_points', 'data_points', 'xy_values', 'coordinate_values'}
+# Keep axis names such as x_title/x_unit/y_title legal; only explicit numeric
+# coordinate and sampled-point payload keys are forbidden here.
+_FORBIDDEN_OUTPUT_KEYS = {
+    'points', 'xy', 'series_values', 'coordinates', 'coordinate',
+    'curve_points', 'data_points', 'xy_values', 'coordinate_values',
+    'x_values', 'y_values', 'x_points', 'y_points',
+    'x_coordinates', 'y_coordinates',
+}
 _NUMERIC_TOKEN = re.compile('(?<![A-Za-z0-9_.])[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?(?![A-Za-z0-9_.])')
 
 def _contains_forbidden_output_key(value: Any, path: str='$') -> str | None:
@@ -312,15 +319,15 @@ def _panel_visual_summary_for_prompt(series_visual_summary: Any) -> list[dict[st
 def build_panel_semantics_prompt(series_visual_summary: Any) -> str:
     """Build a domain-neutral Panel prompt using visual descriptors only."""
     visual_summary = _panel_visual_summary_for_prompt(series_visual_summary)
-    return f"""Read the supplied single chart panel as a visual document. Report only text and visual identity metadata that is directly legible in the image. Use the supplied series visual summary to associate legend entries with extracted series by their main colour and visible line/marker appearance. Do not infer identity from curve shape. Preserve printed wording verbatim. Distinguish a series identity from an inline annotation and a statistical summary. Read the horizontal axis and both vertical axis titles and units when visible. Copy inline test or operating parameter text exactly as printed. Use null for any axis field that is not legible.
+    return f"""Read the supplied single chart panel as a visual document. Report only text and visual identity metadata that is directly legible in the image. Use the supplied series visual summary to associate each SERIES_IDENTITY legend entry with the exact zero-based series_index whenever the visual evidence supports it. Return that index as matched_series_index; omit the field when the association is ambiguous. Use colour words or an HSV hue angle as supporting evidence, not as a substitute for an unambiguous series index. Do not infer identity from curve shape. Preserve printed wording verbatim. Distinguish a series identity from an inline annotation and a statistical summary. Read the horizontal axis and both vertical axis titles and units when visible. Copy inline test or operating parameter text exactly as printed. Use null for any axis field that is not legible.
 
-The supplied series descriptors contain no sampled values or geometry. Never produce, estimate, reconstruct, or transcribe any curve coordinates, point sequences, sampled values, arrays, or plotted measurements. Return JSON only, with exactly the schema shown below and no additional keys.
+The supplied series descriptors contain no sampled values or geometry. Never produce, estimate, reconstruct, or transcribe any curve coordinates, point sequences, sampled values, arrays, or plotted measurements. Return JSON only, with exactly the schema shown below and no additional keys. matched_series_index must be a non-negative integer copied from a supplied series_index, never an invented index, and must be omitted for non-series legend entries or uncertain matches.
 
 SERIES_VISUAL_SUMMARY:
 {_json_text(visual_summary)}
 
 Required JSON object:
-{{"legend_entries":[{{"label":"verbatim legend text","color_description":"visible colour name","marker_or_style":"visible line or marker appearance","entry_kind":"SERIES_IDENTITY|INLINE_ANNOTATION|STATISTICAL_SUMMARY"}}],"axes":{{"x_title":null,"x_unit":null,"left_y_title":null,"left_y_unit":null,"right_y_title":null,"right_y_unit":null}},"inline_conditions":[{{"text":"exact printed text"}}]}}"""
+{{"legend_entries":[{{"label":"verbatim legend text","color_description":"visible colour name or HSV hue angle","marker_or_style":"visible line or marker appearance","entry_kind":"SERIES_IDENTITY|INLINE_ANNOTATION|STATISTICAL_SUMMARY","matched_series_index":0}}],"axes":{{"x_title":null,"x_unit":null,"left_y_title":null,"left_y_unit":null,"right_y_title":null,"right_y_unit":null}},"inline_conditions":[{{"text":"exact printed text"}}]}}"""
 
 
 def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
@@ -335,12 +342,20 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
     legend_entries = payload.get("legend_entries")
     if not isinstance(legend_entries, list):
         raise ValueError("legend_entries must be an array")
-    parsed_entries: list[dict[str, str]] = []
+    parsed_entries: list[dict[str, Any]] = []
     allowed_kinds = {"SERIES_IDENTITY", "INLINE_ANNOTATION", "STATISTICAL_SUMMARY"}
+    required_entry_keys = {
+        "label", "color_description", "marker_or_style", "entry_kind",
+    }
+    optional_entry_keys = {"matched_series_index"}
     for item in legend_entries:
-        if not isinstance(item, Mapping) or set(item) != {
-            "label", "color_description", "marker_or_style", "entry_kind",
-        }:
+        if not isinstance(item, Mapping):
+            raise ValueError("invalid legend entry schema")
+        item_keys = set(item)
+        if (
+            not required_entry_keys.issubset(item_keys)
+            or item_keys - required_entry_keys - optional_entry_keys
+        ):
             raise ValueError("invalid legend entry schema")
         label = item.get("label")
         color_description = item.get("color_description")
@@ -348,18 +363,32 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         entry_kind = item.get("entry_kind")
         if not isinstance(label, str) or not label.strip():
             raise ValueError("legend label must be non-empty text")
-        if not isinstance(color_description, str):
-            raise ValueError("color_description must be text")
-        if not isinstance(marker_or_style, str):
-            raise ValueError("marker_or_style must be text")
+        if color_description is not None and not isinstance(color_description, str):
+            raise ValueError("color_description must be text or null")
+        if marker_or_style is not None and not isinstance(marker_or_style, str):
+            raise ValueError("marker_or_style must be text or null")
         if entry_kind not in allowed_kinds:
             raise ValueError("unsupported legend entry kind")
-        parsed_entries.append({
+        parsed_entry: dict[str, Any] = {
             "label": label.strip(),
-            "color_description": color_description.strip(),
-            "marker_or_style": marker_or_style.strip(),
+            "color_description": color_description.strip() if isinstance(color_description, str) else "",
+            "marker_or_style": marker_or_style.strip() if isinstance(marker_or_style, str) else "",
             "entry_kind": entry_kind,
-        })
+        }
+        if "matched_series_index" in item:
+            matched_index = item.get("matched_series_index")
+            # JSON null means the optional association was not supplied.
+            if matched_index is not None:
+                if entry_kind != "SERIES_IDENTITY":
+                    raise ValueError("matched_series_index is only valid for SERIES_IDENTITY")
+                if (
+                    isinstance(matched_index, bool)
+                    or not isinstance(matched_index, int)
+                    or matched_index < 0
+                ):
+                    raise ValueError("matched_series_index must be a non-negative integer")
+                parsed_entry["matched_series_index"] = matched_index
+        parsed_entries.append(parsed_entry)
     axes = payload.get("axes")
     axis_fields = (
         "x_title", "x_unit", "left_y_title", "left_y_unit",
@@ -1533,14 +1562,26 @@ class OpencodeCliSemanticProvider:
     ) -> dict[str, Any] | None:
         """Read one Panel image once; failures preserve deterministic CV output."""
         self.last_usage = {}
+        self.last_panel_error_type = None
+        self.last_panel_error_status = None
         try:
             prompt = build_panel_semantics_prompt(series_visual_summary)
             payload = self._run_prompt(prompt, image_path=panel_image_path)
             if self._last_run_timed_out:
                 raise _OpencodeCliFailure("TIMEOUT_EXPIRED")
-            return parse_panel_semantics_payload(payload)
+            try:
+                return parse_panel_semantics_payload(payload)
+            except (TypeError, ValueError) as exc:
+                self.last_panel_error_status = "INVALID_RESPONSE"
+                self.last_panel_error_type = type(exc).__name__
+                raise
         except Exception as exc:
             code = exc.code if isinstance(exc, _OpencodeCliFailure) else type(exc).__name__
+            if self.last_panel_error_status is None:
+                self.last_panel_error_status = "FAILED"
+                self.last_panel_error_type = (
+                    "TimeoutError" if code == "TIMEOUT_EXPIRED" else type(exc).__name__
+                )
             _LOGGER.warning(
                 "OpenCode CLI Panel request failed; preserving deterministic output (%s)",
                 code,
