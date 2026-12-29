@@ -363,29 +363,31 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         entry_kind = item.get("entry_kind")
         if not isinstance(label, str) or not label.strip():
             raise ValueError("legend label must be non-empty text")
-        if not isinstance(color_description, str):
-            raise ValueError("color_description must be text")
-        if not isinstance(marker_or_style, str):
-            raise ValueError("marker_or_style must be text")
+        if color_description is not None and not isinstance(color_description, str):
+            raise ValueError("color_description must be text or null")
+        if marker_or_style is not None and not isinstance(marker_or_style, str):
+            raise ValueError("marker_or_style must be text or null")
         if entry_kind not in allowed_kinds:
             raise ValueError("unsupported legend entry kind")
         parsed_entry: dict[str, Any] = {
             "label": label.strip(),
-            "color_description": color_description.strip(),
-            "marker_or_style": marker_or_style.strip(),
+            "color_description": color_description.strip() if isinstance(color_description, str) else "",
+            "marker_or_style": marker_or_style.strip() if isinstance(marker_or_style, str) else "",
             "entry_kind": entry_kind,
         }
         if "matched_series_index" in item:
             matched_index = item.get("matched_series_index")
-            if entry_kind != "SERIES_IDENTITY":
-                raise ValueError("matched_series_index is only valid for SERIES_IDENTITY")
-            if (
-                isinstance(matched_index, bool)
-                or not isinstance(matched_index, int)
-                or matched_index < 0
-            ):
-                raise ValueError("matched_series_index must be a non-negative integer")
-            parsed_entry["matched_series_index"] = matched_index
+            # JSON null means the optional association was not supplied.
+            if matched_index is not None:
+                if entry_kind != "SERIES_IDENTITY":
+                    raise ValueError("matched_series_index is only valid for SERIES_IDENTITY")
+                if (
+                    isinstance(matched_index, bool)
+                    or not isinstance(matched_index, int)
+                    or matched_index < 0
+                ):
+                    raise ValueError("matched_series_index must be a non-negative integer")
+                parsed_entry["matched_series_index"] = matched_index
         parsed_entries.append(parsed_entry)
     axes = payload.get("axes")
     axis_fields = (
