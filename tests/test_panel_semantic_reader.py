@@ -166,6 +166,22 @@ def test_panel_response_accepts_optional_matched_index_and_normal_axis_fields():
         parse_panel_semantics_payload(response)
 
 
+def test_panel_response_normalizes_null_optional_legend_fields():
+    for entry_kind in ("SERIES_IDENTITY", "INLINE_ANNOTATION", "STATISTICAL_SUMMARY"):
+        response = _payload(legends=[{
+            "label": "Observed entry",
+            "color_description": None,
+            "marker_or_style": None,
+            "entry_kind": entry_kind,
+            "matched_series_index": None,
+        }])
+
+        parsed_entry = parse_panel_semantics_payload(response)["legend_entries"][0]
+        assert parsed_entry["color_description"] == ""
+        assert parsed_entry["marker_or_style"] == ""
+        assert "matched_series_index" not in parsed_entry
+
+
 def test_vlm_legend_binding_is_one_to_one_and_branches_inherit_parent_identity():
     parent = _record("series_A", (210, 35, 35))
     branch_1 = _record("series_A_branch_01", (210, 35, 35), points=[object(), object()])
