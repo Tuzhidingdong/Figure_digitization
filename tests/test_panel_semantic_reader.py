@@ -662,13 +662,13 @@ def test_vlm_axis_exclusion_preserves_deterministic_target_axis_records():
             "expected_units": ["%"],
         },
     }
+    axes = {
+        "left_y_title": "Average 99%",
+        "left_y_unit": "mA cm⁻²",
+    }
+    pipeline._backfill_vlm_panel_axis_fields([record], axes)
     filtered = pipeline._filter_vlm_non_target_axis_records(
-        [record],
-        {
-            "left_y_title": "Average 99%",
-            "left_y_unit": None,
-        },
-        task_profile,
+        [record], axes, task_profile,
     )
 
     assert filtered == [record]
