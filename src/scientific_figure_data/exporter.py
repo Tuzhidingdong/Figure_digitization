@@ -395,6 +395,43 @@ def _profile_panel_gate_reasons(
     target_patterns = target_selection.get("y_axis_patterns")
     axis_text_parts = []
     panel_ocr_parts = []
+
+    # Preserve a genuine dual-Y target when the opposite side has its own
+    # expected unit and side-specific target-axis label evidence. Panel-wide
+    # titles and figure-level OCR alone are deliberately insufficient.
+    explicit_target_unit_sides: set[str] = set()
+    for candidate in panel_series:
+        candidate_provenance = candidate.get("trace_provenance")
+        candidate_provenance = (
+            candidate_provenance if isinstance(candidate_provenance, dict) else {}
+        )
+        candidate_metadata = candidate_provenance.get("metadata")
+        candidate_metadata = (
+            candidate_metadata if isinstance(candidate_metadata, dict) else {}
+        )
+        candidate_side = str(
+            candidate_provenance.get("y_axis_side") or ""
+        ).strip().upper()
+        candidate_unit = _profile_gate_text(
+            candidate.get("y_unit") or candidate_metadata.get("y_unit")
+        )
+        candidate_axis_labels = candidate_metadata.get("axis_label_evidence")
+        if (
+            candidate_side in {"LEFT", "RIGHT"}
+            and isinstance(candidate_axis_labels, dict)
+            and _profile_pattern_matches(
+                target_selection.get("expected_units"), candidate_unit,
+            )
+        ):
+            side_label_field = (
+                "y_left_label" if candidate_side == "LEFT" else "y_right_label"
+            )
+            side_label = _profile_gate_text(
+                candidate_axis_labels.get(side_label_field)
+            )
+            if _profile_pattern_matches(target_patterns, side_label):
+                explicit_target_unit_sides.add(candidate_side)
+
     explicit_non_target_axis = False
     for item in panel_series:
         provenance = item.get("trace_provenance")
@@ -446,7 +483,15 @@ def _profile_panel_gate_reasons(
                 target_selection.get("expected_units"), y_unit_text,
             )
         ):
-            explicit_non_target_axis = True
+            current_side = str(
+                provenance.get("y_axis_side") or ""
+            ).strip().upper()
+            opposite_side = (
+                "RIGHT" if current_side == "LEFT" else
+                "LEFT" if current_side == "RIGHT" else None
+            )
+            if opposite_side not in explicit_target_unit_sides:
+                explicit_non_target_axis = True
 
         # Axis calibration may be attached to the exported series or carried
         # in trace metadata. Preserve the profile's existing two-sided rule by
