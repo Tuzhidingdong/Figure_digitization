@@ -696,17 +696,18 @@ def _is_eligible_panel_legend_text(
         r"(?:[eE][+\-]?\d+)?(?:\s*(?:\^\s*[+\-]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+))?$"
     )
     panel_pattern = re.compile(r"^\(?[A-Za-z]\)?$")
+    multiplier_annotation_pattern = re.compile(r"^\d+(?:[.,]\d+)?\s*[xX×]$")
     numeric_unit_clause_pattern = re.compile(
         r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
         r"(?:[eE][+\-]?\d+)?\s*"
-        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+ \-{}]*"
-        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+ \-{}]*)*$"
+        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
     )
     numeric_unit_space_segment_pattern = re.compile(
         r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
         r"(?:[eE][+\-]?\d+)?\s+"
-        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+ \-{}]*"
-        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+ \-{}]*)*",
+        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*",
         re.IGNORECASE,
     )
     statistical_summary_pattern = re.compile(
@@ -767,6 +768,7 @@ def _is_eligible_panel_legend_text(
         or not text
         or numeric_pattern.fullmatch(text)
         or panel_pattern.fullmatch(text)
+        or multiplier_annotation_pattern.fullmatch(text)
     ):
         return False
     if (
