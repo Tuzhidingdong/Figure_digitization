@@ -753,6 +753,8 @@ class OpenAICompatibleSemanticProvider:
         self.timeout_s = timeout_s if timeout_s is not None else supplied.timeout_s if config is not None else environment.timeout_s
         self.max_retries = max_retries if max_retries is not None else supplied.max_retries if config is not None else environment.max_retries
         SemanticProviderConfig(timeout_s=float(self.timeout_s), max_retries=int(self.max_retries))
+        self.last_panel_error_status: str | None = None
+        self.last_panel_error_type: str | None = None
 
     def _endpoint(self) -> str:
         if not self.base_url:
@@ -786,7 +788,10 @@ class OpenAICompatibleSemanticProvider:
                     message = ''.join((part.get('text', '') for part in message if isinstance(part, Mapping)))
                 if not isinstance(message, str):
                     raise ValueError('provider message content is not text')
-                return json.loads(message)
+                try:
+                    return json.loads(message)
+                except json.JSONDecodeError:
+                    return _parse_json_document(message)
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 retryable = exc.code == 429 or exc.code >= 500
@@ -799,7 +804,7 @@ class OpenAICompatibleSemanticProvider:
             except (KeyError, IndexError, TypeError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
                 last_error = exc
                 break
-        raise RuntimeError(type(last_error).__name__ if last_error else 'provider request failed')
+        raise RuntimeError(type(last_error).__name__ if last_error else 'provider request failed') from last_error
 
     def assess_figure(self, task_profile: Mapping[str, Any], caption: str, ocr_text: str, image_bytes: bytes | None=None, image_mime_type: str='image/png') -> SemanticFigureAssessment:
         try:
@@ -828,6 +833,48 @@ class OpenAICompatibleSemanticProvider:
         except Exception as exc:
             _LOGGER.warning('Semantic condition request failed; returning ABSTAIN (%s)', type(exc).__name__)
             return NullSemanticProvider().attribute_conditions(task_profile, context_blocks)
+
+
+    def read_panel_semantics(
+        self,
+        panel_image_path: str | Path,
+        series_visual_summary: Sequence[Mapping[str, Any]],
+    ) -> dict[str, Any] | None:
+        """Read one Panel image using an OpenAI-compatible vision endpoint.
+
+        Failures preserve deterministic computer-vision output. No semantic
+        response is allowed to provide sampled curve coordinates.
+        """
+        self.last_panel_error_status = None
+        self.last_panel_error_type = None
+        try:
+            prompt = build_panel_semantics_prompt(series_visual_summary)
+            image_bytes = Path(panel_image_path).read_bytes()
+            payload = self._request_json(
+                prompt,
+                image_bytes=image_bytes,
+                image_mime_type="image/png",
+            )
+            try:
+                return parse_panel_semantics_payload(payload)
+            except (TypeError, ValueError) as exc:
+                self.last_panel_error_status = "INVALID_RESPONSE"
+                self.last_panel_error_type = type(exc).__name__
+                raise
+        except Exception as exc:
+            if self.last_panel_error_status is None:
+                self.last_panel_error_status = "FAILED"
+                cause = exc.__cause__
+                self.last_panel_error_type = (
+                    type(cause).__name__
+                    if isinstance(exc, RuntimeError) and cause is not None
+                    else type(exc).__name__
+                )
+            _LOGGER.warning(
+                "Semantic Panel request failed; preserving deterministic output (%s)",
+                self.last_panel_error_type or type(exc).__name__,
+            )
+            return None
 
 
 

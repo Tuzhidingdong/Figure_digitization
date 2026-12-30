@@ -19,6 +19,27 @@ def _figure_payload() -> dict:
 def _response(content: str) -> io.BytesIO:
     return io.BytesIO(json.dumps({'choices': [{'message': {'content': content}}]}).encode())
 
+
+def _panel_payload() -> dict:
+    return {
+        "legend_entries": [{
+            "label": "Sample A",
+            "color_description": "blue",
+            "marker_or_style": "solid line",
+            "entry_kind": "SERIES_IDENTITY",
+            "matched_series_index": 0,
+        }],
+        "axes": {
+            "x_title": "Time",
+            "x_unit": "s",
+            "left_y_title": "Capacity",
+            "left_y_unit": "mAh g-1",
+            "right_y_title": None,
+            "right_y_unit": None,
+        },
+        "inline_conditions": [],
+    }
+
 def _provider(**kwargs) -> OpenAICompatibleSemanticProvider:
     return OpenAICompatibleSemanticProvider(base_url='http://localhost:11434/v1', model='local-test-model', timeout_s=0.01, max_retries=0, **kwargs)
 
@@ -152,6 +173,108 @@ def test_environment_config_and_no_endpoint_are_safe(monkeypatch):
     monkeypatch.delenv('OPENAI_BASE_URL', raising=False)
     no_endpoint = OpenAICompatibleSemanticProvider(model='env-model')
     assert no_endpoint.assess_figure(_profile(), '', '').status == 'ABSTAIN'
+
+
+
+def test_openai_compatible_panel_reader_posts_local_image_without_api_key(
+    monkeypatch, tmp_path: Path,
+):
+    monkeypatch.delenv("SFD_SEMANTIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    image_path = tmp_path / "panel.png"
+    image_path.write_bytes(b"local-panel-png-bytes")
+    captured = {}
+
+    provider = OpenAICompatibleSemanticProvider(
+        base_url="http://127.0.0.1:11434/v1",
+        model="qwen2.5vl:3b",
+        timeout_s=0.5,
+        max_retries=0,
+    )
+
+    def fake_urlopen(request, timeout):
+        captured["request"] = request
+        captured["payload"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return _response(json.dumps(_panel_payload()))
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.urllib.request.urlopen",
+        fake_urlopen,
+    )
+    result = provider.read_panel_semantics(
+        image_path,
+        [{"series_index": 0, "color_rgb": [20, 80, 220]}],
+    )
+
+    assert result is not None
+    assert result["legend_entries"][0]["matched_series_index"] == 0
+    assert provider.last_panel_error_status is None
+    assert provider.last_panel_error_type is None
+    assert captured["request"].get_header("Authorization") is None
+    assert captured["payload"]["model"] == "qwen2.5vl:3b"
+    content = captured["payload"]["messages"][0]["content"]
+    image_url = content[1]["image_url"]["url"]
+    assert image_url.startswith("data:image/png;base64,")
+    assert base64.b64decode(image_url.split(",", 1)[1]) == b"local-panel-png-bytes"
+    assert captured["timeout"] == pytest.approx(0.5)
+
+
+def test_openai_compatible_panel_reader_accepts_markdown_json_fence(
+    monkeypatch, tmp_path: Path,
+):
+    image_path = tmp_path / "panel.png"
+    image_path.write_bytes(b"png")
+    content = chr(96) * 3 + "json\n" + json.dumps(_panel_payload()) + "\n" + chr(96) * 3
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.urllib.request.urlopen",
+        lambda request, timeout: _response(content),
+    )
+
+    provider = _provider()
+    result = provider.read_panel_semantics(image_path, [{"series_index": 0}])
+
+    assert result is not None
+    assert result["axes"]["left_y_unit"] == "mAh g-1"
+    assert provider.last_panel_error_status is None
+
+
+def test_openai_compatible_panel_reader_rejects_numeric_coordinate_keys(
+    monkeypatch, tmp_path: Path,
+):
+    image_path = tmp_path / "panel.png"
+    image_path.write_bytes(b"png")
+    payload = _panel_payload()
+    payload["coordinates"] = [[0, 1], [1, 2]]
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.urllib.request.urlopen",
+        lambda request, timeout: _response(json.dumps(payload)),
+    )
+
+    provider = _provider()
+    assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+    assert provider.last_panel_error_status == "INVALID_RESPONSE"
+    assert provider.last_panel_error_type == "ValueError"
+
+
+def test_openai_compatible_panel_reader_times_out_fail_closed(
+    monkeypatch, tmp_path: Path,
+):
+    image_path = tmp_path / "panel.png"
+    image_path.write_bytes(b"png")
+
+    def timeout(request, timeout):
+        raise TimeoutError("offline mock timeout")
+
+    monkeypatch.setattr(
+        "scientific_figure_data.semantic_provider.urllib.request.urlopen",
+        timeout,
+    )
+    provider = _provider()
+
+    assert provider.read_panel_semantics(image_path, [{"series_index": 0}]) is None
+    assert provider.last_panel_error_status == "FAILED"
+    assert provider.last_panel_error_type == "TimeoutError"
 
 
 def _condition_payload() -> dict:
