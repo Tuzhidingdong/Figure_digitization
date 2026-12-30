@@ -6940,6 +6940,23 @@ def _bind_vlm_panel_legend_identities_to_records(
             branch_record.metadata = branch_metadata
     return assigned
 
+
+_VLM_NUMERIC_UNIT_CLAUSE_PATTERN = re.compile(
+    r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+    r"(?:[eE][+\-]?\d+)?\s*"
+    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
+)
+_VLM_NUMERIC_UNIT_EXPRESSION_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)"
+    r"(?:[eE][+\-]?\d+)?\s*"
+    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻+\-{}]*){0,2}",
+    re.IGNORECASE,
+)
+
+
+
 def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
     """Recognize numeric operating expressions without treating them as axis units."""
     if not isinstance(value, str) or not value.strip():
