@@ -376,7 +376,7 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
     forbidden = _contains_forbidden_output_key(payload)
     if forbidden:
         raise ValueError(f"numeric payload field is forbidden: {forbidden}")
-    if not isinstance(payload, Mapping):
+    if not isinstance(payload, dict):
         raise ValueError("Panel response must be an object")
     allowed_root_keys = {"legend_entries", "axes", "inline_conditions"}
     if set(payload) - allowed_root_keys:
