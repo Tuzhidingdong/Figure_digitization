@@ -6,8 +6,8 @@ from PIL import Image
 from scientific_figure_data import pipeline
 from scientific_figure_data.pipeline import _panel_was_explicitly_excluded_by_profile
 from scientific_figure_data.exporter import _causal_contexts_for_series, _causal_object_name
-from scientific_figure_data.models import SeriesRecord
 from scientific_figure_data.legend_mask import _is_eligible_panel_legend_text
+from scientific_figure_data.models import SeriesRecord
 from scientific_figure_data.semantic_provider import (
     OpencodeCliSemanticProvider,
     build_panel_semantics_prompt,
@@ -154,18 +154,16 @@ def test_panel_response_accepts_optional_matched_index_and_normal_axis_fields():
     assert parsed["axes"]["x_unit"] == "s"
     assert parsed["axes"]["left_y_title"] == "Efficiency"
 
-    response["legend_entries"][0]["matched_series_index"] = -1
-    with pytest.raises(ValueError, match="matched_series_index"):
-        parse_panel_semantics_payload(response)
-
-    response["legend_entries"][0]["matched_series_index"] = True
-    with pytest.raises(ValueError, match="matched_series_index"):
-        parse_panel_semantics_payload(response)
+    for invalid_index in (-1, True, "0", 0.5):
+        response["legend_entries"][0]["matched_series_index"] = invalid_index
+        parsed = parse_panel_semantics_payload(response)
+        assert "matched_series_index" not in parsed["legend_entries"][0]
 
     response["legend_entries"][0]["entry_kind"] = "INLINE_ANNOTATION"
     response["legend_entries"][0]["matched_series_index"] = 0
-    with pytest.raises(ValueError, match="only valid for SERIES_IDENTITY"):
-        parse_panel_semantics_payload(response)
+    parsed = parse_panel_semantics_payload(response)
+    assert parsed["legend_entries"][0]["entry_kind"] == "INLINE_ANNOTATION"
+    assert "matched_series_index" not in parsed["legend_entries"][0]
 
 
 def test_panel_response_normalizes_null_optional_legend_fields():
