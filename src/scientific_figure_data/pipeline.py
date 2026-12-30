@@ -6982,7 +6982,32 @@ def _backfill_vlm_panel_axis_fields(
         axis_values[title_key] = title or None
         axis_values[unit_key] = unit or None
 
+    panel_condition_texts = list(dict.fromkeys(
+        value for values in side_conditions.values() for value in values
+    ))
     for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        if panel_condition_texts:
+            contexts = metadata.get("condition_contexts")
+            contexts = dict(contexts) if isinstance(contexts, dict) else {}
+            for context_key in ("PANEL_OCR", "PANEL"):
+                existing = str(contexts.get(context_key) or "").strip()
+                existing_lines = {
+                    " ".join(line.casefold().split())
+                    for line in existing.splitlines() if line.strip()
+                }
+                additions = []
+                for value in panel_condition_texts:
+                    normalized = " ".join(value.casefold().split())
+                    if normalized not in existing_lines:
+                        additions.append(value)
+                        existing_lines.add(normalized)
+                contexts[context_key] = "\n".join(
+                    item for item in (existing, *additions) if item
+                )
+            metadata["condition_contexts"] = contexts
+        record.metadata = metadata
+
         side = str(getattr(record, "y_axis_side", "") or "").upper()
         side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
         if side_key is not None:
@@ -7041,26 +7066,6 @@ def _backfill_vlm_panel_axis_fields(
             if isinstance(y_calibration, dict) and unit and not y_calibration.get("unit"):
                 y_calibration["unit"] = unit.strip()
 
-            condition_texts = side_conditions.get(side, [])
-            if condition_texts:
-                contexts = metadata.get("condition_contexts")
-                contexts = dict(contexts) if isinstance(contexts, dict) else {}
-                for context_key in ("PANEL_OCR", "PANEL"):
-                    existing = str(contexts.get(context_key) or "").strip()
-                    existing_lines = {
-                        " ".join(line.casefold().split())
-                        for line in existing.splitlines() if line.strip()
-                    }
-                    additions = []
-                    for value in condition_texts:
-                        normalized = " ".join(value.casefold().split())
-                        if normalized not in existing_lines:
-                            additions.append(value)
-                            existing_lines.add(normalized)
-                    contexts[context_key] = "\n".join(
-                        item for item in (existing, *additions) if item
-                    )
-                metadata["condition_contexts"] = contexts
             record.metadata = metadata
 
         if isinstance(axis_values.get("x_title"), str) and axis_values["x_title"].strip():
