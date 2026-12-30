@@ -6915,10 +6915,10 @@ def _bind_vlm_panel_legend_identities_to_records(
 
 
 _VLM_NUMERIC_UNIT_CLAUSE_PATTERN = re.compile(
-    r"^[+\\-−]?(?:(?:\\d+(?:[.,]\\d*)?)|(?:[.,]\\d+))"
-    r"(?:[eE][+\\-]?\\d+)?\\s*"
-    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\\-{}]*"
-    r"(?:\\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\\-{}]*)*$"
+    r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+    r"(?:[eE][+\-]?\d+)?\s*"
+    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
 )
 
 
@@ -6930,7 +6930,7 @@ def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
     if _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text):
         return True
     clauses = re.split(
-        r"\\s*(?:[,;@])\\s*|\\s+\\b(?:for|at|and)\\b\\s+",
+        r"\s*(?:[,;@])\s*|\s+\b(?:for|at|and)\b\s+",
         text,
         flags=re.IGNORECASE,
     )
@@ -6960,7 +6960,7 @@ def _backfill_vlm_panel_axis_fields(
         conditions = side_conditions[side_key.upper()]
 
         if unit and (
-            re.match(r"^[+\\-−]?\\s*\\d", unit)
+            re.match(r"^[+\-−]?\s*\d", unit)
             or _vlm_axis_text_is_numeric_condition(unit)
         ):
             conditions.append(unit)
@@ -6974,7 +6974,7 @@ def _backfill_vlm_panel_axis_fields(
             if embedded_unit:
                 title = parsed_title
                 if (
-                    re.match(r"^[+\\-−]?\\s*\\d", embedded_unit)
+                    re.match(r"^[+\-−]?\s*\d", embedded_unit)
                     or _vlm_axis_text_is_numeric_condition(embedded_unit)
                 ):
                     conditions.append(f"{parsed_title} ({embedded_unit})")
@@ -7022,7 +7022,7 @@ def _backfill_vlm_panel_axis_fields(
                         if normalized not in existing_lines:
                             additions.append(value)
                             existing_lines.add(normalized)
-                    contexts[context_key] = "\\n".join(
+                    contexts[context_key] = "\n".join(
                         item for item in (existing, *additions) if item
                     )
                 metadata["condition_contexts"] = contexts
