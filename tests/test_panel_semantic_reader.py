@@ -630,10 +630,9 @@ def test_vlm_numeric_axis_expressions_become_panel_condition_context():
     assert axes["right_y_title"] is None
     for record in (left, right):
         contexts = record.metadata["condition_contexts"]
-        assert contexts["PANEL_OCR"]
-        assert contexts["PANEL"]
-    assert "1.0 mA cm⁻²" in left.metadata["condition_contexts"]["PANEL_OCR"]
-    assert "Current density at 3 mA cm⁻² for 3 mAh cm⁻²" in right.metadata["condition_contexts"]["PANEL"]
+        assert "1.0 mA cm⁻²" in contexts["PANEL_OCR"]
+        assert "Current density at 3 mA cm⁻² for 3 mAh cm⁻²" in contexts["PANEL"]
+
 
     task_profile = {
         "condition_slots": [{
