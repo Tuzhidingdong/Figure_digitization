@@ -42,7 +42,9 @@ from .plot_region import (
     detect_achromatic_trace_family, detect_colored_y_axis_spines,
     estimate_ocr_text_ink_color,
 )
-from .legend_mask import extract_panel_legend_entries
+from .legend_mask import (
+    _is_eligible_panel_legend_text, extract_panel_legend_entries,
+)
 from .panel_segmentation import detect_panel_regions
 from .trace_spec import (
     generate_trace_specification, generate_vector_geometry_trace_specification,
@@ -6652,15 +6654,32 @@ def _vlm_color_description_rgb(value: Any) -> tuple[int, int, int] | None:
 def _bind_vlm_panel_legend_identities_to_records(
     records: list[SeriesRecord],
     legend_entries: list[dict[str, Any]],
+    task_profile: dict[str, Any] | None = None,
 ) -> int:
     """Bind Panel legend identities by explicit series index, then colour fallback."""
     if not records or not legend_entries:
         return 0
 
-    identity_entries = [
-        item for item in legend_entries
-        if isinstance(item, dict) and item.get("entry_kind") == "SERIES_IDENTITY"
-    ]
+    from .semantic_provider import _is_panel_prompt_placeholder_text
+
+    selection = (
+        task_profile.get("target_selection")
+        if isinstance(task_profile, dict) else {}
+    )
+    selection = selection if isinstance(selection, dict) else {}
+    profile_legend_patterns = selection.get("legend_exclude_patterns")
+    identity_entries = []
+    for item in legend_entries:
+        if not isinstance(item, dict) or item.get("entry_kind") != "SERIES_IDENTITY":
+            continue
+        label = item.get("label")
+        if (
+            not isinstance(label, str)
+            or _is_panel_prompt_placeholder_text(label)
+            or not _is_eligible_panel_legend_text(label, profile_legend_patterns)
+        ):
+            continue
+        identity_entries.append(item)
     if not identity_entries:
         return 0
     entry_count = len(identity_entries)
@@ -6895,12 +6914,76 @@ def _bind_vlm_panel_legend_identities_to_records(
     return assigned
 
 
+_VLM_NUMERIC_UNIT_CLAUSE_PATTERN = re.compile(
+    r"^[+\\-−]?(?:(?:\\d+(?:[.,]\\d*)?)|(?:[.,]\\d+))"
+    r"(?:[eE][+\\-]?\\d+)?\\s*"
+    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\\-{}]*"
+    r"(?:\\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\\-{}]*)*$"
+)
+
+
+def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
+    """Recognize numeric operating expressions without treating them as axis units."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    text = " ".join(value.split())
+    if _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text):
+        return True
+    clauses = re.split(
+        r"\\s*(?:[,;@])\\s*|\\s+\\b(?:for|at|and)\\b\\s+",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if len(clauses) >= 2 and all(
+        _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(clause.strip())
+        for clause in clauses
+    ):
+        return True
+    return False
+
+
 def _backfill_vlm_panel_axis_fields(
     records: list[SeriesRecord],
     axes: dict[str, Any],
 ) -> list[SeriesRecord]:
-    """Backfill missing axis labels/units and reapply configured axis exclusions."""
+    """Backfill clean axis labels/units and route numeric expressions to conditions."""
     axis_values = axes if isinstance(axes, dict) else {}
+    side_conditions: dict[str, list[str]] = {"LEFT": [], "RIGHT": []}
+
+    for side_key in ("left", "right"):
+        title_key = f"{side_key}_y_title"
+        unit_key = f"{side_key}_y_unit"
+        raw_title = axis_values.get(title_key)
+        raw_unit = axis_values.get(unit_key)
+        title = " ".join(raw_title.split()).strip() if isinstance(raw_title, str) else None
+        unit = " ".join(raw_unit.split()).strip() if isinstance(raw_unit, str) else None
+        conditions = side_conditions[side_key.upper()]
+
+        if unit and (
+            re.match(r"^[+\\-−]?\\s*\\d", unit)
+            or _vlm_axis_text_is_numeric_condition(unit)
+        ):
+            conditions.append(unit)
+            unit = None
+
+        if title and _vlm_axis_text_is_numeric_condition(title):
+            conditions.append(title)
+            title = None
+        elif title:
+            parsed_title, embedded_unit = split_axis_label_unit(title)
+            if embedded_unit:
+                title = parsed_title
+                if (
+                    re.match(r"^[+\\-−]?\\s*\\d", embedded_unit)
+                    or _vlm_axis_text_is_numeric_condition(embedded_unit)
+                ):
+                    conditions.append(f"{parsed_title} ({embedded_unit})")
+                elif not unit:
+                    unit = embedded_unit
+
+        axis_values[title_key] = title or None
+        axis_values[unit_key] = unit or None
+
     for record in records:
         side = str(getattr(record, "y_axis_side", "") or "").upper()
         side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
@@ -6922,6 +7005,27 @@ def _backfill_vlm_panel_axis_fields(
             y_calibration = metadata.get("y_calibration")
             if isinstance(y_calibration, dict) and unit and not y_calibration.get("unit"):
                 y_calibration["unit"] = unit.strip()
+
+            condition_texts = side_conditions.get(side, [])
+            if condition_texts:
+                contexts = metadata.get("condition_contexts")
+                contexts = dict(contexts) if isinstance(contexts, dict) else {}
+                for context_key in ("PANEL_OCR", "PANEL"):
+                    existing = str(contexts.get(context_key) or "").strip()
+                    existing_lines = {
+                        " ".join(line.casefold().split())
+                        for line in existing.splitlines() if line.strip()
+                    }
+                    additions = []
+                    for value in condition_texts:
+                        normalized = " ".join(value.casefold().split())
+                        if normalized not in existing_lines:
+                            additions.append(value)
+                            existing_lines.add(normalized)
+                    contexts[context_key] = "\\n".join(
+                        item for item in (existing, *additions) if item
+                    )
+                metadata["condition_contexts"] = contexts
             record.metadata = metadata
 
         if isinstance(axis_values.get("x_title"), str) and axis_values["x_title"].strip():
@@ -6939,7 +7043,7 @@ def _filter_vlm_non_target_axis_records(
     axes: dict[str, Any],
     task_profile: dict[str, Any],
 ) -> list[SeriesRecord]:
-    """Re-run Task Profile axis exclusions independently for each assigned Y side."""
+    """Apply profile exclusions without deleting deterministic target-axis evidence."""
     selection = task_profile.get("target_selection")
     selection = selection if isinstance(selection, dict) else {}
     patterns = [
@@ -6948,14 +7052,30 @@ def _filter_vlm_non_target_axis_records(
     ]
     if not patterns:
         return records
+
+    target_patterns = [
+        *(selection.get("y_axis_patterns") or []),
+        *(selection.get("y_axis_title_patterns") or []),
+    ]
+    expected_units = selection.get("expected_units") or []
     axes = axes if isinstance(axes, dict) else {}
+
+    def matches_any(value: str, candidates: list[Any]) -> bool:
+        for pattern in candidates:
+            try:
+                if re.search(str(pattern), value, flags=re.IGNORECASE):
+                    return True
+            except re.error:
+                continue
+        return False
+
     kept: list[SeriesRecord] = []
     for record in records:
         side = str(getattr(record, "y_axis_side", "") or "").upper()
         side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
-        side_text = ""
+        vlm_side_text = ""
         if side_key is not None:
-            side_text = " ".join(
+            vlm_side_text = " ".join(
                 str(axes.get(f"{side_key}_y_{field}") or "")
                 for field in ("title", "unit")
             )
@@ -6965,7 +7085,7 @@ def _filter_vlm_non_target_axis_records(
             value for value in (record_y_label, record_y_unit) if value
         )
         side_text = " ".join(
-            part for part in (side_text, record_y_label_unit) if part
+            part for part in (vlm_side_text, record_y_label_unit) if part
         )
         excluded_by = None
         for pattern in patterns:
@@ -6975,7 +7095,50 @@ def _filter_vlm_non_target_axis_records(
                     break
             except re.error:
                 continue
+
         metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        side_axis_titles = metadata.get("panel_axis_titles")
+        side_axis_titles = side_axis_titles if isinstance(side_axis_titles, dict) else {}
+        prior_axis = side_axis_titles.get(side, {})
+        prior_axis = prior_axis if isinstance(prior_axis, dict) else {}
+        deterministic_titles = [
+            record_y_label,
+            str(metadata.get("y_axis_title") or "").strip(),
+            str(prior_axis.get("title") or "").strip(),
+        ]
+        title_matches_target = any(
+            title and matches_any(title, target_patterns)
+            for title in deterministic_titles
+        )
+        unit_matches_expected = bool(
+            record_y_unit and matches_any(record_y_unit, expected_units)
+        )
+        confirmed_target_side = (
+            side in {"LEFT", "RIGHT"}
+            and str(metadata.get("target_y_axis_side") or "").upper() == side
+        )
+        has_clear_non_target_unit = bool(
+            record_y_unit and expected_units and not unit_matches_expected
+        )
+        deterministic_target_evidence = (
+            (title_matches_target and unit_matches_expected)
+            or (confirmed_target_side and not has_clear_non_target_unit)
+        )
+
+        if excluded_by is not None and deterministic_target_evidence:
+            metadata["panel_semantic_axis_exclusion"] = {
+                "status": "RETAINED_DETERMINISTIC_TARGET_EVIDENCE",
+                "conflicting_pattern": excluded_by,
+                "axis_side": side,
+                "axis_text": side_text,
+                "target_title_match": title_matches_target,
+                "expected_unit_match": unit_matches_expected,
+                "confirmed_target_side": confirmed_target_side,
+            }
+            record.metadata = metadata
+            kept.append(record)
+            continue
+
         if excluded_by is not None:
             metadata["panel_semantic_axis_exclusion"] = {
                 "status": "EXCLUDED_BY_PROFILE_PATTERN",
@@ -6985,6 +7148,7 @@ def _filter_vlm_non_target_axis_records(
             }
             record.metadata = metadata
             continue
+
         metadata["panel_semantic_axis_exclusion"] = {
             "status": "RETAINED",
             "axis_side": side,
@@ -7181,7 +7345,9 @@ def _read_and_apply_panel_semantics(
         return finish()
 
     legend_entries = payload.get("legend_entries", [])
-    assigned = _bind_vlm_panel_legend_identities_to_records(valid_records, legend_entries)
+    assigned = _bind_vlm_panel_legend_identities_to_records(
+        valid_records, legend_entries, task_profile=task_profile,
+    )
     axes = payload.get("axes", {})
     _backfill_vlm_panel_axis_fields(valid_records, axes)
     filtered_records = _filter_vlm_non_target_axis_records(records, axes, task_profile)
