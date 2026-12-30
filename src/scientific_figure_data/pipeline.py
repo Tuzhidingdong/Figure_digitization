@@ -6995,13 +6995,49 @@ def _backfill_vlm_panel_axis_fields(
             if isinstance(unit, str) and unit.strip() and not str(record.y_unit or "").strip():
                 record.y_unit = unit.strip()
             metadata = record.metadata if isinstance(record.metadata, dict) else {}
-            metadata.setdefault("panel_axis_titles", {})
-            if isinstance(metadata["panel_axis_titles"], dict):
-                metadata["panel_axis_titles"][side] = {
-                    "title": title.strip() if isinstance(title, str) else None,
-                    "unit": unit.strip() if isinstance(unit, str) else None,
-                    "source": "VLM_PANEL_SEMANTIC_READER",
+            panel_axis_titles = metadata.get("panel_axis_titles")
+            panel_axis_titles = panel_axis_titles if isinstance(panel_axis_titles, dict) else {}
+            existing_panel_axis = panel_axis_titles.get(side)
+            existing_panel_axis = (
+                existing_panel_axis if isinstance(existing_panel_axis, dict) else {}
+            )
+            deterministic_evidence = metadata.get("deterministic_y_axis_evidence")
+            deterministic_evidence = (
+                deterministic_evidence
+                if isinstance(deterministic_evidence, dict) else {}
+            )
+            if side not in deterministic_evidence:
+                deterministic_title = (
+                    str(record.y_label or "").strip()
+                    or str(metadata.get("y_axis_title") or "").strip()
+                    or str(existing_panel_axis.get("title") or "").strip()
+                    or None
+                )
+                deterministic_unit = (
+                    str(record.y_unit or "").strip()
+                    or str(metadata.get("y_axis_unit") or "").strip()
+                    or str(existing_panel_axis.get("unit") or "").strip()
+                    or None
+                )
+                deterministic_evidence[side] = {
+                    "title": deterministic_title,
+                    "unit": deterministic_unit,
+                    "target_y_axis_side": metadata.get("target_y_axis_side"),
                 }
+            metadata["deterministic_y_axis_evidence"] = deterministic_evidence
+
+            vlm_axis_titles = metadata.get("vlm_panel_axis_titles")
+            vlm_axis_titles = vlm_axis_titles if isinstance(vlm_axis_titles, dict) else {}
+            vlm_axis_titles[side] = {
+                "title": title.strip() if isinstance(title, str) else None,
+                "unit": unit.strip() if isinstance(unit, str) else None,
+                "source": "VLM_PANEL_SEMANTIC_READER",
+            }
+            metadata["vlm_panel_axis_titles"] = vlm_axis_titles
+            if side not in panel_axis_titles:
+                panel_axis_titles[side] = dict(vlm_axis_titles[side])
+            metadata["panel_axis_titles"] = panel_axis_titles
+
             y_calibration = metadata.get("y_calibration")
             if isinstance(y_calibration, dict) and unit and not y_calibration.get("unit"):
                 y_calibration["unit"] = unit.strip()
@@ -7097,28 +7133,50 @@ def _filter_vlm_non_target_axis_records(
                 continue
 
         metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        deterministic_by_side = metadata.get("deterministic_y_axis_evidence")
+        deterministic_by_side = (
+            deterministic_by_side if isinstance(deterministic_by_side, dict) else {}
+        )
+        deterministic_axis = deterministic_by_side.get(side)
+        deterministic_axis = (
+            deterministic_axis if isinstance(deterministic_axis, dict) else None
+        )
         side_axis_titles = metadata.get("panel_axis_titles")
         side_axis_titles = side_axis_titles if isinstance(side_axis_titles, dict) else {}
         prior_axis = side_axis_titles.get(side, {})
         prior_axis = prior_axis if isinstance(prior_axis, dict) else {}
-        deterministic_titles = [
-            record_y_label,
-            str(metadata.get("y_axis_title") or "").strip(),
-            str(prior_axis.get("title") or "").strip(),
-        ]
+        deterministic_titles = (
+            [str(deterministic_axis.get("title") or "").strip()]
+            if deterministic_axis is not None else [
+                record_y_label,
+                str(metadata.get("y_axis_title") or "").strip(),
+                str(prior_axis.get("title") or "").strip(),
+            ]
+        )
+        deterministic_units = (
+            [str(deterministic_axis.get("unit") or "").strip()]
+            if deterministic_axis is not None else [record_y_unit]
+        )
         title_matches_target = any(
             title and matches_any(title, target_patterns)
             for title in deterministic_titles
         )
-        unit_matches_expected = bool(
-            record_y_unit and matches_any(record_y_unit, expected_units)
+        unit_matches_expected = any(
+            unit and matches_any(unit, expected_units)
+            for unit in deterministic_units
+        )
+        target_side_value = (
+            deterministic_axis.get("target_y_axis_side")
+            if deterministic_axis is not None else metadata.get("target_y_axis_side")
         )
         confirmed_target_side = (
             side in {"LEFT", "RIGHT"}
-            and str(metadata.get("target_y_axis_side") or "").upper() == side
+            and str(target_side_value or "").upper() == side
         )
         has_clear_non_target_unit = bool(
-            record_y_unit and expected_units and not unit_matches_expected
+            expected_units
+            and any(deterministic_units)
+            and not unit_matches_expected
         )
         deterministic_target_evidence = (
             (title_matches_target and unit_matches_expected)
