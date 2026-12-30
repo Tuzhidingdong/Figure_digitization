@@ -395,6 +395,7 @@ def _profile_panel_gate_reasons(
     target_patterns = target_selection.get("y_axis_patterns")
     axis_text_parts = []
     panel_ocr_parts = []
+    explicit_non_target_axis = False
     for item in panel_series:
         provenance = item.get("trace_provenance")
         provenance = provenance if isinstance(provenance, dict) else {}
@@ -429,6 +430,23 @@ def _profile_panel_gate_reasons(
         # some Task Profile exclusions intentionally span both fields.
         if y_label_text and y_unit_text:
             axis_text_parts.append(f"{y_label_text} {y_unit_text}")
+
+        # A positive title/OCR elsewhere in this Panel must not override an
+        # explicitly excluded physical quantity on an individual exported curve.
+        series_axis_text = " ".join(
+            part for part in (
+                y_unit_text,
+                f"{y_label_text} {y_unit_text}" if y_label_text and y_unit_text else "",
+            )
+            if part
+        )
+        if (
+            _profile_pattern_matches(excluded_patterns, series_axis_text)
+            and not _profile_pattern_matches(
+                target_selection.get("expected_units"), y_unit_text,
+            )
+        ):
+            explicit_non_target_axis = True
 
         # Axis calibration may be attached to the exported series or carried
         # in trace metadata. Preserve the profile's existing two-sided rule by
@@ -498,7 +516,9 @@ def _profile_panel_gate_reasons(
     axis_text = "\n".join(axis_text_parts)
     panel_ocr = "\n".join(panel_ocr_parts)
     exclusion_text = "\n".join(part for part in (axis_text, panel_ocr) if part)
-    if (
+    if explicit_non_target_axis:
+        reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
+    elif (
         _profile_pattern_matches(excluded_patterns, exclusion_text)
         and not _profile_pattern_matches(target_patterns, exclusion_text)
     ):

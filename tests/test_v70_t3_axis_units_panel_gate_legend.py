@@ -125,6 +125,31 @@ def test_panel_gate_excludes_non_target_axis_using_combined_label_and_unit():
         )
 
 
+
+def test_panel_gate_non_target_y_unit_overrides_positive_panel_title_and_ocr():
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    target_selection = load_task_profile(profile_path)["target_selection"]
+    panel_series = [{
+        "y_label": "Capacity",
+        "y_unit": "mAh g{1",
+        "trace_provenance": {
+            "metadata": {
+                "panel_target_y_axis_title_evidence": "Coulombic efficiency (%)",
+                "profile_ocr_evidence": {
+                    "normalized_text": "Coulombic efficiency (%)",
+                },
+            },
+        },
+    }]
+
+    assert "NON_TARGET_PANEL_AXIS_MISMATCH" in _profile_panel_gate_reasons(
+        panel_series, target_selection,
+    )
+
+
 def test_panel_gate_keeps_dual_y_panel_when_target_axis_evidence_is_present():
     profile_path = (
         Path(__file__).resolve().parents[1]
