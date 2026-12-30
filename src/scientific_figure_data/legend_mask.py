@@ -696,6 +696,12 @@ def _is_eligible_panel_legend_text(
         r"(?:[eE][+\-]?\d+)?(?:\s*(?:\^\s*[+\-]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+))?$"
     )
     panel_pattern = re.compile(r"^\(?[A-Za-z]\)?$")
+    duration_only_pattern = re.compile(
+        r"^[\s]*[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
+        r"(?:ms|s|sec|secs|second|seconds|min|mins|minute|minutes|"
+        r"h|hr|hrs|hour|hours|d|day|days)\s*$",
+        re.IGNORECASE,
+    )
     multiplier_annotation_pattern = re.compile(r"^\d+(?:[.,]\d+)?\s*[xX×]$")
     numeric_unit_clause_pattern = re.compile(
         r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
@@ -767,6 +773,7 @@ def _is_eligible_panel_legend_text(
         excluded_by_profile()
         or not text
         or numeric_pattern.fullmatch(text)
+        or duration_only_pattern.fullmatch(text)
         or panel_pattern.fullmatch(text)
         or multiplier_annotation_pattern.fullmatch(text)
     ):
