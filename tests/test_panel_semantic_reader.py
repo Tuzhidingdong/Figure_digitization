@@ -685,6 +685,7 @@ def test_panel_parser_tolerates_lightweight_vlm_structural_variants():
             None,
             {"label": ""},
             {"label": "verbatim legend text"},
+            {"label": "Malformed kind", "entry_kind": {"kind": "invalid"}},
             {
                 "label": "Sample B",
                 "entry_kind": "SERIES_IDENTITY",
