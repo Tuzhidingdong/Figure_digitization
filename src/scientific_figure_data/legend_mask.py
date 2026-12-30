@@ -685,6 +685,128 @@ def apply_legend_exclusion_boxes(
 
 
 
+def _is_eligible_panel_legend_text(
+    value: Any,
+    profile_exclude_patterns: Any = None,
+) -> bool:
+    """Apply the deterministic text-only legend gate shared by CV and VLM paths."""
+    text = " ".join(str(value or "").split()).strip()
+    numeric_pattern = re.compile(
+        r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+        r"(?:[eE][+\-]?\d+)?(?:\s*(?:\^\s*[+\-]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+))?$"
+    )
+    panel_pattern = re.compile(r"^\(?[A-Za-z]\)?$")
+    multiplier_annotation_pattern = re.compile(r"^\d+(?:[.,]\d+)?\s*[xX×]$")
+    numeric_unit_clause_pattern = re.compile(
+        r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+        r"(?:[eE][+\-]?\d+)?\s*"
+        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
+    )
+    numeric_unit_space_segment_pattern = re.compile(
+        r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+        r"(?:[eE][+\-]?\d+)?\s+"
+        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*",
+        re.IGNORECASE,
+    )
+    statistical_summary_pattern = re.compile(
+        r"(?:=|≈)\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+    )
+    colon_numeric_annotation_pattern = re.compile(
+        r"[:：]\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
+    )
+    leading_statistical_value_pattern = re.compile(
+        r"^(?:avg\.?|average|mean|median|std\.?|sd)\s+"
+        r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))",
+        re.IGNORECASE,
+    )
+    axis_unit_title_pattern = re.compile(
+        r"(?i)^[A-Za-z][A-Za-z0-9 /_-]{1,48}\s*\([^)]*"
+        r"(?:[\^\{\-−]\s*\d|[⁻¹²³]|%)"
+        r"[^)]*\)$"
+    )
+    trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
+    generic_axis_words = {
+        "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
+        "capacity", "efficiency", "intensity", "current", "frequency",
+        "wavelength", "temperature", "absorbance", "retention",
+    }
+    generic_axis_phrases = {
+        "cycle number", "cycle life", "scan rate", "flow rate",
+        "sample number", "iteration number",
+    }
+
+    def excluded_by_profile() -> bool:
+        if not isinstance(profile_exclude_patterns, (list, tuple)):
+            return False
+        for pattern in profile_exclude_patterns:
+            try:
+                if re.search(str(pattern), text, flags=re.IGNORECASE):
+                    return True
+            except re.error:
+                continue
+        return False
+
+    def space_separated_numeric_unit_segments() -> bool:
+        position = 0
+        segment_count = 0
+        while position < len(text):
+            while position < len(text) and text[position].isspace():
+                position += 1
+            if position >= len(text):
+                break
+            match = numeric_unit_space_segment_pattern.match(text, position)
+            if match is None:
+                return False
+            segment_count += 1
+            position = match.end()
+        return segment_count >= 2
+
+    if (
+        excluded_by_profile()
+        or not text
+        or numeric_pattern.fullmatch(text)
+        or panel_pattern.fullmatch(text)
+        or multiplier_annotation_pattern.fullmatch(text)
+    ):
+        return False
+    if (
+        statistical_summary_pattern.search(text)
+        or colon_numeric_annotation_pattern.search(text)
+        or leading_statistical_value_pattern.search(text)
+        or axis_unit_title_pattern.fullmatch(text)
+    ):
+        return False
+    axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()
+    normalized_word = re.sub(r"[^a-z]", "", axis_phrase.casefold())
+    normalized_phrase = " ".join(
+        re.sub(r"[^a-z0-9]+", " ", axis_phrase.casefold()).split()
+    )
+    if (
+        normalized_word in generic_axis_words
+        or normalized_phrase in generic_axis_phrases
+    ):
+        return False
+    if not any(character.isalpha() for character in text):
+        return False
+
+    clauses = re.split(
+        r"\s*(?:[,;@])\s*|\s+\b(?:for|at|and)\b\s+",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if (
+        len(clauses) >= 2
+        and all(
+            numeric_unit_clause_pattern.fullmatch(clause.strip())
+            for clause in clauses
+        )
+    ) or space_separated_numeric_unit_segments():
+        return False
+    return sum(character.isalnum() for character in text) >= 2
+
+
 def extract_panel_legend_entries(
     image_path: Path,
     plot_box: tuple[int, int, int, int] | None,
@@ -737,66 +859,6 @@ def extract_panel_legend_entries(
             return [float(value) for value in polygon_box]
         return coerce_box(row.get("box"))
 
-    numeric_pattern = re.compile(
-        r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
-        r"(?:[eE][+\-]?\d+)?(?:\s*(?:\^\s*[+\-]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹]+))?$"
-    )
-    panel_pattern = re.compile(r"^\(?[A-Za-z]\)?$")
-    numeric_unit_clause_pattern = re.compile(
-        r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
-        r"(?:[eE][+\-]?\d+)?\s*"
-        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
-        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
-    )
-    numeric_unit_space_segment_pattern = re.compile(
-        r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
-        r"(?:[eE][+\-]?\d+)?\s+"
-        r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
-        r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*",
-        re.IGNORECASE,
-    )
-    statistical_summary_pattern = re.compile(
-        r"(?:=|≈)\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
-    )
-    colon_numeric_annotation_pattern = re.compile(
-        r"[:：]\s*[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
-    )
-    leading_statistical_value_pattern = re.compile(
-        r"^(?:avg\.?|average|mean|median|std\.?|sd)\s+"
-        r"[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))",
-        re.IGNORECASE,
-    )
-    axis_unit_title_pattern = re.compile(
-        r"(?i)^[A-Za-z][A-Za-z0-9 /_-]{1,48}\s*\([^)]*"
-        r"(?:[\^\{\-−]\s*\d|[⁻¹²³]|%)"
-        r"[^)]*\)$"
-    )
-    trailing_parenthetical_unit_pattern = re.compile(r"\s*\([^)]{1,20}\)\s*$")
-    generic_axis_words = {
-        "volt", "volts", "voltage", "potential", "time", "cycle", "cycles",
-        "capacity", "efficiency", "intensity", "current", "frequency",
-        "wavelength", "temperature", "absorbance", "retention",
-    }
-    generic_axis_phrases = {
-        "cycle number", "cycle life", "scan rate", "flow rate",
-        "sample number", "iteration number",
-    }
-
-    def _space_separated_numeric_unit_segments(value: str) -> bool:
-        position = 0
-        segment_count = 0
-        while position < len(value):
-            while position < len(value) and value[position].isspace():
-                position += 1
-            if position >= len(value):
-                break
-            match = numeric_unit_space_segment_pattern.match(value, position)
-            if match is None:
-                return False
-            segment_count += 1
-            position = match.end()
-        return segment_count >= 2
-
     def clean_text(value: Any) -> str:
         return " ".join(str(value or "").split()).strip()
 
@@ -805,60 +867,9 @@ def extract_panel_legend_entries(
         if isinstance(legend_exclusion, dict) else None
     )
 
-    def excluded_by_profile(text: str) -> bool:
-        if not isinstance(profile_exclude_patterns, (list, tuple)):
-            return False
-        for pattern in profile_exclude_patterns:
-            try:
-                if re.search(str(pattern), text, flags=re.IGNORECASE):
-                    return True
-            except re.error:
-                continue
-        return False
-
     def eligible_text(value: Any, box: list[float] | None) -> bool:
         text = clean_text(value)
-        if (
-            excluded_by_profile(text)
-            or not text
-            or numeric_pattern.fullmatch(text)
-            or panel_pattern.fullmatch(text)
-        ):
-            return False
-        if (
-            statistical_summary_pattern.search(text)
-            or colon_numeric_annotation_pattern.search(text)
-            or leading_statistical_value_pattern.search(text)
-            or axis_unit_title_pattern.fullmatch(text)
-        ):
-            return False
-        axis_phrase = trailing_parenthetical_unit_pattern.sub("", text).strip()
-        normalized_word = re.sub(r"[^a-z]", "", axis_phrase.casefold())
-        normalized_phrase = " ".join(
-            re.sub(r"[^a-z0-9]+", " ", axis_phrase.casefold()).split()
-        )
-        if (
-            normalized_word in generic_axis_words
-            or normalized_phrase in generic_axis_phrases
-        ):
-            return False
-        if not any(character.isalpha() for character in text):
-            return False
-
-        clauses = re.split(
-            r"\s*(?:[,;@])\s*|\s+\b(?:for|at|and)\b\s+",
-            text,
-            flags=re.IGNORECASE,
-        )
-        if (
-            len(clauses) >= 2
-            and all(
-                numeric_unit_clause_pattern.fullmatch(clause.strip())
-                for clause in clauses
-            )
-        ) or _space_separated_numeric_unit_segments(text):
-            return False
-        if sum(character.isalnum() for character in text) < 2:
+        if not _is_eligible_panel_legend_text(text, profile_exclude_patterns):
             return False
         if box is None or panel_box is None:
             return True

@@ -9,6 +9,7 @@ from scientific_figure_data.exporter import _causal_contexts_for_series, _causal
 from scientific_figure_data.models import SeriesRecord
 from scientific_figure_data.semantic_provider import (
     OpencodeCliSemanticProvider,
+    build_panel_semantics_prompt,
     parse_panel_semantics_payload,
 )
 
@@ -507,3 +508,170 @@ def test_causal_object_name_clears_synthetic_placeholders(value):
 )
 def test_causal_object_name_preserves_real_legend_names(value):
     assert _causal_object_name(value) == value
+
+
+
+def test_panel_prompt_uses_empty_json_arrays_without_copyable_placeholders():
+    prompt = build_panel_semantics_prompt([{"series_index": 0}])
+    assert '"legend_entries":[]' in prompt
+    assert '"inline_conditions":[]' in prompt
+    for placeholder in (
+        "verbatim legend text",
+        "exact printed text",
+        "visible colour name",
+        "visible line or marker appearance",
+    ):
+        assert placeholder not in prompt.casefold()
+
+
+def test_panel_parser_drops_prompt_placeholders_from_all_text_fields():
+    parsed = parse_panel_semantics_payload(_payload(
+        legends=[
+            {
+                "label": "verbatim legend text",
+                "color_description": "red",
+                "marker_or_style": "solid line",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+            {
+                "label": "Sample A",
+                "color_description": "visible colour name",
+                "marker_or_style": "visible line or marker appearance",
+                "entry_kind": "SERIES_IDENTITY",
+            },
+        ],
+        axes={
+            "x_title": "exact printed text",
+            "x_unit": None,
+            "left_y_title": "Efficiency",
+            "left_y_unit": "%",
+            "right_y_title": None,
+            "right_y_unit": None,
+        },
+        inline=[
+            {"text": "exact printed text"},
+            {"text": "Current density 1.0 mA cm⁻²"},
+        ],
+    ))
+
+    assert [item["label"] for item in parsed["legend_entries"]] == ["Sample A"]
+    assert parsed["legend_entries"][0]["color_description"] == ""
+    assert parsed["legend_entries"][0]["marker_or_style"] == ""
+    assert parsed["axes"]["x_title"] is None
+    assert parsed["inline_conditions"] == [
+        {"text": "Current density 1.0 mA cm⁻²"}
+    ]
+
+
+def test_vlm_legend_binding_rejects_average_statistical_summary():
+    record = _record("series_A", (210, 35, 35))
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [record],
+        [{
+            "label": "Average 99%",
+            "color_description": "red",
+            "marker_or_style": "solid line",
+            "entry_kind": "SERIES_IDENTITY",
+            "matched_series_index": 0,
+        }],
+    )
+
+    assert assigned == 0
+    assert "legend_label" not in record.metadata
+
+
+@pytest.mark.parametrize(
+    ("axis_title", "expected_title"),
+    [
+        ("Efficiency (%)", "Efficiency"),
+        ("Efficiency /%", "Efficiency"),
+    ],
+)
+def test_vlm_axis_title_extracts_embedded_percent_unit(axis_title, expected_title):
+    record = _record("series_A", (210, 35, 35))
+    axes = {
+        "x_title": None,
+        "x_unit": None,
+        "left_y_title": axis_title,
+        "left_y_unit": None,
+        "right_y_title": None,
+        "right_y_unit": None,
+    }
+
+    pipeline._backfill_vlm_panel_axis_fields([record], axes)
+
+    assert record.y_label == expected_title
+    assert record.y_unit == "%"
+    assert axes["left_y_title"] == expected_title
+    assert axes["left_y_unit"] == "%"
+
+
+def test_vlm_numeric_axis_expressions_become_panel_condition_context():
+    left = _record("series_left", (210, 35, 35), side="LEFT")
+    left.y_label = "Efficiency"
+    right = _record("series_right", (35, 80, 190), side="RIGHT")
+    right.y_label = "Potential"
+    axes = {
+        "x_title": None,
+        "x_unit": None,
+        "left_y_title": "Efficiency",
+        "left_y_unit": "1.0 mA cm⁻²",
+        "right_y_title": "Current density at 3 mA cm⁻² for 3 mAh cm⁻²",
+        "right_y_unit": None,
+    }
+
+    pipeline._backfill_vlm_panel_axis_fields([left, right], axes)
+
+    assert left.y_label == "Efficiency"
+    assert left.y_unit is None
+    assert right.y_label == "Potential"
+    assert right.y_unit is None
+    assert axes["left_y_unit"] is None
+    assert axes["right_y_title"] is None
+    for record in (left, right):
+        contexts = record.metadata["condition_contexts"]
+        assert "1.0 mA cm⁻²" in contexts["PANEL_OCR"]
+        assert "Current density at 3 mA cm⁻² for 3 mAh cm⁻²" in contexts["PANEL"]
+
+
+    task_profile = {
+        "condition_slots": [{
+            "slot_name": "reported_setting",
+            "inheritance_scope": "panel",
+            "extraction_regexes": [r"(?P<value>1\.0)\s*(?P<unit>mA)"],
+        }],
+    }
+    bindings, pending = pipeline._prepare_semantic_condition_bindings(
+        left, task_profile, left.metadata["condition_contexts"],
+    )
+    assert bindings["reported_setting"]["status"] == "REPORTED"
+    assert float(bindings["reported_setting"]["value"]) == pytest.approx(1.0)
+    assert "reported_setting" not in pending
+
+
+def test_vlm_axis_exclusion_preserves_deterministic_target_axis_records():
+    record = _record("series_A", (210, 35, 35), side="LEFT")
+    record.y_label = "Coulombic Efficiency"
+    record.y_unit = "%"
+    record.metadata["target_y_axis_side"] = "LEFT"
+    task_profile = {
+        "target_selection": {
+            "exclude_axis_title_patterns": ["Average"],
+            "y_axis_patterns": ["Coulombic\\s+Efficiency"],
+            "expected_units": ["%"],
+        },
+    }
+    axes = {
+        "left_y_title": "Average 99%",
+        "left_y_unit": "mA cm⁻²",
+    }
+    pipeline._backfill_vlm_panel_axis_fields([record], axes)
+    filtered = pipeline._filter_vlm_non_target_axis_records(
+        [record], axes, task_profile,
+    )
+
+    assert filtered == [record]
+    assert (
+        record.metadata["panel_semantic_axis_exclusion"]["status"]
+        == "RETAINED_DETERMINISTIC_TARGET_EVIDENCE"
+    )
