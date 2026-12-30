@@ -6990,10 +6990,6 @@ def _backfill_vlm_panel_axis_fields(
         if side_key is not None:
             title = axis_values.get(f"{side_key}_y_title")
             unit = axis_values.get(f"{side_key}_y_unit")
-            if isinstance(title, str) and title.strip() and not str(record.y_label or "").strip():
-                record.y_label = title.strip()
-            if isinstance(unit, str) and unit.strip() and not str(record.y_unit or "").strip():
-                record.y_unit = unit.strip()
             metadata = record.metadata if isinstance(record.metadata, dict) else {}
             panel_axis_titles = metadata.get("panel_axis_titles")
             panel_axis_titles = panel_axis_titles if isinstance(panel_axis_titles, dict) else {}
@@ -7025,6 +7021,11 @@ def _backfill_vlm_panel_axis_fields(
                     "target_y_axis_side": metadata.get("target_y_axis_side"),
                 }
             metadata["deterministic_y_axis_evidence"] = deterministic_evidence
+
+            if isinstance(title, str) and title.strip() and not str(record.y_label or "").strip():
+                record.y_label = title.strip()
+            if isinstance(unit, str) and unit.strip() and not str(record.y_unit or "").strip():
+                record.y_unit = unit.strip()
 
             vlm_axis_titles = metadata.get("vlm_panel_axis_titles")
             vlm_axis_titles = vlm_axis_titles if isinstance(vlm_axis_titles, dict) else {}
