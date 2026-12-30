@@ -1,3 +1,4 @@
+from collections import UserDict
 from pathlib import Path
 
 import pytest
@@ -798,3 +799,9 @@ def test_pure_duration_labels_are_not_eligible_panel_legends(value):
 @pytest.mark.parametrize("value", ["Zn-10 min", "Cu@5min"])
 def test_sample_names_containing_duration_text_remain_eligible_panel_legends(value):
     assert _is_eligible_panel_legend_text(value)
+
+
+
+def test_panel_response_requires_a_dict_at_the_top_level():
+    with pytest.raises(ValueError, match="must be an object"):
+        parse_panel_semantics_payload(UserDict({}))
