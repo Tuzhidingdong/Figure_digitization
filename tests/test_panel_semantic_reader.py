@@ -616,7 +616,7 @@ def test_vlm_numeric_axis_expressions_become_panel_condition_context():
         "x_unit": None,
         "left_y_title": "Efficiency",
         "left_y_unit": "1.0 mA cm⁻²",
-        "right_y_title": "3 mA cm⁻² for 3 mAh cm⁻²",
+        "right_y_title": "Current density at 3 mA cm⁻² for 3 mAh cm⁻²",
         "right_y_unit": None,
     }
 
@@ -633,7 +633,7 @@ def test_vlm_numeric_axis_expressions_become_panel_condition_context():
         assert contexts["PANEL_OCR"]
         assert contexts["PANEL"]
     assert "1.0 mA cm⁻²" in left.metadata["condition_contexts"]["PANEL_OCR"]
-    assert "3 mA cm⁻² for 3 mAh cm⁻²" in right.metadata["condition_contexts"]["PANEL"]
+    assert "Current density at 3 mA cm⁻² for 3 mAh cm⁻²" in right.metadata["condition_contexts"]["PANEL"]
 
     task_profile = {
         "condition_slots": [{
