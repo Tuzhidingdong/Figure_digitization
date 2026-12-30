@@ -394,7 +394,7 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         "entry_kind", "matched_series_index",
     }
     for item in legend_entries:
-        if not isinstance(item, Mapping) or set(item) - allowed_entry_keys:
+        if not isinstance(item, dict) or set(item) - allowed_entry_keys:
             continue
         label = item.get("label")
         if (
@@ -404,7 +404,7 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         ):
             continue
         entry_kind = item.get("entry_kind", "SERIES_IDENTITY")
-        if entry_kind not in allowed_kinds:
+        if not isinstance(entry_kind, str) or entry_kind not in allowed_kinds:
             continue
         color_description = item.get("color_description")
         marker_or_style = item.get("marker_or_style")
@@ -459,7 +459,7 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
     for item in inline_conditions:
         if isinstance(item, str):
             value = item
-        elif isinstance(item, Mapping) and set(item) == {"text"}:
+        elif isinstance(item, dict) and set(item) == {"text"}:
             value = item.get("text")
         else:
             continue
