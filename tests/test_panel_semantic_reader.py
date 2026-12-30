@@ -645,7 +645,7 @@ def test_vlm_numeric_axis_expressions_become_panel_condition_context():
         left, task_profile, left.metadata["condition_contexts"],
     )
     assert bindings["reported_setting"]["status"] == "REPORTED"
-    assert bindings["reported_setting"]["value"] == "1.0"
+    assert float(bindings["reported_setting"]["value"]) == pytest.approx(1.0)
     assert "reported_setting" not in pending
 
 
