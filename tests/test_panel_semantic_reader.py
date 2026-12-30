@@ -7,6 +7,7 @@ from scientific_figure_data import pipeline
 from scientific_figure_data.pipeline import _panel_was_explicitly_excluded_by_profile
 from scientific_figure_data.exporter import _causal_contexts_for_series, _causal_object_name
 from scientific_figure_data.models import SeriesRecord
+from scientific_figure_data.legend_mask import _is_eligible_panel_legend_text
 from scientific_figure_data.semantic_provider import (
     OpencodeCliSemanticProvider,
     build_panel_semantics_prompt,
@@ -675,3 +676,127 @@ def test_vlm_axis_exclusion_preserves_deterministic_target_axis_records():
         record.metadata["panel_semantic_axis_exclusion"]["status"]
         == "RETAINED_DETERMINISTIC_TARGET_EVIDENCE"
     )
+
+
+
+def test_panel_parser_tolerates_lightweight_vlm_structural_variants():
+    parsed = parse_panel_semantics_payload({
+        "legend_entries": [
+            {"label": "Sample A"},
+            None,
+            {"label": ""},
+            {"label": "verbatim legend text"},
+            {
+                "label": "Sample B",
+                "entry_kind": "SERIES_IDENTITY",
+                "matched_series_index": "0",
+            },
+            {
+                "label": "Annotation",
+                "entry_kind": "INLINE_ANNOTATION",
+                "matched_series_index": 0,
+            },
+        ],
+        "axes": {"x_title": "Time", "left_y_unit": 7},
+        "inline_conditions": [
+            "1 mA cm⁻²",
+            "",
+            "exact printed text",
+            {"text": "2 mAh cm⁻²"},
+            17,
+            {"text": ""},
+            {"text": "visible colour name"},
+            {"text": "ignored extra field", "extra": True},
+        ],
+    })
+
+    assert [item["label"] for item in parsed["legend_entries"]] == [
+        "Sample A", "Sample B", "Annotation"
+    ]
+    assert parsed["legend_entries"][0]["entry_kind"] == "SERIES_IDENTITY"
+    assert parsed["legend_entries"][0]["color_description"] == ""
+    assert parsed["legend_entries"][0]["marker_or_style"] == ""
+    assert "matched_series_index" not in parsed["legend_entries"][1]
+    assert "matched_series_index" not in parsed["legend_entries"][2]
+    assert parsed["axes"] == {
+        "x_title": "Time",
+        "x_unit": None,
+        "left_y_title": None,
+        "left_y_unit": None,
+        "right_y_title": None,
+        "right_y_unit": None,
+    }
+    assert parsed["inline_conditions"] == [
+        {"text": "1 mA cm⁻²"},
+        {"text": "2 mAh cm⁻²"},
+    ]
+
+
+def test_panel_parser_defaults_missing_sections_to_empty_and_null_values():
+    assert parse_panel_semantics_payload({}) == {
+        "legend_entries": [],
+        "axes": {
+            "x_title": None,
+            "x_unit": None,
+            "left_y_title": None,
+            "left_y_unit": None,
+            "right_y_title": None,
+            "right_y_unit": None,
+        },
+        "inline_conditions": [],
+    }
+
+
+def test_vlm_legend_binding_uses_unique_remaining_curve_and_identity():
+    bound = _record("series_A", (210, 35, 35))
+    remaining = _record("series_B", (35, 80, 190))
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [bound, remaining],
+        [
+            {
+                "label": "Already bound red",
+                "entry_kind": "SERIES_IDENTITY",
+                "matched_series_index": 0,
+            },
+            {
+                "label": "Only remaining blue",
+                "entry_kind": "SERIES_IDENTITY",
+                "color_description": "unrecognized colour",
+            },
+        ],
+    )
+
+    assert assigned == 2
+    assert bound.metadata["legend_label"] == "Already bound red"
+    assert remaining.metadata["legend_label"] == "Only remaining blue"
+    assert (
+        remaining.metadata["legend_identity_binding"]["binding_method"]
+        == "UNIQUE_RESIDUAL"
+    )
+
+
+def test_vlm_legend_binding_does_not_guess_when_two_curves_remain():
+    first = _record("series_A", (210, 35, 35))
+    second = _record("series_B", (35, 80, 190))
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [first, second],
+        [{
+            "label": "One unassigned identity",
+            "entry_kind": "SERIES_IDENTITY",
+            "color_description": "unrecognized colour",
+        }],
+    )
+
+    assert assigned == 0
+    assert "legend_label" not in first.metadata
+    assert "legend_label" not in second.metadata
+
+
+@pytest.mark.parametrize("value", ["10 min", "5 min", "30 s", "2 h", "1.5 hr", "100 ms"])
+def test_pure_duration_labels_are_not_eligible_panel_legends(value):
+    assert not _is_eligible_panel_legend_text(value)
+
+
+@pytest.mark.parametrize("value", ["Zn-10 min", "Cu@5min"])
+def test_sample_names_containing_duration_text_remain_eligible_panel_legends(value):
+    assert _is_eligible_panel_legend_text(value)
