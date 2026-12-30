@@ -6656,7 +6656,7 @@ def _bind_vlm_panel_legend_identities_to_records(
     legend_entries: list[dict[str, Any]],
     task_profile: dict[str, Any] | None = None,
 ) -> int:
-    """Bind Panel legend identities by explicit series index, then colour fallback."""
+    """Bind Panel legend identities by explicit index, colour, then unique residual."""
     if not records or not legend_entries:
         return 0
 
@@ -6772,6 +6772,7 @@ def _bind_vlm_panel_legend_identities_to_records(
     # matching. Branch identity is inherited only from that representative/parent.
     grouped: dict[tuple[int, int, int], list[int]] = {}
     colors: dict[int, tuple[float, float, float]] = {}
+    colorless_roots: set[int] = set()
     for index in sorted(root_indices):
         if index in bound_root_indices:
             continue
@@ -6781,6 +6782,7 @@ def _bind_vlm_panel_legend_identities_to_records(
             continue
         color = _record_main_color_rgb(record)
         if color is None:
+            colorless_roots.add(index)
             continue
         color_key = tuple(int(round(channel)) for channel in color)
         grouped.setdefault(color_key, []).append(index)
@@ -6797,7 +6799,7 @@ def _bind_vlm_panel_legend_identities_to_records(
             selected_roots.add(parent_indices[0])
             continue
         if len(parent_indices) > 1:
-            # Multiple independent same-colour parents cannot be disambiguated.
+            # Independent same-colour multi-branch parents remain ambiguous.
             continue
         with_points = [
             index for index in indices
@@ -6841,6 +6843,28 @@ def _bind_vlm_panel_legend_identities_to_records(
         bound_root_indices.add(index)
         used_labels.add(label_key)
 
+    # Never guess unless one distinct unbound curve and one unused identity remain.
+    remaining_roots = sorted(
+        (selected_roots | colorless_roots) - bound_root_indices
+    )
+    remaining_labels: dict[str, str] = {}
+    for item in identity_entries:
+        label = " ".join(str(item.get("label") or "").split()).strip()
+        label_key = " ".join(label.casefold().split())
+        if label and label_key not in used_labels:
+            remaining_labels.setdefault(label_key, label)
+    if len(remaining_roots) == 1 and len(remaining_labels) == 1:
+        root_index = remaining_roots[0]
+        label = next(iter(remaining_labels.values()))
+        label_key = " ".join(label.casefold().split())
+        root_assignments[root_index] = {
+            "text": label,
+            "match_method": "UNIQUE_RESIDUAL",
+            "binding_method": "UNIQUE_RESIDUAL",
+        }
+        bound_root_indices.add(root_index)
+        used_labels.add(label_key)
+
     assigned = 0
     for index, entry in sorted(root_assignments.items()):
         record = records[index]
@@ -6851,13 +6875,16 @@ def _bind_vlm_panel_legend_identities_to_records(
         record.label = label
         metadata["legend_label"] = label
         metadata["series_context"] = label
-        metadata["legend_identity_binding"] = {
+        identity_binding = {
             "status": "BOUND",
             "source": "VLM_PANEL_SEMANTIC_READER",
             "match_method": entry.get("match_method"),
             "entry_count": entry_count,
             "sources_available": ["VLM_PANEL_SEMANTIC_READER"],
         }
+        if entry.get("binding_method"):
+            identity_binding["binding_method"] = entry["binding_method"]
+        metadata["legend_identity_binding"] = identity_binding
         record.metadata = metadata
         assigned += 1
 
@@ -6912,22 +6939,6 @@ def _bind_vlm_panel_legend_identities_to_records(
             }
             branch_record.metadata = branch_metadata
     return assigned
-
-
-_VLM_NUMERIC_UNIT_CLAUSE_PATTERN = re.compile(
-    r"^[+\-−]?(?:(?:\d+(?:[.,]\d*)?)|(?:[.,]\d+))"
-    r"(?:[eE][+\-]?\d+)?\s*"
-    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
-    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
-)
-_VLM_NUMERIC_UNIT_EXPRESSION_PATTERN = re.compile(
-    r"(?<![A-Za-z0-9])[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)"
-    r"(?:[eE][+\-]?\d+)?\s*"
-    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
-    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻+\-{}]*){0,2}",
-    re.IGNORECASE,
-)
-
 
 def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
     """Recognize numeric operating expressions without treating them as axis units."""
@@ -7277,6 +7288,11 @@ def _read_and_apply_panel_semantics(
                 diagnostic["error_type"] = str(error_type)[:80]
             else:
                 diagnostic.pop("error_type", None)
+            error_detail = result.get("error_detail")
+            if isinstance(error_detail, str) and error_detail:
+                diagnostic["error_detail"] = error_detail[:120]
+            else:
+                diagnostic.pop("error_detail", None)
             metadata["panel_semantics"] = diagnostic
             record.metadata = metadata
         return (records if output_records is None else output_records), result
@@ -7387,6 +7403,10 @@ def _read_and_apply_panel_semantics(
             "ValueError", "TypeError", "OSError",
         }
         is_invalid_response = provider_error_status == "INVALID_RESPONSE"
+        provider_error_detail = getattr(provider, "last_panel_error_detail", None)
+        if isinstance(provider_error_detail, str) and provider_error_detail:
+            from .semantic_provider import _safe_panel_error_detail
+            result["error_detail"] = _safe_panel_error_detail(provider_error_detail)
         result.update({
             "status": "INVALID_RESPONSE" if is_invalid_response else "FAILED",
             "reason": (
@@ -7405,10 +7425,12 @@ def _read_and_apply_panel_semantics(
         from .semantic_provider import parse_panel_semantics_payload
         payload = parse_panel_semantics_payload(payload)
     except Exception as exc:
+        from .semantic_provider import _safe_panel_error_detail
         result.update({
             "status": "INVALID_RESPONSE",
             "reason": "PANEL_READER_INVALID_RESPONSE",
             "error_type": type(exc).__name__,
+            "error_detail": _safe_panel_error_detail(exc),
         })
         return finish()
 
