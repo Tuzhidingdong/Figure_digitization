@@ -6934,6 +6934,12 @@ def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     text = " ".join(value.split())
+    if re.match(
+        r"^(?:avg\\.?|average|mean|median|std\\.?|sd)\\b",
+        text,
+        flags=re.IGNORECASE,
+    ):
+        return False
     return bool(
         _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text)
         or _VLM_NUMERIC_UNIT_EXPRESSION_PATTERN.search(text)
