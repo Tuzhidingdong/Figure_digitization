@@ -7420,10 +7420,14 @@ def _read_and_apply_panel_semantics(
             "ValueError", "TypeError", "OSError",
         }
         is_invalid_response = provider_error_status == "INVALID_RESPONSE"
-        provider_error_detail = getattr(provider, "last_panel_error_detail", None)
-        if isinstance(provider_error_detail, str) and provider_error_detail:
+        if is_invalid_response:
             from .semantic_provider import _safe_panel_error_detail
-            result["error_detail"] = _safe_panel_error_detail(provider_error_detail)
+            provider_error_detail = getattr(provider, "last_panel_error_detail", None)
+            result["error_detail"] = _safe_panel_error_detail(
+                provider_error_detail
+                if isinstance(provider_error_detail, str) and provider_error_detail
+                else provider_error_type or "Panel response rejected"
+            )
         result.update({
             "status": "INVALID_RESPONSE" if is_invalid_response else "FAILED",
             "reason": (
