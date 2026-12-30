@@ -6935,7 +6935,7 @@ def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
         return False
     text = " ".join(value.split())
     if re.match(
-        r"^(?:avg\\.?|average|mean|median|std\\.?|sd)\\b",
+        r"^(?:avg\.?|average|mean|median|std\.?|sd)\b",
         text,
         flags=re.IGNORECASE,
     ):
