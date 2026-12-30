@@ -6920,6 +6920,13 @@ _VLM_NUMERIC_UNIT_CLAUSE_PATTERN = re.compile(
     r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
     r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*)*$"
 )
+_VLM_NUMERIC_UNIT_EXPRESSION_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)"
+    r"(?:[eE][+\-]?\d+)?\s*"
+    r"[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻−+\-{}]*"
+    r"(?:\s+[A-Za-zµμΩ°%][A-Za-z0-9µμΩ°%/·⋅^⁰¹²³⁴⁵⁶⁷⁸⁹⁻+\-{}]*){0,2}",
+    re.IGNORECASE,
+)
 
 
 def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
@@ -6927,19 +6934,10 @@ def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     text = " ".join(value.split())
-    if _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text):
-        return True
-    clauses = re.split(
-        r"\s*(?:[,;@])\s*|\s+\b(?:for|at|and)\b\s+",
-        text,
-        flags=re.IGNORECASE,
+    return bool(
+        _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text)
+        or _VLM_NUMERIC_UNIT_EXPRESSION_PATTERN.search(text)
     )
-    if len(clauses) >= 2 and all(
-        _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(clause.strip())
-        for clause in clauses
-    ):
-        return True
-    return False
 
 
 def _backfill_vlm_panel_axis_fields(
