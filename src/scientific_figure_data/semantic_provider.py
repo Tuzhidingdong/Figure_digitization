@@ -380,7 +380,7 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         raise ValueError("Panel response must be an object")
     allowed_root_keys = {"legend_entries", "axes", "inline_conditions"}
     if set(payload) - allowed_root_keys:
-        raise ValueError("Panel response contains unsupported fields")
+        raise ValueError("Panel response must contain exactly the supported fields")
 
     legend_entries = payload.get("legend_entries", [])
     if legend_entries is None:
