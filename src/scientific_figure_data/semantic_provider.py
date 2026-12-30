@@ -333,6 +333,28 @@ def _is_panel_prompt_placeholder_text(value: Any) -> bool:
     return any(fragment in normalized for fragment in _PANEL_PROMPT_PLACEHOLDER_FRAGMENTS)
 
 
+def _safe_panel_error_detail(error: Any) -> str:
+    """Return a short parser diagnostic with paths, URLs, and credentials removed."""
+    detail = str(error)
+    detail = re.sub(r"(?i)\b(?:https?|file)://[^\s]+", "[url]", detail)
+    detail = re.sub(
+        r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*",
+        "Bearer [redacted]",
+        detail,
+    )
+    detail = re.sub(
+        r"(?i)\b(api[_-]?key|access[_-]?token|refresh[_-]?token|token|authorization|secret|password)\b\s*[:=]\s*[^\s,;]+",
+        r"\1=[redacted]",
+        detail,
+    )
+    detail = re.sub(
+        r"(?<![A-Za-z0-9])(?:[A-Za-z]:[\\/]|/)[^\s,;]+",
+        "[path]",
+        detail,
+    )
+    return " ".join(detail.split()).strip()[:120]
+
+
 def build_panel_semantics_prompt(series_visual_summary: Any) -> str:
     """Build a domain-neutral Panel prompt using visual descriptors only."""
     visual_summary = _panel_visual_summary_for_prompt(series_visual_summary)
@@ -350,102 +372,102 @@ Required JSON object:
 
 
 def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
-    """Validate the strict text-only Panel response and reject numeric payload keys."""
+    """Normalize harmless lightweight-VLM schema drift while rejecting numeric payloads."""
     forbidden = _contains_forbidden_output_key(payload)
     if forbidden:
         raise ValueError(f"numeric payload field is forbidden: {forbidden}")
-    if not isinstance(payload, Mapping) or set(payload) != {
-        "legend_entries", "axes", "inline_conditions",
-    }:
-        raise ValueError("Panel response must contain exactly legend_entries, axes, inline_conditions")
-    legend_entries = payload.get("legend_entries")
+    if not isinstance(payload, Mapping):
+        raise ValueError("Panel response must be an object")
+    allowed_root_keys = {"legend_entries", "axes", "inline_conditions"}
+    if set(payload) - allowed_root_keys:
+        raise ValueError("Panel response contains unsupported fields")
+
+    legend_entries = payload.get("legend_entries", [])
+    if legend_entries is None:
+        legend_entries = []
     if not isinstance(legend_entries, list):
         raise ValueError("legend_entries must be an array")
     parsed_entries: list[dict[str, Any]] = []
     allowed_kinds = {"SERIES_IDENTITY", "INLINE_ANNOTATION", "STATISTICAL_SUMMARY"}
-    required_entry_keys = {
-        "label", "color_description", "marker_or_style", "entry_kind",
+    allowed_entry_keys = {
+        "label", "color_description", "marker_or_style",
+        "entry_kind", "matched_series_index",
     }
-    optional_entry_keys = {"matched_series_index"}
     for item in legend_entries:
-        if not isinstance(item, Mapping):
-            raise ValueError("invalid legend entry schema")
-        item_keys = set(item)
-        if (
-            not required_entry_keys.issubset(item_keys)
-            or item_keys - required_entry_keys - optional_entry_keys
-        ):
-            raise ValueError("invalid legend entry schema")
+        if not isinstance(item, Mapping) or set(item) - allowed_entry_keys:
+            continue
         label = item.get("label")
+        if (
+            not isinstance(label, str)
+            or not label.strip()
+            or _is_panel_prompt_placeholder_text(label)
+        ):
+            continue
+        entry_kind = item.get("entry_kind", "SERIES_IDENTITY")
+        if entry_kind not in allowed_kinds:
+            continue
         color_description = item.get("color_description")
         marker_or_style = item.get("marker_or_style")
-        entry_kind = item.get("entry_kind")
-        if not isinstance(label, str) or not label.strip():
-            raise ValueError("legend label must be non-empty text")
-        if _is_panel_prompt_placeholder_text(label):
-            continue
-        if color_description is not None and not isinstance(color_description, str):
-            raise ValueError("color_description must be text or null")
-        if marker_or_style is not None and not isinstance(marker_or_style, str):
-            raise ValueError("marker_or_style must be text or null")
-        if entry_kind not in allowed_kinds:
-            raise ValueError("unsupported legend entry kind")
         parsed_entry: dict[str, Any] = {
             "label": label.strip(),
             "color_description": (
                 color_description.strip()
                 if isinstance(color_description, str)
-                and not _is_panel_prompt_placeholder_text(color_description) else ""
+                and not _is_panel_prompt_placeholder_text(color_description)
+                else ""
             ),
             "marker_or_style": (
                 marker_or_style.strip()
                 if isinstance(marker_or_style, str)
-                and not _is_panel_prompt_placeholder_text(marker_or_style) else ""
+                and not _is_panel_prompt_placeholder_text(marker_or_style)
+                else ""
             ),
             "entry_kind": entry_kind,
         }
-        if "matched_series_index" in item:
-            matched_index = item.get("matched_series_index")
-            # JSON null means the optional association was not supplied.
-            if matched_index is not None:
-                if entry_kind != "SERIES_IDENTITY":
-                    raise ValueError("matched_series_index is only valid for SERIES_IDENTITY")
-                if (
-                    isinstance(matched_index, bool)
-                    or not isinstance(matched_index, int)
-                    or matched_index < 0
-                ):
-                    raise ValueError("matched_series_index must be a non-negative integer")
-                parsed_entry["matched_series_index"] = matched_index
+        matched_index = item.get("matched_series_index")
+        if (
+            entry_kind == "SERIES_IDENTITY"
+            and isinstance(matched_index, int)
+            and not isinstance(matched_index, bool)
+            and matched_index >= 0
+        ):
+            parsed_entry["matched_series_index"] = matched_index
         parsed_entries.append(parsed_entry)
-    axes = payload.get("axes")
+
     axis_fields = (
         "x_title", "x_unit", "left_y_title", "left_y_unit",
         "right_y_title", "right_y_unit",
     )
-    if not isinstance(axes, Mapping) or set(axes) != set(axis_fields):
-        raise ValueError("axes must contain exactly the six declared axis fields")
+    axes = payload.get("axes", {})
+    axes = axes if isinstance(axes, Mapping) else {}
     parsed_axes: dict[str, str | None] = {}
     for key in axis_fields:
         value = axes.get(key)
-        if value is not None and not isinstance(value, str):
-            raise ValueError(f"{key} must be text or null")
         parsed_axes[key] = (
             value.strip() or None
-            if isinstance(value, str) and not _is_panel_prompt_placeholder_text(value)
+            if isinstance(value, str)
+            and not _is_panel_prompt_placeholder_text(value)
             else None
         )
-    inline_conditions = payload.get("inline_conditions")
+
+    inline_conditions = payload.get("inline_conditions", [])
+    if inline_conditions is None:
+        inline_conditions = []
     if not isinstance(inline_conditions, list):
-        raise ValueError("inline_conditions must be an array")
+        inline_conditions = []
     parsed_conditions: list[dict[str, str]] = []
     for item in inline_conditions:
-        if not isinstance(item, Mapping) or set(item) != {"text"}:
-            raise ValueError("invalid inline condition schema")
-        value = item.get("text")
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError("inline condition text must be non-empty")
-        if _is_panel_prompt_placeholder_text(value):
+        if isinstance(item, str):
+            value = item
+        elif isinstance(item, Mapping) and set(item) == {"text"}:
+            value = item.get("text")
+        else:
+            continue
+        if (
+            not isinstance(value, str)
+            or not value.strip()
+            or _is_panel_prompt_placeholder_text(value)
+        ):
             continue
         parsed_conditions.append({"text": value.strip()})
     return {
@@ -453,7 +475,6 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         "axes": parsed_axes,
         "inline_conditions": parsed_conditions,
     }
-
 
 def build_condition_attribution_prompt(task_profile: Mapping[str, Any], context_blocks: Any) -> str:
     """Build a slot-specific prompt whose allowed vocabulary comes from the profile."""
@@ -790,6 +811,7 @@ class OpenAICompatibleSemanticProvider:
         SemanticProviderConfig(timeout_s=float(self.timeout_s), max_retries=int(self.max_retries))
         self.last_panel_error_status: str | None = None
         self.last_panel_error_type: str | None = None
+        self.last_panel_error_detail: str | None = None
 
     def _endpoint(self) -> str:
         if not self.base_url:
@@ -882,6 +904,7 @@ class OpenAICompatibleSemanticProvider:
         """
         self.last_panel_error_status = None
         self.last_panel_error_type = None
+        self.last_panel_error_detail = None
         try:
             prompt = build_panel_semantics_prompt(series_visual_summary)
             image_bytes = Path(panel_image_path).read_bytes()
@@ -895,6 +918,7 @@ class OpenAICompatibleSemanticProvider:
             except (TypeError, ValueError) as exc:
                 self.last_panel_error_status = "INVALID_RESPONSE"
                 self.last_panel_error_type = type(exc).__name__
+                self.last_panel_error_detail = _safe_panel_error_detail(exc)
                 raise
         except Exception as exc:
             if self.last_panel_error_status is None:
@@ -1646,6 +1670,7 @@ class OpencodeCliSemanticProvider:
         self.last_usage = {}
         self.last_panel_error_type = None
         self.last_panel_error_status = None
+        self.last_panel_error_detail = None
         try:
             prompt = build_panel_semantics_prompt(series_visual_summary)
             payload = self._run_prompt(prompt, image_path=panel_image_path)
