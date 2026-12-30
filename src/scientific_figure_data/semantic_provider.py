@@ -316,6 +316,23 @@ def _panel_visual_summary_for_prompt(series_visual_summary: Any) -> list[dict[st
     return output
 
 
+_PANEL_PROMPT_PLACEHOLDER_FRAGMENTS = (
+    "verbatim legend text",
+    "exact printed text",
+    "visible colour name",
+    "visible color name",
+    "visible line or marker appearance",
+)
+
+
+def _is_panel_prompt_placeholder_text(value: Any) -> bool:
+    """Identify text copied from instructional placeholders in the Panel prompt."""
+    if not isinstance(value, str):
+        return False
+    normalized = " ".join(value.casefold().split())
+    return any(fragment in normalized for fragment in _PANEL_PROMPT_PLACEHOLDER_FRAGMENTS)
+
+
 def build_panel_semantics_prompt(series_visual_summary: Any) -> str:
     """Build a domain-neutral Panel prompt using visual descriptors only."""
     visual_summary = _panel_visual_summary_for_prompt(series_visual_summary)
@@ -326,8 +343,10 @@ The supplied series descriptors contain no sampled values or geometry. Never pro
 SERIES_VISUAL_SUMMARY:
 {_json_text(visual_summary)}
 
+When a legend entry is present, use the fields label (string), color_description (string or null), marker_or_style (string or null), entry_kind (SERIES_IDENTITY, INLINE_ANNOTATION, or STATISTICAL_SUMMARY), and optional matched_series_index (integer). Each inline_conditions item contains only text (string).
+
 Required JSON object:
-{{"legend_entries":[{{"label":"verbatim legend text","color_description":"visible colour name or HSV hue angle","marker_or_style":"visible line or marker appearance","entry_kind":"SERIES_IDENTITY|INLINE_ANNOTATION|STATISTICAL_SUMMARY","matched_series_index":0}}],"axes":{{"x_title":null,"x_unit":null,"left_y_title":null,"left_y_unit":null,"right_y_title":null,"right_y_unit":null}},"inline_conditions":[{{"text":"exact printed text"}}]}}"""
+{{"legend_entries":[],"axes":{{"x_title":null,"x_unit":null,"left_y_title":null,"left_y_unit":null,"right_y_title":null,"right_y_unit":null}},"inline_conditions":[]}}"""
 
 
 def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
@@ -363,6 +382,8 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         entry_kind = item.get("entry_kind")
         if not isinstance(label, str) or not label.strip():
             raise ValueError("legend label must be non-empty text")
+        if _is_panel_prompt_placeholder_text(label):
+            continue
         if color_description is not None and not isinstance(color_description, str):
             raise ValueError("color_description must be text or null")
         if marker_or_style is not None and not isinstance(marker_or_style, str):
@@ -371,8 +392,16 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
             raise ValueError("unsupported legend entry kind")
         parsed_entry: dict[str, Any] = {
             "label": label.strip(),
-            "color_description": color_description.strip() if isinstance(color_description, str) else "",
-            "marker_or_style": marker_or_style.strip() if isinstance(marker_or_style, str) else "",
+            "color_description": (
+                color_description.strip()
+                if isinstance(color_description, str)
+                and not _is_panel_prompt_placeholder_text(color_description) else ""
+            ),
+            "marker_or_style": (
+                marker_or_style.strip()
+                if isinstance(marker_or_style, str)
+                and not _is_panel_prompt_placeholder_text(marker_or_style) else ""
+            ),
             "entry_kind": entry_kind,
         }
         if "matched_series_index" in item:
@@ -401,7 +430,11 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         value = axes.get(key)
         if value is not None and not isinstance(value, str):
             raise ValueError(f"{key} must be text or null")
-        parsed_axes[key] = value.strip() or None if isinstance(value, str) else None
+        parsed_axes[key] = (
+            value.strip() or None
+            if isinstance(value, str) and not _is_panel_prompt_placeholder_text(value)
+            else None
+        )
     inline_conditions = payload.get("inline_conditions")
     if not isinstance(inline_conditions, list):
         raise ValueError("inline_conditions must be an array")
@@ -412,6 +445,8 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
         value = item.get("text")
         if not isinstance(value, str) or not value.strip():
             raise ValueError("inline condition text must be non-empty")
+        if _is_panel_prompt_placeholder_text(value):
+            continue
         parsed_conditions.append({"text": value.strip()})
     return {
         "legend_entries": parsed_entries,
