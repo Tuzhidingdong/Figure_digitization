@@ -1,0 +1,241 @@
+{
+ "schema_version": "1.0",
+ "task": "B28 main V7.2-T5 local Ollama qwen2.5vl:3b Batch 2 (30 papers)",
+ "locked_sha": "7feed0cb59e13d294728c05c178d8aadee008d3f",
+ "semantic_provider": "openai-compatible",
+ "semantic_model": "qwen2.5vl:3b",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "semantic_params": {
+  "timeout_s": 60,
+  "max_panel_calls": 15,
+  "figure_fallback_policy": "zero-match-only"
+ },
+ "local_gpu": {
+  "model_dir": "E-drive OllamaModels",
+  "gpu": "NVIDIA GeForce GTX 1660 Ti",
+  "external_api_calls": 0,
+  "opencode_cli_calls": 0
+ },
+ "input_lock": {
+  "reference": "B22/B26_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "run": {
+  "elapsed_s": 10858.3,
+  "avg_s_per_paper": 361.9,
+  "max_paper_s": 858.0,
+  "max_paper_id": "B2-P27",
+  "peak_rss_mib": 1162.2,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel_30_b22_b25_b26_b28": {
+  "ce_candidate_papers": [
+   12,
+   12,
+   12,
+   12
+  ],
+  "papers_with_physical_series": [
+   11,
+   11,
+   11,
+   12
+  ],
+  "ready_papers": [
+   8,
+   7,
+   7,
+   6
+  ],
+  "ready_panels": [
+   16,
+   15,
+   15,
+   13
+  ],
+  "si_ready_panels": [
+   10,
+   11,
+   11,
+   10
+  ],
+  "physical_series": [
+   134,
+   134,
+   124,
+   108
+  ],
+  "physical_points": [
+   25465,
+   25436,
+   25436,
+   19321
+  ],
+  "elapsed_s": [
+   7146.9,
+   7490.2,
+   7908.9,
+   10858.3
+  ],
+  "peak_rss_mib": [
+   1119.9,
+   1298.2,
+   1168.6,
+   1162.2
+  ]
+ },
+ "vlm": {
+  "all_30_panels": 72,
+  "all_30_statuses": {
+   "SKIPPED": 49,
+   "READ": 19,
+   "ABSENT": 4
+  },
+  "all_30_reasons": {
+   "NO_CALIBRATED_PHYSICAL_SERIES": 36,
+   "NO_ELIGIBLE_PANEL": 13
+  },
+  "all_30_error_types": {},
+  "all_30_error_details": {},
+  "all_30_attempted_elapsed_mean_s": 17.085,
+  "all_30_attempted_elapsed_median_s": 16.167,
+  "all_30_attempted_elapsed_max_s": 29.785,
+  "subset7_b27d_invalid_response": 8,
+  "subset7_b28_statuses": {
+   "SKIPPED": 25,
+   "READ": 15,
+   "ABSENT": 4
+  },
+  "subset7_b28_invalid_response": 0,
+  "coordinate_drift_series": 2,
+  "coordinate_point_delta": -2,
+  "fabricated_points": 0,
+  "interpolated_point_count": 0
+ },
+ "p0_1_30papers": {
+  "anonymous_rate_pct": [
+   71.3,
+   78.7
+  ],
+  "named_union": [
+   91,
+   64
+  ],
+  "named_real": [
+   65,
+   64
+  ],
+  "vlm_bound_curves": 11,
+  "unique_residual_curves": 1,
+  "ready_distinct_ge_2": [
+   6,
+   7
+  ],
+  "ready_confirmed": [
+   6,
+   7
+  ],
+  "duration_only_misbind": 0,
+  "prompt_echo": 0,
+  "average_stats_misbind": 0,
+  "series_01_placeholders": 0
+ },
+ "p0_2_30papers": {
+  "all_y_unit": [
+   "49/317",
+   "77/301"
+  ],
+  "ready_continuous_y_unit": [
+   "24/67",
+   "45/59"
+  ],
+  "pseudo_y_units": 0,
+  "y_unit_dist": {
+   "%": 70,
+   "mAh g^1": 1,
+   "°": 6
+  },
+  "b28_p28_af04": "NOT READY (panel not exported)",
+  "b28_p03_af03": "READY",
+  "b28_p15_af01": "NOT_READY_UNRESOLVED_CONDITIONS",
+  "b28_p15_af02": "READY",
+  "reported_coverage_b26": {
+   "current_density": "22/317",
+   "areal_capacity": "22/317",
+   "electrolyte_concentration": "46/317",
+   "voltage_window": "4/317"
+  },
+  "reported_coverage_b28": {
+   "current_density": "36/301",
+   "areal_capacity": "26/301",
+   "electrolyte_concentration": "46/301",
+   "voltage_window": "4/301"
+  },
+  "zn_cu": [
+   67,
+   67
+  ],
+  "zn_zn": [
+   2,
+   2
+  ],
+  "as_ihf_zn": [
+   8,
+   0
+  ]
+ },
+ "subset7_comparison": {
+  "b26": {
+   "ready_panels": 15,
+   "ready_papers": 7,
+   "anonymous_rate": 71.6,
+   "named_curves": 36,
+   "vlm_bound_curves": 0,
+   "ready_distinct_ge_2": 6,
+   "ready_confirmed": 6,
+   "all_yunit": "38/204",
+   "ready_continuous_yunit": "24/67"
+  },
+  "b27d": {
+   "ready_panels": 13,
+   "ready_papers": 6,
+   "anonymous_rate": 80.3,
+   "named_curves": 38,
+   "vlm_bound_curves": 6,
+   "ready_distinct_ge_2": 7,
+   "ready_confirmed": 7,
+   "all_yunit": "54/193",
+   "ready_continuous_yunit": "31/59"
+  },
+  "b28": {
+   "ready_panels": 13,
+   "ready_papers": 6,
+   "anonymous_rate": 81.2,
+   "named_curves": 36,
+   "vlm_bound_curves": 7,
+   "ready_distinct_ge_2": 7,
+   "ready_confirmed": 7,
+   "all_yunit": "66/191",
+   "ready_continuous_yunit": "45/59"
+  }
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 2805,
+  "flagged_series": 0,
+  "fake_ready": 0
+ }
+}
