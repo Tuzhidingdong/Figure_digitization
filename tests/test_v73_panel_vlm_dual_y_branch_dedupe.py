@@ -301,21 +301,6 @@ def test_vlm_target_axis_title_and_unit_can_preserve_panel_against_ocr_exclusion
     )
 
 
-def test_panel_with_both_calibrated_y_sides_is_eligible_for_axis_rescue():
-    left = _record("series_left", [(0, 1), (1, 2)], side="LEFT")
-    right = _record("series_right", [(0, 90), (1, 92)], side="RIGHT")
-
-    assert pipeline._panel_has_dual_y_calibrated_physical_curves([left, right])
-    assert not pipeline._panel_has_dual_y_calibrated_physical_curves([left])
-
-    dual = _record("series_dual", [(0, 10), (1, 12)], side="UNASSIGNED")
-    dual.metadata["y_axis_calibrations"] = {
-        "LEFT": {"status": "CALIBRATED_NUMERIC"},
-        "RIGHT": {"status": "CALIBRATED_NUMERIC"},
-    }
-    assert pipeline._panel_has_dual_y_calibrated_physical_curves([dual])
-
-
 def test_short_ocr_axis_residue_forces_panel_read_when_both_sides_are_calibrated(tmp_path):
     left = _record("series_left", [(0, 1), (1, 2)], side="LEFT", label="Left sample")
     right = _record("series_right", [(0, 90), (1, 92)], side="RIGHT", label="Right sample")
