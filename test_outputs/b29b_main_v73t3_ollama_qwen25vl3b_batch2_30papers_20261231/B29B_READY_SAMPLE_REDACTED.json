@@ -1,0 +1,5 @@
+{
+ "schema_version": "1.0",
+ "note": "Stage 1 gate (c) failed; no READY sample exported.",
+ "ready_panels": []
+}

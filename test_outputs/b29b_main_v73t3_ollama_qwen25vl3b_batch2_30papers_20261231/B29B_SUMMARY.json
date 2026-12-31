@@ -1,0 +1,109 @@
+{
+ "schema_version": "1.0",
+ "task": "B29B main V7.3-T3 Batch 2 gate-stop (Stage 1 only)",
+ "locked_sha": "556ee260d858bf3bfc2c483ba2658ef37f49e14f",
+ "semantic_provider": "openai-compatible",
+ "semantic_model": "qwen2.5vl:3b",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "input_lock": {
+  "reference": "B22/B28_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "verdict": "NO-GO",
+ "stage1": {
+  "paper": "B2-P10",
+  "figure": "MAIN_FIG_P0010_001",
+  "panel": "auto-02",
+  "readiness": "READY_FOR_CAUSAL_REVIEW",
+  "blocking": [],
+  "vlm_status": "READ",
+  "vlm_axes": {
+   "x_title": "Cycle number",
+   "x_unit": null,
+   "left_y_title": "Capacity",
+   "left_y_unit": "mAh/g",
+   "right_y_title": "CE",
+   "right_y_unit": "%"
+  },
+  "gate_a_vlm_axes": "PASS",
+  "gate_b_unresolved_single_side_block": "PASS (UNRESOLVED_NO_CURVE_SIDE_EVIDENCE x4, distinct_dual_y_units_single_side_blocked=True)",
+  "gate_c_capacity_no_percent_and_not_ready": "FAIL (H2O/TEP-H2O no longer y_unit=%, but auto-02 still READY_FOR_CAUSAL_REVIEW with 4 dual-calibrated series)",
+  "series": [
+   {
+    "label": null,
+    "side": "UNASSIGNED",
+    "y_unit": null,
+    "ycal_status": "CALIBRATED_NUMERIC",
+    "ycal_unit": null,
+    "y_range": [
+     66.66,
+     99.25
+    ],
+    "dual_y_axis_side_resolution": {
+     "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+     "distinct_dual_y_units_single_side_blocked": true,
+     "calibration_side_mismatch": true,
+     "calibration_side_before_resolution": "RIGHT"
+    }
+   },
+   {
+    "label": null,
+    "side": "UNASSIGNED",
+    "y_unit": null,
+    "ycal_status": "CALIBRATED_NUMERIC",
+    "ycal_unit": null,
+    "y_range": [
+     52.75,
+     67.28
+    ],
+    "dual_y_axis_side_resolution": {
+     "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+     "distinct_dual_y_units_single_side_blocked": true,
+     "calibration_side_mismatch": true,
+     "calibration_side_before_resolution": "RIGHT"
+    }
+   },
+   {
+    "label": "TEP-H2O",
+    "side": "UNASSIGNED",
+    "y_unit": null,
+    "ycal_status": "CALIBRATED_NUMERIC",
+    "ycal_unit": null,
+    "y_range": [
+     68.53,
+     98.84
+    ],
+    "dual_y_axis_side_resolution": {
+     "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+     "distinct_dual_y_units_single_side_blocked": true,
+     "calibration_side_mismatch": true,
+     "calibration_side_before_resolution": "RIGHT"
+    }
+   },
+   {
+    "label": "H2O",
+    "side": "UNASSIGNED",
+    "y_unit": null,
+    "ycal_status": "CALIBRATED_NUMERIC",
+    "ycal_unit": null,
+    "y_range": [
+     56.07,
+     56.28
+    ],
+    "dual_y_axis_side_resolution": {
+     "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+     "distinct_dual_y_units_single_side_blocked": true,
+     "calibration_side_mismatch": true,
+     "calibration_side_before_resolution": "RIGHT"
+    }
+   }
+  ]
+ },
+ "stage2_started": false,
+ "note": "Hard stop rule enforced: no Stage 2, no full 30-paper run"
+}
