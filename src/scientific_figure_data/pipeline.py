@@ -5951,6 +5951,8 @@ def _branch_numeric_calibration_signature(calibration: dict) -> tuple[Any, ...] 
 
 def _stitch_calibrated_branch_series(
     records: list[SeriesRecord],
+    expected_x_range: tuple[float, float] | None = None,
+    expected_y_range: tuple[float, float] | None = None,
 ) -> list[SeriesRecord]:
     """Join only same-parent, same-colour, same-side calibrated branch fragments."""
     branch_pattern = re.compile(r"^(?P<parent>.+)_branch_(?P<index>\d{2,})$")
@@ -6026,15 +6028,27 @@ def _stitch_calibrated_branch_series(
                 valid = []
                 break
             numeric_points = []
+            within_profile_bounds = True
             try:
                 for point in record.points:
                     x_value, y_value = float(point.x), float(point.y)
                     if not math.isfinite(x_value) or not math.isfinite(y_value):
                         raise ValueError("non-finite physical point")
+                    if (
+                        expected_x_range is not None
+                        and not expected_x_range[0] <= x_value <= expected_x_range[1]
+                    ) or (
+                        expected_y_range is not None
+                        and not expected_y_range[0] <= y_value <= expected_y_range[1]
+                    ):
+                        within_profile_bounds = False
                     numeric_points.append((x_value, y_value, point))
             except (TypeError, ValueError, OverflowError):
                 valid = []
                 break
+            if not within_profile_bounds:
+                # Leave this fragment for the identity-aware deduper/quarantine path.
+                continue
             numeric_points.sort(key=lambda item: item[0])
             valid.append({
                 "position": position,
@@ -9218,12 +9232,14 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     ),
                 )
             )
-            extracted = _stitch_calibrated_branch_series(extracted)
-            _bind_panel_legend_identities_to_records(
-                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
-            )
             expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
                 task_profile
+            )
+            extracted = _stitch_calibrated_branch_series(
+                extracted, expected_x_range, expected_y_range,
+            )
+            _bind_panel_legend_identities_to_records(
+                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
             )
             extracted = _dedupe_same_named_branch_records(
                 extracted, expected_x_range, expected_y_range,
