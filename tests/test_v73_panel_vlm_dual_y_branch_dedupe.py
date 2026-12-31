@@ -152,9 +152,9 @@ def test_profile_target_axis_fallback_is_not_broadcast_when_vlm_side_is_unknown(
     record.y_label = "CE"
     axes = {
         "left_y_title": "Capacity (mAh/g)",
-        "left_y_unit": None,
+        "left_y_unit": "mAh/g",
         "right_y_title": "Coulombic efficiency (%)",
-        "right_y_unit": None,
+        "right_y_unit": "%",
     }
 
     pipeline._resolve_vlm_panel_axis_sides([record], axes)
@@ -486,3 +486,150 @@ def test_explicit_non_target_exclusion_still_prevents_short_ocr_axis_rescue(tmp_
 
     assert provider.calls == 0
     assert result["reason"] == "NO_SEMANTIC_GAP"
+
+
+def _run_panel_semantics_for_axis_guard(record, tmp_path, axes, *, y_axis_side=None):
+    record.metadata.pop("legend_label", None)
+    record.metadata.pop("series_context", None)
+    record.metadata.pop("legend_identity_binding", None)
+    record.y_label = "ffi"
+
+    legend_entry = {
+        "label": "Sample A",
+        "entry_kind": "SERIES_IDENTITY",
+        "matched_series_index": 0,
+    }
+    if y_axis_side is not None:
+        legend_entry["y_axis_side"] = y_axis_side
+
+    class Provider:
+        def __init__(self):
+            self.calls = 0
+
+        def read_panel_semantics(self, _image_path, _summary):
+            self.calls += 1
+            return {
+                "legend_entries": [legend_entry],
+                "axes": axes,
+                "inline_conditions": [],
+            }
+
+    image_path = tmp_path / "panel_axis_guard.png"
+    Image.new("RGB", (64, 48), "white").save(image_path)
+    provider = Provider()
+    retained, result = pipeline._read_and_apply_panel_semantics(
+        [record], provider, {"condition_slots": []},
+        image_path, {"calls": 0}, 1, profile_selected=True,
+    )
+    assert provider.calls == 1
+    assert result["status"] == "READ"
+    assert retained == [record]
+    return record
+
+
+def test_single_side_calibration_is_revoked_for_distinct_dual_y_units_without_curve_side_evidence(tmp_path):
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="RIGHT",
+        label="Sample A", y_unit="%",
+    )
+    record.metadata["series_axis_assignment"] = {
+        "status": "AMBIGUOUS_DUAL_Y_AXIS",
+        "selected_side": "RIGHT",
+        "available_sides": ["RIGHT"],
+    }
+    record.metadata["y_axis_text_color_association"] = {
+        "status": "NOT_EVALUATED",
+        "selected_side": None,
+    }
+    axes = {
+        "x_title": "Time",
+        "x_unit": "s",
+        "left_y_title": "Capacity",
+        "left_y_unit": "mAh/g",
+        "right_y_title": "CE",
+        "right_y_unit": "%",
+    }
+
+    _run_panel_semantics_for_axis_guard(record, tmp_path, axes)
+
+    assert record.y_axis_side == "UNASSIGNED"
+    assert record.y_unit is None
+    assert record.y_label is None
+    assert record.metadata["y_calibration"].get("unit") is None
+    assert record.metadata.get("y_axis_title") is None
+    assert record.metadata.get("y_axis_unit") is None
+    resolution = record.metadata["dual_y_axis_side_resolution"]
+    assert resolution == {
+        "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+        "distinct_dual_y_units_single_side_blocked": True,
+        "calibration_side_mismatch": True,
+        "calibration_side_before_resolution": "RIGHT",
+    }
+    assert record.y_unit != "%"
+
+
+def test_single_y_axis_with_statistical_annotation_does_not_revoke_left_calibration(tmp_path):
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="LEFT",
+        label="Sample A", y_unit="%",
+    )
+    record.metadata["series_axis_assignment"] = {
+        "status": "ASSIGNED_TO_SINGLE_AVAILABLE_SIDE",
+        "selected_side": "LEFT",
+        "available_sides": ["LEFT"],
+    }
+    record.metadata["y_axis_text_color_association"] = {
+        "status": "NOT_EVALUATED",
+        "selected_side": None,
+    }
+    axes = {
+        "x_title": "Time",
+        "x_unit": "s",
+        "left_y_title": "Coulombic efficiency",
+        "left_y_unit": "%",
+        "right_y_title": "Average 99.4%",
+        "right_y_unit": None,
+    }
+
+    _run_panel_semantics_for_axis_guard(record, tmp_path, axes)
+
+    assert record.y_axis_side == "LEFT"
+    assert record.y_unit == "%"
+    assert record.metadata["y_calibration"].get("unit") == "%"
+    assert "dual_y_axis_side_resolution" not in record.metadata
+
+
+def test_explicit_vlm_right_curve_side_survives_single_side_calibration_guard(tmp_path):
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="RIGHT",
+        label="Sample A", y_unit="%",
+    )
+    record.metadata["series_axis_assignment"] = {
+        "status": "AMBIGUOUS_DUAL_Y_AXIS",
+        "selected_side": "RIGHT",
+        "available_sides": ["RIGHT"],
+    }
+    record.metadata["y_axis_text_color_association"] = {
+        "status": "NOT_EVALUATED",
+        "selected_side": None,
+    }
+    axes = {
+        "x_title": "Time",
+        "x_unit": "s",
+        "left_y_title": "Capacity",
+        "left_y_unit": "mAh/g",
+        "right_y_title": "CE",
+        "right_y_unit": "%",
+    }
+
+    _run_panel_semantics_for_axis_guard(
+        record, tmp_path, axes, y_axis_side="RIGHT",
+    )
+
+    assert record.y_axis_side == "RIGHT"
+    assert record.y_unit == "%"
+    assert record.metadata["y_calibration"].get("unit") == "%"
+    assert record.metadata["vlm_panel_legend_axis_side"]["side"] == "RIGHT"
+    assert record.metadata["dual_y_axis_side_resolution"]["status"] == (
+        "RESOLVED_BY_VLM_LEGEND"
+    )
