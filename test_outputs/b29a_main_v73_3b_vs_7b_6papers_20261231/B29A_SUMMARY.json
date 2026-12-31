@@ -1,0 +1,235 @@
+{
+ "schema_version": "1.0",
+ "task": "B29A V7.3 6-paper qwen2.5vl:3b vs 7b blind arm comparison",
+ "locked_sha": "980f7d2f23d72bd0028cb3a1a91dca7c64d77be4",
+ "semantic_provider": "openai-compatible",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "local_gpu": {
+  "model_dir": "E-drive OllamaModels",
+  "gpu": "NVIDIA GeForce GTX 1660 Ti",
+  "external_api_calls": 0,
+  "opencode_cli_calls": 0
+ },
+ "input_lock": {
+  "reference": "B22/B28_EVIDENCE_SHA256",
+  "main": "6/6",
+  "si": "3/3"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "verdict": "NO-GO (T2-A hard red line failed in both arms)",
+ "recommended_model_for_b29": "qwen2.5vl:3b",
+ "arms": {
+  "3b": {
+   "model": "qwen2.5vl:3b",
+   "timeout_s": 60,
+   "elapsed_s": 2889.0,
+   "peak_rss_mib": 1056.6,
+   "vlm": {
+    "panels": 42,
+    "statuses": {
+     "SKIPPED": 26,
+     "READ": 15,
+     "None": 1
+    },
+    "reasons": {
+     "NO_CALIBRATED_PHYSICAL_SERIES": 21,
+     "NO_ELIGIBLE_PANEL": 5
+    },
+    "error_types": {},
+    "error_details": {},
+    "attempted": 15,
+    "elapsed_mean_s": 16.856,
+    "elapsed_median_s": 16.35,
+    "elapsed_max_s": 19.969
+   },
+   "metrics": {
+    "total_series": 167,
+    "anonymous_object_name": 129,
+    "anonymous_rate": 77.2,
+    "named_curves": 38,
+    "real_named_curves": 38,
+    "vlm_bound_curves": 10,
+    "unique_residual_curves": 1,
+    "ready_panels": 9,
+    "ready_papers": 3,
+    "ready_distinct_ge_2": 6,
+    "ready_confirmed": 6,
+    "all_yunit": "42/167",
+    "ready_continuous_yunit": "20/29",
+    "bare_color_words": [],
+    "duration_only": 0,
+    "echo": 0,
+    "avg_stats": 0,
+    "vlm_read_panels": 15,
+    "vlm_read_with_bindings": 7,
+    "vlm_read_with_inline": 13,
+    "reported_slots": {
+     "current_density": 28,
+     "areal_capacity": 11,
+     "additive_concentration": 2,
+     "temperature": 0,
+     "voltage_window": 4,
+     "cycle_count": 39
+    },
+    "physical_points": 14051
+   }
+  },
+  "7b": {
+   "model": "qwen2.5vl:7b",
+   "timeout_s": 180,
+   "elapsed_s": 4956.5,
+   "peak_rss_mib": 1129.0,
+   "vlm": {
+    "panels": 42,
+    "statuses": {
+     "SKIPPED": 26,
+     "FAILED": 1,
+     "READ": 15
+    },
+    "reasons": {
+     "NO_CALIBRATED_PHYSICAL_SERIES": 21,
+     "PANEL_READER_ABSTAINED": 1,
+     "NO_ELIGIBLE_PANEL": 5
+    },
+    "error_types": {
+     "TimeoutError": 1
+    },
+    "error_details": {},
+    "attempted": 16,
+    "elapsed_mean_s": 95.836,
+    "elapsed_median_s": 73.487,
+    "elapsed_max_s": 360.068
+   },
+   "metrics": {
+    "total_series": 174,
+    "anonymous_object_name": 134,
+    "anonymous_rate": 77.0,
+    "named_curves": 40,
+    "real_named_curves": 40,
+    "vlm_bound_curves": 11,
+    "unique_residual_curves": 2,
+    "ready_panels": 9,
+    "ready_papers": 4,
+    "ready_distinct_ge_2": 5,
+    "ready_confirmed": 5,
+    "all_yunit": "46/174",
+    "ready_continuous_yunit": "19/30",
+    "bare_color_words": [],
+    "duration_only": 0,
+    "echo": 0,
+    "avg_stats": 0,
+    "vlm_read_panels": 15,
+    "vlm_read_with_bindings": 8,
+    "vlm_read_with_inline": 12,
+    "reported_slots": {
+     "current_density": 29,
+     "areal_capacity": 11,
+     "additive_concentration": 1,
+     "temperature": 0,
+     "voltage_window": 4,
+     "cycle_count": 39
+    },
+    "physical_points": 19761
+   }
+  },
+  "b28_baseline": {
+   "metrics": {
+    "total_series": 179,
+    "anonymous_object_name": 141,
+    "anonymous_rate": 78.8,
+    "named_curves": 38,
+    "real_named_curves": 38,
+    "vlm_bound_curves": 10,
+    "unique_residual_curves": 0,
+    "ready_panels": 9,
+    "ready_papers": 3,
+    "ready_distinct_ge_2": 4,
+    "ready_confirmed": 4,
+    "all_yunit": "48/179",
+    "ready_continuous_yunit": "29/38",
+    "bare_color_words": [
+     "blue",
+     "green",
+     "purple",
+     "cyan"
+    ],
+    "duration_only": 0,
+    "echo": 0,
+    "avg_stats": 0,
+    "vlm_read_panels": 13,
+    "vlm_read_with_bindings": 4,
+    "vlm_read_with_inline": 1,
+    "reported_slots": {
+     "current_density": 21,
+     "areal_capacity": 11,
+     "additive_concentration": 0,
+     "temperature": 0,
+     "voltage_window": 4,
+     "cycle_count": 42
+    },
+    "physical_points": 14237
+   },
+   "vlm": {
+    "panels": 43,
+    "statuses": {
+     "SKIPPED": 29,
+     "READ": 13,
+     "None": 1
+    },
+    "reasons": {
+     "NO_CALIBRATED_PHYSICAL_SERIES": 21,
+     "NO_ELIGIBLE_PANEL": 8
+    },
+    "error_types": {},
+    "error_details": {},
+    "attempted": 13,
+    "elapsed_mean_s": 16.515,
+    "elapsed_median_s": 16.156,
+    "elapsed_max_s": 20.415
+   }
+  }
+ },
+ "t1_b_bare_color_words": {
+  "b28": [
+   "blue",
+   "green",
+   "purple",
+   "cyan"
+  ],
+  "3b": [],
+  "7b": []
+ },
+ "t1_c_p19_af06": {
+  "b28": "SKIPPED / NOT_READY_PROFILE_PANEL_GATE",
+  "3b": "READ (2 bindings, 2 inline, CE % / Capacitance mAh g^-1) / NOT_READY_PROFILE_PANEL_GATE",
+  "7b": "READ (0 bindings, 1 inline, Capacitance mAh g^-1 / CE %) / READY_FOR_CAUSAL_REVIEW"
+ },
+ "t2_a_p10_auto02": {
+  "3b": "READY, H2O/TEP-H2O capacity curves y in [56,76] still y_unit=% (FAILED)",
+  "7b": "READY, H2O/TEP-H2O capacity curves y in [56,76] still y_unit=% (FAILED)",
+  "dual_y_axis_side_resolution": "absent in both arms"
+ },
+ "t2_b_p13_af02": {
+  "b28_active": 4,
+  "3b_active": 3,
+  "7b_active": 3,
+  "branch_merged": 1,
+  "quarantined": 0,
+  "interpolated_point_count": 0
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "dangling_series_ids": 0,
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "fabricated_points": 0,
+  "interpolated_point_count": 0,
+  "failed": 0,
+  "retries": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ }
+}
