@@ -511,10 +511,14 @@ def test_causal_object_name_preserves_real_legend_names(value):
 
 
 
-def test_panel_prompt_uses_empty_json_arrays_without_copyable_placeholders():
+def test_panel_prompt_avoids_empty_array_schema_examples_and_copyable_placeholders():
     prompt = build_panel_semantics_prompt([{"series_index": 0}])
-    assert '"legend_entries":[]' in prompt
-    assert '"inline_conditions":[]' in prompt
+    assert '"legend_entries":[]' not in prompt
+    assert '"inline_conditions":[]' not in prompt
+    assert "labels printed beside curves" in prompt
+    assert "legends placed above or below" in prompt
+    assert "y_axis_side" in prompt
+    assert "cycle counts" in prompt
     for placeholder in (
         "verbatim legend text",
         "exact printed text",
