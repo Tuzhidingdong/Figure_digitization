@@ -7247,17 +7247,16 @@ def _resolve_vlm_panel_axis_sides(
 ) -> None:
     """Resolve visual curve sides without reusing a different side's calibration."""
     axes = axes if isinstance(axes, dict) else {}
-    left_signature = (
-        " ".join(str(axes.get("left_y_title") or "").casefold().split()),
-        " ".join(str(axes.get("left_y_unit") or "").casefold().split()),
-    )
-    right_signature = (
-        " ".join(str(axes.get("right_y_title") or "").casefold().split()),
-        " ".join(str(axes.get("right_y_unit") or "").casefold().split()),
-    )
-    distinct_dual_axes = bool(
-        any(left_signature) and any(right_signature)
-        and left_signature != right_signature
+
+    def normalized_unit(value: Any) -> str:
+        if not isinstance(value, str):
+            return ""
+        return "".join(value.casefold().split())
+
+    left_unit = normalized_unit(axes.get("left_y_unit"))
+    right_unit = normalized_unit(axes.get("right_y_unit"))
+    distinct_dual_y_units = bool(
+        left_unit and right_unit and left_unit != right_unit
     )
 
     def clear_previous_axis_values(record: SeriesRecord) -> None:
@@ -7273,6 +7272,52 @@ def _resolve_vlm_panel_axis_sides(
             y_calibration.pop("unit", None)
         record.metadata = metadata
 
+    def confirmed_curve_side_evidence(record: SeriesRecord) -> bool:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        visual_side_info = metadata.get("vlm_panel_legend_axis_side")
+        visual_side = (
+            str(visual_side_info.get("side") or "").upper()
+            if isinstance(visual_side_info, dict) else ""
+        )
+        if visual_side in {"LEFT", "RIGHT"}:
+            return True
+
+        association = metadata.get("y_axis_text_color_association")
+        if not isinstance(association, dict):
+            return False
+        association_status = str(association.get("status") or "").upper()
+        association_side = str(association.get("selected_side") or "").upper()
+        return (
+            association_status in {"MATCHED", "ASSIGNED_BY_DUAL_AXIS_EXCLUSION"}
+            and association_side in {"LEFT", "RIGHT"}
+        )
+
+    def assigned_side(record: SeriesRecord) -> str:
+        side = str(record.y_axis_side or "").upper()
+        if side in {"LEFT", "RIGHT"}:
+            return side
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        assignment = metadata.get("series_axis_assignment")
+        if isinstance(assignment, dict):
+            side = str(assignment.get("selected_side") or "").upper()
+            if side in {"LEFT", "RIGHT"}:
+                return side
+        return side
+
+    calibrated_records = [
+        record for record in records if _has_calibrated_physical_xy(record)
+    ]
+    calibrated_sides = [assigned_side(record) for record in calibrated_records]
+    panel_single_side_default = bool(
+        calibrated_records
+        and all(side in {"LEFT", "RIGHT"} for side in calibrated_sides)
+        and len(set(calibrated_sides)) == 1
+        and all(
+            not confirmed_curve_side_evidence(record)
+            for record in calibrated_records
+        )
+    )
+
     for record in records:
         metadata = record.metadata if isinstance(record.metadata, dict) else {}
         visual_side_info = metadata.get("vlm_panel_legend_axis_side")
@@ -7281,12 +7326,18 @@ def _resolve_vlm_panel_axis_sides(
             if isinstance(visual_side_info, dict) else ""
         )
         previous_side = str(record.y_axis_side or "").upper()
+        assignment = metadata.get("series_axis_assignment")
+        assignment_side = (
+            str(assignment.get("selected_side") or "").upper()
+            if isinstance(assignment, dict) else ""
+        )
         fallback_side = str(
             metadata.get("target_y_axis_side") or previous_side
         ).upper()
         is_profile_fallback = metadata.get("profile_target_side_fallback") is True
         prior_calibration_side = (
             previous_side if previous_side in {"LEFT", "RIGHT"}
+            else assignment_side if assignment_side in {"LEFT", "RIGHT"}
             else fallback_side if is_profile_fallback else previous_side
         )
 
@@ -7304,18 +7355,38 @@ def _resolve_vlm_panel_axis_sides(
                 "calibration_side_mismatch": calibration_side_mismatch,
                 "calibration_side_before_resolution": prior_calibration_side,
             }
-        elif is_profile_fallback and distinct_dual_axes:
-            calibration_side_mismatch = prior_calibration_side in {"LEFT", "RIGHT"}
-            clear_previous_axis_values(record)
-            record.y_axis_side = "UNASSIGNED"
-            metadata["dual_y_axis_side_resolution"] = {
-                "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
-                "profile_target_side_not_broadcast": True,
-                "calibration_side_mismatch": calibration_side_mismatch,
-                "calibration_side_before_resolution": prior_calibration_side,
+        elif (
+            distinct_dual_y_units
+            and not confirmed_curve_side_evidence(record)
+            and prior_calibration_side in {"LEFT", "RIGHT"}
+        ):
+            available_sides = None
+            if isinstance(assignment, dict):
+                available_sides = assignment.get("available_sides")
+            if not isinstance(available_sides, (list, tuple, set)):
+                y_axis_calibrations = metadata.get("y_axis_calibrations")
+                available_sides = (
+                    list(y_axis_calibrations)
+                    if isinstance(y_axis_calibrations, dict) else []
+                )
+            normalized_available_sides = {
+                str(side).upper() for side in available_sides
+                if str(side).upper() in {"LEFT", "RIGHT"}
             }
+            single_side_default = (
+                normalized_available_sides == {prior_calibration_side}
+                or panel_single_side_default
+            )
+            if single_side_default:
+                clear_previous_axis_values(record)
+                record.y_axis_side = "UNASSIGNED"
+                metadata["dual_y_axis_side_resolution"] = {
+                    "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+                    "distinct_dual_y_units_single_side_blocked": True,
+                    "calibration_side_mismatch": True,
+                    "calibration_side_before_resolution": prior_calibration_side,
+                }
         record.metadata = metadata
-
 
 
 
