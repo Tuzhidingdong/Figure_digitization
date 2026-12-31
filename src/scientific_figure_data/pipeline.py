@@ -7272,7 +7272,7 @@ def _resolve_vlm_panel_axis_sides(
     records: list[SeriesRecord],
     axes: dict[str, Any],
 ) -> None:
-    """Apply per-curve VLM side evidence and clear unsupported target-side defaults."""
+    """Resolve visual curve sides without reusing a different side's calibration."""
     axes = axes if isinstance(axes, dict) else {}
     left_signature = (
         " ".join(str(axes.get("left_y_title") or "").casefold().split()),
@@ -7287,61 +7287,63 @@ def _resolve_vlm_panel_axis_sides(
         and left_signature != right_signature
     )
 
-    def clear_profile_axis_values(record: SeriesRecord, side: str) -> None:
-        if side not in {"LEFT", "RIGHT"}:
-            return
-        key = side.lower()
-        raw_title = axes.get(f"{key}_y_title")
-        _, embedded_unit = (
-            split_axis_label_unit(raw_title)
-            if isinstance(raw_title, str) and raw_title.strip()
-            else (None, None)
-        )
-        unit = axes.get(f"{key}_y_unit") or embedded_unit
-        # These fields may have been initialized from the profile-preferred side,
-        # not from curve-specific evidence. Once that fallback is revoked, neither
-        # the old title nor its unit may survive as a different curve's metadata.
+    def clear_previous_axis_values(record: SeriesRecord) -> None:
+        # The physical Y values were mapped using the prior calibration. Do not
+        # relabel those values with another side's unit without recalibrating them.
         record.y_label = None
         record.y_unit = None
         metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        metadata.pop("y_axis_title", None)
+        metadata.pop("y_axis_unit", None)
         y_calibration = metadata.get("y_calibration")
-        if (
-            isinstance(y_calibration, dict) and unit
-            and str(y_calibration.get("unit") or "").strip().casefold()
-            == str(unit).strip().casefold()
-        ):
+        if isinstance(y_calibration, dict):
             y_calibration.pop("unit", None)
         record.metadata = metadata
 
     for record in records:
         metadata = record.metadata if isinstance(record.metadata, dict) else {}
-        visual_side = metadata.get("vlm_panel_legend_axis_side")
-        visual_side = str(visual_side.get("side") or "").upper() if isinstance(visual_side, dict) else ""
+        visual_side_info = metadata.get("vlm_panel_legend_axis_side")
+        visual_side = (
+            str(visual_side_info.get("side") or "").upper()
+            if isinstance(visual_side_info, dict) else ""
+        )
         previous_side = str(record.y_axis_side or "").upper()
         fallback_side = str(
             metadata.get("target_y_axis_side") or previous_side
         ).upper()
         is_profile_fallback = metadata.get("profile_target_side_fallback") is True
+        prior_calibration_side = (
+            previous_side if previous_side in {"LEFT", "RIGHT"}
+            else fallback_side if is_profile_fallback else previous_side
+        )
+
         if visual_side in {"LEFT", "RIGHT"}:
-            if is_profile_fallback and previous_side != visual_side:
-                clear_profile_axis_values(
-                    record, previous_side if previous_side in {"LEFT", "RIGHT"} else fallback_side,
-                )
+            calibration_side_mismatch = bool(
+                prior_calibration_side in {"LEFT", "RIGHT"}
+                and prior_calibration_side != visual_side
+            )
+            if calibration_side_mismatch:
+                clear_previous_axis_values(record)
             record.y_axis_side = visual_side
             metadata["dual_y_axis_side_resolution"] = {
                 "status": "RESOLVED_BY_VLM_LEGEND",
                 "side": visual_side,
+                "calibration_side_mismatch": calibration_side_mismatch,
+                "calibration_side_before_resolution": prior_calibration_side,
             }
         elif is_profile_fallback and distinct_dual_axes:
-            clear_profile_axis_values(
-                record, previous_side if previous_side in {"LEFT", "RIGHT"} else fallback_side,
-            )
+            calibration_side_mismatch = prior_calibration_side in {"LEFT", "RIGHT"}
+            clear_previous_axis_values(record)
             record.y_axis_side = "UNASSIGNED"
             metadata["dual_y_axis_side_resolution"] = {
                 "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
                 "profile_target_side_not_broadcast": True,
+                "calibration_side_mismatch": calibration_side_mismatch,
+                "calibration_side_before_resolution": prior_calibration_side,
             }
         record.metadata = metadata
+
+
 
 
 def _backfill_vlm_panel_axis_fields(
@@ -7426,7 +7428,12 @@ def _backfill_vlm_panel_axis_fields(
 
         side = str(getattr(record, "y_axis_side", "") or "").upper()
         side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
-        if side_key is not None:
+        axis_resolution = metadata.get("dual_y_axis_side_resolution")
+        axis_resolution = axis_resolution if isinstance(axis_resolution, dict) else {}
+        calibration_side_mismatch = (
+            axis_resolution.get("calibration_side_mismatch") is True
+        )
+        if side_key is not None and not calibration_side_mismatch:
             title = axis_values.get(f"{side_key}_y_title")
             unit = axis_values.get(f"{side_key}_y_unit")
             metadata = record.metadata if isinstance(record.metadata, dict) else {}
@@ -7597,13 +7604,25 @@ def _filter_vlm_non_target_axis_records(
             vlm_axis.get("unit")
             and matches_any(str(vlm_axis.get("unit")), expected_units)
         )
-        vlm_target_evidence = vlm_title_matches_target and vlm_unit_matches_expected
+        axis_resolution = metadata.get("dual_y_axis_side_resolution")
+        axis_resolution = axis_resolution if isinstance(axis_resolution, dict) else {}
+        calibration_side_mismatch = (
+            axis_resolution.get("calibration_side_mismatch") is True
+        )
+        vlm_target_evidence = (
+            vlm_title_matches_target and vlm_unit_matches_expected
+            and not calibration_side_mismatch
+        )
+        if calibration_side_mismatch:
+            title_matches_target = False
+            unit_matches_expected = False
         target_side_value = (
             deterministic_axis.get("target_y_axis_side")
             if deterministic_axis is not None else metadata.get("target_y_axis_side")
         )
         confirmed_target_side = (
-            side in {"LEFT", "RIGHT"}
+            not calibration_side_mismatch
+            and side in {"LEFT", "RIGHT"}
             and str(target_side_value or "").upper() == side
         )
         has_clear_non_target_unit = bool(

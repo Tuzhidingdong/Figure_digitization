@@ -166,7 +166,7 @@ def test_profile_target_axis_fallback_is_not_broadcast_when_vlm_side_is_unknown(
     assert record.metadata["y_calibration"].get("unit") is None
 
 
-def test_vlm_left_side_overrides_profile_target_side_and_backfills_left_unit():
+def test_vlm_left_side_override_does_not_relabel_values_from_right_calibration():
     record = _record(
         "series_01", [(0, 70), (1, 72)], side="RIGHT",
         label="Capacity curve", y_unit="%", fallback=True,
@@ -181,14 +181,29 @@ def test_vlm_left_side_overrides_profile_target_side_and_backfills_left_unit():
         "right_y_title": "Coulombic efficiency (%)",
         "right_y_unit": None,
     }
+    original_y = [point.y for point in record.points]
 
     pipeline._resolve_vlm_panel_axis_sides([record], axes)
     pipeline._backfill_vlm_panel_axis_fields([record], axes)
 
     assert record.y_axis_side == "LEFT"
-    assert record.y_label == "Capacity"
-    assert record.y_unit == "mAh/g"
-    assert record.y_unit != "%"
+    assert record.y_label is None
+    assert record.y_unit is None
+    assert record.metadata["dual_y_axis_side_resolution"]["calibration_side_mismatch"] is True
+    assert record.metadata["y_calibration"].get("unit") is None
+    assert [point.y for point in record.points] == original_y
+
+    excluded = pipeline._filter_vlm_non_target_axis_records(
+        [record], axes,
+        {"target_selection": {
+            "exclude_axis_title_patterns": ["Capacity"],
+            "y_axis_title_patterns": ["Capacity"],
+            "expected_units": ["mAh/g"],
+        }},
+    )
+    assert excluded == []
+
+
 
 
 def test_vlm_target_axis_title_and_unit_can_preserve_panel_against_ocr_exclusion():
