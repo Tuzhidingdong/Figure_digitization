@@ -7275,7 +7275,7 @@ def _normalize_vlm_panel_axis_fields(
         statistical_numeric_title = bool(
             title
             and re.match(
-                r"^(?:avg\\.?|average|mean|median|std\\.?|sd)\\b",
+                r"^(?:avg\.?|average|mean|median|std\.?|sd)\b",
                 title,
                 flags=re.IGNORECASE,
             )
