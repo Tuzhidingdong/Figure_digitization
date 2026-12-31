@@ -152,9 +152,9 @@ def test_profile_target_axis_fallback_is_not_broadcast_when_vlm_side_is_unknown(
     record.y_label = "CE"
     axes = {
         "left_y_title": "Capacity (mAh/g)",
-        "left_y_unit": None,
+        "left_y_unit": "mAh/g",
         "right_y_title": "Coulombic efficiency (%)",
-        "right_y_unit": None,
+        "right_y_unit": "%",
     }
 
     pipeline._resolve_vlm_panel_axis_sides([record], axes)
