@@ -7229,16 +7229,80 @@ def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     text = " ".join(value.split())
-    if re.match(
+    statistical_prefix = re.match(
         r"^(?:avg\.?|average|mean|median|std\.?|sd)\b",
         text,
         flags=re.IGNORECASE,
-    ):
-        return False
+    )
+    if statistical_prefix:
+        # A statistic label alone is not a condition, but a statistic followed
+        # by an explicit numeric value and unit is an annotation, not an axis.
+        return bool(
+            _VLM_NUMERIC_UNIT_EXPRESSION_PATTERN.search(
+                text[statistical_prefix.end():]
+            )
+        )
     return bool(
         _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text)
         or _VLM_NUMERIC_UNIT_EXPRESSION_PATTERN.search(text)
     )
+
+
+def _normalize_vlm_panel_axis_fields(
+    axes: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, list[str]]]:
+    """Return normalized axis fields and side annotations without mutating input."""
+    axis_values = dict(axes) if isinstance(axes, dict) else {}
+    side_conditions: dict[str, list[str]] = {"LEFT": [], "RIGHT": []}
+
+    for side_key in ("left", "right"):
+        title_key = f"{side_key}_y_title"
+        unit_key = f"{side_key}_y_unit"
+        raw_title = axis_values.get(title_key)
+        raw_unit = axis_values.get(unit_key)
+        title = " ".join(raw_title.split()).strip() if isinstance(raw_title, str) else None
+        unit = " ".join(raw_unit.split()).strip() if isinstance(raw_unit, str) else None
+        has_explicit_unit_field = bool(unit)
+        conditions = side_conditions[side_key.upper()]
+
+        if unit and (
+            re.match(r"^[+\-−]?\s*\d", unit)
+            or _vlm_axis_text_is_numeric_condition(unit)
+        ):
+            conditions.append(unit)
+            unit = None
+
+        statistical_numeric_title = bool(
+            title
+            and re.match(
+                r"^(?:avg\.?|average|mean|median|std\.?|sd)\b",
+                title,
+                flags=re.IGNORECASE,
+            )
+            and _vlm_axis_text_is_numeric_condition(title)
+        )
+        if title and _vlm_axis_text_is_numeric_condition(title) and not (
+            statistical_numeric_title and has_explicit_unit_field
+        ):
+            conditions.append(title)
+            title = None
+        elif title:
+            parsed_title, embedded_unit = split_axis_label_unit(title)
+            if embedded_unit:
+                title = parsed_title
+                if (
+                    re.match(r"^[+\-−]?\s*\d", embedded_unit)
+                    or _vlm_axis_text_is_numeric_condition(embedded_unit)
+                ):
+                    conditions.append(f"{parsed_title} ({embedded_unit})")
+                elif not unit:
+                    unit = embedded_unit
+
+        axis_values[title_key] = title or None
+        axis_values[unit_key] = unit or None
+
+    return axis_values, side_conditions
+
 
 
 def _resolve_vlm_panel_axis_sides(
@@ -7246,15 +7310,15 @@ def _resolve_vlm_panel_axis_sides(
     axes: dict[str, Any],
 ) -> None:
     """Resolve visual curve sides without reusing a different side's calibration."""
-    axes = axes if isinstance(axes, dict) else {}
+    normalized_axes, _ = _normalize_vlm_panel_axis_fields(axes)
 
     def normalized_unit(value: Any) -> str:
         if not isinstance(value, str):
             return ""
         return "".join(value.casefold().split())
 
-    left_unit = normalized_unit(axes.get("left_y_unit"))
-    right_unit = normalized_unit(axes.get("right_y_unit"))
+    left_unit = normalized_unit(normalized_axes.get("left_y_unit"))
+    right_unit = normalized_unit(normalized_axes.get("right_y_unit"))
     distinct_dual_y_units = bool(
         left_unit and right_unit and left_unit != right_unit
     )
@@ -7393,44 +7457,27 @@ def _resolve_vlm_panel_axis_sides(
 def _backfill_vlm_panel_axis_fields(
     records: list[SeriesRecord],
     axes: dict[str, Any],
+    *,
+    side_conditions: dict[str, list[str]] | None = None,
 ) -> list[SeriesRecord]:
-    """Backfill clean axis labels/units and route numeric expressions to conditions."""
-    axis_values = axes if isinstance(axes, dict) else {}
-    side_conditions: dict[str, list[str]] = {"LEFT": [], "RIGHT": []}
-
-    for side_key in ("left", "right"):
-        title_key = f"{side_key}_y_title"
-        unit_key = f"{side_key}_y_unit"
-        raw_title = axis_values.get(title_key)
-        raw_unit = axis_values.get(unit_key)
-        title = " ".join(raw_title.split()).strip() if isinstance(raw_title, str) else None
-        unit = " ".join(raw_unit.split()).strip() if isinstance(raw_unit, str) else None
-        conditions = side_conditions[side_key.upper()]
-
-        if unit and (
-            re.match(r"^[+\-−]?\s*\d", unit)
-            or _vlm_axis_text_is_numeric_condition(unit)
-        ):
-            conditions.append(unit)
-            unit = None
-
-        if title and _vlm_axis_text_is_numeric_condition(title):
-            conditions.append(title)
-            title = None
-        elif title:
-            parsed_title, embedded_unit = split_axis_label_unit(title)
-            if embedded_unit:
-                title = parsed_title
-                if (
-                    re.match(r"^[+\-−]?\s*\d", embedded_unit)
-                    or _vlm_axis_text_is_numeric_condition(embedded_unit)
-                ):
-                    conditions.append(f"{parsed_title} ({embedded_unit})")
-                elif not unit:
-                    unit = embedded_unit
-
-        axis_values[title_key] = title or None
-        axis_values[unit_key] = unit or None
+    """Backfill normalized axis labels/units and route annotations to conditions."""
+    axis_values, normalized_side_conditions = _normalize_vlm_panel_axis_fields(axes)
+    # Preserve the legacy backfill contract for direct callers: normalization
+    # itself is side-effect-free, while backfill publishes the cleaned fields
+    # on its mutable axes mapping for downstream filters and diagnostics.
+    if isinstance(axes, dict):
+        axes.update(axis_values)
+    if isinstance(side_conditions, dict):
+        side_conditions = {
+            side: [
+                value for value in values
+                if isinstance(value, str) and value.strip()
+            ] if isinstance(values, (list, tuple)) else []
+            for side in ("LEFT", "RIGHT")
+            for values in [side_conditions.get(side)]
+        }
+    else:
+        side_conditions = normalized_side_conditions
 
     panel_condition_texts = list(dict.fromkeys(
         value for values in side_conditions.values() for value in values
@@ -7961,7 +8008,9 @@ def _read_and_apply_panel_semantics(
     assigned = _bind_vlm_panel_legend_identities_to_records(
         valid_records, legend_entries, task_profile=task_profile,
     )
-    axes = payload.get("axes", {})
+    axes, side_conditions = _normalize_vlm_panel_axis_fields(
+        payload.get("axes", {})
+    )
     expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(task_profile)
     records = _dedupe_same_named_branch_records(
         records, expected_x_range, expected_y_range,
@@ -7976,7 +8025,9 @@ def _read_and_apply_panel_semantics(
         )
     ]
     _resolve_vlm_panel_axis_sides(records, axes)
-    _backfill_vlm_panel_axis_fields(valid_records, axes)
+    _backfill_vlm_panel_axis_fields(
+        valid_records, axes, side_conditions=side_conditions,
+    )
     filtered_records = _filter_vlm_non_target_axis_records(records, axes, task_profile)
     inline_text = "\n".join(
         item["text"] for item in payload.get("inline_conditions", [])

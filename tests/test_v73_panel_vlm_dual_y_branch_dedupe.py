@@ -597,6 +597,59 @@ def test_single_y_axis_with_statistical_annotation_does_not_revoke_left_calibrat
     assert record.y_unit == "%"
     assert record.metadata["y_calibration"].get("unit") == "%"
     assert "dual_y_axis_side_resolution" not in record.metadata
+    right_axis = record.metadata["vlm_panel_axis_titles"]["RIGHT"]
+    assert right_axis["title"] is None
+    assert right_axis["unit"] is None
+    assert "Average 99.4%" in record.metadata["condition_contexts"]["PANEL"]
+
+
+def test_raw_dual_y_axis_units_are_split_before_single_side_resolution(tmp_path):
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="RIGHT",
+        label="Sample A", y_unit="%",
+    )
+    record.y_label = "ffi"
+    record.metadata["series_axis_assignment"] = {
+        "status": "AMBIGUOUS_DUAL_Y_AXIS",
+        "selected_side": "RIGHT",
+        "available_sides": ["RIGHT"],
+    }
+    record.metadata["y_axis_text_color_association"] = {
+        "status": "NOT_EVALUATED",
+        "selected_side": None,
+    }
+    raw_axes = {
+        "x_title": "Cycle number",
+        "x_unit": None,
+        "left_y_title": "Capacity (mAh/g)",
+        "left_y_unit": None,
+        "right_y_title": "CE (%)",
+        "right_y_unit": None,
+    }
+
+    class Provider:
+        def read_panel_semantics(self, _image_path, _summary):
+            return {
+                "legend_entries": [],
+                "axes": raw_axes,
+                "inline_conditions": [],
+            }
+
+    image_path = tmp_path / "panel_b29_stage1.png"
+    Image.new("RGB", (64, 48), "white").save(image_path)
+    retained, result = pipeline._read_and_apply_panel_semantics(
+        [record], Provider(), {"condition_slots": []},
+        image_path, {"calls": 0}, 1, profile_selected=True,
+    )
+
+    assert result["status"] == "READ"
+    assert retained == [record]
+    assert record.y_axis_side == "UNASSIGNED"
+    assert record.y_unit is None
+    assert record.metadata["y_calibration"].get("unit") is None
+    resolution = record.metadata["dual_y_axis_side_resolution"]
+    assert resolution["status"] == "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE"
+    assert resolution["distinct_dual_y_units_single_side_blocked"] is True
 
 
 def test_explicit_vlm_right_curve_side_survives_single_side_calibration_guard(tmp_path):
