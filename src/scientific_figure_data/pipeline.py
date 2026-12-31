@@ -7262,6 +7262,7 @@ def _normalize_vlm_panel_axis_fields(
         raw_unit = axis_values.get(unit_key)
         title = " ".join(raw_title.split()).strip() if isinstance(raw_title, str) else None
         unit = " ".join(raw_unit.split()).strip() if isinstance(raw_unit, str) else None
+        has_explicit_unit_field = bool(unit)
         conditions = side_conditions[side_key.upper()]
 
         if unit and (
@@ -7271,7 +7272,18 @@ def _normalize_vlm_panel_axis_fields(
             conditions.append(unit)
             unit = None
 
-        if title and _vlm_axis_text_is_numeric_condition(title):
+        statistical_numeric_title = bool(
+            title
+            and re.match(
+                r"^(?:avg\\.?|average|mean|median|std\\.?|sd)\\b",
+                title,
+                flags=re.IGNORECASE,
+            )
+            and _vlm_axis_text_is_numeric_condition(title)
+        )
+        if title and _vlm_axis_text_is_numeric_condition(title) and not (
+            statistical_numeric_title and has_explicit_unit_field
+        ):
             conditions.append(title)
             title = None
         elif title:
