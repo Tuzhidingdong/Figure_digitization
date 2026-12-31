@@ -7158,7 +7158,6 @@ def _bind_vlm_panel_legend_identities_to_records(
         metadata["series_context"] = label
         vlm_axis_side = str(entry.get("y_axis_side") or "").strip().upper()
         if vlm_axis_side in {"LEFT", "RIGHT"}:
-            record.y_axis_side = vlm_axis_side
             metadata["vlm_panel_legend_axis_side"] = {
                 "side": vlm_axis_side,
                 "source": "VLM_PANEL_SEMANTIC_READER",
@@ -7221,7 +7220,6 @@ def _bind_vlm_panel_legend_identities_to_records(
             if isinstance(source_axis_assignment, dict):
                 source_side = str(source_axis_assignment.get("side") or "").upper()
                 if source_side in {"LEFT", "RIGHT"}:
-                    branch_record.y_axis_side = source_side
                     branch_metadata["vlm_panel_legend_axis_side"] = dict(source_axis_assignment)
             branch_metadata["legend_identity_binding"] = {
                 "status": "BOUND",
@@ -7807,7 +7805,7 @@ def _read_and_apply_panel_semantics(
         *(target_selection.get("panel_exclude_y_axis_patterns") or []),
     ]
     short_axis_title_needs_rescue = False
-    if _panel_has_dual_y_calibrated_physical_curves(valid_records):
+    if any(_has_calibrated_physical_xy(record) for record in valid_records):
         for record in valid_records:
             title = str(record.y_label or "").strip()
             if not title:
@@ -9365,7 +9363,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 )
                 dual_axis_profile_rescue = bool(
                     figure_level_selected
-                    and _panel_has_dual_y_calibrated_physical_curves(extracted)
+                    and any(_has_calibrated_physical_xy(record) for record in extracted)
                 )
                 profile_selected_for_panel = bool(
                     (figure_level_selected
