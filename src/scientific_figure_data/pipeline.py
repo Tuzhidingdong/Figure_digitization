@@ -7450,6 +7450,11 @@ def _backfill_vlm_panel_axis_fields(
 ) -> list[SeriesRecord]:
     """Backfill normalized axis labels/units and route annotations to conditions."""
     axis_values, normalized_side_conditions = _normalize_vlm_panel_axis_fields(axes)
+    # Preserve the legacy backfill contract for direct callers: normalization
+    # itself is side-effect-free, while backfill publishes the cleaned fields
+    # on its mutable axes mapping for downstream filters and diagnostics.
+    if isinstance(axes, dict):
+        axes.update(axis_values)
     if isinstance(side_conditions, dict):
         side_conditions = {
             side: [
