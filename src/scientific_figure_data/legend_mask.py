@@ -692,7 +692,7 @@ def _is_eligible_panel_legend_text(
     """Apply the deterministic text-only legend gate shared by CV and VLM paths."""
     text = " ".join(str(value or "").split()).strip()
     pure_color_pattern = re.compile(
-        r"(?:(?:light|dark|bright|deep|pale)\s+)?"
+        r"(?:(?:light|dark|bright|deep|pale)[\s-]+)?"
         r"(?:red|blue|green|yellow|orange|purple|violet|cyan|magenta|pink|brown|"
         r"black|white|gray|grey|teal|navy|olive|maroon|lime|silver|gold)",
         re.IGNORECASE,

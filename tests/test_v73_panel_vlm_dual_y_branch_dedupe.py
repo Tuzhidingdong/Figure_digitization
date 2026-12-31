@@ -108,6 +108,7 @@ def test_panel_parser_tolerates_optional_vlm_axis_side(side, expected):
         "cyan", "magenta", "pink", "brown", "black", "white", "gray",
         "grey", "teal", "navy", "olive", "maroon", "lime", "silver", "gold",
         "Light Blue", "dark green", "BRIGHT RED", "deep purple", "pale cyan",
+        "light-blue", "dark-green",
     ],
 )
 def test_bare_color_words_are_never_panel_legend_identities(label):
@@ -222,6 +223,13 @@ def test_panel_with_both_calibrated_y_sides_is_eligible_for_axis_rescue():
     assert pipeline._panel_has_dual_y_calibrated_physical_curves([left, right])
     assert not pipeline._panel_has_dual_y_calibrated_physical_curves([left])
 
+    dual = _record("series_dual", [(0, 10), (1, 12)], side="UNASSIGNED")
+    dual.metadata["y_axis_calibrations"] = {
+        "LEFT": {"status": "CALIBRATED_NUMERIC"},
+        "RIGHT": {"status": "CALIBRATED_NUMERIC"},
+    }
+    assert pipeline._panel_has_dual_y_calibrated_physical_curves([dual])
+
 
 def test_short_ocr_axis_residue_forces_panel_read_when_both_sides_are_calibrated(tmp_path):
     left = _record("series_left", [(0, 1), (1, 2)], side="LEFT", label="Left sample")
@@ -295,8 +303,12 @@ def test_out_of_range_duplicate_branch_is_quarantined_not_exported_as_active_ser
         label="(A) additive", y_unit="%",
     )
 
-    records = pipeline._dedupe_same_named_branch_records(
+    stitched = pipeline._stitch_calibrated_branch_series(
         [main, fragment], expected_x_range=(0, 10), expected_y_range=(0, 100),
+    )
+    assert len(stitched) == 2
+    records = pipeline._dedupe_same_named_branch_records(
+        stitched, expected_x_range=(0, 10), expected_y_range=(0, 100),
     )
 
     assert len(records) == 2
@@ -310,7 +322,6 @@ def test_out_of_range_duplicate_branch_is_quarantined_not_exported_as_active_ser
     assert _branch_fragment_requires_quarantine({
         "trace_provenance": {"metadata": fragment.metadata},
     })
-
 
 def test_overlapping_same_named_fragments_are_not_both_exported_as_active():
     main = _record(
@@ -329,3 +340,30 @@ def test_overlapping_same_named_fragments_are_not_both_exported_as_active():
     assert _branch_fragment_requires_quarantine({
         "trace_provenance": {"metadata": fragment.metadata},
     })
+
+
+def test_explicit_non_target_exclusion_still_prevents_short_ocr_axis_rescue(tmp_path):
+    left = _record("series_left", [(0, 1), (1, 2)], side="LEFT", label="Left sample")
+    right = _record("series_right", [(0, 90), (1, 92)], side="RIGHT", label="Right sample")
+    left.y_label = "ffi"
+    right.y_label = "Potential"
+    image_path = tmp_path / "panel.png"
+    Image.new("RGB", (64, 48), "white").save(image_path)
+
+    class Provider:
+        def __init__(self):
+            self.calls = 0
+
+        def read_panel_semantics(self, _image_path, _summary):
+            self.calls += 1
+            return {"legend_entries": [], "axes": {}, "inline_conditions": []}
+
+    provider = Provider()
+    _, result = pipeline._read_and_apply_panel_semantics(
+        [left, right], provider,
+        {"condition_slots": [], "target_selection": {"exclude_axis_title_patterns": ["ffi"]}},
+        image_path, {"calls": 0}, 1, profile_selected=True,
+    )
+
+    assert provider.calls == 0
+    assert result["reason"] == "NO_SEMANTIC_GAP"

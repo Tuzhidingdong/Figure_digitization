@@ -6784,13 +6784,24 @@ def _panel_has_dual_y_calibrated_physical_curves(
     records: list[SeriesRecord],
 ) -> bool:
     """Return true when calibrated physical curves are present on both Y sides."""
-    calibrated_sides = {
-        str(getattr(record, "y_axis_side", "") or "").upper()
-        for record in records
-        if _has_calibrated_physical_xy(record)
-        and str(getattr(record, "y_axis_side", "") or "").upper()
-        in {"LEFT", "RIGHT"}
-    }
+    calibrated_sides = set()
+    for record in records:
+        if not _has_calibrated_physical_xy(record):
+            continue
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        side_calibrations = metadata.get("y_axis_calibrations")
+        if isinstance(side_calibrations, dict):
+            for side, calibration in side_calibrations.items():
+                side_name = str(side or "").upper()
+                if (
+                    side_name in {"LEFT", "RIGHT"}
+                    and isinstance(calibration, dict)
+                    and calibration.get("status") == "CALIBRATED_NUMERIC"
+                ):
+                    calibrated_sides.add(side_name)
+        record_side = str(getattr(record, "y_axis_side", "") or "").upper()
+        if record_side in {"LEFT", "RIGHT"}:
+            calibrated_sides.add(record_side)
     return calibrated_sides == {"LEFT", "RIGHT"}
 
 
