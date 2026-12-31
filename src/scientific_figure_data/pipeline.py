@@ -7298,12 +7298,11 @@ def _resolve_vlm_panel_axis_sides(
             else (None, None)
         )
         unit = axes.get(f"{key}_y_unit") or embedded_unit
-        if record.y_label and record.y_label.strip() in {
-            str(raw_title or "").strip(), str(parsed_title or "").strip(),
-        }:
-            record.y_label = None
-        if record.y_unit and str(record.y_unit).strip().casefold() == str(unit or "").strip().casefold():
-            record.y_unit = None
+        # These fields may have been initialized from the profile-preferred side,
+        # not from curve-specific evidence. Once that fallback is revoked, neither
+        # the old title nor its unit may survive as a different curve's metadata.
+        record.y_label = None
+        record.y_unit = None
         metadata = record.metadata if isinstance(record.metadata, dict) else {}
         y_calibration = metadata.get("y_calibration")
         if (
