@@ -358,17 +358,19 @@ def _safe_panel_error_detail(error: Any) -> str:
 def build_panel_semantics_prompt(series_visual_summary: Any) -> str:
     """Build a domain-neutral Panel prompt using visual descriptors only."""
     visual_summary = _panel_visual_summary_for_prompt(series_visual_summary)
-    return f"""Read the supplied single chart panel as a visual document. Report only text and visual identity metadata that is directly legible in the image. Use the supplied series visual summary to associate each SERIES_IDENTITY legend entry with the exact zero-based series_index whenever the visual evidence supports it. Return that index as matched_series_index; omit the field when the association is ambiguous. Use colour words or an HSV hue angle as supporting evidence, not as a substitute for an unambiguous series index. Do not infer identity from curve shape. Preserve printed wording verbatim. Distinguish a series identity from an inline annotation and a statistical summary. Read the horizontal axis and both vertical axis titles and units when visible. Copy inline test or operating parameter text exactly as printed. Use null for any axis field that is not legible.
+    return f"""Read the supplied single chart panel as a visual document. Report only text and visual identity metadata directly legible in the image. Exhaustively inspect every visible series identity, including legend boxes, labels printed beside curves, and legends placed above or below the plot. List each visible curve/sample name separately; do not omit entries merely because the legend is outside the plotting rectangle. For each SERIES_IDENTITY, use the supplied series visual summary to provide the exact zero-based series_index as matched_series_index whenever visual evidence supports that association. Also provide color_description and marker_or_style when visible. A label must reproduce printed text verbatim: never use a bare color name or a color-only phrase as a series label or object identity. Color is supporting evidence only, never an identity substitute. Do not infer identity from curve shape. Distinguish series identities from inline annotations and statistical summaries.
 
-The supplied series descriptors contain no sampled values or geometry. Never produce, estimate, reconstruct, or transcribe any curve coordinates, point sequences, sampled values, arrays, or plotted measurements. Return JSON only, with exactly the schema shown below and no additional keys. matched_series_index must be a non-negative integer copied from a supplied series_index, never an invented index, and must be omitted for non-series legend entries or uncertain matches.
+Read the horizontal axis and both vertical axis titles and units when visible. In a dual-Y-axis panel, determine whether each visible legend entry belongs to the LEFT or RIGHT vertical axis when visual evidence supports that assignment; report y_axis_side as LEFT, RIGHT, or null when unresolved. Never assign a side solely because it is the profile's target side. Copy every printed experimental/operating-condition annotation exactly as shown, including rates, loads or capacities, concentrations, temperatures, voltage/potential windows, cycle counts, and other numeric or textual settings. Include all such annotations individually; do not summarize or infer missing text. Use null for any axis field that is not legible.
+
+The supplied series descriptors contain no sampled values or geometry. Never produce, estimate, reconstruct, or transcribe any curve coordinates, point sequences, sampled values, arrays, or plotted measurements. Return JSON only, with exactly the supported fields and no additional keys. matched_series_index must be a non-negative integer copied from a supplied series_index, never an invented index, and must be omitted for non-series legend entries or uncertain matches. label is the printed legend/sample text, not a description of its color. If no visible legend identity or condition annotation exists, the corresponding array may be empty.
 
 SERIES_VISUAL_SUMMARY:
 {_json_text(visual_summary)}
 
-When a legend entry is present, use the fields label (string), color_description (string or null), marker_or_style (string or null), entry_kind (SERIES_IDENTITY, INLINE_ANNOTATION, or STATISTICAL_SUMMARY), and optional matched_series_index (integer). Each inline_conditions item contains only text (string).
-
-Required JSON object:
-{{"legend_entries":[],"axes":{{"x_title":null,"x_unit":null,"left_y_title":null,"left_y_unit":null,"right_y_title":null,"right_y_unit":null}},"inline_conditions":[]}}"""
+Field and type constraints:
+- legend_entries is an array of objects. Each object has label (string), color_description (string or null), marker_or_style (string or null), entry_kind (SERIES_IDENTITY, INLINE_ANNOTATION, or STATISTICAL_SUMMARY), and optional matched_series_index (integer) and y_axis_side (LEFT, RIGHT, or null).
+- axes is an object with x_title, x_unit, left_y_title, left_y_unit, right_y_title, and right_y_unit; each value is a string or null.
+- inline_conditions is an array of objects; each object contains text (string) copied verbatim from one printed condition annotation."""
 
 
 def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
@@ -391,7 +393,7 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
     allowed_kinds = {"SERIES_IDENTITY", "INLINE_ANNOTATION", "STATISTICAL_SUMMARY"}
     allowed_entry_keys = {
         "label", "color_description", "marker_or_style",
-        "entry_kind", "matched_series_index",
+        "entry_kind", "matched_series_index", "y_axis_side",
     }
     for item in legend_entries:
         if not isinstance(item, dict) or set(item) - allowed_entry_keys:
@@ -424,6 +426,14 @@ def parse_panel_semantics_payload(payload: Any) -> dict[str, Any]:
             ),
             "entry_kind": entry_kind,
         }
+        raw_axis_side = item.get("y_axis_side")
+        axis_side = (
+            raw_axis_side.strip().upper()
+            if isinstance(raw_axis_side, str)
+            and raw_axis_side.strip().upper() in {"LEFT", "RIGHT"}
+            else None
+        )
+        parsed_entry["y_axis_side"] = axis_side
         matched_index = item.get("matched_series_index")
         if (
             entry_kind == "SERIES_IDENTITY"

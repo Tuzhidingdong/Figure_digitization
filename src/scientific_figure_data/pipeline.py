@@ -3404,11 +3404,20 @@ def _extract_panel(
             or "UNASSIGNED"
         ).upper()
         target_y_axis_side = str(panel.get("target_y_axis_side") or figure.get("target_y_axis_side") or "").upper()
+        requested_side_before_profile = requested_y_side
         requested_y_side = _profile_preferred_y_side(
             requested_y_side, target_y_axis_side,
             bool(panel.get("y_left_label") or panel.get("y_left") or panel.get("y_left_anchors") or definition.get("y_left_anchors")),
             bool(panel.get("y_right_label") or panel.get("y_right") or panel.get("y_right_anchors") or definition.get("y_right_anchors")),
         )
+        if (
+            automatic_color_candidate and explicit_y_side is None
+            and requested_side_before_profile == "UNASSIGNED"
+            and requested_y_side == target_y_axis_side
+            and target_y_axis_side in {"LEFT", "RIGHT"}
+        ):
+            record.metadata["profile_target_side_fallback"] = True
+            record.metadata["target_y_axis_side"] = target_y_axis_side
         if requested_y_side not in {"LEFT", "RIGHT"}:
             requested_y_side = "UNASSIGNED"
         # An OCR axis title identifies a panel axis, not necessarily the Y axis
@@ -3458,10 +3467,19 @@ def _extract_panel(
                 side for side, values in y_axis_anchors_by_side.items()
                 if len(values) >= 2
             ]
+            requested_side_before_profile = requested_y_side
             requested_y_side = _profile_preferred_y_side(
                 requested_y_side, target_y_axis_side,
                 "LEFT" in available, "RIGHT" in available,
             )
+            if (
+                automatic_color_candidate and explicit_y_side is None
+                and requested_side_before_profile == "UNASSIGNED"
+                and requested_y_side == target_y_axis_side
+                and set(available) == {"LEFT", "RIGHT"}
+            ):
+                record.metadata["profile_target_side_fallback"] = True
+                record.metadata["target_y_axis_side"] = target_y_axis_side
             if len(y_axis_anchors) >= 2 and requested_y_side == "UNASSIGNED":
                 return
             if requested_y_side in {"LEFT", "RIGHT"}:
@@ -5933,6 +5951,8 @@ def _branch_numeric_calibration_signature(calibration: dict) -> tuple[Any, ...] 
 
 def _stitch_calibrated_branch_series(
     records: list[SeriesRecord],
+    expected_x_range: tuple[float, float] | None = None,
+    expected_y_range: tuple[float, float] | None = None,
 ) -> list[SeriesRecord]:
     """Join only same-parent, same-colour, same-side calibrated branch fragments."""
     branch_pattern = re.compile(r"^(?P<parent>.+)_branch_(?P<index>\d{2,})$")
@@ -6008,15 +6028,27 @@ def _stitch_calibrated_branch_series(
                 valid = []
                 break
             numeric_points = []
+            within_profile_bounds = True
             try:
                 for point in record.points:
                     x_value, y_value = float(point.x), float(point.y)
                     if not math.isfinite(x_value) or not math.isfinite(y_value):
                         raise ValueError("non-finite physical point")
+                    if (
+                        expected_x_range is not None
+                        and not expected_x_range[0] <= x_value <= expected_x_range[1]
+                    ) or (
+                        expected_y_range is not None
+                        and not expected_y_range[0] <= y_value <= expected_y_range[1]
+                    ):
+                        within_profile_bounds = False
                     numeric_points.append((x_value, y_value, point))
             except (TypeError, ValueError, OverflowError):
                 valid = []
                 break
+            if not within_profile_bounds:
+                # Leave this fragment for the identity-aware deduper/quarantine path.
+                continue
             numeric_points.sort(key=lambda item: item[0])
             valid.append({
                 "position": position,
@@ -6101,6 +6133,225 @@ def _stitch_calibrated_branch_series(
             continue
         seen_replacements.add(id(replacement))
         output.append(replacement)
+    return output
+
+
+def _dedupe_same_named_branch_records(
+    records: list[SeriesRecord],
+    expected_x_range: Any = None,
+    expected_y_range: Any = None,
+) -> list[SeriesRecord]:
+    """Merge safe same-name sibling fragments or quarantine duplicate fragments.
+
+    The function only reorders/reuses original point objects. It never creates,
+    interpolates, smooths, or estimates a coordinate.
+    """
+    branch_pattern = re.compile(
+        r"^(?P<parent>.+)_branch_(?P<index>\d+)$", re.IGNORECASE,
+    )
+
+    def bounds(value: Any) -> tuple[float, float] | None:
+        if not isinstance(value, (list, tuple)) or len(value) != 2:
+            return None
+        try:
+            low, high = float(value[0]), float(value[1])
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(low) or not math.isfinite(high):
+            return None
+        return (min(low, high), max(low, high))
+
+    x_bounds = bounds(expected_x_range)
+    y_bounds = bounds(expected_y_range)
+    groups: dict[tuple[str, str], list[tuple[int, SeriesRecord, int]]] = {}
+    for position, record in enumerate(records):
+        match = branch_pattern.fullmatch(str(record.series_id or ""))
+        if match is None:
+            continue
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        label = str(
+            record.label or metadata.get("legend_label")
+            or metadata.get("series_context") or ""
+        ).strip()
+        if not label:
+            continue
+        groups.setdefault(
+            (match.group("parent").casefold(), " ".join(label.casefold().split())),
+            [],
+        ).append((position, record, int(match.group("index"))))
+
+    consumed: set[int] = set()
+    replacement_by_position: dict[int, SeriesRecord] = {}
+    for (parent_key, label_key), entries in groups.items():
+        if len(entries) < 2:
+            continue
+        fragments = []
+        for position, record, branch_index in entries:
+            numeric_points = []
+            coordinates_valid = True
+            inside = True
+            for point in record.points or []:
+                try:
+                    x_value, y_value = float(point.x), float(point.y)
+                except (TypeError, ValueError, OverflowError):
+                    coordinates_valid = False
+                    break
+                if not math.isfinite(x_value) or not math.isfinite(y_value):
+                    coordinates_valid = False
+                    break
+                if x_bounds and not x_bounds[0] <= x_value <= x_bounds[1]:
+                    inside = False
+                if y_bounds and not y_bounds[0] <= y_value <= y_bounds[1]:
+                    inside = False
+                numeric_points.append((x_value, y_value, point))
+            numeric_points.sort(key=lambda item: item[0])
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            side = str(record.y_axis_side or "").upper()
+            x_calibration = metadata.get("x_calibration")
+            y_calibrations = metadata.get("y_axis_calibrations")
+            y_calibration = (
+                y_calibrations.get(side)
+                if isinstance(y_calibrations, dict) else None
+            )
+            if not isinstance(y_calibration, dict):
+                y_calibration = metadata.get("y_calibration")
+            x_signature = (
+                _branch_numeric_calibration_signature(x_calibration)
+                if isinstance(x_calibration, dict) else None
+            )
+            y_signature = (
+                _branch_numeric_calibration_signature(y_calibration)
+                if isinstance(y_calibration, dict) else None
+            )
+            fragments.append({
+                "position": position,
+                "record": record,
+                "branch_index": branch_index,
+                "points": numeric_points,
+                "coordinates_valid": coordinates_valid and bool(numeric_points),
+                "in_bounds": inside and coordinates_valid and bool(numeric_points),
+                "x0": numeric_points[0][0] if numeric_points else None,
+                "x1": numeric_points[-1][0] if numeric_points else None,
+                "y0": min((item[1] for item in numeric_points), default=None),
+                "y1": max((item[1] for item in numeric_points), default=None),
+                "calibration_signature": (x_signature, y_signature, side),
+            })
+
+        fragments.sort(key=lambda item: (
+            item["x0"] if item["x0"] is not None else math.inf,
+            item["branch_index"],
+        ))
+        all_coordinates_valid = all(item["coordinates_valid"] for item in fragments)
+        all_in_bounds = all(item["in_bounds"] for item in fragments)
+        signatures = {item["calibration_signature"] for item in fragments}
+        calibration_compatible = (
+            len(signatures) == 1
+            and all(value is not None for value in next(iter(signatures), (None, None, None))[:2])
+            and next(iter(signatures), (None, None, None))[2] in {"LEFT", "RIGHT"}
+        )
+        aggregate_x0 = min(
+            (item["x0"] for item in fragments if item["x0"] is not None),
+            default=0.0,
+        )
+        aggregate_x1 = max(
+            (item["x1"] for item in fragments if item["x1"] is not None),
+            default=0.0,
+        )
+        x_span = (
+            x_bounds[1] - x_bounds[0] if x_bounds else aggregate_x1 - aggregate_x0
+        )
+        x_span = x_span if x_span > 0 else max(1.0, abs(aggregate_x1))
+        overlaps = []
+        for previous, current in zip(fragments, fragments[1:]):
+            if previous["x1"] is None or current["x0"] is None:
+                overlaps.append(math.inf)
+            else:
+                overlaps.append(max(0.0, previous["x1"] - current["x0"]))
+        intervals_compatible = all(overlap <= 0.01 * x_span for overlap in overlaps)
+        safe_to_merge = (
+            all_coordinates_valid and all_in_bounds
+            and calibration_compatible and intervals_compatible
+        )
+
+        if safe_to_merge:
+            primary_fragment = fragments[0]
+            primary = primary_fragment["record"]
+            merged_points = [
+                item[2] for fragment in fragments for item in fragment["points"]
+            ]
+            merged_points.sort(key=lambda point: float(point.x))
+            for point_index, point in enumerate(merged_points):
+                point.point_index = point_index
+            primary.points = merged_points
+            branch_ids = [fragment["record"].series_id for fragment in fragments]
+            primary_metadata = (
+                primary.metadata if isinstance(primary.metadata, dict) else {}
+            )
+            primary.metadata = primary_metadata
+            provenance = primary_metadata.get("trace_provenance")
+            provenance = dict(provenance) if isinstance(provenance, dict) else {}
+            provenance["merged_branch_ids"] = branch_ids
+            provenance["stitch_parent_id"] = primary_fragment["record"].series_id.rsplit("_branch_", 1)[0]
+            primary_metadata["trace_provenance"] = provenance
+            primary_metadata["merged_branch_ids"] = branch_ids
+            primary_metadata["branch_stitch"] = {
+                "status": "MERGED",
+                "merged_branch_ids": branch_ids,
+                "point_count_before": sum(len(fragment["points"]) for fragment in fragments),
+                "point_count_after": len(merged_points),
+                "interpolated_point_count": 0,
+                "same_object_name": label_key,
+            }
+            for fragment in fragments[1:]:
+                consumed.add(fragment["position"])
+            replacement_by_position[primary_fragment["position"]] = primary
+            continue
+
+        # Keep one representative active; preserve other siblings as auditable
+        # quarantined records so the exporter cannot count the same identity twice.
+        primary_fragment = max(
+            fragments,
+            key=lambda item: (
+                item["in_bounds"], len(item["points"]), -item["branch_index"],
+            ),
+        )
+        primary = primary_fragment["record"]
+        parent_id = str(primary.series_id or "").rsplit("_branch_", 1)[0]
+        for fragment in fragments:
+            if fragment is primary_fragment:
+                continue
+            if not fragment["in_bounds"]:
+                reason = "PHYSICAL_RANGE_OUT_OF_BOUNDS"
+            elif not intervals_compatible:
+                reason = "X_INTERVAL_OVERLAP"
+            elif not calibration_compatible:
+                reason = "INCOMPATIBLE_AXIS_CALIBRATION"
+            else:
+                reason = "INVALID_OR_EMPTY_COORDINATES"
+            duplicate = fragment["record"]
+            metadata = duplicate.metadata if isinstance(duplicate.metadata, dict) else {}
+            metadata["branch_identity_dedup"] = {
+                "status": "QUARANTINED_DUPLICATE_FRAGMENT",
+                "reason": reason,
+                "parent_series_id": parent_id,
+                "retained_series_id": str(primary.series_id or ""),
+                "object_name": str(duplicate.label or metadata.get("legend_label") or ""),
+                "source_series_id": str(duplicate.series_id or ""),
+                "point_count": len(duplicate.points or []),
+                "x_range": [fragment["x0"], fragment["x1"]],
+                "y_range": [fragment["y0"], fragment["y1"]],
+                "provenance": {
+                    "existing_trace_provenance": metadata.get("trace_provenance"),
+                    "branch_index": fragment["branch_index"],
+                },
+            }
+            duplicate.metadata = metadata
+
+    output = []
+    for position, record in enumerate(records):
+        if position in consumed:
+            continue
+        output.append(replacement_by_position.get(position, record))
     return output
 
 
@@ -6755,6 +7006,7 @@ def _bind_vlm_panel_legend_identities_to_records(
             root_assignments[root_index] = {
                 "text": label,
                 "match_method": "MATCHED_SERIES_INDEX",
+                "y_axis_side": item.get("y_axis_side"),
             }
             bound_root_indices.add(root_index)
             used_labels.add(label_key)
@@ -6766,6 +7018,7 @@ def _bind_vlm_panel_legend_identities_to_records(
                 "text": label,
                 "color_rgb": list(color_rgb),
                 "source": "VLM_PANEL_SEMANTIC_READER",
+                "y_axis_side": item.get("y_axis_side"),
             })
 
     # Reduce stitched same-parent branches to one representative before colour
@@ -6839,6 +7092,7 @@ def _bind_vlm_panel_legend_identities_to_records(
         root_assignments[index] = {
             "text": label,
             "match_method": "COLOR_TOLERANCE_FALLBACK",
+            "y_axis_side": entry.get("y_axis_side"),
         }
         bound_root_indices.add(index)
         used_labels.add(label_key)
@@ -6847,20 +7101,22 @@ def _bind_vlm_panel_legend_identities_to_records(
     remaining_roots = sorted(
         (selected_roots | colorless_roots) - bound_root_indices
     )
-    remaining_labels: dict[str, str] = {}
+    remaining_labels: dict[str, dict[str, Any]] = {}
     for item in identity_entries:
         label = " ".join(str(item.get("label") or "").split()).strip()
         label_key = " ".join(label.casefold().split())
         if label and label_key not in used_labels:
-            remaining_labels.setdefault(label_key, label)
+            remaining_labels.setdefault(label_key, item)
     if len(remaining_roots) == 1 and len(remaining_labels) == 1:
         root_index = remaining_roots[0]
-        label = next(iter(remaining_labels.values()))
+        remaining_entry = next(iter(remaining_labels.values()))
+        label = " ".join(str(remaining_entry.get("label") or "").split()).strip()
         label_key = " ".join(label.casefold().split())
         root_assignments[root_index] = {
             "text": label,
             "match_method": "UNIQUE_RESIDUAL",
             "binding_method": "UNIQUE_RESIDUAL",
+            "y_axis_side": remaining_entry.get("y_axis_side"),
         }
         bound_root_indices.add(root_index)
         used_labels.add(label_key)
@@ -6875,6 +7131,12 @@ def _bind_vlm_panel_legend_identities_to_records(
         record.label = label
         metadata["legend_label"] = label
         metadata["series_context"] = label
+        vlm_axis_side = str(entry.get("y_axis_side") or "").strip().upper()
+        if vlm_axis_side in {"LEFT", "RIGHT"}:
+            metadata["vlm_panel_legend_axis_side"] = {
+                "side": vlm_axis_side,
+                "source": "VLM_PANEL_SEMANTIC_READER",
+            }
         identity_binding = {
             "status": "BOUND",
             "source": "VLM_PANEL_SEMANTIC_READER",
@@ -6929,6 +7191,11 @@ def _bind_vlm_panel_legend_identities_to_records(
             branch_record.label = parent_label
             branch_metadata["legend_label"] = parent_label
             branch_metadata["series_context"] = parent_label
+            source_axis_assignment = parent_metadata.get("vlm_panel_legend_axis_side")
+            if isinstance(source_axis_assignment, dict):
+                source_side = str(source_axis_assignment.get("side") or "").upper()
+                if source_side in {"LEFT", "RIGHT"}:
+                    branch_metadata["vlm_panel_legend_axis_side"] = dict(source_axis_assignment)
             branch_metadata["legend_identity_binding"] = {
                 "status": "BOUND",
                 "source": inherited_source,
@@ -6972,6 +7239,84 @@ def _vlm_axis_text_is_numeric_condition(value: Any) -> bool:
         _VLM_NUMERIC_UNIT_CLAUSE_PATTERN.fullmatch(text)
         or _VLM_NUMERIC_UNIT_EXPRESSION_PATTERN.search(text)
     )
+
+
+def _resolve_vlm_panel_axis_sides(
+    records: list[SeriesRecord],
+    axes: dict[str, Any],
+) -> None:
+    """Resolve visual curve sides without reusing a different side's calibration."""
+    axes = axes if isinstance(axes, dict) else {}
+    left_signature = (
+        " ".join(str(axes.get("left_y_title") or "").casefold().split()),
+        " ".join(str(axes.get("left_y_unit") or "").casefold().split()),
+    )
+    right_signature = (
+        " ".join(str(axes.get("right_y_title") or "").casefold().split()),
+        " ".join(str(axes.get("right_y_unit") or "").casefold().split()),
+    )
+    distinct_dual_axes = bool(
+        any(left_signature) and any(right_signature)
+        and left_signature != right_signature
+    )
+
+    def clear_previous_axis_values(record: SeriesRecord) -> None:
+        # The physical Y values were mapped using the prior calibration. Do not
+        # relabel those values with another side's unit without recalibrating them.
+        record.y_label = None
+        record.y_unit = None
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        metadata.pop("y_axis_title", None)
+        metadata.pop("y_axis_unit", None)
+        y_calibration = metadata.get("y_calibration")
+        if isinstance(y_calibration, dict):
+            y_calibration.pop("unit", None)
+        record.metadata = metadata
+
+    for record in records:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        visual_side_info = metadata.get("vlm_panel_legend_axis_side")
+        visual_side = (
+            str(visual_side_info.get("side") or "").upper()
+            if isinstance(visual_side_info, dict) else ""
+        )
+        previous_side = str(record.y_axis_side or "").upper()
+        fallback_side = str(
+            metadata.get("target_y_axis_side") or previous_side
+        ).upper()
+        is_profile_fallback = metadata.get("profile_target_side_fallback") is True
+        prior_calibration_side = (
+            previous_side if previous_side in {"LEFT", "RIGHT"}
+            else fallback_side if is_profile_fallback else previous_side
+        )
+
+        if visual_side in {"LEFT", "RIGHT"}:
+            calibration_side_mismatch = bool(
+                prior_calibration_side in {"LEFT", "RIGHT"}
+                and prior_calibration_side != visual_side
+            )
+            if calibration_side_mismatch:
+                clear_previous_axis_values(record)
+            record.y_axis_side = visual_side
+            metadata["dual_y_axis_side_resolution"] = {
+                "status": "RESOLVED_BY_VLM_LEGEND",
+                "side": visual_side,
+                "calibration_side_mismatch": calibration_side_mismatch,
+                "calibration_side_before_resolution": prior_calibration_side,
+            }
+        elif is_profile_fallback and distinct_dual_axes:
+            calibration_side_mismatch = prior_calibration_side in {"LEFT", "RIGHT"}
+            clear_previous_axis_values(record)
+            record.y_axis_side = "UNASSIGNED"
+            metadata["dual_y_axis_side_resolution"] = {
+                "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+                "profile_target_side_not_broadcast": True,
+                "calibration_side_mismatch": calibration_side_mismatch,
+                "calibration_side_before_resolution": prior_calibration_side,
+            }
+        record.metadata = metadata
+
+
 
 
 def _backfill_vlm_panel_axis_fields(
@@ -7042,9 +7387,26 @@ def _backfill_vlm_panel_axis_fields(
             metadata["condition_contexts"] = contexts
         record.metadata = metadata
 
+        vlm_axis_titles = metadata.get("vlm_panel_axis_titles")
+        vlm_axis_titles = dict(vlm_axis_titles) if isinstance(vlm_axis_titles, dict) else {}
+        for axis_side in ("LEFT", "RIGHT"):
+            axis_key = axis_side.lower()
+            vlm_axis_titles[axis_side] = {
+                "title": axis_values.get(f"{axis_key}_y_title"),
+                "unit": axis_values.get(f"{axis_key}_y_unit"),
+                "source": "VLM_PANEL_SEMANTIC_READER",
+            }
+        metadata["vlm_panel_axis_titles"] = vlm_axis_titles
+        record.metadata = metadata
+
         side = str(getattr(record, "y_axis_side", "") or "").upper()
         side_key = "left" if side == "LEFT" else "right" if side == "RIGHT" else None
-        if side_key is not None:
+        axis_resolution = metadata.get("dual_y_axis_side_resolution")
+        axis_resolution = axis_resolution if isinstance(axis_resolution, dict) else {}
+        calibration_side_mismatch = (
+            axis_resolution.get("calibration_side_mismatch") is True
+        )
+        if side_key is not None and not calibration_side_mismatch:
             title = axis_values.get(f"{side_key}_y_title")
             unit = axis_values.get(f"{side_key}_y_unit")
             metadata = record.metadata if isinstance(record.metadata, dict) else {}
@@ -7203,12 +7565,37 @@ def _filter_vlm_non_target_axis_records(
             unit and matches_any(unit, expected_units)
             for unit in deterministic_units
         )
+        vlm_axis_titles = metadata.get("vlm_panel_axis_titles")
+        vlm_axis_titles = vlm_axis_titles if isinstance(vlm_axis_titles, dict) else {}
+        vlm_axis = vlm_axis_titles.get(side, {})
+        vlm_axis = vlm_axis if isinstance(vlm_axis, dict) else {}
+        vlm_title_matches_target = bool(
+            vlm_axis.get("title")
+            and matches_any(str(vlm_axis.get("title")), target_patterns)
+        )
+        vlm_unit_matches_expected = bool(
+            vlm_axis.get("unit")
+            and matches_any(str(vlm_axis.get("unit")), expected_units)
+        )
+        axis_resolution = metadata.get("dual_y_axis_side_resolution")
+        axis_resolution = axis_resolution if isinstance(axis_resolution, dict) else {}
+        calibration_side_mismatch = (
+            axis_resolution.get("calibration_side_mismatch") is True
+        )
+        vlm_target_evidence = (
+            vlm_title_matches_target and vlm_unit_matches_expected
+            and not calibration_side_mismatch
+        )
+        if calibration_side_mismatch:
+            title_matches_target = False
+            unit_matches_expected = False
         target_side_value = (
             deterministic_axis.get("target_y_axis_side")
             if deterministic_axis is not None else metadata.get("target_y_axis_side")
         )
         confirmed_target_side = (
-            side in {"LEFT", "RIGHT"}
+            not calibration_side_mismatch
+            and side in {"LEFT", "RIGHT"}
             and str(target_side_value or "").upper() == side
         )
         has_clear_non_target_unit = bool(
@@ -7219,11 +7606,19 @@ def _filter_vlm_non_target_axis_records(
         deterministic_target_evidence = (
             (title_matches_target and unit_matches_expected)
             or (confirmed_target_side and not has_clear_non_target_unit)
+            or vlm_target_evidence
         )
 
         if excluded_by is not None and deterministic_target_evidence:
             metadata["panel_semantic_axis_exclusion"] = {
-                "status": "RETAINED_DETERMINISTIC_TARGET_EVIDENCE",
+                "status": (
+                    "RETAINED_VLM_TARGET_EVIDENCE"
+                    if vlm_target_evidence and not (
+                        (title_matches_target and unit_matches_expected)
+                        or (confirmed_target_side and not has_clear_non_target_unit)
+                    ) else "RETAINED_DETERMINISTIC_TARGET_EVIDENCE"
+                ),
+                "vlm_target_evidence": vlm_target_evidence,
                 "conflicting_pattern": excluded_by,
                 "axis_side": side,
                 "axis_text": side_text,
@@ -7321,7 +7716,15 @@ def _read_and_apply_panel_semantics(
     if isinstance(provider, NullSemanticProvider) or not callable(reader):
         result["reason"] = "PANEL_READER_NOT_ENABLED"
         return finish()
-    valid_records = [record for record in records if _has_calibrated_physical_xy(record)]
+    valid_records = [
+        record for record in records
+        if _has_calibrated_physical_xy(record)
+        and not (
+            isinstance(record.metadata, dict)
+            and (record.metadata.get("branch_identity_dedup") or {}).get("status")
+            == "QUARANTINED_DUPLICATE_FRAGMENT"
+        )
+    ]
     if not valid_records:
         result["reason"] = "NO_CALIBRATED_PHYSICAL_SERIES"
         return finish()
@@ -7370,7 +7773,35 @@ def _read_and_apply_panel_semantics(
             for record in side_records
         )
     dual_axis_ambiguity = len(sides) > 1 and not all(side_titles.values())
-    if not (anonymous or missing_unit or dual_axis_ambiguity or missing_panel_condition):
+    target_selection = task_profile.get("target_selection")
+    target_selection = target_selection if isinstance(target_selection, dict) else {}
+    excluded_title_patterns = [
+        *(target_selection.get("exclude_axis_title_patterns") or []),
+        *(target_selection.get("panel_exclude_y_axis_patterns") or []),
+    ]
+    short_axis_title_needs_rescue = False
+    if any(_has_calibrated_physical_xy(record) for record in valid_records):
+        for record in valid_records:
+            title = str(record.y_label or "").strip()
+            if not title:
+                metadata = record.metadata if isinstance(record.metadata, dict) else {}
+                title = str(metadata.get("y_axis_title") or "").strip()
+            compact_title = "".join(character for character in title if character.isalnum())
+            explicitly_excluded = False
+            for pattern in excluded_title_patterns:
+                try:
+                    if title and re.search(str(pattern), title, flags=re.IGNORECASE):
+                        explicitly_excluded = True
+                        break
+                except re.error:
+                    continue
+            if not explicitly_excluded and len(compact_title) <= 4:
+                short_axis_title_needs_rescue = True
+                break
+    if not (
+        anonymous or missing_unit or dual_axis_ambiguity or missing_panel_condition
+        or short_axis_title_needs_rescue
+    ):
         result["reason"] = "NO_SEMANTIC_GAP"
         return finish()
     if max_calls <= 0 or call_state.get("calls", 0) >= max_calls:
@@ -7460,6 +7891,20 @@ def _read_and_apply_panel_semantics(
         valid_records, legend_entries, task_profile=task_profile,
     )
     axes = payload.get("axes", {})
+    expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(task_profile)
+    records = _dedupe_same_named_branch_records(
+        records, expected_x_range, expected_y_range,
+    )
+    valid_records = [
+        record for record in records
+        if _has_calibrated_physical_xy(record)
+        and not (
+            isinstance(record.metadata, dict)
+            and (record.metadata.get("branch_identity_dedup") or {}).get("status")
+            == "QUARANTINED_DUPLICATE_FRAGMENT"
+        )
+    ]
+    _resolve_vlm_panel_axis_sides(records, axes)
     _backfill_vlm_panel_axis_fields(valid_records, axes)
     filtered_records = _filter_vlm_non_target_axis_records(records, axes, task_profile)
     inline_text = "\n".join(
@@ -8789,9 +9234,17 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     ),
                 )
             )
-            extracted = _stitch_calibrated_branch_series(extracted)
+            expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
+                task_profile
+            )
+            extracted = _stitch_calibrated_branch_series(
+                extracted, expected_x_range, expected_y_range,
+            )
             _bind_panel_legend_identities_to_records(
                 extracted, saved_crop, ocr_evidence, task_profile=task_profile,
+            )
+            extracted = _dedupe_same_named_branch_records(
+                extracted, expected_x_range, expected_y_range,
             )
             for item in extracted:
                 if (
@@ -8871,15 +9324,26 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             if isinstance(task_profile, dict):
                 figure_level_selected = (
                     isinstance(figure_profile_match, dict)
-                    and figure_profile_match.get("status") == "MATCHED"
+                    and (
+                        figure_profile_match.get("status") in {
+                            "MATCHED", "POSITIVE_PATTERN_MATCH",
+                            "VECTOR_AXIS_TITLE_MATCH", "RASTER_AXIS_TITLE_MATCH",
+                        }
+                        or figure_profile_match.get("positive_match") is True
+                    )
                 )
                 panel_label_profile_selected = str(panel_label or "").strip().upper() in (
                     profile_matched_panel_labels
                     if isinstance(profile_matched_panel_labels, set) else set()
                 )
-                profile_selected_for_panel = bool(
+                dual_axis_profile_rescue = bool(
                     figure_level_selected
-                    and (len(panel_sources) <= 1 or panel_label_profile_selected)
+                    and any(_has_calibrated_physical_xy(record) for record in extracted)
+                )
+                profile_selected_for_panel = bool(
+                    (figure_level_selected
+                     and (len(panel_sources) <= 1 or panel_label_profile_selected))
+                    or dual_axis_profile_rescue
                 )
                 panel_profile_excluded = (
                     _panel_was_explicitly_excluded_by_profile(panel)

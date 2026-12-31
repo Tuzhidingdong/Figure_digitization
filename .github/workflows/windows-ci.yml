@@ -8,6 +8,7 @@ on:
     branches:
       - fix/v5.3.11-optional-slot-multivalue-and-mm-case-20261211
       - main
+      - feat/v73-panel-vlm-legend-dual-y-guard
       - feat/v5.4.1-rc-si-fallback-and-xaxis-band-20261212
       - feat/v5.4.0-t63-target-figure-recall-20261212
       - feature/task-plan-v2.1
@@ -263,3 +264,21 @@ jobs:
           name: v5-f04-real-image-validation
           path: test_outputs/v5_f04_real_image_validation/
           if-no-files-found: warn
+  v73-panel-vlm-guard:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install package and test tools
+        run: python -m pip install -e ".[dev,images]"
+      - name: Run V7.3 Panel VLM, dual-Y, and branch deduplication tests
+        run: python -m pytest -q tests/test_v73_panel_vlm_dual_y_branch_dedupe.py
+      - name: Check V7.3 imports and undefined names
+        run: ruff check --select E4,E7,E9,F821 src/scientific_figure_data/semantic_provider.py src/scientific_figure_data/legend_mask.py src/scientific_figure_data/pipeline.py src/scientific_figure_data/exporter.py tests/test_v73_panel_vlm_dual_y_branch_dedupe.py
+      - name: Enforce kernel domain neutrality
+        run: python -m pytest -q tests/test_v60_kernel_domain_neutrality.py
