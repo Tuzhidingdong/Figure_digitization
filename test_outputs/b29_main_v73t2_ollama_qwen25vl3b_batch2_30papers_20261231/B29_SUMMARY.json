@@ -1,0 +1,69 @@
+{
+ "schema_version": "1.0",
+ "task": "B29 main V7.3-T2 Batch 2 gate-stop (Stage 1 only)",
+ "locked_sha": "c6c122edb4bf49b1218b083e783622dc8dbed68b",
+ "semantic_provider": "openai-compatible",
+ "semantic_model": "qwen2.5vl:3b",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "input_lock": {
+  "reference": "B22/B28_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "verdict": "NO-GO",
+ "stage1": {
+  "paper": "B2-P10",
+  "figure": "MAIN_FIG_P0010_001",
+  "panel": "auto-02",
+  "readiness": "READY_FOR_CAUSAL_REVIEW",
+  "blocking": [],
+  "vlm_status": "READ",
+  "vlm_axes": {
+   "x_title": "Cycle number",
+   "x_unit": null,
+   "left_y_title": "Capacity",
+   "left_y_unit": "mAh/g",
+   "right_y_title": "CE",
+   "right_y_unit": "%"
+  },
+  "gate_a_vlm_axes": "PASS",
+  "gate_b_unresolved_single_side_block": "FAIL (UNRESOLVED_NO_CURVE_SIDE_EVIDENCE absent; distinct_dual_y_units_single_side_blocked absent)",
+  "gate_c_capacity_curves_no_percent_and_not_ready": "FAIL (H2O/TEP-H2O still y_unit=%, auto-02 still READY)",
+  "series": [
+   {
+    "label": null,
+    "side": "RIGHT",
+    "y_unit": "%",
+    "ycal_unit": "%",
+    "dual_y_axis_side_resolution": null
+   },
+   {
+    "label": null,
+    "side": "RIGHT",
+    "y_unit": "%",
+    "ycal_unit": "%",
+    "dual_y_axis_side_resolution": null
+   },
+   {
+    "label": "TEP-H2O",
+    "side": "RIGHT",
+    "y_unit": "%",
+    "ycal_unit": "%",
+    "dual_y_axis_side_resolution": null
+   },
+   {
+    "label": "H2O",
+    "side": "RIGHT",
+    "y_unit": "%",
+    "ycal_unit": "%",
+    "dual_y_axis_side_resolution": null
+   }
+  ]
+ },
+ "stage2_started": false,
+ "note": "Hard stop rule enforced: no Stage 2, no full 30-paper run"
+}
