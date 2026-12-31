@@ -7292,7 +7292,7 @@ def _resolve_vlm_panel_axis_sides(
             return
         key = side.lower()
         raw_title = axes.get(f"{key}_y_title")
-        parsed_title, embedded_unit = (
+        _, embedded_unit = (
             split_axis_label_unit(raw_title)
             if isinstance(raw_title, str) and raw_title.strip()
             else (None, None)
