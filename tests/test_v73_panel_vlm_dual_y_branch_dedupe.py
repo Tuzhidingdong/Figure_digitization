@@ -1,0 +1,331 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from scientific_figure_data import pipeline
+from scientific_figure_data.exporter import _branch_fragment_requires_quarantine
+from scientific_figure_data.legend_mask import _is_eligible_panel_legend_text
+from scientific_figure_data.models import SeriesPoint, SeriesRecord
+from scientific_figure_data.semantic_provider import (
+    build_panel_semantics_prompt,
+    parse_panel_semantics_payload,
+)
+
+
+def _record(
+    series_id: str,
+    points: list[tuple[float, float]],
+    *,
+    side: str = "LEFT",
+    label: str = "Sample A",
+    y_unit: str | None = "%",
+    fallback: bool = False,
+) -> SeriesRecord:
+    x_calibration = {
+        "axis": "x",
+        "unit": "s",
+        "slope": 1.0,
+        "intercept": 0.0,
+        "anchors": [{"pixel": 0.0, "value": 0.0}, {"pixel": 10.0, "value": 10.0}],
+        "rmse": 0.0,
+        "status": "CALIBRATED_NUMERIC",
+    }
+    y_calibration = {
+        "axis": "y",
+        "unit": y_unit,
+        "slope": -1.0,
+        "intercept": 100.0,
+        "anchors": [{"pixel": 0.0, "value": 100.0}, {"pixel": 10.0, "value": 0.0}],
+        "rmse": 0.0,
+        "status": "CALIBRATED_NUMERIC",
+    }
+    metadata = {
+        "x_calibration": x_calibration,
+        "y_calibration": y_calibration,
+        "color_detection": {"color_rgb": [35, 80, 190]},
+        "legend_label": label,
+        "legend_identity_binding": {"status": "BOUND", "entry_count": 1},
+        "condition_contexts": {"PANEL": "Panel", "PANEL_OCR": ""},
+        "condition_bindings": {},
+    }
+    if fallback:
+        metadata["profile_target_side_fallback"] = True
+        metadata["target_y_axis_side"] = "RIGHT"
+    return SeriesRecord(
+        series_id=series_id,
+        paper_id="paper",
+        figure_id="figure",
+        panel_id="panel-a",
+        technique=None,
+        domain=None,
+        label=label,
+        x_label="Time",
+        y_label=None,
+        x_unit="s",
+        y_unit=y_unit,
+        y_axis_side=side,
+        points=[
+            SeriesPoint(point_index=index, x=x, y=y)
+            for index, (x, y) in enumerate(points)
+        ],
+        metadata=metadata,
+    )
+
+
+def test_panel_prompt_requests_exhaustive_legend_conditions_and_axis_sides():
+    prompt = build_panel_semantics_prompt([{"series_index": 0, "color_name": "blue"}])
+
+    assert '"legend_entries":[]' not in prompt
+    assert '"inline_conditions":[]' not in prompt
+    assert "labels printed beside curves" in prompt
+    assert "legends placed above or below" in prompt
+    assert "y_axis_side" in prompt
+    assert "cycle counts" in prompt
+    assert "bare color name" in prompt
+    assert "matched_series_index" in prompt
+
+
+@pytest.mark.parametrize(
+    ("side", "expected"),
+    [("LEFT", "LEFT"), ("right", "RIGHT"), ("left", "LEFT"),
+     ("center", None), (7, None), (None, None)],
+)
+def test_panel_parser_tolerates_optional_vlm_axis_side(side, expected):
+    parsed = parse_panel_semantics_payload({
+        "legend_entries": [{"label": "Sample A", "y_axis_side": side}],
+    })
+
+    assert parsed["legend_entries"][0]["y_axis_side"] == expected
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "red", "blue", "green", "yellow", "orange", "purple", "violet",
+        "cyan", "magenta", "pink", "brown", "black", "white", "gray",
+        "grey", "teal", "navy", "olive", "maroon", "lime", "silver", "gold",
+        "Light Blue", "dark green", "BRIGHT RED", "deep purple", "pale cyan",
+    ],
+)
+def test_bare_color_words_are_never_panel_legend_identities(label):
+    assert not _is_eligible_panel_legend_text(label)
+
+
+@pytest.mark.parametrize("label", ["Blue electrode", "Green sample A", "red-03"])
+def test_printed_sample_names_containing_color_words_remain_eligible(label):
+    assert _is_eligible_panel_legend_text(label)
+
+
+def test_vlm_legend_identity_applies_explicit_axis_side():
+    record = _record("series_01", [(0, 10), (1, 11)], side="RIGHT")
+    assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
+        [record],
+        [{
+            "label": "Sample A",
+            "entry_kind": "SERIES_IDENTITY",
+            "matched_series_index": 0,
+            "y_axis_side": "LEFT",
+        }],
+    )
+
+    assert assigned == 1
+    assert record.y_axis_side == "LEFT"
+    assert record.metadata["vlm_panel_legend_axis_side"]["side"] == "LEFT"
+
+
+def test_profile_target_axis_fallback_is_not_broadcast_when_vlm_side_is_unknown():
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="RIGHT",
+        label="Capacity curve", y_unit="%", fallback=True,
+    )
+    record.y_label = "CE"
+    axes = {
+        "left_y_title": "Capacity (mAh/g)",
+        "left_y_unit": None,
+        "right_y_title": "Coulombic efficiency (%)",
+        "right_y_unit": None,
+    }
+
+    pipeline._resolve_vlm_panel_axis_sides([record], axes)
+
+    assert record.y_axis_side == "UNASSIGNED"
+    assert record.y_label is None
+    assert record.y_unit is None
+    assert record.metadata["dual_y_axis_side_resolution"]["status"] == (
+        "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE"
+    )
+    assert record.metadata["y_calibration"].get("unit") is None
+
+
+def test_vlm_left_side_overrides_profile_target_side_and_backfills_left_unit():
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="RIGHT",
+        label="Capacity curve", y_unit="%", fallback=True,
+    )
+    record.y_label = "Coulombic efficiency"
+    record.metadata["vlm_panel_legend_axis_side"] = {
+        "side": "LEFT", "source": "VLM_PANEL_SEMANTIC_READER",
+    }
+    axes = {
+        "left_y_title": "Capacity (mAh/g)",
+        "left_y_unit": None,
+        "right_y_title": "Coulombic efficiency (%)",
+        "right_y_unit": None,
+    }
+
+    pipeline._resolve_vlm_panel_axis_sides([record], axes)
+    pipeline._backfill_vlm_panel_axis_fields([record], axes)
+
+    assert record.y_axis_side == "LEFT"
+    assert record.y_label == "Capacity"
+    assert record.y_unit == "mAh/g"
+    assert record.y_unit != "%"
+
+
+def test_vlm_target_axis_title_and_unit_can_preserve_panel_against_ocr_exclusion():
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="LEFT",
+        label="Sample A", y_unit="%",
+    )
+    record.y_label = "Average"
+    record.metadata["target_y_axis_side"] = "LEFT"
+    axes = {
+        "left_y_title": "Capacity",
+        "left_y_unit": "mAh/g",
+        "right_y_title": "Potential",
+        "right_y_unit": "V",
+    }
+    profile = {
+        "target_selection": {
+            "exclude_axis_title_patterns": ["Average"],
+            "y_axis_title_patterns": ["Capacity"],
+            "expected_units": ["mAh/g"],
+        },
+    }
+
+    pipeline._backfill_vlm_panel_axis_fields([record], axes)
+    kept = pipeline._filter_vlm_non_target_axis_records([record], axes, profile)
+
+    assert kept == [record]
+    assert record.metadata["panel_semantic_axis_exclusion"]["status"] == (
+        "RETAINED_VLM_TARGET_EVIDENCE"
+    )
+
+
+def test_panel_with_both_calibrated_y_sides_is_eligible_for_axis_rescue():
+    left = _record("series_left", [(0, 1), (1, 2)], side="LEFT")
+    right = _record("series_right", [(0, 90), (1, 92)], side="RIGHT")
+
+    assert pipeline._panel_has_dual_y_calibrated_physical_curves([left, right])
+    assert not pipeline._panel_has_dual_y_calibrated_physical_curves([left])
+
+
+def test_short_ocr_axis_residue_forces_panel_read_when_both_sides_are_calibrated(tmp_path):
+    left = _record("series_left", [(0, 1), (1, 2)], side="LEFT", label="Left sample")
+    right = _record("series_right", [(0, 90), (1, 92)], side="RIGHT", label="Right sample")
+    left.y_label = "ffi"
+    right.y_label = "Potential"
+    left.metadata["condition_bindings"] = {}
+    right.metadata["condition_bindings"] = {}
+    image_path = tmp_path / "panel.png"
+    Image.new("RGB", (64, 48), "white").save(image_path)
+
+    class Provider:
+        def __init__(self):
+            self.calls = 0
+
+        def read_panel_semantics(self, _image_path, _summary):
+            self.calls += 1
+            return {
+                "legend_entries": [],
+                "axes": {
+                    "x_title": "Time",
+                    "x_unit": "s",
+                    "left_y_title": "Capacity",
+                    "left_y_unit": "mAh/g",
+                    "right_y_title": "Potential",
+                    "right_y_unit": "V",
+                },
+                "inline_conditions": [],
+            }
+
+    provider = Provider()
+    _, result = pipeline._read_and_apply_panel_semantics(
+        [left, right], provider, {"condition_slots": []},
+        image_path, {"calls": 0}, 1, profile_selected=True,
+    )
+
+    assert provider.calls == 1
+    assert result["status"] == "READ"
+
+
+def test_same_named_sibling_branches_merge_in_x_order_without_new_points():
+    first = _record(
+        "track_branch_01", [(0, 10), (1, 11)], label="Control", y_unit="%",
+    )
+    second = _record(
+        "track_branch_02", [(3, 12), (4, 13)], label="Control", y_unit="%",
+    )
+    original_points = [*first.points, *second.points]
+    original_ids = {id(point) for point in original_points}
+
+    merged = pipeline._dedupe_same_named_branch_records(
+        [first, second], expected_x_range=(0, 10), expected_y_range=(0, 100),
+    )
+
+    assert len(merged) == 1
+    assert [point.x for point in merged[0].points] == [0, 1, 3, 4]
+    assert {id(point) for point in merged[0].points} == original_ids
+    assert merged[0].metadata["branch_stitch"]["interpolated_point_count"] == 0
+    assert merged[0].metadata["branch_stitch"]["merged_branch_ids"] == [
+        "track_branch_01", "track_branch_02",
+    ]
+
+
+def test_out_of_range_duplicate_branch_is_quarantined_not_exported_as_active_series():
+    main = _record(
+        "unassigned_branch_01", [(0, 98.0), (1, 99.3)],
+        label="(A) additive", y_unit="%",
+    )
+    fragment = _record(
+        "unassigned_branch_02", [(2, 103.3), (3, 106.0)],
+        label="(A) additive", y_unit="%",
+    )
+
+    records = pipeline._dedupe_same_named_branch_records(
+        [main, fragment], expected_x_range=(0, 10), expected_y_range=(0, 100),
+    )
+
+    assert len(records) == 2
+    assert records[0] is main
+    assert fragment.metadata["branch_identity_dedup"]["status"] == (
+        "QUARANTINED_DUPLICATE_FRAGMENT"
+    )
+    assert fragment.metadata["branch_identity_dedup"]["reason"] == (
+        "PHYSICAL_RANGE_OUT_OF_BOUNDS"
+    )
+    assert _branch_fragment_requires_quarantine({
+        "trace_provenance": {"metadata": fragment.metadata},
+    })
+
+
+def test_overlapping_same_named_fragments_are_not_both_exported_as_active():
+    main = _record(
+        "track_branch_01", [(0, 10), (3, 11)], label="Control",
+    )
+    fragment = _record(
+        "track_branch_02", [(2, 12), (4, 13)], label="Control",
+    )
+
+    records = pipeline._dedupe_same_named_branch_records(
+        [main, fragment], expected_x_range=(0, 10), expected_y_range=(0, 100),
+    )
+
+    assert len(records) == 2
+    assert fragment.metadata["branch_identity_dedup"]["reason"] == "X_INTERVAL_OVERLAP"
+    assert _branch_fragment_requires_quarantine({
+        "trace_provenance": {"metadata": fragment.metadata},
+    })

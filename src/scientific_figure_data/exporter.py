@@ -47,6 +47,17 @@ def _decode_json(value: Any, fallback: Any):
         return fallback
 
 
+def _branch_fragment_requires_quarantine(item: dict[str, Any]) -> bool:
+    """Identify duplicate named branch fragments retained only for provenance."""
+    trace_provenance = item.get("trace_provenance")
+    trace_provenance = trace_provenance if isinstance(trace_provenance, dict) else {}
+    metadata = trace_provenance.get("metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    deduplication = metadata.get("branch_identity_dedup")
+    deduplication = deduplication if isinstance(deduplication, dict) else {}
+    return deduplication.get("status") == "QUARANTINED_DUPLICATE_FRAGMENT"
+
+
 
 def _is_synthetic_series_identity(value: str) -> bool:
     """Return whether a candidate identity is a generated or empty placeholder."""
@@ -1467,7 +1478,10 @@ def export_causal_ready_bundle(
         for item in panel_series:
             curve = item.get("raw_curve") or {}
             flags = set(curve.get("curve_sanity_flags") or [])
-            if flags.intersection(out_of_bounds_flags):
+            if (
+                flags.intersection(out_of_bounds_flags)
+                or _branch_fragment_requires_quarantine(item)
+            ):
                 # Keep every source/provenance field while excluding private
                 # exporter state from the serialized audit record.
                 item.pop("_bound_conditions", None)
