@@ -138,7 +138,9 @@ def test_vlm_legend_identity_applies_explicit_axis_side():
     )
 
     assert assigned == 1
-    assert record.y_axis_side == "LEFT"
+    # Binding records the VLM side as evidence; the resolver must compare it
+    # against the still-intact side used by the physical calibration.
+    assert record.y_axis_side == "RIGHT"
     assert record.metadata["vlm_panel_legend_axis_side"]["side"] == "LEFT"
 
 
@@ -164,6 +166,69 @@ def test_profile_target_axis_fallback_is_not_broadcast_when_vlm_side_is_unknown(
         "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE"
     )
     assert record.metadata["y_calibration"].get("unit") is None
+
+
+
+
+def test_panel_semantic_read_detects_axis_side_mismatch_before_relabeling_calibration(tmp_path):
+    record = _record(
+        "series_01", [(0, 70), (1, 72)], side="RIGHT",
+        label="Sample A", y_unit="%",
+    )
+    record.y_label = "Coulombic efficiency"
+    record.metadata.pop("legend_label", None)
+    record.metadata.pop("series_context", None)
+    record.metadata.pop("legend_identity_binding", None)
+    original_points = [(point.x, point.y) for point in record.points]
+
+    class Provider:
+        def __init__(self):
+            self.calls = 0
+
+        def read_panel_semantics(self, _image_path, _summary):
+            self.calls += 1
+            return {
+                "legend_entries": [{
+                    "label": "Capacity trace",
+                    "entry_kind": "SERIES_IDENTITY",
+                    "matched_series_index": 0,
+                    "y_axis_side": "LEFT",
+                }],
+                "axes": {
+                    "x_title": "Time",
+                    "x_unit": "s",
+                    "left_y_title": "Capacity",
+                    "left_y_unit": "mAh/g",
+                    "right_y_title": "Coulombic efficiency",
+                    "right_y_unit": "%",
+                },
+                "inline_conditions": [],
+            }
+
+    image_path = tmp_path / "panel.png"
+    Image.new("RGB", (64, 48), "white").save(image_path)
+    provider = Provider()
+    retained, result = pipeline._read_and_apply_panel_semantics(
+        [record], provider, {"condition_slots": []},
+        image_path, {"calls": 0}, 1, profile_selected=True,
+    )
+
+    assert provider.calls == 1
+    assert result["status"] == "READ"
+    assert retained == [record]
+    assert record.y_axis_side == "LEFT"
+    resolution = record.metadata["dual_y_axis_side_resolution"]
+    assert resolution["calibration_side_mismatch"] is True
+    assert resolution["calibration_side_before_resolution"] == "RIGHT"
+    assert record.y_label is None
+    assert record.y_unit is None
+    assert record.metadata["y_calibration"].get("unit") is None
+    assert record.metadata.get("y_axis_title") is None
+    assert record.metadata.get("y_axis_unit") is None
+    # The new LEFT-axis unit remains axis metadata only; it is not applied to
+    # values that were already mapped through the RIGHT-axis calibration.
+    assert record.metadata["vlm_panel_axis_titles"]["LEFT"]["unit"] == "mAh/g"
+    assert [(point.x, point.y) for point in record.points] == original_points
 
 
 def test_vlm_left_side_override_does_not_relabel_values_from_right_calibration():
@@ -286,6 +351,55 @@ def test_short_ocr_axis_residue_forces_panel_read_when_both_sides_are_calibrated
         image_path, {"calls": 0}, 1, profile_selected=True,
     )
 
+    assert provider.calls == 1
+    assert result["status"] == "READ"
+
+
+
+
+def test_single_right_calibrated_xy_curve_with_short_ocr_title_is_read_for_figure_match(tmp_path):
+    record = _record(
+        "series_right", [(0, 70), (1, 72)], side="RIGHT",
+        label="Sample A", y_unit="%",
+    )
+    record.y_label = "ffi"
+    records = [record]
+    figure_level_selected = True
+    # A positive figure-level match can rescue a multi-panel sibling when at
+    # least one physical X+Y calibration exists; no second Y side is required.
+    profile_selected_for_panel = bool(
+        figure_level_selected
+        and any(pipeline._has_calibrated_physical_xy(item) for item in records)
+    )
+
+    class Provider:
+        def __init__(self):
+            self.calls = 0
+
+        def read_panel_semantics(self, _image_path, _summary):
+            self.calls += 1
+            return {
+                "legend_entries": [],
+                "axes": {
+                    "x_title": "Time",
+                    "x_unit": "s",
+                    "right_y_title": "Capacity",
+                    "right_y_unit": "%",
+                },
+                "inline_conditions": [],
+            }
+
+    image_path = tmp_path / "panel.png"
+    Image.new("RGB", (64, 48), "white").save(image_path)
+    provider = Provider()
+    _, result = pipeline._read_and_apply_panel_semantics(
+        records, provider, {"condition_slots": []},
+        image_path, {"calls": 0}, 1,
+        profile_selected=profile_selected_for_panel,
+    )
+
+    assert profile_selected_for_panel is True
+    assert record.y_axis_side == "RIGHT"
     assert provider.calls == 1
     assert result["status"] == "READ"
 
