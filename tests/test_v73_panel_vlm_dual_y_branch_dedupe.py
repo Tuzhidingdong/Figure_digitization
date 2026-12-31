@@ -122,6 +122,11 @@ def test_printed_sample_names_containing_color_words_remain_eligible(label):
 
 def test_vlm_legend_identity_applies_explicit_axis_side():
     record = _record("series_01", [(0, 10), (1, 11)], side="RIGHT")
+    # Exercise an unbound root; the reusable factory pre-binds records for the
+    # panel-read tests so remove that state for this explicit binding case.
+    record.metadata.pop("legend_label", None)
+    record.metadata.pop("series_context", None)
+    record.metadata.pop("legend_identity_binding", None)
     assigned = pipeline._bind_vlm_panel_legend_identities_to_records(
         [record],
         [{
