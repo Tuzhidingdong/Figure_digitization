@@ -356,13 +356,27 @@ def _profile_panel_gate_reasons(
     multi_panel_figure: bool = False,
 ) -> list[str]:
     """Apply optional, domain-neutral Panel constraints from an external profile."""
-    if not isinstance(target_selection, dict):
-        return []
-
     reasons = []
     calibrated_series = [
         item for item in panel_series if _is_valid_calibrated_curve(item)
     ]
+    unresolved_curve_sides = []
+    for item in calibrated_series:
+        provenance = item.get("trace_provenance")
+        provenance = provenance if isinstance(provenance, dict) else {}
+        metadata = provenance.get("metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        side_resolution = metadata.get("dual_y_axis_side_resolution")
+        side_resolution = side_resolution if isinstance(side_resolution, dict) else {}
+        unresolved_curve_sides.append(
+            side_resolution.get("status") == "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE"
+            or side_resolution.get("calibration_side_mismatch") is True
+        )
+    if unresolved_curve_sides and all(unresolved_curve_sides):
+        reasons.append("DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED")
+
+    if not isinstance(target_selection, dict):
+        return reasons
     target_sides = set()
     assigned_sides = []
     for item in calibrated_series:

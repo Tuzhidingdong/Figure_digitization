@@ -1,12 +1,17 @@
 from __future__ import annotations
 
+import csv
+import json
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
 from scientific_figure_data import pipeline
-from scientific_figure_data.exporter import _branch_fragment_requires_quarantine
+from scientific_figure_data.exporter import (
+    _branch_fragment_requires_quarantine,
+    export_causal_ready_bundle,
+)
 from scientific_figure_data.legend_mask import _is_eligible_panel_legend_text
 from scientific_figure_data.models import SeriesPoint, SeriesRecord
 from scientific_figure_data.semantic_provider import (
@@ -686,3 +691,187 @@ def test_explicit_vlm_right_curve_side_survives_single_side_calibration_guard(tm
     assert record.metadata["dual_y_axis_side_resolution"]["status"] == (
         "RESOLVED_BY_VLM_LEGEND"
     )
+
+
+def _export_dual_y_readiness_panel(tmp_path: Path, series_specs: list[dict]) -> dict:
+    paper_id = "B2-P10"
+    figure_id = "MAIN_FIG_P0010_001"
+    panel_id = "auto-02"
+    points_path = (
+        tmp_path / "papers" / paper_id / "series"
+        / f"{figure_id}__{panel_id}" / "panel_series.csv"
+    )
+    points_path.parent.mkdir(parents=True)
+    records = []
+    contexts_by_series = {}
+
+    with points_path.open("w", newline="", encoding="utf-8") as handle:
+        fieldnames = [
+            "series_id", "point_index", "path_segment_index", "x_value",
+            "x_label", "y_value", "pixel_x", "pixel_y", "y_axis_side",
+            "y_mapping_status",
+        ]
+        writer = csv.DictWriter(handle, fieldnames=fieldnames)
+        writer.writeheader()
+
+        for series_index, spec in enumerate(series_specs):
+            series_id = spec["series_id"]
+            records.append({
+                "paper_id": paper_id,
+                "figure_id": figure_id,
+                "panel_id": panel_id,
+                "series_id": series_id,
+                "measurement_id": f"measurement-{series_id}",
+                "label": spec.get("label", series_id),
+                "technique": None,
+                "domain": None,
+                "metadata_json": json.dumps(spec.get("metadata", {})),
+                "extraction_method": "TEST",
+                "extraction_status": "EXTRACTED",
+                "qc_status": "PASS",
+                "review_state": "REVIEWED_ACCEPTED",
+                "y_axis_side": spec.get("y_axis_side", "UNASSIGNED"),
+                "y_unit": spec.get("y_unit"),
+            })
+            contexts_by_series[series_id] = {
+                "PANEL": f"Reading: {series_index + 1}",
+            }
+
+            for point_index in range(5):
+                writer.writerow({
+                    "series_id": series_id,
+                    "point_index": point_index,
+                    "path_segment_index": 0,
+                    "x_value": float(point_index),
+                    "x_label": "",
+                    "y_value": float(series_index + 1) + point_index * 0.1,
+                    "pixel_x": 40 + point_index * 3,
+                    "pixel_y": 200 - point_index,
+                    "y_axis_side": spec.get("y_axis_side", "UNASSIGNED"),
+                    "y_mapping_status": "CALIBRATED",
+                })
+
+    class _ExportCatalog:
+        def iter_query_series(self, filters, batch_size=250):
+            del filters, batch_size
+            yield from records
+
+        def series_associations(self, series_id):
+            del series_id
+            return {
+                "subject_links": [],
+                "conditions": [],
+                "unresolved_paper_conditions": [],
+                "synthesis_processes": [],
+                "measurement_links": [],
+                "cross_validation": None,
+            }
+
+    result = export_causal_ready_bundle(
+        _ExportCatalog(),
+        tmp_path,
+        tmp_path / "causal-dual-y-readiness",
+        condition_slots=[{
+            "name": "reading",
+            "regex": r"Reading:\s*(?P<value>\d+(?:\.\d+)?)",
+            "value_type": "number",
+            "required": True,
+        }],
+        contexts_by_series=contexts_by_series,
+    )
+    return result["bundle"]["panels"][0]
+
+
+def test_export_blocks_panel_when_every_calibrated_dual_y_curve_side_is_unresolved(tmp_path):
+    series_specs = [
+        {
+            "series_id": series_id,
+            "label": label,
+            "y_axis_side": "UNASSIGNED",
+            "y_unit": None,
+            "metadata": {
+                "series_axis_assignment": {
+                    "status": "ASSIGNED",
+                    "selected_side": "RIGHT",
+                },
+                "panel_axis_title_match_reason": "RASTER_AXIS_TITLE_MATCH",
+                "y_calibration": {"unit": None},
+                "dual_y_axis_side_resolution": {
+                    "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+                    "distinct_dual_y_units_single_side_blocked": True,
+                    "calibration_side_mismatch": True,
+                    "calibration_side_before_resolution": "RIGHT",
+                },
+            },
+        }
+        for series_id, label in (
+            ("series_h2o", "H2O"),
+            ("series_tep_h2o", "TEP-H2O"),
+            ("series_additive_a", "Additive A"),
+            ("series_additive_b", "Additive B"),
+        )
+    ]
+
+    panel = _export_dual_y_readiness_panel(tmp_path, series_specs)
+
+    assert panel["series_count"] == 4
+    assert panel["causal_readiness"] == "NOT_READY_PROFILE_PANEL_GATE"
+    assert "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" in panel["causal_readiness_reasons"]
+    assert panel["causal_readiness"] != "READY_FOR_CAUSAL_REVIEW"
+
+
+def test_export_does_not_block_dual_y_panel_when_any_calibrated_curve_side_is_resolved_or_unmarked(
+    tmp_path,
+):
+    unresolved = {
+        "series_axis_assignment": {
+            "status": "ASSIGNED",
+            "selected_side": "RIGHT",
+        },
+        "panel_axis_title_match_reason": "RASTER_AXIS_TITLE_MATCH",
+        "dual_y_axis_side_resolution": {
+            "status": "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE",
+            "calibration_side_mismatch": True,
+        },
+    }
+    series_specs = [
+        {
+            "series_id": "series_unresolved_a",
+            "y_axis_side": "UNASSIGNED",
+            "y_unit": None,
+            "metadata": unresolved,
+        },
+        {
+            "series_id": "series_unresolved_b",
+            "y_axis_side": "UNASSIGNED",
+            "y_unit": None,
+            "metadata": unresolved,
+        },
+        {
+            "series_id": "series_without_resolution",
+            "y_axis_side": "RIGHT",
+            "y_unit": "%",
+            "metadata": {
+                "series_axis_assignment": {
+                    "status": "ASSIGNED",
+                    "selected_side": "RIGHT",
+                },
+            },
+        },
+        {
+            "series_id": "series_resolved",
+            "y_axis_side": "LEFT",
+            "y_unit": "mAh/g",
+            "metadata": {
+                "dual_y_axis_side_resolution": {
+                    "status": "RESOLVED_BY_VLM_LEGEND",
+                    "calibration_side_mismatch": False,
+                },
+            },
+        },
+    ]
+
+    panel = _export_dual_y_readiness_panel(tmp_path, series_specs)
+
+    assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+    assert "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" not in panel["causal_readiness_reasons"]
