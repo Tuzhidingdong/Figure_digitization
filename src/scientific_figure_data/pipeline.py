@@ -6133,7 +6133,7 @@ def _dedupe_same_named_branch_records(
     interpolates, smooths, or estimates a coordinate.
     """
     branch_pattern = re.compile(
-        r"^(?P<parent>.+)_branch_(?P<index>\\d+)$", re.IGNORECASE,
+        r"^(?P<parent>.+)_branch_(?P<index>\d+)$", re.IGNORECASE,
     )
 
     def bounds(value: Any) -> tuple[float, float] | None:
