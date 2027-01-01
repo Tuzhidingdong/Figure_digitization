@@ -2567,6 +2567,25 @@ def _bind_panel_legend_identities_to_records(
     if isinstance(profile_legend_patterns, list) and profile_legend_patterns:
         legend_exclusion["profile_exclude_patterns"] = profile_legend_patterns
 
+    swatch_artifact_diagnostics = _swatch_artifact_filter_records(
+        records, plot_box_pixels, legend_exclusion, normalized_ocr,
+    )
+    if swatch_artifact_diagnostics:
+        legend_exclusion = dict(legend_exclusion)
+        legend_exclusion["swatch_artifact_filter_diagnostics"] = (
+            swatch_artifact_diagnostics
+        )
+        metadata_rows = [
+            record.metadata if isinstance(record.metadata, dict) else {}
+            for record in records
+        ]
+        if plot_box_pixels is None:
+            for metadata in metadata_rows:
+                candidate_box = coerce_plot_box(metadata.get("plot_box_pixels"))
+                if candidate_box is not None:
+                    plot_box_pixels = candidate_box
+                    break
+
     legend_entries: list[dict] = []
     if image_path is not None:
         try:
@@ -2701,6 +2720,17 @@ def _bind_panel_legend_identities_to_records(
             "source": source if is_bound else None,
             "entry_count": len(legend_entries),
             "sources_available": sources_available,
+            "entries": [
+                {
+                    "text": str(entry.get("text") or ""),
+                    "color_rgb": list(entry["color_rgb"])
+                    if isinstance(entry.get("color_rgb"), (list, tuple))
+                    and len(entry["color_rgb"]) == 3 else None,
+                    "source": entry.get("source"),
+                }
+                for entry in legend_entries
+                if str(entry.get("text") or "").strip()
+            ],
         }
 
 
@@ -8911,6 +8941,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     "sha256": target_pdf_sha256,
                 }
         figure = {
+            "paper_id": snapshot.paper_id,
             "figure_id": figure_id, "page": int(page_number) if page_number else None,
             "source_doc_type": source_doc_type,
             "source_asset_status": source_figure.get("image_asset_status"),
@@ -10328,6 +10359,8 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     if evidence.get("figure_id") == figure_id:
                         evidence["source_pdf_integrity_status"] = "CHANGED_DURING_PROCESSING"
             review_needed = True
+
+    _bind_figure_shared_legend_identities(series, figures)
 
     if panel_segmentation_temp_owner is not None:
         panel_segmentation_temp_owner.cleanup()
