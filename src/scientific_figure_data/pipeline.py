@@ -19,6 +19,12 @@ from .adapter import locate_pdf, snapshot_paper
 from .calibration import calibration_to_dict, fit_linear_axis, map_pixel
 from .axis_text import (extract_axis_labels, extract_native_numeric_axis_anchors,
                         extract_numeric_axis_anchors, split_axis_label_unit)
+from .axis_recovery import (
+    apply_shared_column_x_axis_inheritance, figure_axis_recovery_geometry,
+    figure_plot_box_from_panel, has_vlm_axis_side_candidates,
+    panel_bottom_sort_key, register_figure_axis_donor,
+    run_figure_outer_margin_tick_rescue,
+)
 from .chart_classifier import classify_chart_family
 from .context_index import PaperContextIndex
 from .entities import SubjectEntity, link_series_to_subject
@@ -1887,79 +1893,62 @@ def _task_profile_expected_axis_ranges(
 def _equivalent_dual_y_axis_side(
     y_axis_calibrations: dict[str, AxisCalibration],
     plot_box_pixels: tuple[float, float, float, float] | list[float] | None,
+    axis_label_evidence: dict | None = None,
 ) -> str | None:
-    """Return LEFT only when both calibrated Y mappings are numerically equivalent."""
-    left = y_axis_calibrations.get("LEFT")
-    right = y_axis_calibrations.get("RIGHT")
-    if (
-        left is None or right is None
-        or left.status != "CALIBRATED_NUMERIC"
-        or right.status != "CALIBRATED_NUMERIC"
-    ):
+    """Collapse only mirrored scales with matching units/titles and 2.5% endpoint agreement."""
+    left, right = y_axis_calibrations.get("LEFT"), y_axis_calibrations.get("RIGHT")
+    if left is None or right is None or left.status != "CALIBRATED_NUMERIC" or right.status != "CALIBRATED_NUMERIC":
+        return None
+    def norm(value):
+        return " ".join(str(value or "").casefold().split())
+    if norm(left.unit) and norm(right.unit) and norm(left.unit) != norm(right.unit):
+        return None
+    labels = axis_label_evidence if isinstance(axis_label_evidence, dict) else {}
+    if norm(labels.get("y_left_label")) and norm(labels.get("y_right_label")) and norm(labels.get("y_left_label")) != norm(labels.get("y_right_label")):
         return None
     try:
-        left_slope, right_slope = float(left.slope), float(right.slope)
-        left_intercept, right_intercept = float(left.intercept), float(right.intercept)
+        slopes = (float(left.slope), float(right.slope))
+        intercepts = (float(left.intercept), float(right.intercept))
     except (TypeError, ValueError, OverflowError):
         return None
-    if not all(math.isfinite(value) for value in (
-        left_slope, right_slope, left_intercept, right_intercept
-    )):
+    if not all(math.isfinite(value) for value in (*slopes, *intercepts)) or slopes[0] == 0 or slopes[1] == 0 or (slopes[0] > 0) != (slopes[1] > 0):
         return None
-    if left_slope == 0 or right_slope == 0 or (left_slope > 0) != (right_slope > 0):
-        return None
-    relative_slope_difference = (
-        abs(left_slope - right_slope)
-        / max(abs(left_slope), abs(right_slope))
-    )
-    if relative_slope_difference > 0.03:
-        return None
-
-    pixel_endpoints = None
+    endpoints = None
     if isinstance(plot_box_pixels, (list, tuple)) and len(plot_box_pixels) == 4:
         try:
             y0, y1 = float(plot_box_pixels[1]), float(plot_box_pixels[3])
             if math.isfinite(y0) and math.isfinite(y1) and y1 > y0:
-                pixel_endpoints = (y0, y1)
+                endpoints = (y0, y1)
         except (TypeError, ValueError, OverflowError):
-            pixel_endpoints = None
-    if pixel_endpoints is None:
+            pass
+    if endpoints is None:
         def anchor_pixels(calibration):
-            values = []
+            result = []
             for anchor in calibration.anchors:
                 raw = getattr(anchor, "pixel", None)
                 if raw is None and isinstance(anchor, dict):
                     raw = anchor.get("pixel")
                 try:
-                    value = float(raw)
+                    number = float(raw)
                 except (TypeError, ValueError, OverflowError):
                     continue
-                if math.isfinite(value):
-                    values.append(value)
-            return values
-
-        left_pixels, right_pixels = anchor_pixels(left), anchor_pixels(right)
-        if not left_pixels or not right_pixels:
+                if math.isfinite(number):
+                    result.append(number)
+            return result
+        lp, rp = anchor_pixels(left), anchor_pixels(right)
+        if not lp or not rp:
             return None
-        low = max(min(left_pixels), min(right_pixels))
-        high = min(max(left_pixels), max(right_pixels))
+        low, high = max(min(lp), min(rp)), min(max(lp), max(rp))
         if high <= low:
             return None
-        pixel_endpoints = (low, high)
-
-    left_values = tuple(map_pixel(left, pixel) for pixel in pixel_endpoints)
-    right_values = tuple(map_pixel(right, pixel) for pixel in pixel_endpoints)
-    left_span = abs(left_values[1] - left_values[0])
-    right_span = abs(right_values[1] - right_values[0])
-    physical_span = min(left_span, right_span)
-    if not math.isfinite(physical_span) or physical_span <= 0:
-        return None
-    if any(
-        abs(left_value - right_value) > physical_span * 0.03
-        for left_value, right_value in zip(left_values, right_values)
-    ):
+        endpoints = (low, high)
+    lv = tuple(map_pixel(left, pixel) for pixel in endpoints)
+    rv = tuple(map_pixel(right, pixel) for pixel in endpoints)
+    span = min(abs(lv[1]-lv[0]), abs(rv[1]-rv[0]))
+    if not math.isfinite(span) or span <= 0 or any(abs(x-y) > 0.025*span for x,y in zip(lv,rv)):
         return None
     return "LEFT"
+
 
 
 def _valid_calibration_dict(value: Any) -> dict | None:
@@ -4023,7 +4012,7 @@ def _extract_panel(
                 record.y_axis_side = selected_side
             elif len(y_axis_calibrations) > 1:
                 equivalent_side = _equivalent_dual_y_axis_side(
-                    y_axis_calibrations, plot_box_pixels
+                    y_axis_calibrations, plot_box_pixels, axis_label_evidence
                 )
                 if equivalent_side == "LEFT":
                     y_cal = y_axis_calibrations[equivalent_side]
@@ -4147,7 +4136,7 @@ def _extract_panel(
                         y_axis_anchors = y_axis_anchors_by_side[selected_side]
                     elif len(y_axis_calibrations) > 1:
                         equivalent_side = _equivalent_dual_y_axis_side(
-                            y_axis_calibrations, plot_box_pixels
+                            y_axis_calibrations, plot_box_pixels, axis_label_evidence
                         )
                         if equivalent_side == "LEFT":
                             y_cal = y_axis_calibrations[equivalent_side]
@@ -7847,20 +7836,56 @@ def _resolve_vlm_panel_axis_sides(
             else fallback_side if is_profile_fallback else previous_side
         )
 
-        if visual_side in {"LEFT", "RIGHT"}:
-            calibration_side_mismatch = bool(
-                prior_calibration_side in {"LEFT", "RIGHT"}
-                and prior_calibration_side != visual_side
-            )
-            if calibration_side_mismatch:
-                clear_previous_axis_values(record)
-            record.y_axis_side = visual_side
-            metadata["dual_y_axis_side_resolution"] = {
-                "status": "RESOLVED_BY_VLM_LEGEND",
-                "side": visual_side,
-                "calibration_side_mismatch": calibration_side_mismatch,
-                "calibration_side_before_resolution": prior_calibration_side,
-            }
+        association = metadata.get("y_axis_text_color_association")
+        association_side = str(association.get("selected_side") or "").upper() if isinstance(association, dict) else ""
+        association_status = str(association.get("status") or "").upper() if isinstance(association, dict) else ""
+        confirmed_side = visual_side if visual_side in {"LEFT", "RIGHT"} else (
+            association_side
+            if association_status in {"MATCHED", "ASSIGNED_BY_DUAL_AXIS_EXCLUSION"}
+            and association_side in {"LEFT", "RIGHT"} else ""
+        )
+        if confirmed_side in {"LEFT", "RIGHT"}:
+            side_calibrations = metadata.get("y_axis_calibrations")
+            side_calibrations = side_calibrations if isinstance(side_calibrations, dict) else {}
+            confirmed_calibration = _valid_calibration_dict(side_calibrations.get(confirmed_side))
+            mismatch = bool(prior_calibration_side in {"LEFT", "RIGHT"} and prior_calibration_side != confirmed_side)
+            if confirmed_calibration is not None:
+                needs_remap = mismatch or _valid_calibration_dict(metadata.get("y_calibration")) is None or any(
+                    getattr(point, "y", None) is None for point in (record.points or [])
+                )
+                if needs_remap:
+                    slope, intercept = float(confirmed_calibration["slope"]), float(confirmed_calibration["intercept"])
+                    for point in record.points or []:
+                        try:
+                            pixel_y = float(point.pixel_y)
+                        except (AttributeError, TypeError, ValueError, OverflowError):
+                            continue
+                        if math.isfinite(pixel_y):
+                            point.y = slope * pixel_y + intercept
+                    metadata["y_calibration"] = dict(confirmed_calibration)
+                    metadata["y_calibration_side"] = confirmed_side
+                    resolution_status = "RECALIBRATED_TO_CONFIRMED_SIDE"
+                else:
+                    resolution_status = "RESOLVED_BY_VLM_LEGEND" if visual_side else "RESOLVED_BY_AXIS_TEXT_COLOR_ASSOCIATION"
+                record.y_axis_side = confirmed_side
+                axis_assignment = metadata.get("series_axis_assignment")
+                axis_assignment = dict(axis_assignment) if isinstance(axis_assignment, dict) else {}
+                axis_assignment.update({"status": "ASSIGNED", "selected_side": confirmed_side, "reason": None})
+                metadata["series_axis_assignment"] = axis_assignment
+                metadata["calibration_side_mismatch"] = False
+                metadata["dual_y_axis_side_resolution"] = {
+                    "status": resolution_status, "side": confirmed_side,
+                    "calibration_side_mismatch": False,
+                    "calibration_side_before_resolution": prior_calibration_side,
+                }
+            else:
+                record.y_axis_side = confirmed_side
+                metadata["calibration_side_mismatch"] = True
+                metadata["dual_y_axis_side_resolution"] = {
+                    "status": "CONFIRMED_SIDE_CALIBRATION_UNAVAILABLE",
+                    "side": confirmed_side, "calibration_side_mismatch": True,
+                    "calibration_side_before_resolution": prior_calibration_side,
+                }
         elif (
             distinct_dual_y_units
             and not confirmed_curve_side_evidence(record)
@@ -8278,7 +8303,10 @@ def _read_and_apply_panel_semantics(
         return finish()
     valid_records = [
         record for record in records
-        if _has_calibrated_physical_xy(record)
+        if (
+            _has_calibrated_physical_xy(record)
+            or has_vlm_axis_side_candidates(record)
+        )
         and not (
             isinstance(record.metadata, dict)
             and (record.metadata.get("branch_identity_dedup") or {}).get("status")
@@ -8457,6 +8485,7 @@ def _read_and_apply_panel_semantics(
     records = _dedupe_same_named_branch_records(
         records, expected_x_range, expected_y_range,
     )
+    _resolve_vlm_panel_axis_sides(records, axes)
     valid_records = [
         record for record in records
         if _has_calibrated_physical_xy(record)
