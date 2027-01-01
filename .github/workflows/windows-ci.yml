@@ -122,7 +122,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Install package and test tools
-        run: python -m pip install -e ".[dev,images]"
+        run: python -m pip install -e ".[dev,images,pdf]"
       - name: Compile source and tests
         run: python -m compileall -q src tests
       - name: Parse local Windows resource harness without executing it

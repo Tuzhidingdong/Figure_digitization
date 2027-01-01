@@ -276,6 +276,88 @@ def _optional_int(value: Any) -> int | None:
     return int(number)
 
 
+
+
+def _resolved_x_axis_title(record: Any, metadata: Any) -> str:
+    """Resolve an X-axis title from persisted evidence without assuming a schema."""
+    record = record if isinstance(record, dict) else {}
+    metadata = metadata if isinstance(metadata, dict) else {}
+    axis_label_evidence = metadata.get("axis_label_evidence")
+    axis_label_evidence = (
+        axis_label_evidence if isinstance(axis_label_evidence, dict) else {}
+    )
+    panel_semantics = metadata.get("panel_semantics")
+    panel_semantics = panel_semantics if isinstance(panel_semantics, dict) else {}
+    axis_fields = panel_semantics.get("axis_fields")
+    axis_fields = axis_fields if isinstance(axis_fields, dict) else {}
+    trace_specification = metadata.get("trace_specification")
+    trace_specification = (
+        trace_specification if isinstance(trace_specification, dict) else {}
+    )
+    specification = trace_specification.get("specification")
+    specification = specification if isinstance(specification, dict) else {}
+
+    for candidate in (
+        record.get("x_label"),
+        metadata.get("x_axis_title"),
+        metadata.get("x_axis_label"),
+        metadata.get("x_label"),
+        axis_label_evidence.get("x_label"),
+        axis_fields.get("x_title"),
+        specification.get("x_axis_label"),
+    ):
+        if candidate in (None, ""):
+            continue
+        title = str(candidate).strip()
+        if title:
+            return title
+    return ""
+
+
+def _apply_axis_condition_contexts(
+    contexts: dict[str, Any],
+    record: dict[str, Any],
+    metadata: dict[str, Any],
+    points: Any,
+) -> dict[str, Any]:
+    """Populate the shared axis context used by deterministic condition rules."""
+    metadata = metadata if isinstance(metadata, dict) else {}
+    x_calibration = metadata.get("x_calibration")
+    x_calibration = x_calibration if isinstance(x_calibration, dict) else {}
+    y_calibration = metadata.get("y_calibration")
+    y_calibration = y_calibration if isinstance(y_calibration, dict) else {}
+    axis_calibration = metadata.get("axis_calibration")
+    axis_calibration = axis_calibration if isinstance(axis_calibration, dict) else {}
+    if not x_calibration and isinstance(axis_calibration.get("x"), dict):
+        x_calibration = axis_calibration["x"]
+    if not y_calibration and isinstance(axis_calibration.get("y"), dict):
+        y_calibration = axis_calibration["y"]
+
+    numeric_xy = []
+    for point in points or []:
+        if not isinstance(point, dict):
+            continue
+        x_value = _optional_float(point.get("x"))
+        y_value = _optional_float(point.get("y"))
+        if x_value is not None and y_value is not None:
+            numeric_xy.append((x_value, y_value))
+
+    x_calibrated = (
+        str(x_calibration.get("status") or "").upper() == "CALIBRATED_NUMERIC"
+    )
+    y_calibrated = (
+        str(y_calibration.get("status") or "").upper() == "CALIBRATED_NUMERIC"
+    )
+    contexts["X_AXIS_TITLE"] = _resolved_x_axis_title(record, metadata)
+    contexts["X_AXIS_VALUES"] = [x_value for x_value, _ in numeric_xy]
+    contexts["X_AXIS_CALIBRATED"] = x_calibrated
+    contexts["Y_AXIS_CALIBRATED"] = y_calibrated
+    contexts["XY_CALIBRATED_POINT_COUNT"] = (
+        len(numeric_xy) if x_calibrated and y_calibrated else 0
+    )
+    return contexts
+
+
 def _calibrated_physical_point_count(points: Any) -> int:
     """Count finite numeric x/y pairs; labels and pixel-only points are not physical data."""
     count = 0
@@ -1473,6 +1555,7 @@ def export_causal_ready_bundle(
                 "panel_id": panel_id,
                 "series_id": marker_series_id,
                 "label": marker_label,
+                "x_label": candidate.get("x_label"),
                 "extraction_method": candidate.get("extraction_method"),
                 "extraction_status": candidate.get("extraction_status"),
             }
@@ -1494,10 +1577,6 @@ def export_causal_ready_bundle(
             contexts["PANEL_LEGEND"] = "\n".join(sorted(
                 panel_legend_labels, key=str.casefold,
             ))
-            bound_conditions = bind_conditions(condition_slots or [], contexts)
-            bound_conditions = _merge_verified_semantic_bindings(
-                bound_conditions, candidate_metadata
-            )
             marker_points = []
             source_image = candidate.get("source_image")
             source_file = f"papers/{paper_id}/{source_image}" if source_image else None
@@ -1539,6 +1618,17 @@ def export_causal_ready_bundle(
                         "candidate_id": candidate_id,
                     },
                 })
+            axis_metadata = dict(candidate_metadata)
+            if isinstance(candidate_semantic_metadata, dict):
+                axis_metadata.update(candidate_semantic_metadata)
+            axis_metadata["axis_calibration"] = axis_calibration
+            _apply_axis_condition_contexts(
+                contexts, marker_record, axis_metadata, marker_points
+            )
+            bound_conditions = bind_conditions(condition_slots or [], contexts)
+            bound_conditions = _merge_verified_semantic_bindings(
+                bound_conditions, candidate_metadata
+            )
             point_count += len(marker_points)
             if not marker_points:
                 missing_curve_count += 1
@@ -1905,41 +1995,7 @@ def export_causal_ready_bundle(
             point_count += len(points)
             if curve_status != "AVAILABLE":
                 missing_curve_count += 1
-            x_calibration = metadata.get("x_calibration")
-            x_calibration = x_calibration if isinstance(x_calibration, dict) else {}
-            y_calibration = metadata.get("y_calibration")
-            y_calibration = y_calibration if isinstance(y_calibration, dict) else {}
-            axis_calibration = metadata.get("axis_calibration")
-            axis_calibration = axis_calibration if isinstance(axis_calibration, dict) else {}
-            if not x_calibration and isinstance(axis_calibration.get("x"), dict):
-                x_calibration = axis_calibration["x"]
-            if not y_calibration and isinstance(axis_calibration.get("y"), dict):
-                y_calibration = axis_calibration["y"]
-            numeric_xy = [
-                point for point in points
-                if _optional_float(point.get("x")) is not None
-                and _optional_float(point.get("y")) is not None
-            ]
-            contexts["X_AXIS_TITLE"] = str(
-                record.get("x_label") or metadata.get("x_axis_title")
-                or metadata.get("x_axis_label") or metadata.get("x_label") or ""
-            )
-            contexts["X_AXIS_VALUES"] = [
-                _optional_float(point.get("x")) for point in numeric_xy
-            ]
-            contexts["X_AXIS_CALIBRATED"] = (
-                str(x_calibration.get("status") or "").upper()
-                == "CALIBRATED_NUMERIC"
-            )
-            contexts["Y_AXIS_CALIBRATED"] = (
-                str(y_calibration.get("status") or "").upper()
-                == "CALIBRATED_NUMERIC"
-            )
-            contexts["XY_CALIBRATED_POINT_COUNT"] = (
-                len(numeric_xy)
-                if contexts["X_AXIS_CALIBRATED"] and contexts["Y_AXIS_CALIBRATED"]
-                else 0
-            )
+            _apply_axis_condition_contexts(contexts, record, metadata, points)
             bound_conditions = bind_conditions(condition_slots or [], contexts)
             bound_conditions = _merge_verified_semantic_bindings(bound_conditions, metadata)
             data_object = {

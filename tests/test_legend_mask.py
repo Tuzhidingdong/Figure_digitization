@@ -6,6 +6,7 @@ import pytest
 
 from scientific_figure_data.legend_mask import (
     _deduplicate_ocr_rows,
+    _find_adjacent_swatch,
     _horizontal_ink_bands,
     _normalise_text_rows,
     apply_legend_exclusion_boxes,
@@ -13,7 +14,7 @@ from scientific_figure_data.legend_mask import (
 )
 from scientific_figure_data.trajectory import detect_monotonic_raster_trajectories
 
-pytest.importorskip("numpy")
+np = pytest.importorskip("numpy")
 Image = pytest.importorskip("PIL.Image")
 ImageDraw = pytest.importorskip("PIL.ImageDraw")
 
@@ -290,3 +291,70 @@ def test_trajectory_generation_hard_subtracts_detected_legend_pixels(tmp_path: P
     assert integrity["node_disjoint"] is True
     assert integrity["generated_pixels"] == 0
     assert integrity["interpolated_pixels"] == 0
+
+
+
+def test_three_tightly_stacked_colored_marker_swatches_are_detected_independently(
+    tmp_path: Path,
+):
+    image = Image.new("RGB", (500, 260), "white")
+    draw = ImageDraw.Draw(image)
+    expected = [
+        (150, 150, 150),
+        (230, 70, 130),
+        (40, 100, 220),
+    ]
+    text_boxes = [
+        (180, 60, 260, 90),
+        (180, 92, 260, 122),
+        (180, 124, 260, 154),
+    ]
+    for color, (_, top, _, bottom) in zip(expected, text_boxes):
+        center_y = (top + bottom) // 2
+        draw.ellipse((132, center_y - 12, 158, center_y + 12), fill=color)
+
+    source = tmp_path / "three_packed_legend_rows.png"
+    image.save(source)
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    plot_box = (20, 20, 480, 240)
+
+    candidates = []
+    for text_box in text_boxes:
+        swatch = _find_adjacent_swatch(
+            rgb,
+            plot_box,
+            text_box,
+            float(text_box[3] - text_box[1]),
+            "left",
+        )
+        candidates.append(swatch)
+
+    assert all(candidate is not None for candidate in candidates)
+    boxes = [candidate["box"] for candidate in candidates]
+    assert boxes[0][3] <= boxes[1][1]
+    assert boxes[1][3] <= boxes[2][1]
+
+    sampled_colors = []
+    for box in boxes:
+        left, top, right, bottom = box
+        region = rgb[top:bottom, left:right]
+        colored_pixels = region[np.any(region < 245, axis=2)]
+        assert colored_pixels.size
+        sampled_colors.append(
+            tuple(int(value) for value in np.median(colored_pixels, axis=0))
+        )
+    assert sampled_colors == expected
+
+    # Exercise the complete OCR-row pairing path as well as the low-level helper.
+    result = detect_inplot_legend_exclusion(
+        source,
+        plot_box,
+        ocr_rows=[
+            _row("upper entry", text_boxes[0]),
+            _row("middle entry", text_boxes[1]),
+            _row("lower entry", text_boxes[2]),
+        ],
+    )
+    accepted = [item for item in result["candidates"] if item["accepted"]]
+    assert len(accepted) == 3
+    assert [item["swatch"]["box"] for item in accepted] == boxes
