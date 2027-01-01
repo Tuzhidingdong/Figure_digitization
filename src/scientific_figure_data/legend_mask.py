@@ -288,7 +288,67 @@ def _find_adjacent_swatch(
         if not minimum_width <= swatch_width <= maximum_width:
             continue
         sample = ink[:, first:last + 1]
-        rows, columns = np.where(sample)
+        active_rows = np.flatnonzero(sample.any(axis=1))
+        if not active_rows.size:
+            continue
+        vertical_bands = np.split(
+            active_rows,
+            np.flatnonzero(np.diff(active_rows) > 1) + 1,
+        )
+        text_center = (text_y0 + text_y1) / 2.0 - y_start
+        text_top = text_y0 - y_start
+        text_bottom = text_y1 - y_start
+        eligible_bands = []
+        for band in vertical_bands:
+            band_top = int(band[0])
+            band_bottom = int(band[-1]) + 1
+            overlap = max(
+                0.0, min(float(band_bottom), text_bottom)
+                - max(float(band_top), text_top),
+            )
+            distance = max(
+                0.0, float(band_top) - text_bottom,
+                text_top - float(band_bottom),
+            )
+            if overlap > 0.0 or distance <= 0.5 * text_height:
+                center_distance = abs(
+                    (band_top + band_bottom) / 2.0 - text_center
+                )
+                eligible_bands.append((
+                    center_distance, -overlap, band_top, band_bottom,
+                ))
+        single_band_requires_compact_clip = False
+        if len(vertical_bands) == 1:
+            only_band = vertical_bands[0]
+            compact_top = math.floor(text_top) - 1
+            compact_bottom = math.ceil(text_bottom) + 1
+            single_band_requires_compact_clip = (
+                int(only_band[0]) < compact_top
+                or int(only_band[-1]) + 1 > compact_bottom
+            )
+        if single_band_requires_compact_clip or (
+            len(vertical_bands) == 1 and not eligible_bands
+        ):
+            # Touching rows can become one continuous band; trim it to this
+            # OCR row before measuring so neighboring swatches cannot merge.
+            selected_top = max(
+                0, math.floor(text_y0) - 1 - y_start
+            )
+            selected_bottom = min(
+                sample.shape[0], math.ceil(text_y1) + 1 - y_start
+            )
+            if selected_bottom <= selected_top:
+                continue
+            selected_sample = sample[selected_top:selected_bottom, :]
+            selected_y_offset = selected_top
+        elif eligible_bands:
+            _, _, selected_top, selected_bottom = min(eligible_bands)
+            selected_sample = sample[selected_top:selected_bottom, :]
+            selected_y_offset = selected_top
+        else:
+            continue
+
+        rows, columns = np.where(selected_sample)
         if not rows.size or rows.size < max(5, round(text_height * 0.35)):
             continue
         swatch_height = int(rows.max() - rows.min() + 1)
@@ -310,8 +370,8 @@ def _find_adjacent_swatch(
         if gap > adjacency_limit:
             continue
 
-        absolute_top = y_start + int(rows.min())
-        absolute_bottom = y_start + int(rows.max()) + 1
+        absolute_top = y_start + selected_y_offset + int(rows.min())
+        absolute_bottom = y_start + selected_y_offset + int(rows.max()) + 1
         density_score = min(1.0, float(active_fraction) / 0.65)
         gap_score = max(0.0, 1.0 - gap / max(1.0, adjacency_limit))
         width_ratio = swatch_width / max(1.0, text_height)

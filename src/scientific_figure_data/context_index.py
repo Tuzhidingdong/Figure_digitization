@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -17,6 +18,7 @@ PANEL_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])(?:\(\s*([A-H])\s*\)|\[\s*([A-H])\
 PANEL_RANGE_RE = re.compile(r"(?<![A-Z0-9])\(?\s*([A-H])\s*(?:[-–—]|\bto\b)\s*([A-H])\s*\)?(?![A-Z0-9])", re.IGNORECASE)
 PANEL_LIST_RE = re.compile(r"\(\s*([A-H](?:\s*,\s*[A-H]){1,7})\s*\)", re.IGNORECASE)
 TEXT_SUFFIXES = {".md", ".txt", ".csv"}
+LOGGER = logging.getLogger(__name__)
 
 
 def extract_figure_caption_evidence(text: str | None) -> dict:
@@ -122,6 +124,36 @@ class PaperContextIndex:
         index_path = output_dir / "paper_context_index.json"
         db_path = output_dir / "paper_context.sqlite"
         sources = list(_iter_context_sources(paper_dir))
+        fitz_module = None
+        pdf_backend_version = "NOT_USED"
+        if not sources:
+            pdf_paths = [
+                path for path in paper_dir.iterdir()
+                if path.is_file() and path.suffix.lower() == ".pdf"
+            ] if paper_dir.is_dir() else []
+            pdf_paths.sort(key=lambda path: (
+                bool(re.search(
+                    r"(?:^|[._\-\s])(?:si|supp|supplement(?:ary)?)(?:[._\-\s]|$)",
+                    path.stem,
+                    re.IGNORECASE,
+                )),
+                path.name.casefold(),
+            ))
+            sources = [
+                (path, path.relative_to(paper_dir).as_posix())
+                for path in pdf_paths
+            ]
+            if sources:
+                try:
+                    import fitz as fitz_module
+                except (ImportError, OSError):
+                    fitz_module = None
+                    pdf_backend_version = "UNAVAILABLE"
+                else:
+                    pdf_backend_version = str(
+                        getattr(fitz_module, "VersionBind", None)
+                        or getattr(fitz_module, "__version__", "UNKNOWN")
+                    )
         source_fingerprints = []
         for path, relative in sources:
             try:
@@ -129,6 +161,8 @@ class PaperContextIndex:
             except OSError as exc:
                 source_fingerprints.append((relative, f"UNREADABLE:{type(exc).__name__}"))
         source_fingerprints.append(("__context_pattern_registry__", sha256_json(pattern_specs)))
+        if any(path.suffix.lower() == ".pdf" for path, _ in sources):
+            source_fingerprints.append(("__pdf_text_backend__", pdf_backend_version))
         fingerprint = _source_fingerprint(source_fingerprints)
 
         cached = _cached_index(index_path, db_path, fingerprint, memory_budget_bytes)
@@ -168,30 +202,76 @@ class PaperContextIndex:
                 (entry.kind, entry.value, entry.source_path, entry.line_number, entry.snippet),
             )
 
+        def persist_context_line(line: str, relative: str, line_number: int):
+            text = " ".join(str(line).strip().split())
+            if not text:
+                return
+            found = [("statement", text)]
+            caption_evidence = extract_figure_caption_evidence(text)
+            starts_with_figure_anchor = bool(FIGURE_ANCHOR_RE.match(text))
+            if caption_evidence["has_figure_anchor"] and (
+                starts_with_figure_anchor or caption_evidence["panel_labels"]
+            ):
+                found.append(("figure_caption_anchor", text[:500]))
+                found.extend(
+                    ("figure_panel_label", label)
+                    for label in caption_evidence["panel_labels"]
+                )
+            for kind, pattern in compiled_patterns:
+                found.extend(
+                    (kind, match.group(0)) for match in pattern.finditer(text)
+                )
+            found.extend(
+                ("statistics", match.group(0)) for match in ERROR_RE.finditer(text)
+            )
+            for kind, value in found:
+                persist(ContextEntry(kind, value, relative, line_number, text[:500]))
+
         try:
             for path, relative in sources:
+                if path.suffix.lower() == ".pdf":
+                    if fitz_module is None:
+                        continue
+                    try:
+                        with fitz_module.open(str(path)) as document:
+                            try:
+                                page_count = int(document.page_count)
+                            except (AttributeError, TypeError, ValueError, RuntimeError):
+                                LOGGER.debug(
+                                    "Skipping unreadable PDF page count: %s",
+                                    path,
+                                    exc_info=True,
+                                )
+                                page_count = 0
+                            line_number = 0
+                            for page_index in range(page_count):
+                                try:
+                                    page = document.load_page(page_index)
+                                    lines = page.get_text("text").splitlines()
+                                except (
+                                    AttributeError, OSError, TypeError, ValueError,
+                                    RuntimeError,
+                                ):
+                                    LOGGER.debug(
+                                        "Skipping unreadable PDF page %s:%s",
+                                        path,
+                                        page_index + 1,
+                                        exc_info=True,
+                                    )
+                                    lines = []
+                                for line in lines:
+                                    line_number += 1
+                                    persist_context_line(line, relative, line_number)
+                    except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+                        LOGGER.debug(
+                            "Skipping unreadable PDF: %s", path, exc_info=True
+                        )
+                    continue
+
                 try:
                     with path.open("r", encoding="utf-8-sig", errors="replace") as stream:
                         for line_number, line in enumerate(stream, 1):
-                            text = " ".join(line.strip().split())
-                            if not text:
-                                continue
-                            found = [("statement", text)]
-                            caption_evidence = extract_figure_caption_evidence(text)
-                            starts_with_figure_anchor = bool(FIGURE_ANCHOR_RE.match(text))
-                            if caption_evidence["has_figure_anchor"] and (
-                                starts_with_figure_anchor or caption_evidence["panel_labels"]
-                            ):
-                                found.append(("figure_caption_anchor", text[:500]))
-                                found.extend(
-                                    ("figure_panel_label", label)
-                                    for label in caption_evidence["panel_labels"]
-                                )
-                            for kind, pattern in compiled_patterns:
-                                found.extend((kind, match.group(0)) for match in pattern.finditer(text))
-                            found.extend(("statistics", match.group(0)) for match in ERROR_RE.finditer(text))
-                            for kind, value in found:
-                                persist(ContextEntry(kind, value, relative, line_number, text[:500]))
+                            persist_context_line(line, relative, line_number)
                 except OSError:
                     continue
 
@@ -238,7 +318,7 @@ class PaperContextIndex:
                 rows = connection.execute(
                     """SELECT kind,value,source_path,line_number,snippet
                        FROM entries WHERE kind=? AND value LIKE ?
-                       ORDER BY source_path,line_number LIMIT ?""",
+                       ORDER BY rowid LIMIT ?""",
                     (kind, f"%{text}%", bounded_limit),
                 ).fetchall()
             finally:

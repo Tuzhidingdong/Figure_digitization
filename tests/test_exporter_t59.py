@@ -38,6 +38,7 @@ def _export_panel(
     extra_contexts_by_series: dict[str, dict] | None = None,
     metadata_by_series: dict[str, dict] | None = None,
     profile_id: str | None = None,
+    marker_candidates: list[dict] | None = None,
 ) -> dict:
     paper_id = f"paper-t59-{suffix}"
     figure_id = "figure-1"
@@ -61,14 +62,13 @@ def _export_panel(
 
         for spec in series_specs:
             series_id = spec["series_id"]
-            records.append({
+            record = {
                 "paper_id": paper_id,
                 "figure_id": figure_id,
                 "panel_id": panel_id,
                 "series_id": series_id,
                 "measurement_id": f"measurement-{series_id}",
                 "label": spec.get("label", series_id),
-                "x_label": spec.get("x_label"),
                 "y_label": spec.get("y_label"),
                 "y_unit": spec.get("y_unit"),
                 "technique": None,
@@ -81,7 +81,10 @@ def _export_panel(
                 "qc_status": "PASS",
                 "review_state": "REVIEWED_ACCEPTED",
                 "y_axis_side": "LEFT",
-            })
+            }
+            if not spec.get("omit_record_x_label"):
+                record["x_label"] = spec.get("x_label")
+            records.append(record)
             contexts_by_series[series_id] = {
                 "PANEL": panel_text_by_series[series_id],
                 **(extra_contexts_by_series or {}).get(series_id, {}),
@@ -102,10 +105,23 @@ def _export_panel(
                 })
 
     destination = tmp_path / f"causal-t59-{suffix}"
-    if profile_id is not None:
+    if profile_id is not None or marker_candidates:
         destination.mkdir(parents=True, exist_ok=True)
+    if profile_id is not None:
         (destination / "profile_prefilter_audit.json").write_text(
             json.dumps({"profile_id": profile_id}),
+            encoding="utf-8",
+        )
+    if marker_candidates:
+        persisted_candidates = []
+        for candidate in marker_candidates:
+            item = dict(candidate)
+            item.setdefault("paper_id", paper_id)
+            item.setdefault("figure_id", figure_id)
+            item.setdefault("panel_id", panel_id)
+            persisted_candidates.append(item)
+        (destination / "digitization.json").write_text(
+            json.dumps({"extra": {"marker_series_candidates": persisted_candidates}}),
             encoding="utf-8",
         )
     result = export_causal_ready_bundle(
@@ -363,3 +379,103 @@ def test_exporter_quarantines_explicitly_excluded_physical_axis(tmp_path: Path):
     assert panel["shared_controls"] == {}
     assert panel["contrast_variables"] == {}
     assert panel["unresolved_variables"] == {}
+
+
+
+def _axis_range_slot() -> list[dict]:
+    return [{
+        "name": "cycle_count",
+        "regex": r"(?!)",
+        "derive_from_x_axis_max": True,
+        "x_axis_patterns": [r"\bcycle\b"],
+    }]
+
+
+def test_axis_range_derivation_uses_nested_axis_label_evidence_without_catalog_x_label(
+    tmp_path: Path,
+):
+    panel = _export_panel(
+        tmp_path,
+        suffix="axis-range-nested-label-evidence",
+        series_specs=[{
+            "series_id": "series-main",
+            "point_count": 51,
+            "omit_record_x_label": True,
+        }],
+        panel_text_by_series={"series-main": ""},
+        condition_slots=_axis_range_slot(),
+        metadata_by_series={
+            "series-main": {
+                "axis_label_evidence": {"x_label": "Cycle number"},
+                "x_calibration": {"status": "CALIBRATED_NUMERIC"},
+                "y_calibration": {"status": "CALIBRATED_NUMERIC"},
+            },
+        },
+    )
+
+    condition = panel["series"][0]["conditions"]["rule_bound_conditions"][
+        "cycle_count"
+    ]
+    assert condition["status"] == "REPORTED"
+    assert condition["value"] == 50
+    assert isinstance(condition["value"], int)
+    assert condition["source_level"] == "SERIES"
+    assert condition["extraction_method"] == "AXIS_RANGE_DERIVED"
+
+    bundle_path = tmp_path / "causal-t59-axis-range-nested-label-evidence" / (
+        "causal_ready_bundle.json"
+    )
+    persisted = json.loads(bundle_path.read_text(encoding="utf-8"))
+    persisted_condition = persisted["panels"][0]["series"][0]["conditions"][
+        "rule_bound_conditions"
+    ]["cycle_count"]
+    assert persisted_condition["value"] == 50
+    assert persisted_condition["extraction_method"] == "AXIS_RANGE_DERIVED"
+
+
+def test_axis_range_derivation_is_also_wired_for_marker_series(tmp_path: Path):
+    candidate = {
+        "candidate_id": "marker-cycle-axis-range",
+        "candidate_type": "RASTER_MARKER_SERIES",
+        "label": "Marker sequence",
+        "axis_calibration": {
+            "x": {
+                "status": "CALIBRATED_NUMERIC",
+                "slope": 10.0,
+                "intercept": 0.0,
+            },
+            "y": {
+                "status": "CALIBRATED_NUMERIC",
+                "slope": 1.0,
+                "intercept": 1.0,
+            },
+        },
+        "points": [
+            {"pixel_x": float(index), "pixel_y": float(index)}
+            for index in range(6)
+        ],
+        "metadata": {
+            "panel_semantics": {
+                "axis_fields": {"x_title": "Cycle index"},
+            },
+        },
+    }
+    panel = _export_panel(
+        tmp_path,
+        suffix="axis-range-marker-series",
+        series_specs=[{"series_id": "regular-main", "point_count": 5}],
+        panel_text_by_series={"regular-main": ""},
+        condition_slots=_axis_range_slot(),
+        marker_candidates=[candidate],
+    )
+
+    marker = next(
+        item for item in panel["series"]
+        if item["series_id"] == "marker:marker-cycle-axis-range"
+    )
+    condition = marker["conditions"]["rule_bound_conditions"]["cycle_count"]
+    assert condition["status"] == "REPORTED"
+    assert condition["value"] == 50
+    assert isinstance(condition["value"], int)
+    assert condition["source_level"] == "SERIES"
+    assert condition["extraction_method"] == "AXIS_RANGE_DERIVED"

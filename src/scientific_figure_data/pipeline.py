@@ -9082,7 +9082,7 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             str(row.get("value") or row.get("snippet") or "")
             for row in context.search("statement", limit=1000)
             if isinstance(row, dict) and (row.get("value") or row.get("snippet"))
-        )[:24000]
+        )[:120000]
     context_index_bytes = _directory_size(paper_output / "context")
     if preloaded_figures is None:
         figures_raw, inventory_path = _inventory(paper_dir, snapshot)
