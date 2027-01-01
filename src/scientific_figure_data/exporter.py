@@ -1204,8 +1204,8 @@ def _causal_contexts_for_series(
         "FIGURE": metadata.get("figure_caption") or metadata.get("figure_context") or "",
         "PANEL": "\n".join(str(value) for value in panel_parts if value),
         "SERIES": (
-            metadata.get("series_context") or metadata.get("legend_label")
-            or record.get("label") or ""
+            metadata.get("legend_label") or record.get("label")
+            or metadata.get("series_context") or ""
         ),
     }
     result = {}
