@@ -310,7 +310,8 @@ def test_three_tightly_stacked_colored_marker_swatches_are_detected_independentl
         (180, 124, 260, 154),
     ]
     for color, (_, top, _, bottom) in zip(expected, text_boxes):
-        draw.ellipse((132, top, 161, bottom - 1), fill=color)
+        center_y = (top + bottom) // 2
+        draw.ellipse((132, center_y - 12, 158, center_y + 12), fill=color)
 
     source = tmp_path / "three_packed_legend_rows.png"
     image.save(source)
@@ -372,15 +373,17 @@ def test_contiguous_vertical_swatch_rows_use_compact_text_band_fallback(
     ]
     text_boxes = [
         (180, 60, 260, 90),
-        (180, 90, 260, 120),
-        (180, 120, 260, 150),
+        (180, 92, 260, 122),
+        (180, 124, 260, 154),
     ]
+    # The three swatches touch vertically even though OCR rows retain a 2 px gap.
     for color, (_, top, _, bottom) in zip(expected, text_boxes):
-        draw.ellipse((132, top, 161, bottom - 1), fill=color)
+        draw.ellipse((132, top, 161, bottom + 1), fill=color)
 
     rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
     plot_box = (20, 20, 480, 240)
     sampled_colors = []
+    boxes = []
     for text_box in text_boxes:
         swatch = _find_adjacent_swatch(
             rgb,
@@ -390,11 +393,15 @@ def test_contiguous_vertical_swatch_rows_use_compact_text_band_fallback(
             "left",
         )
         assert swatch is not None
+        boxes.append(swatch["box"])
         left, top, right, bottom = swatch["box"]
         region = rgb[top:bottom, left:right]
         colored_pixels = region[np.any(region < 245, axis=2)]
+        assert colored_pixels.size
         sampled_colors.append(
             tuple(int(value) for value in np.median(colored_pixels, axis=0))
         )
 
+    assert boxes[0][3] <= boxes[1][1]
+    assert boxes[1][3] <= boxes[2][1]
     assert sampled_colors == expected
