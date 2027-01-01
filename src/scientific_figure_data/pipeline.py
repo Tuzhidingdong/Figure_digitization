@@ -2225,7 +2225,7 @@ def _swatch_artifact_filter_records(
     if plot_width <= 0 or y1 <= y0 or len(records) < 2:
         return []
 
-    text_rows: list[dict[str, Any]] = []
+    raw_text_rows: list[dict[str, Any]] = []
     supplied_rows = (
         legend_exclusion.get("ocr_text_rows")
         if isinstance(legend_exclusion, dict) else None
@@ -2239,7 +2239,7 @@ def _swatch_artifact_filter_records(
         except (TypeError, ValueError, OverflowError):
             continue
         if len(values) == 4 and values[2] > values[0] and values[3] > values[1]:
-            text_rows.append({"text": str(row.get("text") or ""), "box": values})
+            raw_text_rows.append({"text": str(row.get("text") or ""), "box": values})
 
     for row in ocr_evidence if isinstance(ocr_evidence, list) else []:
         if not isinstance(row, dict):
@@ -2256,10 +2256,45 @@ def _swatch_artifact_filter_records(
             max(point[0] for point in points), max(point[1] for point in points),
         ]
         if box[2] > box[0] and box[3] > box[1]:
-            text_rows.append({
+            raw_text_rows.append({
                 "text": str(row.get("text") or row.get("txt") or row.get("label") or ""),
                 "box": box,
             })
+
+    # OCR can expose tall vertical axis titles as enormous boxes. They must not
+    # authorize swatch removal merely because their centre happens to align
+    # with a short curve fragment. Restrict row evidence to plausible-height,
+    # eligible legend identities; numeric ticks, statistical annotations and
+    # generic axis titles are not legend rows.
+    maximum_legend_text_height = max(14.0, (y1 - y0) * 0.15)
+    duration_labels_by_unit: dict[str, set[str]] = {}
+    for row in raw_text_rows:
+        duration_unit = _panel_legend_duration_unit(row["text"])
+        if duration_unit is not None:
+            duration_labels_by_unit.setdefault(duration_unit, set()).add(
+                " ".join(str(row["text"]).casefold().split())
+            )
+    profile_exclude_patterns = (
+        legend_exclusion.get("profile_exclude_patterns")
+        if isinstance(legend_exclusion, dict) else None
+    )
+    text_rows: list[dict[str, Any]] = []
+    for row in raw_text_rows:
+        text = " ".join(str(row["text"] or "").split()).strip()
+        box = row["box"]
+        text_height = box[3] - box[1]
+        if text_height < 3.0 or text_height > maximum_legend_text_height:
+            continue
+        duration_unit = _panel_legend_duration_unit(text)
+        allow_duration = bool(
+            duration_unit is not None
+            and len(duration_labels_by_unit.get(duration_unit, set())) >= 2
+        )
+        if not _is_eligible_panel_legend_text(
+            text, profile_exclude_patterns, allow_duration=allow_duration,
+        ):
+            continue
+        text_rows.append({"text": text, "box": box})
 
     def pixel_bounds(record: SeriesRecord) -> tuple[float, float, float, float] | None:
         pixels = []
