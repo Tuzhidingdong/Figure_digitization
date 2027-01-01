@@ -52,7 +52,7 @@ def test_short_near_horizontal_legend_trace_is_removed_before_binding():
         metadata={},
         points=[
             SimpleNamespace(pixel_x=500, pixel_y=57),
-            SimpleNamespace(pixel_x=620, pixel_y=58),
+            SimpleNamespace(pixel_x=615, pixel_y=58),
         ],
     )
     real_curve = SimpleNamespace(
