@@ -1820,8 +1820,6 @@ def export_causal_ready_bundle(
             )
             associations = _normalized_associations(catalog.series_associations(series_id))
             contexts = _causal_contexts_for_series(record, metadata, contexts_by_series)
-            bound_conditions = bind_conditions(condition_slots or [], contexts)
-            bound_conditions = _merge_verified_semantic_bindings(bound_conditions, metadata)
             points, source_file, curve_status = _read_causal_curve(output_root, record)
             point_count += len(points)
             if curve_status != "AVAILABLE":
