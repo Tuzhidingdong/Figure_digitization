@@ -7959,6 +7959,9 @@ def _resolve_vlm_panel_axis_sides(
             side_calibrations = side_calibrations if isinstance(side_calibrations, dict) else {}
             confirmed_calibration = _valid_calibration_dict(side_calibrations.get(confirmed_side))
             previous_y_calibration = _valid_calibration_dict(metadata.get("y_calibration"))
+            if confirmed_calibration is None and prior_calibration_side == confirmed_side:
+                # Older records may store only the already-assigned panel Y mapping.
+                confirmed_calibration = previous_y_calibration
             mapping_mismatch = bool(
                 previous_y_calibration is not None
                 and (
@@ -7976,10 +7979,10 @@ def _resolve_vlm_panel_axis_sides(
                 (prior_calibration_side in {"LEFT", "RIGHT"} and prior_calibration_side != confirmed_side)
                 or mapping_mismatch
             )
+            if mismatch:
+                clear_previous_axis_values(record)
+                metadata = record.metadata if isinstance(record.metadata, dict) else metadata
             if confirmed_calibration is not None:
-                if mismatch:
-                    clear_previous_axis_values(record)
-                    metadata = record.metadata if isinstance(record.metadata, dict) else metadata
                 needs_remap = mismatch or _valid_calibration_dict(metadata.get("y_calibration")) is None or any(
                     getattr(point, "y", None) is None for point in (record.points or [])
                 )
