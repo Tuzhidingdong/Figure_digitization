@@ -122,14 +122,12 @@ def test_sibling_panel_inherits_same_figure_legend_by_strict_colour_match():
         metadata={
             "legend_label": "Blue sample",
             "color_detection": {"color_rgb": [25, 75, 220]},
-            "legend_identity_binding": {
-                "entry_count": 1,
-                "entries": [{
-                    "text": "Blue sample",
-                    "color_rgb": [25, 75, 220],
-                    "source": "INPLOT_SWATCH",
-                }],
-            },
+            "legend_identity_binding": {"entry_count": 1},
+            "figure_shared_legend_color_entries": [{
+                "text": "Blue sample",
+                "color_rgb": [25, 75, 220],
+                "source": "INPLOT_SWATCH",
+            }],
         },
     )
     anonymous_sibling = SimpleNamespace(
@@ -166,14 +164,12 @@ def test_sibling_panel_does_not_inherit_legend_when_colour_is_not_close():
         metadata={
             "legend_label": "Blue sample",
             "color_detection": {"color_rgb": [25, 75, 220]},
-            "legend_identity_binding": {
-                "entry_count": 1,
-                "entries": [{
-                    "text": "Blue sample",
-                    "color_rgb": [25, 75, 220],
-                    "source": "INPLOT_SWATCH",
-                }],
-            },
+            "legend_identity_binding": {"entry_count": 1},
+            "figure_shared_legend_color_entries": [{
+                "text": "Blue sample",
+                "color_rgb": [25, 75, 220],
+                "source": "INPLOT_SWATCH",
+            }],
         },
     )
     anonymous_sibling = SimpleNamespace(
