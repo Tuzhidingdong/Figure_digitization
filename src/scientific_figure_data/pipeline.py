@@ -19,6 +19,12 @@ from .adapter import locate_pdf, snapshot_paper
 from .calibration import calibration_to_dict, fit_linear_axis, map_pixel
 from .axis_text import (extract_axis_labels, extract_native_numeric_axis_anchors,
                         extract_numeric_axis_anchors, split_axis_label_unit)
+from .axis_recovery import (
+    apply_shared_column_x_axis_inheritance, figure_axis_recovery_geometry,
+    figure_plot_box_from_panel, has_vlm_axis_side_candidates,
+    panel_bottom_sort_key, register_figure_axis_donor,
+    run_figure_outer_margin_tick_rescue,
+)
 from .chart_classifier import classify_chart_family
 from .context_index import PaperContextIndex
 from .entities import SubjectEntity, link_series_to_subject
@@ -1887,79 +1893,62 @@ def _task_profile_expected_axis_ranges(
 def _equivalent_dual_y_axis_side(
     y_axis_calibrations: dict[str, AxisCalibration],
     plot_box_pixels: tuple[float, float, float, float] | list[float] | None,
+    axis_label_evidence: dict | None = None,
 ) -> str | None:
-    """Return LEFT only when both calibrated Y mappings are numerically equivalent."""
-    left = y_axis_calibrations.get("LEFT")
-    right = y_axis_calibrations.get("RIGHT")
-    if (
-        left is None or right is None
-        or left.status != "CALIBRATED_NUMERIC"
-        or right.status != "CALIBRATED_NUMERIC"
-    ):
+    """Collapse only mirrored scales with matching units/titles and 2.5% endpoint agreement."""
+    left, right = y_axis_calibrations.get("LEFT"), y_axis_calibrations.get("RIGHT")
+    if left is None or right is None or left.status != "CALIBRATED_NUMERIC" or right.status != "CALIBRATED_NUMERIC":
+        return None
+    def norm(value):
+        return " ".join(str(value or "").casefold().split())
+    if norm(left.unit) and norm(right.unit) and norm(left.unit) != norm(right.unit):
+        return None
+    labels = axis_label_evidence if isinstance(axis_label_evidence, dict) else {}
+    if norm(labels.get("y_left_label")) and norm(labels.get("y_right_label")) and norm(labels.get("y_left_label")) != norm(labels.get("y_right_label")):
         return None
     try:
-        left_slope, right_slope = float(left.slope), float(right.slope)
-        left_intercept, right_intercept = float(left.intercept), float(right.intercept)
+        slopes = (float(left.slope), float(right.slope))
+        intercepts = (float(left.intercept), float(right.intercept))
     except (TypeError, ValueError, OverflowError):
         return None
-    if not all(math.isfinite(value) for value in (
-        left_slope, right_slope, left_intercept, right_intercept
-    )):
+    if not all(math.isfinite(value) for value in (*slopes, *intercepts)) or slopes[0] == 0 or slopes[1] == 0 or (slopes[0] > 0) != (slopes[1] > 0):
         return None
-    if left_slope == 0 or right_slope == 0 or (left_slope > 0) != (right_slope > 0):
-        return None
-    relative_slope_difference = (
-        abs(left_slope - right_slope)
-        / max(abs(left_slope), abs(right_slope))
-    )
-    if relative_slope_difference > 0.03:
-        return None
-
-    pixel_endpoints = None
+    endpoints = None
     if isinstance(plot_box_pixels, (list, tuple)) and len(plot_box_pixels) == 4:
         try:
             y0, y1 = float(plot_box_pixels[1]), float(plot_box_pixels[3])
             if math.isfinite(y0) and math.isfinite(y1) and y1 > y0:
-                pixel_endpoints = (y0, y1)
+                endpoints = (y0, y1)
         except (TypeError, ValueError, OverflowError):
-            pixel_endpoints = None
-    if pixel_endpoints is None:
+            pass
+    if endpoints is None:
         def anchor_pixels(calibration):
-            values = []
+            result = []
             for anchor in calibration.anchors:
                 raw = getattr(anchor, "pixel", None)
                 if raw is None and isinstance(anchor, dict):
                     raw = anchor.get("pixel")
                 try:
-                    value = float(raw)
+                    number = float(raw)
                 except (TypeError, ValueError, OverflowError):
                     continue
-                if math.isfinite(value):
-                    values.append(value)
-            return values
-
-        left_pixels, right_pixels = anchor_pixels(left), anchor_pixels(right)
-        if not left_pixels or not right_pixels:
+                if math.isfinite(number):
+                    result.append(number)
+            return result
+        lp, rp = anchor_pixels(left), anchor_pixels(right)
+        if not lp or not rp:
             return None
-        low = max(min(left_pixels), min(right_pixels))
-        high = min(max(left_pixels), max(right_pixels))
+        low, high = max(min(lp), min(rp)), min(max(lp), max(rp))
         if high <= low:
             return None
-        pixel_endpoints = (low, high)
-
-    left_values = tuple(map_pixel(left, pixel) for pixel in pixel_endpoints)
-    right_values = tuple(map_pixel(right, pixel) for pixel in pixel_endpoints)
-    left_span = abs(left_values[1] - left_values[0])
-    right_span = abs(right_values[1] - right_values[0])
-    physical_span = min(left_span, right_span)
-    if not math.isfinite(physical_span) or physical_span <= 0:
-        return None
-    if any(
-        abs(left_value - right_value) > physical_span * 0.03
-        for left_value, right_value in zip(left_values, right_values)
-    ):
+        endpoints = (low, high)
+    lv = tuple(map_pixel(left, pixel) for pixel in endpoints)
+    rv = tuple(map_pixel(right, pixel) for pixel in endpoints)
+    span = min(abs(lv[1]-lv[0]), abs(rv[1]-rv[0]))
+    if not math.isfinite(span) or span <= 0 or any(abs(x-y) > 0.025*span for x,y in zip(lv,rv)):
         return None
     return "LEFT"
+
 
 
 def _valid_calibration_dict(value: Any) -> dict | None:
@@ -3354,6 +3343,9 @@ def _extract_panel(
     task_profile: dict | None = None, ocr_enabled: bool = False,
     domain_taxonomy=None,
     axis_ocr_evidence: list[dict] | None = None,
+    figure_image_path: Path | None = None,
+    figure_crop_bbox: tuple[float, float, float, float] | list[float] | None = None,
+    figure_sibling_plot_boxes: list[tuple[float, float, float, float]] | None = None,
 ) -> list[SeriesRecord]:
     expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
         task_profile
@@ -4023,7 +4015,7 @@ def _extract_panel(
                 record.y_axis_side = selected_side
             elif len(y_axis_calibrations) > 1:
                 equivalent_side = _equivalent_dual_y_axis_side(
-                    y_axis_calibrations, plot_box_pixels
+                    y_axis_calibrations, plot_box_pixels, axis_label_evidence
                 )
                 if equivalent_side == "LEFT":
                     y_cal = y_axis_calibrations[equivalent_side]
@@ -4147,7 +4139,7 @@ def _extract_panel(
                         y_axis_anchors = y_axis_anchors_by_side[selected_side]
                     elif len(y_axis_calibrations) > 1:
                         equivalent_side = _equivalent_dual_y_axis_side(
-                            y_axis_calibrations, plot_box_pixels
+                            y_axis_calibrations, plot_box_pixels, axis_label_evidence
                         )
                         if equivalent_side == "LEFT":
                             y_cal = y_axis_calibrations[equivalent_side]
@@ -4191,6 +4183,112 @@ def _extract_panel(
                 axis_margin_rescue_info["status"] = "FAILED"
                 axis_margin_rescue_info["error_type"] = type(exc).__name__
                 axis_margin_rescue_info["message"] = str(exc)[:500]
+
+        figure_outer_margin_rescue_info = {
+            "status": "NOT_NEEDED",
+            "rescue_source": "FIGURE_OUTER_MARGIN_TICK_RESCUE",
+            "attempted_axes": [],
+            "record_count": 0,
+        }
+        outer_deficient_axes = []
+        if x_cal is None:
+            outer_deficient_axes.append("x")
+        if not relative_signal and not explicit_relative_signal:
+            y_left_declared = bool(
+                (axis_label_evidence or {}).get("y_left_label")
+                or panel.get("y_left_label") or panel.get("y_left")
+                or definition.get("y_left_label") or definition.get("y_left")
+            )
+            y_right_declared = bool(
+                (axis_label_evidence or {}).get("y_right_label")
+                or panel.get("y_right_label") or panel.get("y_right")
+                or definition.get("y_right_label") or definition.get("y_right")
+            )
+            missing_declared_side = (
+                y_left_declared and len(y_axis_anchors_by_side.get("LEFT", [])) < 2
+            ) or (
+                y_right_declared and len(y_axis_anchors_by_side.get("RIGHT", [])) < 2
+            )
+            no_numeric_side = not any(
+                _valid_calibration_dict(value) is not None
+                for value in y_axis_calibrations.values()
+            )
+            if (y_cal is None and no_numeric_side) or missing_declared_side:
+                outer_deficient_axes.append("y")
+        if (
+            ocr_enabled and figure_image_path is not None
+            and figure_crop_bbox is not None and plot_box_pixels
+            and outer_deficient_axes
+        ):
+            figure_outer_margin_rescue_info["status"] = "ATTEMPTED"
+            figure_outer_margin_rescue_info["attempted_axes"] = list(outer_deficient_axes)
+            try:
+                outer_rows, outer_diagnostics = run_figure_outer_margin_tick_rescue(
+                    figure_image_path, figure_crop_bbox, tuple(plot_box_pixels),
+                    outer_deficient_axes, figure_sibling_plot_boxes,
+                )
+                outer_axis_evidence = extract_numeric_axis_anchors(
+                    _merge_ocr_evidence_rows(ocr_evidence, outer_rows),
+                    tuple(plot_box_pixels),
+                    expected_x_range=expected_x_range,
+                    expected_y_range=expected_y_range,
+                ) if outer_rows else {}
+                if "x" in outer_deficient_axes:
+                    outer_x = outer_axis_evidence.get("x_anchors", [])
+                    if len(outer_x) >= 2:
+                        try:
+                            x_cal = fit_linear_axis("x", outer_x, record.x_unit or definition.get("x_unit"))
+                            x_axis_anchors = outer_x
+                            x_anchor_source = "FIGURE_OUTER_MARGIN_TICK_RESCUE"
+                            calibration_errors.pop("x", None)
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors["x"] = f"{type(exc).__name__}: {exc}"
+                if "y" in outer_deficient_axes:
+                    use_y_axis_candidates(outer_axis_evidence)
+                    y_axis_calibrations = {}
+                    for side, anchors in y_axis_anchors_by_side.items():
+                        if len(anchors) < 2:
+                            continue
+                        try:
+                            y_axis_calibrations[side] = fit_linear_axis(
+                                "y", anchors, record.y_unit or definition.get("y_unit")
+                            )
+                        except (ValueError, TypeError) as exc:
+                            calibration_errors[f"y_{side.lower()}"] = f"{type(exc).__name__}: {exc}"
+                    y_cal = None
+                    if requested_y_side in {"LEFT", "RIGHT"}:
+                        y_cal = y_axis_calibrations.get(requested_y_side)
+                    elif len(y_axis_calibrations) == 1:
+                        record.y_axis_side, y_cal = next(iter(y_axis_calibrations.items()))
+                        y_axis_anchors = y_axis_anchors_by_side[record.y_axis_side]
+                    elif len(y_axis_calibrations) > 1:
+                        equivalent_side = _equivalent_dual_y_axis_side(
+                            y_axis_calibrations, plot_box_pixels, axis_label_evidence
+                        )
+                        if equivalent_side == "LEFT":
+                            y_cal = y_axis_calibrations["LEFT"]
+                            y_axis_anchors = y_axis_anchors_by_side["LEFT"]
+                            record.y_axis_side = "LEFT"
+                            y_axis_side_resolution = "EQUIVALENT_DUAL_Y_COLLAPSED_TO_LEFT"
+                    if y_cal is not None:
+                        y_anchor_source = "FIGURE_OUTER_MARGIN_TICK_RESCUE"
+                        calibration_errors.pop("y", None)
+                if outer_rows and isinstance(ocr_evidence, list):
+                    ocr_evidence[:] = _merge_ocr_evidence_rows(ocr_evidence, outer_rows)
+                rescued = any(
+                    (axis == "x" and x_cal is not None) or (axis == "y" and y_cal is not None)
+                    for axis in outer_deficient_axes
+                )
+                figure_outer_margin_rescue_info.update(outer_diagnostics)
+                figure_outer_margin_rescue_info["status"] = "CALIBRATION_RESCUED" if rescued else "NO_CALIBRATION_RESCUE"
+                figure_outer_margin_rescue_info["rescue_source"] = "FIGURE_OUTER_MARGIN_TICK_RESCUE"
+                if outer_axis_evidence:
+                    ocr_axis_evidence = outer_axis_evidence
+            except Exception as exc:
+                figure_outer_margin_rescue_info.update({
+                    "status": "FAILED", "error_type": type(exc).__name__,
+                    "message": str(exc)[:240],
+                })
 
         series_axis_assignment = {
             "status": (
@@ -4886,6 +4984,7 @@ def _extract_panel(
             axis_margin_rescue_info.get("new_tick_count", 0)
         )
         record.metadata["axis_margin_strip_ocr_rescue_diagnostics"] = axis_margin_rescue_info
+        record.metadata["figure_outer_margin_tick_rescue"] = figure_outer_margin_rescue_info
         if record.points:
             raster_qc = record.metadata.get("raster_qc", {})
             if (
@@ -7847,20 +7946,79 @@ def _resolve_vlm_panel_axis_sides(
             else fallback_side if is_profile_fallback else previous_side
         )
 
-        if visual_side in {"LEFT", "RIGHT"}:
-            calibration_side_mismatch = bool(
-                prior_calibration_side in {"LEFT", "RIGHT"}
-                and prior_calibration_side != visual_side
+        association = metadata.get("y_axis_text_color_association")
+        association_side = str(association.get("selected_side") or "").upper() if isinstance(association, dict) else ""
+        association_status = str(association.get("status") or "").upper() if isinstance(association, dict) else ""
+        confirmed_side = visual_side if visual_side in {"LEFT", "RIGHT"} else (
+            association_side
+            if association_status in {"MATCHED", "ASSIGNED_BY_DUAL_AXIS_EXCLUSION"}
+            and association_side in {"LEFT", "RIGHT"} else ""
+        )
+        if confirmed_side in {"LEFT", "RIGHT"}:
+            side_calibrations = metadata.get("y_axis_calibrations")
+            side_calibrations = side_calibrations if isinstance(side_calibrations, dict) else {}
+            confirmed_calibration = _valid_calibration_dict(side_calibrations.get(confirmed_side))
+            previous_y_calibration = _valid_calibration_dict(metadata.get("y_calibration"))
+            if confirmed_calibration is None and prior_calibration_side == confirmed_side:
+                # Older records may store only the already-assigned panel Y mapping.
+                confirmed_calibration = previous_y_calibration
+            mapping_mismatch = bool(
+                previous_y_calibration is not None
+                and (
+                    abs(float(previous_y_calibration["slope"]) - float(confirmed_calibration["slope"])) > 1e-9
+                    or abs(float(previous_y_calibration["intercept"]) - float(confirmed_calibration["intercept"])) > 1e-7
+                    or (
+                        previous_y_calibration.get("unit")
+                        and confirmed_calibration.get("unit")
+                        and str(previous_y_calibration.get("unit")).casefold()
+                        != str(confirmed_calibration.get("unit")).casefold()
+                    )
+                )
+            ) if confirmed_calibration is not None else False
+            mismatch = bool(
+                (prior_calibration_side in {"LEFT", "RIGHT"} and prior_calibration_side != confirmed_side)
+                or mapping_mismatch
             )
-            if calibration_side_mismatch:
+            if mismatch:
                 clear_previous_axis_values(record)
-            record.y_axis_side = visual_side
-            metadata["dual_y_axis_side_resolution"] = {
-                "status": "RESOLVED_BY_VLM_LEGEND",
-                "side": visual_side,
-                "calibration_side_mismatch": calibration_side_mismatch,
-                "calibration_side_before_resolution": prior_calibration_side,
-            }
+                metadata = record.metadata if isinstance(record.metadata, dict) else metadata
+            if confirmed_calibration is not None:
+                needs_remap = mismatch or _valid_calibration_dict(metadata.get("y_calibration")) is None or any(
+                    getattr(point, "y", None) is None for point in (record.points or [])
+                )
+                if needs_remap:
+                    slope, intercept = float(confirmed_calibration["slope"]), float(confirmed_calibration["intercept"])
+                    for point in record.points or []:
+                        try:
+                            pixel_y = float(point.pixel_y)
+                        except (AttributeError, TypeError, ValueError, OverflowError):
+                            continue
+                        if math.isfinite(pixel_y):
+                            point.y = slope * pixel_y + intercept
+                    metadata["y_calibration"] = dict(confirmed_calibration)
+                    metadata["y_calibration_side"] = confirmed_side
+                    resolution_status = "RECALIBRATED_TO_CONFIRMED_SIDE"
+                else:
+                    resolution_status = "RESOLVED_BY_VLM_LEGEND" if visual_side else "RESOLVED_BY_AXIS_TEXT_COLOR_ASSOCIATION"
+                record.y_axis_side = confirmed_side
+                axis_assignment = metadata.get("series_axis_assignment")
+                axis_assignment = dict(axis_assignment) if isinstance(axis_assignment, dict) else {}
+                axis_assignment.update({"status": "ASSIGNED", "selected_side": confirmed_side, "reason": None})
+                metadata["series_axis_assignment"] = axis_assignment
+                metadata["calibration_side_mismatch"] = False
+                metadata["dual_y_axis_side_resolution"] = {
+                    "status": resolution_status, "side": confirmed_side,
+                    "calibration_side_mismatch": False,
+                    "calibration_side_before_resolution": prior_calibration_side,
+                }
+            else:
+                record.y_axis_side = confirmed_side
+                metadata["calibration_side_mismatch"] = True
+                metadata["dual_y_axis_side_resolution"] = {
+                    "status": "CONFIRMED_SIDE_CALIBRATION_UNAVAILABLE",
+                    "side": confirmed_side, "calibration_side_mismatch": True,
+                    "calibration_side_before_resolution": prior_calibration_side,
+                }
         elif (
             distinct_dual_y_units
             and not confirmed_curve_side_evidence(record)
@@ -8278,7 +8436,10 @@ def _read_and_apply_panel_semantics(
         return finish()
     valid_records = [
         record for record in records
-        if _has_calibrated_physical_xy(record)
+        if (
+            _has_calibrated_physical_xy(record)
+            or has_vlm_axis_side_candidates(record)
+        )
         and not (
             isinstance(record.metadata, dict)
             and (record.metadata.get("branch_identity_dedup") or {}).get("status")
@@ -8457,6 +8618,7 @@ def _read_and_apply_panel_semantics(
     records = _dedupe_same_named_branch_records(
         records, expected_x_range, expected_y_range,
     )
+    _resolve_vlm_panel_axis_sides(records, axes)
     valid_records = [
         record for record in records
         if _has_calibrated_physical_xy(record)
@@ -8466,7 +8628,6 @@ def _read_and_apply_panel_semantics(
             == "QUARANTINED_DUPLICATE_FRAGMENT"
         )
     ]
-    _resolve_vlm_panel_axis_sides(records, axes)
     _backfill_vlm_panel_axis_fields(
         valid_records, axes, side_conditions=side_conditions,
     )
@@ -9450,10 +9611,17 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 else "DETERMINISTIC_PROFILE_MATCH"
             )
 
-        for panel_index, source_panel in enumerate(panel_sources, 1):
+        figure_axis_donors: list[dict[str, Any]] = []
+        panel_processing_order = sorted(enumerate(panel_sources, 1), key=panel_bottom_sort_key)
+        for panel_index, source_panel in panel_processing_order:
             panel = dict(source_panel)
             panel_id = safe_id(str(panel.get("panel_id") or panel.get("id") or panel.get("label") or panel_index))
             panel["panel_id"] = panel_id
+            figure_sibling_plot_boxes = [
+                plot_box for sibling in panel_sources
+                if sibling is not source_panel
+                if (plot_box := figure_plot_box_from_panel(sibling)) is not None
+            ]
             if target_y_axis_side in {"LEFT", "RIGHT"}:
                 panel["target_y_axis_side"] = target_y_axis_side
             bbox = panel.get("bbox") or panel.get("bounding_box")
@@ -9758,6 +9926,9 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                 ocr_enabled=bool(options.get("ocr")),
                 domain_taxonomy=options.get("domain_taxonomy"),
                 axis_ocr_evidence=axis_ocr_evidence,
+                figure_image_path=panel_path if auto_panel_bbox else None,
+                figure_crop_bbox=bbox if auto_panel_bbox else None,
+                figure_sibling_plot_boxes=figure_sibling_plot_boxes,
             )
             if panel_target_y_axis_label:
                 for item in extracted:
@@ -9810,6 +9981,24 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
             )
             extracted = _dedupe_same_named_branch_records(
                 extracted, expected_x_range, expected_y_range,
+            )
+            figure_axis_geometry = figure_axis_recovery_geometry(
+                panel, crop_mapping, extracted,
+            )
+            shared_x_inherited_count = apply_shared_column_x_axis_inheritance(
+                extracted, figure_axis_donors, figure_axis_geometry,
+            )
+            if shared_x_inherited_count:
+                for inherited_record in extracted:
+                    inherited_metadata = inherited_record.metadata if isinstance(inherited_record.metadata, dict) else {}
+                    if inherited_metadata.get("x_calibration_source") == "SHARED_COLUMN_X_AXIS_INHERITANCE":
+                        inherited_metadata["shared_column_x_axis_inheritance"] = {
+                            "status": "APPLIED",
+                            "donor_panel_id": inherited_metadata.get("x_calibration_donor_panel_id"),
+                        }
+                        inherited_record.metadata = inherited_metadata
+            register_figure_axis_donor(
+                figure_axis_donors, extracted, figure_axis_geometry,
             )
             for item in extracted:
                 if (
