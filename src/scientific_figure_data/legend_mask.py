@@ -1041,7 +1041,10 @@ def extract_panel_legend_entries(
             continue
         duration_unit = duration_key(text)
         allow_duration = bool(
-            duration_unit and swatched_duration_counts.get(duration_unit, 0) >= 2
+            duration_unit and (
+                swatched_duration_counts.get(duration_unit, 0) >= 2
+                or swatch_box is not None
+            )
         )
         if not eligible_text(text, candidate_box, allow_duration=allow_duration):
             continue
@@ -1082,7 +1085,10 @@ def extract_panel_legend_entries(
 
         duration_unit = duration_key(text)
         allow_duration = bool(
-            duration_unit and swatched_duration_counts.get(duration_unit, 0) >= 2
+            duration_unit and (
+                swatched_duration_counts.get(duration_unit, 0) >= 2
+                or bool(adjacent)
+            )
         )
         if not eligible_text(text, box, allow_duration=allow_duration):
             continue
