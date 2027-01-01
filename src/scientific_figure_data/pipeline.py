@@ -2301,20 +2301,22 @@ def _swatch_artifact_filter_records(
         vertical_span = bottom - top
         if span <= 0 or span >= plot_width * 0.18:
             continue
-        if not (x0 <= left and right <= x1 and y0 <= top and bottom <= y1):
-            continue
-        if vertical_span > max(3.0, plot_width * 0.012):
-            continue
-        larger_curve = max(long_spans, default=0.0)
-        if larger_curve < max(plot_width * 0.35, span * 2.5):
+        # Allow small raster/antialiasing spill beyond the detected plot edge.
+        if not (
+            x0 - 4.0 <= left and right <= x1 + 4.0
+            and y0 - 4.0 <= top and bottom <= y1 + 4.0
+        ):
             continue
 
+        # Match the nearby OCR row before applying a vertical-span limit:
+        # ball/square markers in a printed legend can be much taller than a
+        # plain line swatch, while still being aligned with the legend text.
         matching_rows = []
+        curve_center_y = (top + bottom) / 2.0
         for row in text_rows:
             tx0, ty0, tx1, ty1 = row["box"]
             text_height = max(1.0, ty1 - ty0)
             row_center_y = (ty0 + ty1) / 2.0
-            curve_center_y = (top + bottom) / 2.0
             if abs(curve_center_y - row_center_y) > max(3.0, text_height * 0.85):
                 continue
             horizontal_gap = max(tx0 - right, left - tx1, 0.0)
@@ -2324,13 +2326,31 @@ def _swatch_artifact_filter_records(
         if not matching_rows:
             continue
 
+        matched_text_height = max(
+            max(1.0, row["box"][3] - row["box"][1])
+            for row in matching_rows
+        )
+        maximum_legend_marker_height = max(
+            6.0, matched_text_height * 1.45, (y1 - y0) * 0.09,
+        )
+        if vertical_span > maximum_legend_marker_height:
+            continue
+
+        larger_curve = max(long_spans, default=0.0)
+        if larger_curve < max(plot_width * 0.35, span * 2.5):
+            continue
+
+        matched_row = max(
+            matching_rows,
+            key=lambda row: max(1.0, row["box"][3] - row["box"][1]),
+        )
         record = records[index]
         remove_indices.add(index)
         removed.append({
             "series_id": str(getattr(record, "series_id", "") or ""),
             "reason": "INPLOT_LEGEND_SWATCH_SHORT_NEAR_HORIZONTAL_TRACE",
             "pixel_bounds": [round(value, 2) for value in bounds],
-            "matched_legend_text": matching_rows[0]["text"],
+            "matched_legend_text": matched_row["text"],
             "horizontal_span_fraction": round(span / plot_width, 5),
         })
 
@@ -7243,6 +7263,32 @@ def _vlm_color_description_rgb(value: Any) -> tuple[int, int, int] | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def _panel_legend_duration_unit(value: Any) -> str | None:
+    """Return a canonical unit for a pure numeric time-gradient label."""
+    text = " ".join(str(value or "").split()).strip()
+    match = re.fullmatch(
+        r"[+\\-−]?(?:\\d+(?:[.,]\\d*)?|[.,]\\d+)\\s*"
+        r"(?P<unit>milliseconds?|msecs?|ms|seconds?|secs?|s|"
+        r"minutes?|mins?|min|hours?|hrs?|h|days?|d)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if match is None:
+        return None
+    unit = match.group("unit").casefold()
+    if unit in {"ms", "msec", "msecs", "millisecond", "milliseconds"}:
+        return "ms"
+    if unit in {"s", "sec", "secs", "second", "seconds"}:
+        return "s"
+    if unit in {"min", "mins", "minute", "minutes"}:
+        return "min"
+    if unit in {"h", "hr", "hrs", "hour", "hours"}:
+        return "h"
+    if unit in {"d", "day", "days"}:
+        return "d"
+    return None
+
+
 def _bind_vlm_panel_legend_identities_to_records(
     records: list[SeriesRecord],
     legend_entries: list[dict[str, Any]],
@@ -7260,15 +7306,35 @@ def _bind_vlm_panel_legend_identities_to_records(
     )
     selection = selection if isinstance(selection, dict) else {}
     profile_legend_patterns = selection.get("legend_exclude_patterns")
+    duration_labels_by_unit: dict[str, set[str]] = {}
+    for item in legend_entries:
+        if not isinstance(item, dict) or item.get("entry_kind") != "SERIES_IDENTITY":
+            continue
+        label = item.get("label")
+        if not isinstance(label, str):
+            continue
+        duration_unit = _panel_legend_duration_unit(label)
+        if duration_unit is not None:
+            label_key = " ".join(label.casefold().split())
+            duration_labels_by_unit.setdefault(duration_unit, set()).add(label_key)
+    duration_gradient_units = {
+        unit for unit, labels in duration_labels_by_unit.items()
+        if len(labels) >= 2
+    }
+
     identity_entries = []
     for item in legend_entries:
         if not isinstance(item, dict) or item.get("entry_kind") != "SERIES_IDENTITY":
             continue
         label = item.get("label")
-        if (
-            not isinstance(label, str)
-            or _is_panel_prompt_placeholder_text(label)
-            or not _is_eligible_panel_legend_text(label, profile_legend_patterns)
+        if not isinstance(label, str) or _is_panel_prompt_placeholder_text(label):
+            continue
+        duration_unit = _panel_legend_duration_unit(label)
+        allow_duration = bool(
+            duration_unit is not None and duration_unit in duration_gradient_units
+        )
+        if not _is_eligible_panel_legend_text(
+            label, profile_legend_patterns, allow_duration=allow_duration,
         ):
             continue
         identity_entries.append(item)
