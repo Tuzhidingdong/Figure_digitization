@@ -414,7 +414,12 @@ def _causal_series_quarantine_reason(
     target_title_match = _profile_pattern_matches(
         target_title_patterns, y_label,
     )
-    if excluded_match and not (expected_unit_match and target_title_match):
+    unit_conflict = bool(
+        expected_units and y_unit and not expected_unit_match
+    )
+    if unit_conflict or (
+        excluded_match and not (expected_unit_match and target_title_match)
+    ):
         return "NON_TARGET_Y_AXIS_SERIES"
     return None
 
@@ -1928,6 +1933,7 @@ def export_causal_ready_bundle(
         ],
         "curve_status_contract": [
             "AVAILABLE", "NO_EXTRACTED_TRACE", "CANONICAL_POINTS_FILE_MISSING",
+            "QUARANTINED_UNTRUSTED_AXIS_MAPPING",
         ],
         "raw_curve_policy": (
             "Preserve original canonical point values and pixel coordinates. "
