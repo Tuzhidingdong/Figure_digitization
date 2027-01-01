@@ -51,7 +51,7 @@ def test_pdf_only_paper_directory_is_indexed_cached_and_used_for_paper_scope(
         {
             "name": "temperature",
             "regex": (
-                r"Temperature\s*:\s*(?P<value>\d+(?:\.\d+)?)\s*
+                r"Temperature\s*:\s*(?P<value>\d+(?:\.\d+)?)\s*"
                 r"(?P<unit>K)\b"
             ),
             "inheritance_scope": "paper",
@@ -59,8 +59,8 @@ def test_pdf_only_paper_directory_is_indexed_cached_and_used_for_paper_scope(
         {
             "name": "observed_range",
             "regex": (
-                r"Observed range\s*:\s*
-                r"(?P<value>\d+(?:\.\d+)?\s*-\s*
+                r"Observed range\s*:\s*"
+                r"(?P<value>\d+(?:\.\d+)?\s*-\s*"
                 r"\d+(?:\.\d+)?)\s*(?P<unit>units)\b"
             ),
             "inheritance_scope": "paper",

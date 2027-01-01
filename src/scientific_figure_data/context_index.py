@@ -131,7 +131,7 @@ class PaperContextIndex:
             ] if paper_dir.is_dir() else []
             pdf_paths.sort(key=lambda path: (
                 bool(re.search(
-                    r"(?:^|[._\\-\\s])(?:si|supp|supplement(?:ary)?)(?:[._\\-\\s]|$)",
+                    r"(?:^|[._\-\s])(?:si|supp|supplement(?:ary)?)(?:[._\-\s]|$)",
                     path.stem,
                     re.IGNORECASE,
                 )),
