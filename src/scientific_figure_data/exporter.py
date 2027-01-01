@@ -579,12 +579,6 @@ def _profile_panel_gate_reasons(
         )
         if (
             _profile_pattern_matches(excluded_patterns, series_axis_text)
-            # A concatenated dual-Y label can carry both the excluded axis
-            # quantity and the configured target quantity. In that case the
-            # curve's own evidence is ambiguous/dual-axis, not explicitly
-            # non-target; unrelated Panel or Figure OCR still cannot override
-            # a curve label that contains only an excluded quantity.
-            and not _profile_pattern_matches(target_patterns, series_axis_text)
             and not _profile_pattern_matches(
                 target_selection.get("expected_units"), y_unit_text,
             )
@@ -667,7 +661,16 @@ def _profile_panel_gate_reasons(
     axis_text = "\n".join(axis_text_parts)
     panel_ocr = "\n".join(panel_ocr_parts)
     exclusion_text = "\n".join(part for part in (axis_text, panel_ocr) if part)
-    if explicit_non_target_axis:
+    # Keep per-series quarantine strict, but do not classify the entire
+    # Panel as a non-target panel when its own OCR explicitly contains both
+    # the excluded axis quantity and the configured target-axis quantity.
+    # This is the dual-Y case: the wrong-side curve remains quarantined while
+    # the Panel itself is not discarded as an unrelated plot.
+    panel_ocr_confirms_dual_axis = (
+        _profile_pattern_matches(excluded_patterns, panel_ocr)
+        and _profile_pattern_matches(target_patterns, panel_ocr)
+    )
+    if explicit_non_target_axis and not panel_ocr_confirms_dual_axis:
         reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
     elif (
         _profile_pattern_matches(excluded_patterns, exclusion_text)
