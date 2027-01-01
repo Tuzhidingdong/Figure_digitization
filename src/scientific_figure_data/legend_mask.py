@@ -903,7 +903,7 @@ def extract_panel_legend_entries(
     # A duration is a legitimate series identity only when it belongs to a
     # grouped, independently swatched set. A lone "5 min" annotation remains
     # excluded. Geometry is checked before granting the group exception.
-    swatched_duration_counts: dict[str, int] = {}
+    swatched_duration_rows: dict[str, set[tuple[str, tuple[float, ...]]]] = {}
     detector_candidates = (
         legend_exclusion.get("candidates")
         if isinstance(legend_exclusion, dict) else None
@@ -912,8 +912,40 @@ def extract_panel_legend_entries(
         if not isinstance(candidate, dict) or not isinstance(candidate.get("swatch"), dict):
             continue
         key = duration_key(candidate.get("text"))
-        if key:
-            swatched_duration_counts[key] = swatched_duration_counts.get(key, 0) + 1
+        candidate_box = coerce_box(candidate.get("box"))
+        if key and candidate_box is not None:
+            identity = (clean_text(candidate.get("text")).casefold(), tuple(candidate_box))
+            swatched_duration_rows.setdefault(key, set()).add(identity)
+
+    raw_rows = ocr_rows if isinstance(ocr_rows, list) else []
+    for row in raw_rows:
+        if not isinstance(row, dict):
+            continue
+        text = clean_text(row.get("text"))
+        key = duration_key(text)
+        box = row_box(row)
+        if key is None or box is None:
+            continue
+        left, top, right, bottom = box
+        if right - left < bottom - top:
+            continue
+        adjacent = [
+            _find_adjacent_swatch(
+                rgb, panel_box or full_bounds,
+                (left, top, right, bottom), max(3.0, bottom - top),
+                side, search_bounds=full_bounds,
+            )
+            for side in ("left", "right")
+        ]
+        if any(swatch is not None for swatch in adjacent):
+            identity = (
+                text.casefold(),
+                tuple(round(float(value), 2) for value in box),
+            )
+            swatched_duration_rows.setdefault(key, set()).add(identity)
+    swatched_duration_counts = {
+        key: len(rows) for key, rows in swatched_duration_rows.items()
+    }
 
     def eligible_text(
         value: Any, box: list[float] | None, *, allow_duration: bool = False,
@@ -1049,10 +1081,6 @@ def extract_panel_legend_entries(
                     adjacent.append(swatch)
 
         duration_unit = duration_key(text)
-        if duration_unit and horizontal and adjacent:
-            swatched_duration_counts[duration_unit] = (
-                swatched_duration_counts.get(duration_unit, 0) + 1
-            )
         allow_duration = bool(
             duration_unit and swatched_duration_counts.get(duration_unit, 0) >= 2
         )
