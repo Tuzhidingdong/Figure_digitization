@@ -2414,7 +2414,7 @@ def _bind_figure_shared_legend_identities(
             metadata = record.metadata if isinstance(record.metadata, dict) else {}
             binding = metadata.get("legend_identity_binding")
             binding = binding if isinstance(binding, dict) else {}
-            local_entries = binding.get("entries")
+            local_entries = metadata.get("figure_shared_legend_color_entries")
             if not isinstance(local_entries, list):
                 continue
             for entry in local_entries:
@@ -2512,7 +2512,10 @@ def _bind_figure_shared_legend_identities(
                     "source": "FIGURE_SHARED_LEGEND_COLOR_MATCH",
                     "entry_count": 0,
                     "sources_available": ["FIGURE_SHARED_LEGEND_COLOR_MATCH"],
-                    "shared_legend_color_rgb": list(entry["color_rgb"]),
+                }
+                metadata["shared_legend_identity_provenance"] = {
+                    "source": "FIGURE_SHARED_LEGEND_COLOR_MATCH",
+                    "color_rgb": list(entry["color_rgb"]),
                 }
                 record.metadata = metadata
                 bound_count += 1
@@ -2751,18 +2754,18 @@ def _bind_panel_legend_identities_to_records(
             "source": source if is_bound else None,
             "entry_count": len(legend_entries),
             "sources_available": sources_available,
-            "entries": [
-                {
-                    "text": str(entry.get("text") or ""),
-                    "color_rgb": list(entry["color_rgb"])
-                    if isinstance(entry.get("color_rgb"), (list, tuple))
-                    and len(entry["color_rgb"]) == 3 else None,
-                    "source": entry.get("source"),
-                }
-                for entry in legend_entries
-                if str(entry.get("text") or "").strip()
-            ],
         }
+        metadata["figure_shared_legend_color_entries"] = [
+            {
+                "text": str(entry.get("text") or ""),
+                "color_rgb": list(entry["color_rgb"])
+                if isinstance(entry.get("color_rgb"), (list, tuple))
+                and len(entry["color_rgb"]) == 3 else None,
+                "source": entry.get("source"),
+            }
+            for entry in legend_entries
+            if str(entry.get("text") or "").strip()
+        ]
 
 
 def _panel_needs_v5_multitrack(records: list[SeriesRecord]) -> bool:
