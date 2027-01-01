@@ -306,7 +306,7 @@ class PaperContextIndex:
                 rows = connection.execute(
                     """SELECT kind,value,source_path,line_number,snippet
                        FROM entries WHERE kind=? AND value LIKE ?
-                       ORDER BY source_path,line_number LIMIT ?""",
+                       ORDER BY rowid LIMIT ?""",
                     (kind, f"%{text}%", bounded_limit),
                 ).fetchall()
             finally:

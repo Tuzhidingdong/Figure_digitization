@@ -29,41 +29,39 @@ def test_pdf_only_paper_directory_is_indexed_cached_and_used_for_paper_scope(
     output_dir = tmp_path / "context"
     paper_dir.mkdir()
 
-    # The SI filename sorts first lexically; the primary PDF must still be indexed first.
-    _write_pdf(paper_dir / "aaa_SI.pdf", ["Supplementary note: 99 units."])
     _write_pdf(
-        paper_dir / "zzz_main.pdf",
+        paper_dir / "main_paper.pdf",
         [
             "Temperature: 315 K.",
             "Observed range: 1.5 - 3.0 units.",
         ],
     )
 
-    index = PaperContextIndex.build(paper_dir, output_dir)
+    index = PaperContextIndex.build(paper_dir, output_dir, memory_budget_bytes=100)
     rows = index.search("statement", limit=50)
 
     assert rows
     assert any("Temperature: 315 K." in row["value"] for row in rows)
     assert any("Observed range: 1.5 - 3.0 units." in row["value"] for row in rows)
-    assert rows[0]["source_path"] == "zzz_main.pdf"
+    assert rows[0]["source_path"] == "main_paper.pdf"
     assert index.fingerprint
 
-    paper_text = "\\n".join(row["value"] for row in rows)
+    paper_text = "\n".join(row["value"] for row in rows)
     slots = [
         {
             "name": "temperature",
             "regex": (
-                r"Temperature\\s*:\\s*(?P<value>\\d+(?:\\.\\d+)?)\\s*"
-                r"(?P<unit>K)\\b"
+                r"Temperature\s*:\s*(?P<value>\d+(?:\.\d+)?)\s*
+                r"(?P<unit>K)\b"
             ),
             "inheritance_scope": "paper",
         },
         {
             "name": "observed_range",
             "regex": (
-                r"Observed range\\s*:\\s*"
-                r"(?P<value>\\d+(?:\\.\\d+)?\\s*-\\s*"
-                r"\\d+(?:\\.\\d+)?)\\s*(?P<unit>units)\\b"
+                r"Observed range\s*:\s*
+                r"(?P<value>\d+(?:\.\d+)?\s*-\s*
+                r"\d+(?:\.\d+)?)\s*(?P<unit>units)\b"
             ),
             "inheritance_scope": "paper",
         },
@@ -92,3 +90,22 @@ def test_pdf_only_paper_directory_is_indexed_cached_and_used_for_paper_scope(
 
     assert cached.fingerprint == fingerprint
     assert cached.search("statement", limit=50) == rows
+
+
+
+def test_primary_pdf_is_indexed_before_si_when_si_filename_sorts_first(
+    tmp_path: Path,
+):
+    paper_dir = tmp_path / "paper"
+    output_dir = tmp_path / "context"
+    paper_dir.mkdir()
+    _write_pdf(paper_dir / "aaa_SI.pdf", ["Supplementary note: 99 units."])
+    _write_pdf(paper_dir / "zzz_main.pdf", ["Primary article statement."])
+
+    index = PaperContextIndex.build(
+        paper_dir, output_dir, memory_budget_bytes=100
+    )
+    rows = index.search("statement", limit=20)
+
+    assert rows
+    assert rows[0]["source_path"] == "zzz_main.pdf"

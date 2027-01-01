@@ -387,7 +387,7 @@ def _axis_range_slot() -> list[dict]:
         "name": "cycle_count",
         "regex": r"(?!)",
         "derive_from_x_axis_max": True,
-        "x_axis_patterns": [r"\\bcycle\\b"],
+        "x_axis_patterns": [r"\bcycle\b"],
     }]
 
 
