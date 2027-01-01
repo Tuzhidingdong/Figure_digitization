@@ -2447,7 +2447,11 @@ def _bind_figure_shared_legend_identities(
                 binding = metadata.get("legend_identity_binding")
                 binding = binding if isinstance(binding, dict) else {}
                 label = str(metadata.get("legend_label") or record.label or "").strip()
-                if label or int(binding.get("entry_count", 0) or 0) > 0:
+                try:
+                    entry_count = int(binding.get("entry_count", -1))
+                except (TypeError, ValueError, OverflowError):
+                    entry_count = -1
+                if label or entry_count != 0:
                     panel_is_anonymous = False
                     break
                 color = color_for(record)
