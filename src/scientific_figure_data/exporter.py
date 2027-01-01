@@ -424,6 +424,40 @@ def _causal_series_quarantine_reason(
     return None
 
 
+def _profile_panel_ocr_confirms_dual_axis(
+    panel_series: list[dict],
+    target_selection: Any,
+) -> bool:
+    """Check whether this Panel's OCR explicitly contains target and excluded Y axes."""
+    if not isinstance(target_selection, dict):
+        return False
+    panel_ocr_parts = []
+    for item in panel_series:
+        provenance = item.get("trace_provenance")
+        provenance = provenance if isinstance(provenance, dict) else {}
+        metadata = provenance.get("metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        ocr_evidence = metadata.get("profile_ocr_evidence")
+        if isinstance(ocr_evidence, dict):
+            text = _profile_gate_text(ocr_evidence.get("normalized_text"))
+            if text:
+                panel_ocr_parts.append(text)
+        contexts = item.get("_panel_contexts")
+        if isinstance(contexts, dict):
+            text = _profile_gate_text(
+                contexts.get("PANEL_OCR", contexts.get("panel_ocr"))
+            )
+            if text:
+                panel_ocr_parts.append(text)
+    panel_ocr = "\\n".join(panel_ocr_parts)
+    return (
+        _profile_pattern_matches(
+            target_selection.get("panel_exclude_y_axis_patterns"), panel_ocr,
+        )
+        and _profile_pattern_matches(target_selection.get("y_axis_patterns"), panel_ocr)
+    )
+
+
 def _profile_panel_gate_reasons(
     panel_series: list[dict],
     target_selection: Any,
@@ -669,6 +703,9 @@ def _profile_panel_gate_reasons(
     panel_ocr_confirms_dual_axis = (
         _profile_pattern_matches(excluded_patterns, panel_ocr)
         and _profile_pattern_matches(target_patterns, panel_ocr)
+    )
+    panel_ocr_confirms_dual_axis = _profile_panel_ocr_confirms_dual_axis(
+        panel_series, target_selection,
     )
     if explicit_non_target_axis and not panel_ocr_confirms_dual_axis:
         reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
@@ -1621,10 +1658,14 @@ def export_causal_ready_bundle(
         is_multi_panel_figure = bool(
             panel_count_row and int(panel_count_row[0] or 0) > 1
         )
+        profile_diagnostic_input = panel_series or profile_diagnostic_series
         profile_gate_reasons = _profile_panel_gate_reasons(
-            panel_series or profile_diagnostic_series,
+            profile_diagnostic_input,
             profile_target_selection,
             multi_panel_figure=is_multi_panel_figure,
+        )
+        panel_ocr_confirms_dual_axis = _profile_panel_ocr_confirms_dual_axis(
+            profile_diagnostic_input, profile_target_selection,
         )
         if not panel_series:
             quarantine_reasons = {
@@ -1638,6 +1679,7 @@ def export_causal_ready_bundle(
                 profile_gate_reasons.append("DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED")
             if (
                 "NON_TARGET_Y_AXIS_SERIES" in quarantine_reasons
+                and not panel_ocr_confirms_dual_axis
                 and "NON_TARGET_PANEL_AXIS_MISMATCH" not in profile_gate_reasons
             ):
                 profile_gate_reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
