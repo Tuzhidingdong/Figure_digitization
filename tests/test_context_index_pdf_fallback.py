@@ -4,20 +4,20 @@ from pathlib import Path
 
 import pytest
 
-try:
-    import fitz
-except ImportError:
-    fitz = None
-
 from scientific_figure_data.condition_binding import bind_conditions
 from scientific_figure_data.context_index import PaperContextIndex
 
-pytestmark = pytest.mark.skipif(
-    fitz is None, reason="PyMuPDF is required for PDF context-index regressions"
-)
+
+def _fitz_module():
+    try:
+        import fitz
+    except ImportError:
+        pytest.skip("PyMuPDF is required for PDF context-index regressions")
+    return fitz
 
 
 def _write_pdf(path: Path, lines: list[str]) -> None:
+    fitz = _fitz_module()
     document = fitz.open()
     try:
         page = document.new_page()
@@ -88,6 +88,7 @@ def test_pdf_only_paper_directory_is_indexed_cached_and_used_for_paper_scope(
     assert bound["observed_range"]["source_level"] == "PAPER"
 
     fingerprint = index.fingerprint
+    fitz = _fitz_module()
 
     def unexpected_pdf_open(*_args, **_kwargs):
         pytest.fail("A valid fingerprinted PDF context index should be reused from cache")
