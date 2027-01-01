@@ -1,0 +1,308 @@
+{
+ "schema_version": "1.0",
+ "task": "B29C main V7.3-T4 Batch 2 full 30 papers (local Ollama 3B)",
+ "locked_sha": "8e73edb3f4abacbc728988eff03767b0983c73d1",
+ "semantic_provider": "openai-compatible",
+ "semantic_model": "qwen2.5vl:3b",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "local_gpu": {
+  "model_dir": "E-drive OllamaModels",
+  "gpu": "NVIDIA GeForce GTX 1660 Ti",
+  "external_api_calls": 0,
+  "opencode_cli_calls": 0
+ },
+ "input_lock": {
+  "reference": "B22/B28_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "verdict": "CONDITIONAL GO",
+ "stage1_gate": {
+  "a": "PASS",
+  "b": "PASS",
+  "c": "PASS",
+  "auto_02": "NOT_READY_PROFILE_PANEL_GATE / DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED"
+ },
+ "run": {
+  "elapsed_s": 11159.6,
+  "avg_s_per_paper": 371.9,
+  "max_paper_s": 800.0,
+  "max_paper_id": "B2-P27",
+  "peak_rss_mib": 1120.1,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel_b26_b28_b29c": {
+  "ce_candidate_papers": [
+   12,
+   12,
+   12
+  ],
+  "papers_with_physical_series": [
+   11,
+   12,
+   12
+  ],
+  "ready_papers": [
+   7,
+   6,
+   6
+  ],
+  "ready_panels": [
+   15,
+   13,
+   11
+  ],
+  "si_ready_panels": [
+   11,
+   10,
+   9
+  ],
+  "physical_series": [
+   124,
+   108,
+   103
+  ],
+  "physical_points": [
+   25436,
+   19321,
+   21669
+  ],
+  "elapsed_s": [
+   7908.9,
+   11159.6,
+   11159.6
+  ],
+  "peak_rss_mib": [
+   1168.6,
+   1162.3,
+   1120.1
+  ]
+ },
+ "vlm_b28_b29c": {
+  "b28": {
+   "panels": 72,
+   "statuses": {
+    "SKIPPED": 49,
+    "READ": 19,
+    "ABSENT": 4
+   },
+   "reasons": {
+    "NO_CALIBRATED_PHYSICAL_SERIES": 36,
+    "NO_ELIGIBLE_PANEL": 13
+   },
+   "error_types": {},
+   "error_details": {},
+   "attempted": 19,
+   "elapsed_mean_s": 17.085,
+   "elapsed_median_s": 16.167,
+   "elapsed_max_s": 29.785
+  },
+  "b29c": {
+   "panels": 72,
+   "statuses": {
+    "SKIPPED": 44,
+    "READ": 26,
+    "ABSENT": 2
+   },
+   "reasons": {
+    "NO_CALIBRATED_PHYSICAL_SERIES": 36,
+    "NO_ELIGIBLE_PANEL": 8
+   },
+   "error_types": {},
+   "error_details": {},
+   "attempted": 26,
+   "elapsed_mean_s": 18.792,
+   "elapsed_median_s": 16.71,
+   "elapsed_max_s": 48.429
+  }
+ },
+ "p0_1_b28_b29c": {
+  "anonymous_rate": [
+   78.7,
+   73.9
+  ],
+  "named_curves": [
+   64,
+   77
+  ],
+  "vlm_bound_curves": [
+   11,
+   23
+  ],
+  "unique_residual": [
+   1,
+   2
+  ],
+  "ready_distinct_ge_2": [
+   7,
+   9
+  ],
+  "ready_confirmed": [
+   7,
+   9
+  ],
+  "vlm_read_with_bindings": [
+   5,
+   13
+  ],
+  "vlm_read_with_inline": [
+   1,
+   23
+  ]
+ },
+ "reported_slots_b28_b29c": {
+  "b28": {
+   "current_density": 72,
+   "areal_capacity": 52,
+   "additive_concentration": 32,
+   "electrolyte_concentration": 92,
+   "temperature": 0,
+   "voltage_window": 8,
+   "cycle_count": 92
+  },
+  "b29c": {
+   "current_density": 104,
+   "areal_capacity": 70,
+   "additive_concentration": 40,
+   "electrolyte_concentration": 84,
+   "temperature": 0,
+   "voltage_window": 8,
+   "cycle_count": 92
+  }
+ },
+ "targeted": {
+  "t1_b_bare_colors": [
+   4,
+   0
+  ],
+  "t1_c_p19_af06_vlm": "READ",
+  "t2_a_unresolved_no_curve_side_evidence": [
+   [
+    "B2-P03",
+    "MAIN_FIG_P0010_001",
+    "auto-frame-02"
+   ],
+   [
+    "B2-P09",
+    "MAIN_FIG_P0004_001",
+    "auto-03"
+   ],
+   [
+    "B2-P10",
+    "MAIN_FIG_P0010_001",
+    "auto-02"
+   ],
+   [
+    "B2-P13",
+    "SI_01_FIG_P0032_001",
+    "auto-single-frame"
+   ],
+   [
+    "B2-P17",
+    "SI_01_FIG_P0015_001",
+    "auto-frame-04"
+   ],
+   [
+    "B2-P17",
+    "SI_01_FIG_P0016_001",
+    "auto-frame-09"
+   ],
+   [
+    "B2-P19",
+    "MAIN_FIG_P0008_001",
+    "auto-frame-02"
+   ],
+   [
+    "B2-P19",
+    "MAIN_FIG_P0008_001",
+    "auto-frame-06"
+   ],
+   [
+    "B2-P19",
+    "MAIN_FIG_P0008_001",
+    "auto-frame-07"
+   ]
+  ],
+  "t2_a_dual_y_axis_curve_side_unresolved": [
+   [
+    "B2-P03",
+    "MAIN_FIG_P0010_001",
+    "auto-frame-02"
+   ],
+   [
+    "B2-P10",
+    "MAIN_FIG_P0010_001",
+    "auto-02"
+   ],
+   [
+    "B2-P13",
+    "SI_01_FIG_P0032_001",
+    "auto-single-frame"
+   ],
+   [
+    "B2-P17",
+    "SI_01_FIG_P0015_001",
+    "auto-frame-04"
+   ],
+   [
+    "B2-P19",
+    "MAIN_FIG_P0008_001",
+    "auto-frame-02"
+   ],
+   [
+    "B2-P19",
+    "MAIN_FIG_P0008_001",
+    "auto-frame-06"
+   ],
+   [
+    "B2-P19",
+    "MAIN_FIG_P0008_001",
+    "auto-frame-07"
+   ]
+  ],
+  "t2_a_p13_true_ce_false_damage": 0,
+  "t2_b_p13_af02_active": 3,
+  "t2_b_p13_af02_interpolated": 0,
+  "all_yunit": [
+   "77/301",
+   "73/295"
+  ],
+  "ready_continuous_yunit": [
+   "45/59",
+   "38/47"
+  ],
+  "y_unit_dist": {
+   "%": 57,
+   "A": 10,
+   "°": 6
+  }
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 2726,
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "fabricated_points": 0,
+  "interpolated_point_count": 0,
+  "duration_only": 0,
+  "avg_stats": 0,
+  "echo": 0,
+  "series_01_02_object_names": 0
+ },
+ "observations": [
+  "Zn/Cu configs 67 -> 66 (1 Zn//Cu series lost)",
+  "y_unit=A x10 in B2-P12/MAIN_FIG_P0011_001/auto-frame-04 (NOT_READY)"
+ ]
+}
