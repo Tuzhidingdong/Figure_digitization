@@ -141,7 +141,7 @@ def apply_shared_column_x_axis_inheritance(
         delta = shared_column_x_axis_transform(target_plot, donor_plot, target_origin[0], donor_origin[0])
         if delta is None:
             continue
-        ranked.append((max(0.0, float(donor_plot[1]) - float(target_plot[3])), donor, delta))
+        ranked.append((abs(float(donor_plot[1]) - float(target_plot[3])), donor, delta))
 
     applied = 0
     for record in records:
