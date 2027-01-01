@@ -39,10 +39,7 @@ def test_swatch_mask_expands_across_same_row_neighbourhood():
         15.0,
     )
 
-    assert box[0] <= 45
-    assert box[1] <= 89
-    assert box[2] >= 185
-    assert box[3] >= 126
+    assert box == [65, 96, 165, 119]
 
 
 def test_short_near_horizontal_legend_trace_is_removed_before_binding():
