@@ -328,7 +328,7 @@ def test_pdf_page_fallback_renders_and_segments_vector_frame_figure(
     fitz = pytest.importorskip("fitz")
     pytest.importorskip("PIL.Image")
     input_root, _paper_dir, _pdf_path = _make_package(tmp_path, fitz)
-    backend = _install_process_stubs(monkeypatch, fitz)
+    backend = _install_process_stubs(monkeypatch, _PyMuPDFBackend(fitz))
 
     detector = pipeline.detect_panel_regions
     detector_calls = []

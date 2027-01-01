@@ -170,8 +170,9 @@ def test_pipeline_budget_selection_uses_vector_match_and_suppresses_zero_match_f
     paper_dir.mkdir(parents=True)
     pdf_path = paper_dir / "main.pdf"
     _write_vector_pdf(pdf_path)
-    snapshot = _snapshot(input_root, paper_dir, [(pdf_path, "main_pdf")])
     figures = [_figure("Figure1")]
+    _write_inventory(paper_dir, figures)
+    snapshot = _snapshot(input_root, paper_dir, [(pdf_path, "main_pdf")])
 
     monkeypatch.setattr(pipeline, "_source_figure_image_path", lambda *args, **kwargs: pdf_path)
     monkeypatch.setattr(pipeline, "_should_assess_semantic_figure", lambda *args, **kwargs: True)
