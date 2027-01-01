@@ -579,6 +579,12 @@ def _profile_panel_gate_reasons(
         )
         if (
             _profile_pattern_matches(excluded_patterns, series_axis_text)
+            # A concatenated dual-Y label can carry both the excluded axis
+            # quantity and the configured target quantity. In that case the
+            # curve's own evidence is ambiguous/dual-axis, not explicitly
+            # non-target; unrelated Panel or Figure OCR still cannot override
+            # a curve label that contains only an excluded quantity.
+            and not _profile_pattern_matches(target_patterns, series_axis_text)
             and not _profile_pattern_matches(
                 target_selection.get("expected_units"), y_unit_text,
             )
