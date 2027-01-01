@@ -7943,6 +7943,9 @@ def _resolve_vlm_panel_axis_sides(
             confirmed_calibration = _valid_calibration_dict(side_calibrations.get(confirmed_side))
             mismatch = bool(prior_calibration_side in {"LEFT", "RIGHT"} and prior_calibration_side != confirmed_side)
             if confirmed_calibration is not None:
+                if mismatch:
+                    clear_previous_axis_values(record)
+                    metadata = record.metadata if isinstance(record.metadata, dict) else metadata
                 needs_remap = mismatch or _valid_calibration_dict(metadata.get("y_calibration")) is None or any(
                     getattr(point, "y", None) is None for point in (record.points or [])
                 )
@@ -8588,7 +8591,6 @@ def _read_and_apply_panel_semantics(
             == "QUARANTINED_DUPLICATE_FRAGMENT"
         )
     ]
-    _resolve_vlm_panel_axis_sides(records, axes)
     _backfill_vlm_panel_axis_fields(
         valid_records, axes, side_conditions=side_conditions,
     )
