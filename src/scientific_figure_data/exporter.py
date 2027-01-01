@@ -1561,12 +1561,20 @@ def export_causal_ready_bundle(
         panel_contrast_group_id = f"pcg-{group_digest}"
         quarantined_out_of_bounds_series = []
         in_bounds_panel_series = []
+        profile_diagnostic_series = []
         out_of_bounds_flags = {
             "OUT_OF_PROFILE_X_BOUNDS",
             "OUT_OF_PROFILE_Y_BOUNDS",
         }
         for item in panel_series:
             curve = item.get("raw_curve") or {}
+            diagnostic_item = dict(item)
+            diagnostic_curve = dict(curve)
+            diagnostic_curve["status"] = (
+                curve.get("original_status") or curve.get("status")
+            )
+            diagnostic_item["raw_curve"] = diagnostic_curve
+            profile_diagnostic_series.append(diagnostic_item)
             flags = set(curve.get("curve_sanity_flags") or [])
             quarantine_reason = _causal_series_quarantine_reason(
                 item, profile_target_selection,
@@ -1605,18 +1613,25 @@ def export_causal_ready_bundle(
             panel_count_row and int(panel_count_row[0] or 0) > 1
         )
         profile_gate_reasons = _profile_panel_gate_reasons(
-            panel_series, profile_target_selection,
+            panel_series or profile_diagnostic_series,
+            profile_target_selection,
             multi_panel_figure=is_multi_panel_figure,
         )
-        if (
-            not panel_series
-            and any(
-                item.get("quarantine_reason") == "CALIBRATION_AXIS_SIDE_MISMATCH"
+        if not panel_series:
+            quarantine_reasons = {
+                str(item.get("quarantine_reason") or "")
                 for item in quarantined_out_of_bounds_series
-            )
-            and "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" not in profile_gate_reasons
-        ):
-            profile_gate_reasons.append("DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED")
+            }
+            if (
+                "CALIBRATION_AXIS_SIDE_MISMATCH" in quarantine_reasons
+                and "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" not in profile_gate_reasons
+            ):
+                profile_gate_reasons.append("DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED")
+            if (
+                "NON_TARGET_Y_AXIS_SERIES" in quarantine_reasons
+                and "NON_TARGET_PANEL_AXIS_MISMATCH" not in profile_gate_reasons
+            ):
+                profile_gate_reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
         for item in panel_series:
             curve = item.get("raw_curve") or {}
             points = curve.get("points") or []
