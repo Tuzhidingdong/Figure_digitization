@@ -4,10 +4,17 @@ from pathlib import Path
 
 import pytest
 
-fitz = pytest.importorskip("fitz")
+try:
+    import fitz
+except ImportError:
+    fitz = None
 
 from scientific_figure_data.condition_binding import bind_conditions
 from scientific_figure_data.context_index import PaperContextIndex
+
+pytestmark = pytest.mark.skipif(
+    fitz is None, reason="PyMuPDF is required for PDF context-index regressions"
+)
 
 
 def _write_pdf(path: Path, lines: list[str]) -> None:
