@@ -7941,7 +7941,24 @@ def _resolve_vlm_panel_axis_sides(
             side_calibrations = metadata.get("y_axis_calibrations")
             side_calibrations = side_calibrations if isinstance(side_calibrations, dict) else {}
             confirmed_calibration = _valid_calibration_dict(side_calibrations.get(confirmed_side))
-            mismatch = bool(prior_calibration_side in {"LEFT", "RIGHT"} and prior_calibration_side != confirmed_side)
+            previous_y_calibration = _valid_calibration_dict(metadata.get("y_calibration"))
+            mapping_mismatch = bool(
+                previous_y_calibration is not None
+                and (
+                    abs(float(previous_y_calibration["slope"]) - float(confirmed_calibration["slope"])) > 1e-9
+                    or abs(float(previous_y_calibration["intercept"]) - float(confirmed_calibration["intercept"])) > 1e-7
+                    or (
+                        previous_y_calibration.get("unit")
+                        and confirmed_calibration.get("unit")
+                        and str(previous_y_calibration.get("unit")).casefold()
+                        != str(confirmed_calibration.get("unit")).casefold()
+                    )
+                )
+            ) if confirmed_calibration is not None else False
+            mismatch = bool(
+                (prior_calibration_side in {"LEFT", "RIGHT"} and prior_calibration_side != confirmed_side)
+                or mapping_mismatch
+            )
             if confirmed_calibration is not None:
                 if mismatch:
                     clear_previous_axis_values(record)
