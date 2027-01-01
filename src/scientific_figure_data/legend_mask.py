@@ -317,13 +317,20 @@ def _find_adjacent_swatch(
                 eligible_bands.append((
                     center_distance, -overlap, band_top, band_bottom,
                 ))
-        if eligible_bands:
-            _, _, selected_top, selected_bottom = min(eligible_bands)
-            selected_sample = sample[selected_top:selected_bottom, :]
-            selected_y_offset = selected_top
-        elif len(vertical_bands) == 1:
-            # When antialiasing/touching pixels eliminate every white gap,
-            # constrain the merged component to the current OCR row.
+        single_band_requires_compact_clip = False
+        if len(vertical_bands) == 1:
+            only_band = vertical_bands[0]
+            compact_top = math.floor(text_top) - 1
+            compact_bottom = math.ceil(text_bottom) + 1
+            single_band_requires_compact_clip = (
+                int(only_band[0]) < compact_top
+                or int(only_band[-1]) + 1 > compact_bottom
+            )
+        if single_band_requires_compact_clip or (
+            len(vertical_bands) == 1 and not eligible_bands
+        ):
+            # Touching rows can become one continuous band; trim it to this
+            # OCR row before measuring so neighboring swatches cannot merge.
             selected_top = max(
                 0, math.floor(text_y0) - 1 - y_start
             )
@@ -332,6 +339,10 @@ def _find_adjacent_swatch(
             )
             if selected_bottom <= selected_top:
                 continue
+            selected_sample = sample[selected_top:selected_bottom, :]
+            selected_y_offset = selected_top
+        elif eligible_bands:
+            _, _, selected_top, selected_bottom = min(eligible_bands)
             selected_sample = sample[selected_top:selected_bottom, :]
             selected_y_offset = selected_top
         else:

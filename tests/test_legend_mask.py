@@ -310,8 +310,7 @@ def test_three_tightly_stacked_colored_marker_swatches_are_detected_independentl
         (180, 124, 260, 154),
     ]
     for color, (_, top, _, bottom) in zip(expected, text_boxes):
-        center_y = (top + bottom) // 2
-        draw.ellipse((132, center_y - 12, 158, center_y + 12), fill=color)
+        draw.ellipse((132, top, 161, bottom - 1), fill=color)
 
     source = tmp_path / "three_packed_legend_rows.png"
     image.save(source)
@@ -358,3 +357,44 @@ def test_three_tightly_stacked_colored_marker_swatches_are_detected_independentl
     accepted = [item for item in result["candidates"] if item["accepted"]]
     assert len(accepted) == 3
     assert [item["swatch"]["box"] for item in accepted] == boxes
+
+
+
+def test_contiguous_vertical_swatch_rows_use_compact_text_band_fallback(
+    tmp_path: Path,
+):
+    image = Image.new("RGB", (500, 260), "white")
+    draw = ImageDraw.Draw(image)
+    expected = [
+        (150, 150, 150),
+        (230, 70, 130),
+        (40, 100, 220),
+    ]
+    text_boxes = [
+        (180, 60, 260, 90),
+        (180, 90, 260, 120),
+        (180, 120, 260, 150),
+    ]
+    for color, (_, top, _, bottom) in zip(expected, text_boxes):
+        draw.ellipse((132, top, 161, bottom - 1), fill=color)
+
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    plot_box = (20, 20, 480, 240)
+    sampled_colors = []
+    for text_box in text_boxes:
+        swatch = _find_adjacent_swatch(
+            rgb,
+            plot_box,
+            text_box,
+            float(text_box[3] - text_box[1]),
+            "left",
+        )
+        assert swatch is not None
+        left, top, right, bottom = swatch["box"]
+        region = rgb[top:bottom, left:right]
+        colored_pixels = region[np.any(region < 245, axis=2)]
+        sampled_colors.append(
+            tuple(int(value) for value in np.median(colored_pixels, axis=0))
+        )
+
+    assert sampled_colors == expected
