@@ -395,11 +395,8 @@ def test_multpanel_profile_selection_reads_unresolved_dual_y_candidate_with_vlm(
         "selected_side": "LEFT",
         "available_sides": ["LEFT", "RIGHT"],
     }
-    candidate.metadata["legend_label"] = "curve"
-    candidate.metadata["legend_identity_binding"] = {
-        "status": "BOUND",
-        "entry_count": 1,
-    }
+    # Keep the extracted curve unbound so the explicit VLM series index can
+    # establish its legend identity and Y-axis side.
     assert has_vlm_axis_side_candidates(candidate)
 
     # This is a figure-level match, but the multi-panel label itself did not match.
