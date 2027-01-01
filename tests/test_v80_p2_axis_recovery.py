@@ -149,6 +149,16 @@ def test_shared_x_inheritance_fails_closed_for_wrong_column_figure_or_axis_title
     ) == 0
     assert conflicting_title.points[0].x is None
 
+    unverified_title = _record(
+        x_label="Potential",
+        points=[SimpleNamespace(pixel_x=12.0, pixel_y=5.0, x=None, y=None)],
+    )
+    unlabeled_donor = {**base_donor, "x_label": None}
+    assert apply_shared_column_x_axis_inheritance(
+        [unverified_title], [unlabeled_donor], target_geometry
+    ) == 0
+    assert unverified_title.points[0].x is None
+
     conflicting_ticks = _record(
         points=[SimpleNamespace(pixel_x=12.0, pixel_y=5.0, x=None, y=None)]
     )
