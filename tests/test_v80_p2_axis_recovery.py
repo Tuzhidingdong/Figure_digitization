@@ -233,6 +233,24 @@ def test_figure_outer_margin_rescue_translates_polygons_and_stops_at_sibling_plo
     assert min(point[1] for point in bottom_row["polygon"]) > 250
 
 
+def test_figure_outer_x_band_is_quarter_panel_height_capped(tmp_path: Path):
+    figure = tmp_path / "short-panel.png"
+    Image.new("RGB", (300, 240), "white").save(figure)
+
+    def fake_ocr(_strip_path: Path):
+        return []
+
+    _rows, diagnostics = run_figure_outer_margin_tick_rescue(
+        figure,
+        (50, 40, 250, 140),
+        (20, 10, 180, 80),
+        ["x"],
+        ocr_runner=fake_ocr,
+    )
+    band = next(item for item in diagnostics["bands"] if item["name"] == "X_BOTTOM")
+    assert band["bounds_figure_pixels"][3] <= 140 + 25
+
+
 def test_vlm_y_side_candidates_accept_unresolved_y_but_require_two_raw_points():
     candidate = _record(
         points=[
