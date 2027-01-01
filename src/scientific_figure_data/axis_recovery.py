@@ -152,9 +152,14 @@ def apply_shared_column_x_axis_inheritance(
         for distance, donor, delta in ranked:
             donor_label, target_label = str(donor.get("x_label") or "").strip(), str(record.x_label or "").strip()
             donor_unit, target_unit = str(donor.get("x_unit") or "").strip(), str(record.x_unit or "").strip()
-            if target_label and donor_label and " ".join(target_label.casefold().split()) != " ".join(donor_label.casefold().split()):
+            if target_label and (
+                not donor_label
+                or " ".join(target_label.casefold().split()) != " ".join(donor_label.casefold().split())
+            ):
                 continue
-            if target_unit and donor_unit and target_unit.casefold() != donor_unit.casefold():
+            if target_unit and (
+                not donor_unit or target_unit.casefold() != donor_unit.casefold()
+            ):
                 continue
             if _target_x_ticks_conflict(record, donor["x_calibration"], delta):
                 continue
