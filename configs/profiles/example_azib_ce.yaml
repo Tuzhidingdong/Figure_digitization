@@ -67,8 +67,12 @@ condition_slots:
     unit_patterns: ['(?i)cycles?']
     extraction_regexes:
       - '(?i)(?<![\d,])(?P<value>\d{1,3}(?:,\d{3})+|\d+)\s*(?P<unit>cycles?)\b'
-      - '(?i)(?:after|over|within|for)\s+(?<![\d,])(?P<value>\d{1,3}(?:,\d{3})+|\d+)\s*(?P<unit>cycles?)\b'
+      - '(?i)(?:after|over|within|for|cycling\s+for)\s+(?<![\d,])(?P<value>\d{1,3}(?:,\d{3})+|\d+)\s*(?P<unit>cycles?)\b'
     inheritance_scope: figure
+    derive_from_x_axis_max: true
+    x_axis_patterns:
+      - '(?i)\bcycles?\b'
+      - '(?i)cycle\s+(?:number|index)'
     required: false
     explicit_absent_patterns: ['(?i)cycle count not reported', '(?i)unspecified number of cycles']
   - slot_name: current_density
@@ -118,8 +122,14 @@ condition_slots:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: temperature
     value_type: number
-    unit_patterns: ['(?i)°\s*C', '(?i)K\b']
-    extraction_regexes: ['(?i)(?<![\d-])(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|K\b)']
+    unit_patterns:
+      - '(?i)°\s*C'
+      - '(?i)℃'
+      - '(?i)º\s*C'
+      - '(?i)oC\b'
+      - '(?i)K\b'
+    extraction_regexes:
+      - '(?i)(?<![\d-])(?P<value>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>°\s*C|℃|º\s*C|oC\b|K\b)'
     inheritance_scope: paper
     required: false
     explicit_absent_patterns:
@@ -145,9 +155,11 @@ condition_slots:
     value_type: range
     unit_patterns: ['(?i)V\b', '(?i)volt(?:s)?']
     extraction_regexes:
-      - '(?i)(?P<value>\d+(?:\.\d+)?\s*[-–]\s*\d+(?:\.\d+)?)\s*(?P<unit>V)\b'
-      - '(?i)(?:voltage\s+window|cut-?off(?:\s+voltage)?)\s*[:=]?\s*(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>V)\b'
-    inheritance_scope: figure
+      - '(?i)(?P<value>\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?)\s*(?P<unit>V)\b'
+      - '(?i)(?P<value>\d+(?:\.\d+)?\s+(?:to|and)\s+\d+(?:\.\d+)?)\s*(?P<unit>V)\b'
+      - '(?i)between\s+(?P<value>\d+(?:\.\d+)?\s+and\s+\d+(?:\.\d+)?)\s*(?P<unit>V)\b'
+      - '(?i)(?:voltage\s+window|cut-?off(?:\s+voltage)?)\s*(?:of)?\s*[:=]?\s*(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>V)\b'
+    inheritance_scope: paper
     required: false
     explicit_absent_patterns: ['(?i)voltage window not reported']
     context_anchor_patterns:
@@ -168,9 +180,11 @@ condition_slots:
       - '(?-i:mM)\b'
       - '(?-i:M)\b'
       - '(?i)wt\s*%'
+      - '(?i)vol\s*%'
+      - '(?i)mmol\s*(?:L|l)\s*(?:-1|⁻¹|−¹)'
       - '(?i)mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹)'
     extraction_regexes:
-      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|wt\s*%|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
+      - '(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>(?-i:mM)\b|(?-i:M)\b|wt\s*%|vol\s*%|mmol\s*(?:L|l)\s*(?:-1|⁻¹|−¹)|mg\s*(?:/\s*|\s+)mL\s*(?:-1|⁻¹))'
     inheritance_scope: panel
     required: false
     explicit_absent_patterns:
@@ -180,7 +194,7 @@ condition_slots:
       - '(?i)\bpristine\s+ZnSO4\b'
       - '(?i)\bblank\s+electrolyte\b'
     context_anchor_patterns:
-      - '(?i)\b(?:additives?|additive\s+concentration|additive[-\s]*free|without\s+(?:any\s+)?additive|bare\s+electrolyte|pristine\s+ZnSO4|blank\s+electrolyte)\b'
+      - '(?i)\b(?:additives?|additive\s+concentration|additive[-\s]*free|without\s+(?:any\s+)?additive|bare\s+electrolyte|pristine\s+ZnSO4|blank\s+electrolyte|electrolyte|solution|ZnSO4|OTf|cycling|added|containing|with)\b'
     context_exclude_patterns:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: series_condition

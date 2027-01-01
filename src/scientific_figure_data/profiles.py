@@ -28,6 +28,7 @@ _SLOT_FIELDS = (
     "slot_name", "value_type", "unit_patterns", "extraction_regexes",
     "inheritance_scope", "required", "explicit_absent_patterns",
     "context_anchor_patterns", "context_exclude_patterns",
+    "derive_from_x_axis_max", "x_axis_patterns",
 )
 _SLOT_REQUIRED_FIELDS = (
     "slot_name", "value_type", "unit_patterns", "extraction_regexes",
@@ -230,9 +231,15 @@ def validate_task_profile(profile: Any) -> dict[str, Any]:
             for field in (
                 "unit_patterns", "extraction_regexes", "explicit_absent_patterns",
                 "context_anchor_patterns", "context_exclude_patterns",
+                "x_axis_patterns",
             ):
                 if field in slot:
                     _validate_pattern_list(slot[field], f"{prefix}.{field}", errors)
+            if (
+                "derive_from_x_axis_max" in slot
+                and not isinstance(slot["derive_from_x_axis_max"], bool)
+            ):
+                errors.append(f"{prefix}.derive_from_x_axis_max must be a boolean")
     if errors:
         raise ValueError("Invalid Task Profile: " + "; ".join(errors))
     return profile

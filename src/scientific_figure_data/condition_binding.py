@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -805,6 +806,66 @@ def _panel_corroboration_text(contexts: Mapping[str, Any]) -> str:
     return "\n".join(parts)
 
 
+def _derive_from_x_axis_max(
+    slot_name: str,
+    spec: Mapping[str, Any],
+    contexts: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Derive one SERIES condition only from a fully calibrated numeric XY curve."""
+    if spec.get("derive_from_x_axis_max") is not True:
+        return None
+
+    axis_title = str(
+        contexts.get("X_AXIS_TITLE", contexts.get("x_axis_title", "")) or ""
+    ).strip()
+    axis_patterns = _as_patterns(spec.get("x_axis_patterns"))
+    if not axis_patterns or not axis_title or not _matches_any_pattern(
+        axis_title, axis_patterns,
+    ):
+        return None
+
+    if contexts.get("X_AXIS_CALIBRATED") is not True or contexts.get(
+        "Y_AXIS_CALIBRATED"
+    ) is not True:
+        return None
+    try:
+        point_count = int(contexts.get("XY_CALIBRATED_POINT_COUNT", 0) or 0)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if point_count < 5:
+        return None
+
+    raw_values = contexts.get("X_AXIS_VALUES", contexts.get("x_axis_values", []))
+    if not isinstance(raw_values, Sequence) or isinstance(raw_values, (str, bytes)):
+        return None
+    numeric_values = []
+    for value in raw_values:
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if math.isfinite(number):
+            numeric_values.append(number)
+    if len(numeric_values) < 5:
+        return None
+
+    return {
+        "slot": slot_name,
+        "status": "REPORTED",
+        "value": int(round(max(numeric_values))),
+        "unit": None,
+        "source_level": "SERIES",
+        "source_span": None,
+        "evidence_spans": [],
+        "extraction_method": "AXIS_RANGE_DERIVED",
+        "derivation_evidence": {
+            "axis_title": axis_title,
+            "x_max": max(numeric_values),
+            "calibrated_xy_point_count": point_count,
+        },
+    }
+
+
 def bind_conditions(
     slot_specs: Any,
     contexts: Mapping[str, Any],
@@ -905,6 +966,28 @@ def bind_conditions(
                     binding = extracted
                 break
 
+        # An exact Series identity is the narrowest available evidence. It may
+        # disambiguate a broader Panel/Figure/Paper conflict, but only when the
+        # configured extraction expression returns one unique value from the
+        # Series text itself.
+        if not isinstance(binding, dict) or binding.get("status") == "CONFLICTING_EVIDENCE":
+            series_extracted = _extract_at_level(
+                slot_name, spec, _context_text(contexts, "SERIES"), "SERIES",
+            )
+            if (
+                isinstance(series_extracted, dict)
+                and series_extracted.get("status") == "REPORTED"
+            ):
+                series_extracted["disambiguation_method"] = "SERIES_IDENTITY_MATCH"
+                if isinstance(binding, dict):
+                    series_extracted["superseded_conflict_source_level"] = (
+                        binding.get("source_level")
+                    )
+                    series_extracted["superseded_conflicting_evidence"] = (
+                        binding.get("conflicting_evidence", [])
+                    )
+                binding = series_extracted
+
         if binding is None:
             binding = {
                 "slot": slot_name,
@@ -915,5 +998,9 @@ def bind_conditions(
                 "source_span": None,
                 "extraction_method": EXTRACTION_METHOD,
             }
+        if isinstance(binding, dict) and binding.get("status") == "NOT_REPORTED":
+            derived = _derive_from_x_axis_max(slot_name, spec, contexts)
+            if derived is not None:
+                binding = derived
         result[slot_name] = binding
     return result

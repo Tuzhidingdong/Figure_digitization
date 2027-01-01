@@ -320,7 +320,10 @@ def _panel_relative_plot_box_with_raster_edge_padding(
     frame_width = max(1, fx1 - fx0)
     frame_height = max(1, fy1 - fy0)
     pad_x = max(1, round(frame_width * 0.01))
-    pad_y = max(1, round(frame_height * 0.01))
+    # Preserve the closed frame stroke and near-edge data traces when the
+    # panel-relative crop is formed; 1% clipped the upper/lower trace bands on
+    # tightly detected raster panels.
+    pad_y = max(2, round(frame_height * 0.025))
     panel_width = max(1, px1 - px0)
     panel_height = max(1, py1 - py0)
     return [

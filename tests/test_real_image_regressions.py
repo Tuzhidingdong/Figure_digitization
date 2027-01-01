@@ -545,6 +545,9 @@ def test_p3_real_figure_pipeline_replays_archived_ocr_and_extracts_data(
                 "raster_qc": row.get("metadata", {}).get("raster_qc"),
                 "trace_axis_assignment": row.get("metadata", {}).get("trace_specification", {}).get("series_axis_assignment"),
                 "color": row.get("metadata", {}).get("color_detection"),
+                "swatch_artifact_filter_diagnostics": row.get("metadata", {}).get(
+                    "swatch_artifact_filter_diagnostics"
+                ),
             }
             for row in series_rows
         ],

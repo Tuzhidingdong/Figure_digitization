@@ -392,7 +392,11 @@ def _candidate_box(
         top = min(top, swatch_box[1])
         right = max(right, swatch_box[2])
         bottom = max(bottom, swatch_box[3])
-    pad_x = max(1, round(text_height * 0.12))
+    # A legend swatch is a compound visual: short line, marker and antialiased
+    # shoulders can extend beyond the OCR polygon and detected swatch bounds.
+    # Add a compact same-row safety margin while retaining the independent
+    # 8% safe-area and long-plot-stroke guards below.
+    pad_x = max(1, round(text_height * 0.35))
     pad_y = max(1, round(text_height * 0.25))
     return [
         max(x0, math.floor(left) - pad_x),
@@ -688,6 +692,8 @@ def apply_legend_exclusion_boxes(
 def _is_eligible_panel_legend_text(
     value: Any,
     profile_exclude_patterns: Any = None,
+    *,
+    allow_duration: bool = False,
 ) -> bool:
     """Apply the deterministic text-only legend gate shared by CV and VLM paths."""
     text = " ".join(str(value or "").split()).strip()
@@ -781,7 +787,7 @@ def _is_eligible_panel_legend_text(
         excluded_by_profile()
         or not text
         or numeric_pattern.fullmatch(text)
-        or duration_only_pattern.fullmatch(text)
+        or (duration_only_pattern.fullmatch(text) and not allow_duration)
         or panel_pattern.fullmatch(text)
         or multiplier_annotation_pattern.fullmatch(text)
     ):
@@ -811,13 +817,16 @@ def _is_eligible_panel_legend_text(
         text,
         flags=re.IGNORECASE,
     )
-    if (
-        len(clauses) >= 2
-        and all(
-            numeric_unit_clause_pattern.fullmatch(clause.strip())
-            for clause in clauses
+    if not allow_duration and (
+        (
+            len(clauses) >= 2
+            and all(
+                numeric_unit_clause_pattern.fullmatch(clause.strip())
+                for clause in clauses
+            )
         )
-    ) or space_separated_numeric_unit_segments():
+        or space_separated_numeric_unit_segments()
+    ):
         return False
     return sum(character.isalnum() for character in text) >= 2
 
@@ -882,9 +891,71 @@ def extract_panel_legend_entries(
         if isinstance(legend_exclusion, dict) else None
     )
 
-    def eligible_text(value: Any, box: list[float] | None) -> bool:
+    duration_pattern = re.compile(
+        r"^\s*[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
+        r"(?P<unit>ms|s|sec|secs|second|seconds|min|mins|minute|minutes|"
+        r"h|hr|hrs|hour|hours|d|day|days)\s*$",
+        re.IGNORECASE,
+    )
+
+    def duration_key(value: Any) -> str | None:
+        match = duration_pattern.fullmatch(clean_text(value))
+        return match.group("unit").casefold() if match else None
+
+    # A duration is a legitimate series identity only when it belongs to a
+    # grouped, independently swatched set. A lone "5 min" annotation remains
+    # excluded. Geometry is checked before granting the group exception.
+    swatched_duration_rows: dict[str, set[tuple[str, tuple[float, ...]]]] = {}
+    detector_candidates = (
+        legend_exclusion.get("candidates")
+        if isinstance(legend_exclusion, dict) else None
+    )
+    for candidate in detector_candidates if isinstance(detector_candidates, list) else []:
+        if not isinstance(candidate, dict) or not isinstance(candidate.get("swatch"), dict):
+            continue
+        key = duration_key(candidate.get("text"))
+        candidate_box = coerce_box(candidate.get("box"))
+        if key and candidate_box is not None:
+            identity = (clean_text(candidate.get("text")).casefold(), tuple(candidate_box))
+            swatched_duration_rows.setdefault(key, set()).add(identity)
+
+    raw_rows = ocr_rows if isinstance(ocr_rows, list) else []
+    for row in raw_rows:
+        if not isinstance(row, dict):
+            continue
+        text = clean_text(row.get("text"))
+        key = duration_key(text)
+        box = row_box(row)
+        if key is None or box is None:
+            continue
+        left, top, right, bottom = box
+        if right - left < bottom - top:
+            continue
+        adjacent = [
+            _find_adjacent_swatch(
+                rgb, panel_box or full_bounds,
+                (left, top, right, bottom), max(3.0, bottom - top),
+                side, search_bounds=full_bounds,
+            )
+            for side in ("left", "right")
+        ]
+        if any(swatch is not None for swatch in adjacent):
+            identity = (
+                text.casefold(),
+                tuple(round(float(value), 2) for value in box),
+            )
+            swatched_duration_rows.setdefault(key, set()).add(identity)
+    swatched_duration_counts = {
+        key: len(rows) for key, rows in swatched_duration_rows.items()
+    }
+
+    def eligible_text(
+        value: Any, box: list[float] | None, *, allow_duration: bool = False,
+    ) -> bool:
         text = clean_text(value)
-        if not _is_eligible_panel_legend_text(text, profile_exclude_patterns):
+        if not _is_eligible_panel_legend_text(
+            text, profile_exclude_patterns, allow_duration=allow_duration,
+        ):
             return False
         if box is None or panel_box is None:
             return True
@@ -970,7 +1041,14 @@ def extract_panel_legend_entries(
         candidate_box = coerce_box(candidate.get("box")) or swatch_box
         if not text or swatch_box is None:
             continue
-        if not eligible_text(text, candidate_box):
+        duration_unit = duration_key(text)
+        allow_duration = bool(
+            duration_unit and (
+                swatched_duration_counts.get(duration_unit, 0) >= 2
+                or swatch_box is not None
+            )
+        )
+        if not eligible_text(text, candidate_box, allow_duration=allow_duration):
             continue
         color = sample_color(swatch_box, chroma_threshold=24.0)
         append_entry(text, candidate_box, color, "INPLOT_SWATCH")
@@ -981,7 +1059,7 @@ def extract_panel_legend_entries(
             continue
         text = clean_text(row.get("text"))
         box = row_box(row)
-        if box is None or not eligible_text(text, box):
+        if box is None:
             continue
         left, top, right, bottom = box
         width, height = right - left, bottom - top
@@ -1006,6 +1084,16 @@ def extract_panel_legend_entries(
                 )
                 if swatch is not None:
                     adjacent.append(swatch)
+
+        duration_unit = duration_key(text)
+        allow_duration = bool(
+            duration_unit and (
+                swatched_duration_counts.get(duration_unit, 0) >= 2
+                or bool(adjacent)
+            )
+        )
+        if not eligible_text(text, box, allow_duration=allow_duration):
+            continue
 
         if (above_plot or right_of_plot) and horizontal and adjacent:
             selected_swatch = max(

@@ -440,6 +440,14 @@ def test_dual_axis_panel_is_retained_when_target_axis_is_also_detected(tmp_path)
     )
 
     assert "NON_TARGET_PANEL_AXIS_MISMATCH" not in panel["causal_readiness_reasons"]
+    # The Voltage-side physical series must still be quarantined. Detecting
+    # the Coulombic-efficiency axis retains the Panel, not the wrong-axis data.
+    assert panel["series"] == []
+    assert len(panel["quarantined_out_of_bounds_series"]) == 1
+    assert (
+        panel["quarantined_out_of_bounds_series"][0]["quarantine_reason"]
+        == "NON_TARGET_Y_AXIS_SERIES"
+    )
 
 
 def test_normal_efficiency_curve_remains_ready(tmp_path):

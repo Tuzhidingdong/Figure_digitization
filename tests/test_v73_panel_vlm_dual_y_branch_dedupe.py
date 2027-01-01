@@ -814,7 +814,13 @@ def test_export_blocks_panel_when_every_calibrated_dual_y_curve_side_is_unresolv
 
     panel = _export_dual_y_readiness_panel(tmp_path, series_specs)
 
-    assert panel["series_count"] == 4
+    assert panel["series_count"] == 0
+    assert panel["series"] == []
+    assert len(panel["quarantined_out_of_bounds_series"]) == 4
+    assert all(
+        item["quarantine_reason"] == "CALIBRATION_AXIS_SIDE_MISMATCH"
+        for item in panel["quarantined_out_of_bounds_series"]
+    )
     assert panel["causal_readiness"] == "NOT_READY_PROFILE_PANEL_GATE"
     assert "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" in panel["causal_readiness_reasons"]
     assert panel["causal_readiness"] != "READY_FOR_CAUSAL_REVIEW"

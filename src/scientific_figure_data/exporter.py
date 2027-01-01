@@ -349,6 +349,115 @@ def _profile_pattern_matches(patterns: Any, text: str) -> bool:
     return False
 
 
+def _causal_series_quarantine_reason(
+    item: dict[str, Any],
+    target_selection: Any,
+) -> str | None:
+    """Return a deterministic reason when a series' physical Y mapping is unsafe."""
+    provenance = item.get("trace_provenance")
+    provenance = provenance if isinstance(provenance, dict) else {}
+    metadata = provenance.get("metadata")
+    metadata = metadata if isinstance(metadata, dict) else {}
+    side_resolution = metadata.get("dual_y_axis_side_resolution")
+    side_resolution = side_resolution if isinstance(side_resolution, dict) else {}
+    if (
+        side_resolution.get("calibration_side_mismatch") is True
+        or str(side_resolution.get("status") or "").strip().upper()
+        == "UNRESOLVED_NO_CURVE_SIDE_EVIDENCE"
+    ):
+        return "CALIBRATION_AXIS_SIDE_MISMATCH"
+
+    if not isinstance(target_selection, dict):
+        return None
+    excluded_patterns = target_selection.get("panel_exclude_y_axis_patterns")
+    expected_units = target_selection.get("expected_units")
+    target_title_patterns = [
+        *(
+            target_selection.get("y_axis_patterns")
+            if isinstance(target_selection.get("y_axis_patterns"), list) else []
+        ),
+        *(
+            target_selection.get("y_axis_title_patterns")
+            if isinstance(target_selection.get("y_axis_title_patterns"), list) else []
+        ),
+    ]
+
+    axis_label_evidence = metadata.get("axis_label_evidence")
+    axis_label_evidence = (
+        axis_label_evidence if isinstance(axis_label_evidence, dict) else {}
+    )
+    side = str(provenance.get("y_axis_side") or "").strip().upper()
+    side_label = (
+        axis_label_evidence.get("y_left_label") if side == "LEFT" else
+        axis_label_evidence.get("y_right_label") if side == "RIGHT" else None
+    )
+    y_label = " ".join(
+        str(value).strip()
+        for value in (
+            item.get("y_label"), metadata.get("y_axis_label"),
+            metadata.get("y_label"), metadata.get("y_axis_text"), side_label,
+        )
+        if value not in (None, "")
+    )
+    y_unit = " ".join(
+        str(value).strip()
+        for value in (
+            item.get("y_unit"), metadata.get("y_unit"),
+            (metadata.get("y_calibration") or {}).get("unit")
+            if isinstance(metadata.get("y_calibration"), dict) else None,
+        )
+        if value not in (None, "")
+    )
+    physical_axis_text = " ".join(part for part in (y_label, y_unit) if part)
+    excluded_match = _profile_pattern_matches(excluded_patterns, physical_axis_text)
+    expected_unit_match = _profile_pattern_matches(expected_units, y_unit)
+    target_title_match = _profile_pattern_matches(
+        target_title_patterns, y_label,
+    )
+    unit_conflict = bool(
+        expected_units and y_unit and not expected_unit_match
+    )
+    if unit_conflict or (
+        excluded_match and not (expected_unit_match and target_title_match)
+    ):
+        return "NON_TARGET_Y_AXIS_SERIES"
+    return None
+
+
+def _profile_panel_ocr_confirms_dual_axis(
+    panel_series: list[dict],
+    target_selection: Any,
+) -> bool:
+    """Check whether this Panel's OCR explicitly contains target and excluded Y axes."""
+    if not isinstance(target_selection, dict):
+        return False
+    panel_ocr_parts = []
+    for item in panel_series:
+        provenance = item.get("trace_provenance")
+        provenance = provenance if isinstance(provenance, dict) else {}
+        metadata = provenance.get("metadata")
+        metadata = metadata if isinstance(metadata, dict) else {}
+        ocr_evidence = metadata.get("profile_ocr_evidence")
+        if isinstance(ocr_evidence, dict):
+            text = _profile_gate_text(ocr_evidence.get("normalized_text"))
+            if text:
+                panel_ocr_parts.append(text)
+        contexts = item.get("_panel_contexts")
+        if isinstance(contexts, dict):
+            text = _profile_gate_text(
+                contexts.get("PANEL_OCR", contexts.get("panel_ocr"))
+            )
+            if text:
+                panel_ocr_parts.append(text)
+    panel_ocr = "\\n".join(panel_ocr_parts)
+    return (
+        _profile_pattern_matches(
+            target_selection.get("panel_exclude_y_axis_patterns"), panel_ocr,
+        )
+        and _profile_pattern_matches(target_selection.get("y_axis_patterns"), panel_ocr)
+    )
+
+
 def _profile_panel_gate_reasons(
     panel_series: list[dict],
     target_selection: Any,
@@ -586,7 +695,19 @@ def _profile_panel_gate_reasons(
     axis_text = "\n".join(axis_text_parts)
     panel_ocr = "\n".join(panel_ocr_parts)
     exclusion_text = "\n".join(part for part in (axis_text, panel_ocr) if part)
-    if explicit_non_target_axis:
+    # Keep per-series quarantine strict, but do not classify the entire
+    # Panel as a non-target panel when its own OCR explicitly contains both
+    # the excluded axis quantity and the configured target-axis quantity.
+    # This is the dual-Y case: the wrong-side curve remains quarantined while
+    # the Panel itself is not discarded as an unrelated plot.
+    panel_ocr_confirms_dual_axis = (
+        _profile_pattern_matches(excluded_patterns, panel_ocr)
+        and _profile_pattern_matches(target_patterns, panel_ocr)
+    )
+    panel_ocr_confirms_dual_axis = _profile_panel_ocr_confirms_dual_axis(
+        panel_series, target_selection,
+    )
+    if explicit_non_target_axis and not panel_ocr_confirms_dual_axis:
         reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
     elif (
         _profile_pattern_matches(excluded_patterns, exclusion_text)
@@ -1129,8 +1250,9 @@ def _causal_contexts_for_series(
         "FIGURE": metadata.get("figure_caption") or metadata.get("figure_context") or "",
         "PANEL": "\n".join(str(value) for value in panel_parts if value),
         "SERIES": (
-            metadata.get("series_context") or metadata.get("legend_label")
-            or record.get("label") or ""
+            metadata.get("legend_label") or record.get("legend_label")
+            or metadata.get("object_name") or record.get("object_name")
+            or record.get("label") or metadata.get("series_context") or ""
         ),
     }
     result = {}
@@ -1485,19 +1607,38 @@ def export_causal_ready_bundle(
         panel_contrast_group_id = f"pcg-{group_digest}"
         quarantined_out_of_bounds_series = []
         in_bounds_panel_series = []
+        profile_diagnostic_series = []
         out_of_bounds_flags = {
             "OUT_OF_PROFILE_X_BOUNDS",
             "OUT_OF_PROFILE_Y_BOUNDS",
         }
         for item in panel_series:
             curve = item.get("raw_curve") or {}
+            diagnostic_item = dict(item)
+            diagnostic_curve = dict(curve)
+            diagnostic_curve["status"] = (
+                curve.get("original_status") or curve.get("status")
+            )
+            diagnostic_item["raw_curve"] = diagnostic_curve
+            profile_diagnostic_series.append(diagnostic_item)
             flags = set(curve.get("curve_sanity_flags") or [])
+            quarantine_reason = _causal_series_quarantine_reason(
+                item, profile_target_selection,
+            )
             if (
-                flags.intersection(out_of_bounds_flags)
+                quarantine_reason is not None
+                or flags.intersection(out_of_bounds_flags)
                 or _branch_fragment_requires_quarantine(item)
             ):
-                # Keep every source/provenance field while excluding private
-                # exporter state from the serialized audit record.
+                # A wrong-side calibration can leave numerically plausible
+                # physical Y values behind after its unit/title are cleared.
+                # Retain the original evidence only in the explicit quarantine
+                # collection; never expose it as an active AVAILABLE series.
+                if quarantine_reason is not None:
+                    item["quarantine_reason"] = quarantine_reason
+                    curve["original_status"] = curve.get("status")
+                    curve["status"] = "QUARANTINED_UNTRUSTED_AXIS_MAPPING"
+                    item["raw_curve"] = curve
                 item.pop("_bound_conditions", None)
                 item.pop("_panel_contexts", None)
                 quarantined_out_of_bounds_series.append(item)
@@ -1517,10 +1658,31 @@ def export_causal_ready_bundle(
         is_multi_panel_figure = bool(
             panel_count_row and int(panel_count_row[0] or 0) > 1
         )
+        profile_diagnostic_input = panel_series or profile_diagnostic_series
         profile_gate_reasons = _profile_panel_gate_reasons(
-            panel_series, profile_target_selection,
+            profile_diagnostic_input,
+            profile_target_selection,
             multi_panel_figure=is_multi_panel_figure,
         )
+        panel_ocr_confirms_dual_axis = _profile_panel_ocr_confirms_dual_axis(
+            profile_diagnostic_input, profile_target_selection,
+        )
+        if not panel_series:
+            quarantine_reasons = {
+                str(item.get("quarantine_reason") or "")
+                for item in quarantined_out_of_bounds_series
+            }
+            if (
+                "CALIBRATION_AXIS_SIDE_MISMATCH" in quarantine_reasons
+                and "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" not in profile_gate_reasons
+            ):
+                profile_gate_reasons.append("DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED")
+            if (
+                "NON_TARGET_Y_AXIS_SERIES" in quarantine_reasons
+                and not panel_ocr_confirms_dual_axis
+                and "NON_TARGET_PANEL_AXIS_MISMATCH" not in profile_gate_reasons
+            ):
+                profile_gate_reasons.append("NON_TARGET_PANEL_AXIS_MISMATCH")
         for item in panel_series:
             curve = item.get("raw_curve") or {}
             points = curve.get("points") or []
@@ -1739,12 +1901,47 @@ def export_causal_ready_bundle(
             )
             associations = _normalized_associations(catalog.series_associations(series_id))
             contexts = _causal_contexts_for_series(record, metadata, contexts_by_series)
-            bound_conditions = bind_conditions(condition_slots or [], contexts)
-            bound_conditions = _merge_verified_semantic_bindings(bound_conditions, metadata)
             points, source_file, curve_status = _read_causal_curve(output_root, record)
             point_count += len(points)
             if curve_status != "AVAILABLE":
                 missing_curve_count += 1
+            x_calibration = metadata.get("x_calibration")
+            x_calibration = x_calibration if isinstance(x_calibration, dict) else {}
+            y_calibration = metadata.get("y_calibration")
+            y_calibration = y_calibration if isinstance(y_calibration, dict) else {}
+            axis_calibration = metadata.get("axis_calibration")
+            axis_calibration = axis_calibration if isinstance(axis_calibration, dict) else {}
+            if not x_calibration and isinstance(axis_calibration.get("x"), dict):
+                x_calibration = axis_calibration["x"]
+            if not y_calibration and isinstance(axis_calibration.get("y"), dict):
+                y_calibration = axis_calibration["y"]
+            numeric_xy = [
+                point for point in points
+                if _optional_float(point.get("x")) is not None
+                and _optional_float(point.get("y")) is not None
+            ]
+            contexts["X_AXIS_TITLE"] = str(
+                record.get("x_label") or metadata.get("x_axis_title")
+                or metadata.get("x_axis_label") or metadata.get("x_label") or ""
+            )
+            contexts["X_AXIS_VALUES"] = [
+                _optional_float(point.get("x")) for point in numeric_xy
+            ]
+            contexts["X_AXIS_CALIBRATED"] = (
+                str(x_calibration.get("status") or "").upper()
+                == "CALIBRATED_NUMERIC"
+            )
+            contexts["Y_AXIS_CALIBRATED"] = (
+                str(y_calibration.get("status") or "").upper()
+                == "CALIBRATED_NUMERIC"
+            )
+            contexts["XY_CALIBRATED_POINT_COUNT"] = (
+                len(numeric_xy)
+                if contexts["X_AXIS_CALIBRATED"] and contexts["Y_AXIS_CALIBRATED"]
+                else 0
+            )
+            bound_conditions = bind_conditions(condition_slots or [], contexts)
+            bound_conditions = _merge_verified_semantic_bindings(bound_conditions, metadata)
             data_object = {
                 "series_id": series_id,
                 "measurement_id": record.get("measurement_id"),
@@ -1757,6 +1954,7 @@ def export_causal_ready_bundle(
             }
             panel_series.append({
                 "series_id": series_id,
+                "y_label": record.get("y_label"),
                 "y_unit": record.get("y_unit"),
                 "data_object": data_object,
                 "conditions": {
@@ -1811,6 +2009,7 @@ def export_causal_ready_bundle(
         ],
         "curve_status_contract": [
             "AVAILABLE", "NO_EXTRACTED_TRACE", "CANONICAL_POINTS_FILE_MISSING",
+            "QUARANTINED_UNTRUSTED_AXIS_MAPPING",
         ],
         "raw_curve_policy": (
             "Preserve original canonical point values and pixel coordinates. "

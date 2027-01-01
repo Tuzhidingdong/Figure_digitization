@@ -1,4 +1,5 @@
 import csv
+import json
 from pathlib import Path
 
 from scientific_figure_data.exporter import (
@@ -35,6 +36,8 @@ def _export_panel(
     panel_text_by_series: dict[str, str],
     condition_slots: list[dict],
     extra_contexts_by_series: dict[str, dict] | None = None,
+    metadata_by_series: dict[str, dict] | None = None,
+    profile_id: str | None = None,
 ) -> dict:
     paper_id = f"paper-t59-{suffix}"
     figure_id = "figure-1"
@@ -65,9 +68,14 @@ def _export_panel(
                 "series_id": series_id,
                 "measurement_id": f"measurement-{series_id}",
                 "label": spec.get("label", series_id),
+                "x_label": spec.get("x_label"),
+                "y_label": spec.get("y_label"),
+                "y_unit": spec.get("y_unit"),
                 "technique": None,
                 "domain": None,
-                "metadata_json": "{}",
+                "metadata_json": json.dumps(
+                    (metadata_by_series or {}).get(series_id, {})
+                ),
                 "extraction_method": "TEST",
                 "extraction_status": "EXTRACTED",
                 "qc_status": "PASS",
@@ -93,10 +101,17 @@ def _export_panel(
                     "y_mapping_status": "CALIBRATED",
                 })
 
+    destination = tmp_path / f"causal-t59-{suffix}"
+    if profile_id is not None:
+        destination.mkdir(parents=True, exist_ok=True)
+        (destination / "profile_prefilter_audit.json").write_text(
+            json.dumps({"profile_id": profile_id}),
+            encoding="utf-8",
+        )
     result = export_causal_ready_bundle(
         _FakeCatalog(records),
         tmp_path,
-        tmp_path / f"causal-t59-{suffix}",
+        destination,
         condition_slots=condition_slots,
         contexts_by_series=contexts_by_series,
     )
@@ -283,3 +298,68 @@ def test_exporter_passes_panel_ocr_only_as_normalized_corroboration(tmp_path: Pa
     assert panel["series"][0]["raw_curve"]["point_count"] == 5
     assert panel["reported_condition_slot_count"] == 1
     assert panel["causal_readiness"] == "READY_FOR_CAUSAL_REVIEW"
+
+
+
+def test_exporter_quarantines_dual_y_calibration_side_mismatch(tmp_path: Path):
+    panel = _export_panel(
+        tmp_path,
+        suffix="dual-y-side-mismatch",
+        series_specs=[{
+            "series_id": "series-wrong-side",
+            "point_count": 5,
+            "y_unit": "%",
+        }],
+        panel_text_by_series={"series-wrong-side": "Metric A: 2.0"},
+        condition_slots=[],
+        metadata_by_series={
+            "series-wrong-side": {
+                "dual_y_axis_side_resolution": {
+                    "calibration_side_mismatch": True,
+                },
+            },
+        },
+    )
+
+    assert panel["series"] == []
+    quarantined = panel["quarantined_out_of_bounds_series"]
+    assert len(quarantined) == 1
+    assert quarantined[0]["quarantine_reason"] == "CALIBRATION_AXIS_SIDE_MISMATCH"
+    assert quarantined[0]["raw_curve"]["original_status"] == "AVAILABLE"
+    assert quarantined[0]["raw_curve"]["status"] == (
+        "QUARANTINED_UNTRUSTED_AXIS_MAPPING"
+    )
+    assert panel["shared_controls"] == {}
+    assert panel["contrast_variables"] == {}
+    assert panel["unresolved_variables"] == {}
+
+
+def test_exporter_quarantines_explicitly_excluded_physical_axis(tmp_path: Path):
+    panel = _export_panel(
+        tmp_path,
+        suffix="non-target-y-axis",
+        series_specs=[{
+            "series_id": "series-voltage",
+            "point_count": 5,
+            "y_label": "Voltage",
+            "y_unit": "V",
+        }],
+        panel_text_by_series={"series-voltage": "Metric A: 2.0"},
+        condition_slots=[],
+        profile_id="example_azib_ce",
+        metadata_by_series={
+            "series-voltage": {
+                "axis_label_evidence": {
+                    "y_left_label": "Voltage (V)",
+                },
+            },
+        },
+    )
+
+    assert panel["series"] == []
+    quarantined = panel["quarantined_out_of_bounds_series"]
+    assert len(quarantined) == 1
+    assert quarantined[0]["quarantine_reason"] == "NON_TARGET_Y_AXIS_SERIES"
+    assert panel["shared_controls"] == {}
+    assert panel["contrast_variables"] == {}
+    assert panel["unresolved_variables"] == {}
