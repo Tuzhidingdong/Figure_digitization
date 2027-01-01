@@ -118,6 +118,50 @@ def test_tall_ball_marker_swatch_is_removed_using_matched_text_height_and_plot_t
     assert diagnostics[0]["matched_legend_text"] == "BE+BT"
 
 
+def test_numeric_tick_and_tall_axis_title_do_not_authorize_swatch_purge():
+    real_curve = SimpleNamespace(
+        series_id="real-curve",
+        label=None,
+        metadata={},
+        points=[
+            SimpleNamespace(pixel_x=20, pixel_y=180),
+            SimpleNamespace(pixel_x=300, pixel_y=150),
+            SimpleNamespace(pixel_x=580, pixel_y=120),
+        ],
+    )
+
+    for label, text_box in (
+        ("0.05", [60, 50, 90, 65]),
+        ("Gravimetric Capacity (mAh g^-1)", [60, 0, 90, 160]),
+    ):
+        short_trace = SimpleNamespace(
+            series_id=f"short-trace-{label}",
+            label=None,
+            metadata={},
+            points=[
+                SimpleNamespace(pixel_x=10, pixel_y=57),
+                SimpleNamespace(pixel_x=50, pixel_y=58),
+            ],
+        )
+        records = [short_trace, SimpleNamespace(
+            series_id=real_curve.series_id,
+            label=real_curve.label,
+            metadata={},
+            points=real_curve.points,
+        )]
+        diagnostics = _swatch_artifact_filter_records(
+            records,
+            (0, 0, 600, 240),
+            {"ocr_text_rows": [{"text": label, "box": text_box}]},
+            None,
+        )
+
+        assert diagnostics == []
+        assert [record.series_id for record in records] == [
+            short_trace.series_id, "real-curve",
+        ]
+
+
 def test_time_label_is_not_accepted_as_unpaired_annotation():
     assert _is_eligible_panel_legend_text("5 min") is False
 
