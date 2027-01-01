@@ -2211,6 +2211,283 @@ def _assign_legend_entries_to_tracks(
     return assigned
 
 
+def _swatch_artifact_filter_records(
+    records: list[SeriesRecord],
+    plot_box_pixels: tuple[int, int, int, int] | None,
+    legend_exclusion: dict,
+    ocr_evidence: list[dict] | None,
+) -> list[dict[str, Any]]:
+    """Remove short near-horizontal traces geometrically attached to legend rows."""
+    if not isinstance(plot_box_pixels, (list, tuple)) or len(plot_box_pixels) != 4:
+        return []
+    x0, y0, x1, y1 = [float(value) for value in plot_box_pixels]
+    plot_width = x1 - x0
+    if plot_width <= 0 or y1 <= y0 or len(records) < 2:
+        return []
+
+    text_rows: list[dict[str, Any]] = []
+    supplied_rows = (
+        legend_exclusion.get("ocr_text_rows")
+        if isinstance(legend_exclusion, dict) else None
+    )
+    for row in supplied_rows if isinstance(supplied_rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        box = row.get("box")
+        try:
+            values = [float(value) for value in box]
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if len(values) == 4 and values[2] > values[0] and values[3] > values[1]:
+            text_rows.append({"text": str(row.get("text") or ""), "box": values})
+
+    for row in ocr_evidence if isinstance(ocr_evidence, list) else []:
+        if not isinstance(row, dict):
+            continue
+        polygon = row.get("polygon")
+        try:
+            points = [(float(point[0]), float(point[1])) for point in polygon]
+        except (TypeError, ValueError, IndexError, OverflowError):
+            continue
+        if len(points) < 3:
+            continue
+        box = [
+            min(point[0] for point in points), min(point[1] for point in points),
+            max(point[0] for point in points), max(point[1] for point in points),
+        ]
+        if box[2] > box[0] and box[3] > box[1]:
+            text_rows.append({
+                "text": str(row.get("text") or row.get("txt") or row.get("label") or ""),
+                "box": box,
+            })
+
+    def pixel_bounds(record: SeriesRecord) -> tuple[float, float, float, float] | None:
+        pixels = []
+        for point in getattr(record, "points", None) or []:
+            try:
+                px = float(point.pixel_x)
+                py = float(point.pixel_y)
+            except (AttributeError, TypeError, ValueError, OverflowError):
+                continue
+            if math.isfinite(px) and math.isfinite(py):
+                pixels.append((px, py))
+        if len(pixels) < 2:
+            return None
+        return (
+            min(point[0] for point in pixels),
+            min(point[1] for point in pixels),
+            max(point[0] for point in pixels),
+            max(point[1] for point in pixels),
+        )
+
+    bounds_by_index = {
+        index: pixel_bounds(record) for index, record in enumerate(records)
+    }
+    long_spans = [
+        bounds[2] - bounds[0]
+        for bounds in bounds_by_index.values()
+        if bounds is not None and bounds[2] - bounds[0] >= plot_width * 0.35
+    ]
+    if not long_spans or not text_rows:
+        return []
+
+    removed: list[dict[str, Any]] = []
+    remove_indices: set[int] = set()
+    for index, bounds in bounds_by_index.items():
+        if bounds is None:
+            continue
+        left, top, right, bottom = bounds
+        span = right - left
+        vertical_span = bottom - top
+        if span <= 0 or span >= plot_width * 0.18:
+            continue
+        if not (x0 <= left and right <= x1 and y0 <= top and bottom <= y1):
+            continue
+        if vertical_span > max(3.0, plot_width * 0.012):
+            continue
+        larger_curve = max(long_spans, default=0.0)
+        if larger_curve < max(plot_width * 0.35, span * 2.5):
+            continue
+
+        matching_rows = []
+        for row in text_rows:
+            tx0, ty0, tx1, ty1 = row["box"]
+            text_height = max(1.0, ty1 - ty0)
+            row_center_y = (ty0 + ty1) / 2.0
+            curve_center_y = (top + bottom) / 2.0
+            if abs(curve_center_y - row_center_y) > max(3.0, text_height * 0.85):
+                continue
+            horizontal_gap = max(tx0 - right, left - tx1, 0.0)
+            if horizontal_gap > text_height * 4.0:
+                continue
+            matching_rows.append(row)
+        if not matching_rows:
+            continue
+
+        record = records[index]
+        remove_indices.add(index)
+        removed.append({
+            "series_id": str(getattr(record, "series_id", "") or ""),
+            "reason": "INPLOT_LEGEND_SWATCH_SHORT_NEAR_HORIZONTAL_TRACE",
+            "pixel_bounds": [round(value, 2) for value in bounds],
+            "matched_legend_text": matching_rows[0]["text"],
+            "horizontal_span_fraction": round(span / plot_width, 5),
+        })
+
+    if remove_indices:
+        retained = [
+            record for index, record in enumerate(records)
+            if index not in remove_indices
+        ]
+        records[:] = retained
+        for record in retained:
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            metadata["swatch_artifact_filter_diagnostics"] = list(removed)
+            record.metadata = metadata
+    return removed
+
+
+def _bind_figure_shared_legend_identities(
+    records: list[SeriesRecord],
+    figures: list[dict] | None = None,
+) -> int:
+    """Inherit deterministic colour identities across anonymous sibling panels."""
+    by_figure: dict[tuple[str, str], list[SeriesRecord]] = {}
+    by_panel: dict[tuple[str, str, str], list[SeriesRecord]] = {}
+    for record in records:
+        figure_key = (str(record.paper_id), str(record.figure_id))
+        panel_key = (*figure_key, str(record.panel_id))
+        by_figure.setdefault(figure_key, []).append(record)
+        by_panel.setdefault(panel_key, []).append(record)
+
+    def color_for(record: SeriesRecord) -> list[float] | None:
+        metadata = record.metadata if isinstance(record.metadata, dict) else {}
+        detection = metadata.get("color_detection")
+        detection = detection if isinstance(detection, dict) else {}
+        multitrack = metadata.get("v5_multitrack")
+        multitrack = multitrack if isinstance(multitrack, dict) else {}
+        for raw in (
+            detection.get("color_rgb"), detection.get("target_rgb"),
+            multitrack.get("median_source_rgb"),
+        ):
+            if not isinstance(raw, (list, tuple)) or len(raw) != 3:
+                continue
+            try:
+                values = [float(value) for value in raw]
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if all(math.isfinite(value) and 0 <= value <= 255 for value in values):
+                return values
+        return None
+
+    figure_entries: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for figure in figures or []:
+        if not isinstance(figure, dict):
+            continue
+        key = (
+            str(figure.get("paper_id") or ""),
+            str(figure.get("figure_id") or ""),
+        )
+        legends = figure.get("shared_legends")
+        for entry in legends if isinstance(legends, list) else []:
+            if not isinstance(entry, dict):
+                continue
+            label = str(entry.get("text") or entry.get("label") or "").strip()
+            rgb = entry.get("color_rgb") or entry.get("rgb")
+            if not label or not isinstance(rgb, (list, tuple)) or len(rgb) != 3:
+                continue
+            try:
+                color = [float(value) for value in rgb]
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if all(math.isfinite(value) and 0 <= value <= 255 for value in color):
+                figure_entries.setdefault(key, []).append({
+                    "text": label,
+                    "color_rgb": color,
+                    "source": "FIGURE_SHARED_LEGEND",
+                })
+
+    bound_count = 0
+    for figure_key, figure_records in by_figure.items():
+        entries = list(figure_entries.get(figure_key, []))
+        for record in figure_records:
+            metadata = record.metadata if isinstance(record.metadata, dict) else {}
+            binding = metadata.get("legend_identity_binding")
+            binding = binding if isinstance(binding, dict) else {}
+            local_entries = binding.get("entries")
+            if not isinstance(local_entries, list):
+                continue
+            for entry in local_entries:
+                if (
+                    isinstance(entry, dict)
+                    and isinstance(entry.get("color_rgb"), (list, tuple))
+                    and len(entry["color_rgb"]) == 3
+                    and str(entry.get("text") or "").strip()
+                ):
+                    entries.append(dict(entry))
+
+        deduplicated = {}
+        for entry in entries:
+            label = " ".join(str(entry.get("text") or "").split())
+            rgb = tuple(round(float(value)) for value in entry["color_rgb"])
+            deduplicated[(label.casefold(), rgb)] = {
+                **entry, "text": label, "color_rgb": list(rgb),
+            }
+        shared_entries = list(deduplicated.values())
+        if not shared_entries:
+            continue
+
+        for panel_key, panel_records in by_panel.items():
+            if panel_key[:2] != figure_key:
+                continue
+            panel_is_anonymous = True
+            tracks = []
+            for record in panel_records:
+                metadata = record.metadata if isinstance(record.metadata, dict) else {}
+                binding = metadata.get("legend_identity_binding")
+                binding = binding if isinstance(binding, dict) else {}
+                label = str(metadata.get("legend_label") or record.label or "").strip()
+                if label or int(binding.get("entry_count", 0) or 0) > 0:
+                    panel_is_anonymous = False
+                    break
+                color = color_for(record)
+                if color is not None:
+                    tracks.append({
+                        "track_id": str(record.series_id),
+                        "median_source_rgb": color,
+                    })
+            if not panel_is_anonymous or not tracks:
+                continue
+
+            assignments = _assign_legend_entries_to_tracks(
+                tracks, shared_entries, max_color_distance=40.0,
+            )
+            if not assignments:
+                continue
+            track_to_record = {str(record.series_id): record for record in panel_records}
+            for track_id, entry in assignments.items():
+                record = track_to_record.get(track_id)
+                if record is None:
+                    continue
+                label = " ".join(str(entry.get("text") or "").split()).strip()
+                if not label:
+                    continue
+                record.label = label
+                metadata = record.metadata if isinstance(record.metadata, dict) else {}
+                metadata["legend_label"] = label
+                metadata["series_context"] = label
+                metadata["legend_identity_binding"] = {
+                    "status": "BOUND",
+                    "source": "FIGURE_SHARED_LEGEND_COLOR_MATCH",
+                    "entry_count": 0,
+                    "sources_available": ["FIGURE_SHARED_LEGEND_COLOR_MATCH"],
+                    "shared_legend_color_rgb": list(entry["color_rgb"]),
+                }
+                record.metadata = metadata
+                bound_count += 1
+    return bound_count
+
+
 def _bind_panel_legend_identities_to_records(
     records: list[SeriesRecord],
     image_path: Path | None,
