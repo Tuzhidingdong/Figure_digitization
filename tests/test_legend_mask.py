@@ -11,6 +11,7 @@ from scientific_figure_data.legend_mask import (
     _normalise_text_rows,
     apply_legend_exclusion_boxes,
     detect_inplot_legend_exclusion,
+    extract_panel_legend_entries,
 )
 from scientific_figure_data.trajectory import detect_monotonic_raster_trajectories
 
@@ -345,19 +346,26 @@ def test_three_tightly_stacked_colored_marker_swatches_are_detected_independentl
         )
     assert sampled_colors == expected
 
-    # Exercise the complete OCR-row pairing path as well as the low-level helper.
+    # Exercise both OCR-row pairing and the public legend color sampler.
+    ocr_rows = [
+        _row("Series A", text_boxes[0]),
+        _row("Series B", text_boxes[1]),
+        _row("Series C", text_boxes[2]),
+    ]
     result = detect_inplot_legend_exclusion(
-        source,
-        plot_box,
-        ocr_rows=[
-            _row("upper entry", text_boxes[0]),
-            _row("middle entry", text_boxes[1]),
-            _row("lower entry", text_boxes[2]),
-        ],
+        source, plot_box, ocr_rows=ocr_rows,
     )
     accepted = [item for item in result["candidates"] if item["accepted"]]
     assert len(accepted) == 3
     assert [item["swatch"]["box"] for item in accepted] == boxes
+
+    legend_entries = extract_panel_legend_entries(
+        source, plot_box, ocr_rows,
+    )
+    assert len(legend_entries) == 3
+    assert [entry["color_rgb"] for entry in legend_entries] == [
+        list(color) for color in expected
+    ]
 
 
 
@@ -380,10 +388,17 @@ def test_contiguous_vertical_swatch_rows_use_compact_text_band_fallback(
     for color, (_, top, _, bottom) in zip(expected, text_boxes):
         draw.ellipse((132, top, 161, bottom + 1), fill=color)
 
+    source = tmp_path / "three_contiguous_legend_rows.png"
+    image.save(source)
     rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
     plot_box = (20, 20, 480, 240)
     sampled_colors = []
     boxes = []
+    ocr_rows = [
+        _row("Series A", text_boxes[0]),
+        _row("Series B", text_boxes[1]),
+        _row("Series C", text_boxes[2]),
+    ]
     for text_box in text_boxes:
         swatch = _find_adjacent_swatch(
             rgb,
@@ -405,3 +420,11 @@ def test_contiguous_vertical_swatch_rows_use_compact_text_band_fallback(
     assert boxes[0][3] <= boxes[1][1]
     assert boxes[1][3] <= boxes[2][1]
     assert sampled_colors == expected
+
+    legend_entries = extract_panel_legend_entries(
+        source, plot_box, ocr_rows,
+    )
+    assert len(legend_entries) == 3
+    assert [entry["color_rgb"] for entry in legend_entries] == [
+        list(color) for color in expected
+    ]
