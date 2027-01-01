@@ -15,7 +15,10 @@ from scientific_figure_data.axis_recovery import (
 from scientific_figure_data.models import AxisAnchor, AxisCalibration
 from scientific_figure_data.pipeline import (
     _equivalent_dual_y_axis_side,
+    _profile_selects_panel_for_extracted_records,
+    _read_and_apply_panel_semantics,
     _resolve_vlm_panel_axis_sides,
+    _stitch_calibrated_branch_series,
 )
 
 
@@ -340,3 +343,187 @@ def test_mirrored_dual_y_scales_collapse_but_true_dual_scale_and_title_conflict_
         mirrored, (0, 0, 300, 200),
         {"y_left_label": "Capacity", "y_right_label": "Conductivity"},
     ) is None
+
+def test_multpanel_profile_selection_reads_unresolved_dual_y_candidate_with_vlm(tmp_path: Path):
+    candidate = _record(
+        points=[
+            SimpleNamespace(pixel_x=10.0, pixel_y=20.0, x=1.0, y=None),
+            SimpleNamespace(pixel_x=30.0, pixel_y=40.0, x=2.0, y=None),
+        ],
+    )
+    candidate.label = "curve"
+    candidate.y_label = "Capacity"
+    candidate.y_unit = "mAh g-1"
+    candidate.y_axis_side = "LEFT"
+    candidate.metadata["x_calibration"] = {
+        "axis": "x",
+        "unit": "s",
+        "slope": 0.1,
+        "intercept": 0.0,
+        "status": "CALIBRATED_NUMERIC",
+        "anchors": [
+            {"pixel": 0.0, "value": 0.0},
+            {"pixel": 100.0, "value": 10.0},
+        ],
+    }
+    candidate.metadata["y_axis_calibrations"] = {
+        "LEFT": {
+            "axis": "y",
+            "unit": "mAh g-1",
+            "slope": -1.0,
+            "intercept": 100.0,
+            "status": "CALIBRATED_NUMERIC",
+            "anchors": [
+                {"pixel": 0.0, "value": 100.0},
+                {"pixel": 200.0, "value": -100.0},
+            ],
+        },
+        "RIGHT": {
+            "axis": "y",
+            "unit": "mAh g-1",
+            "slope": -2.0,
+            "intercept": 200.0,
+            "status": "CALIBRATED_NUMERIC",
+            "anchors": [
+                {"pixel": 0.0, "value": 200.0},
+                {"pixel": 200.0, "value": -200.0},
+            ],
+        },
+    }
+    candidate.metadata["series_axis_assignment"] = {
+        "status": "ASSIGNED",
+        "selected_side": "LEFT",
+        "available_sides": ["LEFT", "RIGHT"],
+    }
+    # Keep the extracted curve unbound so the explicit VLM series index can
+    # establish its legend identity and Y-axis side.
+    assert has_vlm_axis_side_candidates(candidate)
+
+    # This is a figure-level match, but the multi-panel label itself did not match.
+    # The unresolved dual-Y candidate must nevertheless open the Panel VLM path.
+    profile_selected_for_panel = _profile_selects_panel_for_extracted_records(
+        [candidate],
+        figure_level_selected=True,
+        panel_count=2,
+        panel_label_profile_selected=False,
+    )
+    assert profile_selected_for_panel is True
+
+    panel_image = tmp_path / "panel.png"
+    Image.new("RGB", (40, 40), "white").save(panel_image)
+
+    class FakePanelProvider:
+        def __init__(self):
+            self.calls = 0
+
+        def read_panel_semantics(self, _image_path, _summary):
+            self.calls += 1
+            return {
+                "legend_entries": [{
+                    "entry_kind": "SERIES_IDENTITY",
+                    "label": "VLM-bound curve",
+                    "matched_series_index": 0,
+                    "y_axis_side": "RIGHT",
+                }],
+                "axes": {
+                    "left_y_title": "Capacity",
+                    "left_y_unit": "mAh g-1",
+                    "right_y_title": "Capacity",
+                    "right_y_unit": "mAh g-1",
+                },
+            }
+
+    provider = FakePanelProvider()
+    call_state = {"calls": 0}
+    records, outcome = _read_and_apply_panel_semantics(
+        [candidate],
+        provider,
+        {"condition_slots": []},
+        panel_image,
+        call_state,
+        1,
+        profile_selected=profile_selected_for_panel,
+    )
+
+    assert outcome["status"] == "READ"
+    assert outcome["attempted"] is True
+    assert provider.calls == call_state["calls"] == 1
+    assert records == [candidate]
+    assert candidate.y_axis_side == "RIGHT"
+    assert [point.y for point in candidate.points] == [160.0, 120.0]
+    assert candidate.metadata["y_calibration"]["slope"] == -2.0
+
+
+def test_shared_x_inheritance_runs_before_branch_stitching_without_interpolation():
+    y_calibration = {
+        "axis": "y",
+        "unit": "mAh g-1",
+        "slope": -1.0,
+        "intercept": 100.0,
+        "status": "CALIBRATED_NUMERIC",
+        "anchors": [
+            {"pixel": 0.0, "value": 100.0},
+            {"pixel": 200.0, "value": -100.0},
+        ],
+    }
+
+    def upper_branch(series_id, pixel_pairs):
+        record = _record(
+            points=[
+                SimpleNamespace(pixel_x=pixel_x, pixel_y=pixel_y, x=None, y=None)
+                for pixel_x, pixel_y in pixel_pairs
+            ],
+            y_calibration=dict(y_calibration),
+        )
+        record.series_id = series_id
+        record.label = "Capacity"
+        record.y_label = "Capacity"
+        record.y_unit = "mAh g-1"
+        record.y_axis_side = "RIGHT"
+        record.metadata["y_axis_calibrations"] = {
+            "RIGHT": dict(y_calibration),
+        }
+        record.metadata["color_detection"] = {"color_rgb": [220, 40, 40]}
+        return record
+
+    upper_records = [
+        upper_branch("capacity_branch_01", [(10.0, 20.0), (20.0, 30.0)]),
+        upper_branch("capacity_branch_02", [(30.0, 40.0), (40.0, 50.0)]),
+    ]
+    target_geometry = {
+        "crop_origin": (0.0, 0.0),
+        "plot_box": (100.0, 30.0, 200.0, 150.0),
+        "source_image_sha256": "same-figure-image",
+    }
+    donor_panel = {
+        "panel_id": "lower",
+        "crop_origin": (0.0, 200.0),
+        "plot_box": (100.0, 220.0, 200.0, 340.0),
+        "source_image_sha256": "same-figure-image",
+        "x_calibration": _calibration(0.5, 1.0),
+        "x_label": "Time",
+        "x_unit": "s",
+    }
+
+    inherited_count = apply_shared_column_x_axis_inheritance(
+        upper_records, [donor_panel], target_geometry,
+    )
+    assert inherited_count == 2
+    assert [point.x for record in upper_records for point in record.points] == [
+        6.0, 11.0, 16.0, 21.0,
+    ]
+    assert [point.y for record in upper_records for point in record.points] == [
+        80.0, 70.0, 60.0, 50.0,
+    ]
+    assert all(
+        record.metadata["x_calibration_source"] == "SHARED_COLUMN_X_AXIS_INHERITANCE"
+        for record in upper_records
+    )
+
+    stitched = _stitch_calibrated_branch_series(upper_records)
+    assert len(stitched) == 1
+    stitch = stitched[0].metadata["branch_stitch"]
+    assert stitch["status"] == "MERGED"
+    assert stitch["interpolated_point_count"] == 0
+    assert stitch["point_count_before"] == stitch["point_count_after"] == 4
+
