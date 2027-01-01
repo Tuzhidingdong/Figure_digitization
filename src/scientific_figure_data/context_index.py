@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -17,6 +18,7 @@ PANEL_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])(?:\(\s*([A-H])\s*\)|\[\s*([A-H])\
 PANEL_RANGE_RE = re.compile(r"(?<![A-Z0-9])\(?\s*([A-H])\s*(?:[-–—]|\bto\b)\s*([A-H])\s*\)?(?![A-Z0-9])", re.IGNORECASE)
 PANEL_LIST_RE = re.compile(r"\(\s*([A-H](?:\s*,\s*[A-H]){1,7})\s*\)", re.IGNORECASE)
 TEXT_SUFFIXES = {".md", ".txt", ".csv"}
+LOGGER = logging.getLogger(__name__)
 
 
 def extract_figure_caption_evidence(text: str | None) -> dict:
@@ -144,7 +146,7 @@ class PaperContextIndex:
             if sources:
                 try:
                     import fitz as fitz_module
-                except Exception:
+                except (ImportError, OSError):
                     fitz_module = None
                     pdf_backend_version = "UNAVAILABLE"
                 else:
@@ -231,29 +233,39 @@ class PaperContextIndex:
                     if fitz_module is None:
                         continue
                     try:
-                        document = fitz_module.open(str(path))
-                    except Exception:
-                        continue
-                    try:
-                        try:
-                            page_count = int(document.page_count)
-                        except Exception:
-                            page_count = 0
-                        line_number = 0
-                        for page_index in range(page_count):
+                        with fitz_module.open(str(path)) as document:
                             try:
-                                page = document.load_page(page_index)
-                                lines = page.get_text("text").splitlines()
-                            except Exception:
-                                continue
-                            for line in lines:
-                                line_number += 1
-                                persist_context_line(line, relative, line_number)
-                    finally:
-                        try:
-                            document.close()
-                        except Exception:
-                            pass
+                                page_count = int(document.page_count)
+                            except (AttributeError, TypeError, ValueError, RuntimeError):
+                                LOGGER.debug(
+                                    "Skipping unreadable PDF page count: %s",
+                                    path,
+                                    exc_info=True,
+                                )
+                                page_count = 0
+                            line_number = 0
+                            for page_index in range(page_count):
+                                try:
+                                    page = document.load_page(page_index)
+                                    lines = page.get_text("text").splitlines()
+                                except (
+                                    AttributeError, OSError, TypeError, ValueError,
+                                    RuntimeError,
+                                ):
+                                    LOGGER.debug(
+                                        "Skipping unreadable PDF page %s:%s",
+                                        path,
+                                        page_index + 1,
+                                        exc_info=True,
+                                    )
+                                    lines = []
+                                for line in lines:
+                                    line_number += 1
+                                    persist_context_line(line, relative, line_number)
+                    except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+                        LOGGER.debug(
+                            "Skipping unreadable PDF: %s", path, exc_info=True
+                        )
                     continue
 
                 try:
