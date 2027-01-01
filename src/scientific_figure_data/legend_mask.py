@@ -818,13 +818,16 @@ def _is_eligible_panel_legend_text(
         text,
         flags=re.IGNORECASE,
     )
-    if (
-        len(clauses) >= 2
-        and all(
-            numeric_unit_clause_pattern.fullmatch(clause.strip())
-            for clause in clauses
+    if not allow_duration and (
+        (
+            len(clauses) >= 2
+            and all(
+                numeric_unit_clause_pattern.fullmatch(clause.strip())
+                for clause in clauses
+            )
         )
-    ) or space_separated_numeric_unit_segments():
+        or space_separated_numeric_unit_segments()
+    ):
         return False
     return sum(character.isalnum() for character in text) >= 2
 
