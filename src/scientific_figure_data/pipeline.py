@@ -7267,7 +7267,7 @@ def _panel_legend_duration_unit(value: Any) -> str | None:
     """Return a canonical unit for a pure numeric time-gradient label."""
     text = " ".join(str(value or "").split()).strip()
     match = re.fullmatch(
-        r"[+\\-−]?(?:\\d+(?:[.,]\\d*)?|[.,]\\d+)\\s*"
+        r"[+\-−]?(?:\d+(?:[.,]\d*)?|[.,]\d+)\s*"
         r"(?P<unit>milliseconds?|msecs?|ms|seconds?|secs?|s|"
         r"minutes?|mins?|min|hours?|hrs?|h|days?|d)",
         text,
