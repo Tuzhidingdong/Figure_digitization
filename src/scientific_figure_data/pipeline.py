@@ -2459,9 +2459,36 @@ def _bind_figure_shared_legend_identities(
             if not panel_is_anonymous or not tracks:
                 continue
 
-            assignments = _assign_legend_entries_to_tracks(
-                tracks, shared_entries, max_color_distance=40.0,
-            )
+            # Shared-legend inheritance is deliberately stricter than
+            # ordinary panel matching: Euclidean RGB distance must be <= 40,
+            # with one-to-one track/entry and label claims.
+            strict_candidates = []
+            for track_index, track in enumerate(tracks):
+                track_rgb = track["median_source_rgb"]
+                for entry_index, entry in enumerate(shared_entries):
+                    entry_rgb = entry["color_rgb"]
+                    distance = math.sqrt(sum(
+                        (float(track_rgb[channel]) - float(entry_rgb[channel])) ** 2
+                        for channel in range(3)
+                    ))
+                    if distance <= 40.0:
+                        strict_candidates.append((distance, track_index, entry_index))
+            assignments = {}
+            used_track_indices = set()
+            used_entry_indices = set()
+            used_shared_labels = set()
+            for _distance, track_index, entry_index in sorted(strict_candidates):
+                if track_index in used_track_indices or entry_index in used_entry_indices:
+                    continue
+                label_key = " ".join(
+                    str(shared_entries[entry_index].get("text") or "").casefold().split()
+                )
+                if not label_key or label_key in used_shared_labels:
+                    continue
+                assignments[tracks[track_index]["track_id"]] = shared_entries[entry_index]
+                used_track_indices.add(track_index)
+                used_entry_indices.add(entry_index)
+                used_shared_labels.add(label_key)
             if not assignments:
                 continue
             track_to_record = {str(record.series_id): record for record in panel_records}
