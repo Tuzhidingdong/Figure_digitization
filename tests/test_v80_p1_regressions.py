@@ -16,6 +16,7 @@ from scientific_figure_data.panel_segmentation import (
 )
 from scientific_figure_data.pipeline import (
     _bind_figure_shared_legend_identities,
+    _bind_vlm_panel_legend_identities_to_records,
     _swatch_artifact_filter_records,
 )
 
@@ -80,8 +81,95 @@ def test_short_near_horizontal_legend_trace_is_removed_before_binding():
     )
 
 
+def test_tall_ball_marker_swatch_is_removed_using_matched_text_height_and_plot_tolerance():
+    ball_marker_swatch = SimpleNamespace(
+        series_id="ball-marker-swatch",
+        label=None,
+        metadata={},
+        points=[
+            SimpleNamespace(pixel_x=-2, pixel_y=-2),
+            SimpleNamespace(pixel_x=48, pixel_y=14),
+        ],
+    )
+    real_curve = SimpleNamespace(
+        series_id="real-curve",
+        label=None,
+        metadata={},
+        points=[
+            SimpleNamespace(pixel_x=20, pixel_y=180),
+            SimpleNamespace(pixel_x=300, pixel_y=150),
+            SimpleNamespace(pixel_x=580, pixel_y=120),
+        ],
+    )
+    records = [ball_marker_swatch, real_curve]
+    diagnostics = _swatch_artifact_filter_records(
+        records,
+        (0, 0, 600, 240),
+        {"ocr_text_rows": [{
+            "text": "BE+BT",
+            "box": [56, -1, 96, 13],
+        }]},
+        None,
+    )
+
+    assert [record.series_id for record in records] == ["real-curve"]
+    assert len(diagnostics) == 1
+    assert diagnostics[0]["series_id"] == "ball-marker-swatch"
+    assert diagnostics[0]["matched_legend_text"] == "BE+BT"
+
+
 def test_time_label_is_not_accepted_as_unpaired_annotation():
     assert _is_eligible_panel_legend_text("5 min") is False
+
+
+def _unbound_vlm_record(series_index: int) -> SimpleNamespace:
+    return SimpleNamespace(
+        series_id=f"series-{series_index}",
+        label=None,
+        metadata={},
+        points=[],
+    )
+
+
+def test_vlm_binds_same_unit_time_gradient_series_identities():
+    labels = ["0 min", "5 min", "10 min"]
+    records = [_unbound_vlm_record(index) for index in range(len(labels))]
+    legend_entries = [
+        {
+            "label": label,
+            "entry_kind": "SERIES_IDENTITY",
+            "matched_series_index": index,
+        }
+        for index, label in enumerate(labels)
+    ]
+
+    assigned = _bind_vlm_panel_legend_identities_to_records(
+        records, legend_entries,
+    )
+
+    assert assigned == 3
+    assert [record.label for record in records] == labels
+    assert all(
+        record.metadata["legend_identity_binding"]["status"] == "BOUND"
+        for record in records
+    )
+
+
+def test_vlm_still_filters_an_isolated_pure_time_series_identity():
+    record = _unbound_vlm_record(0)
+
+    assigned = _bind_vlm_panel_legend_identities_to_records(
+        [record],
+        [{
+            "label": "10 min",
+            "entry_kind": "SERIES_IDENTITY",
+            "matched_series_index": 0,
+        }],
+    )
+
+    assert assigned == 0
+    assert record.label is None
+    assert "legend_label" not in record.metadata
 
 
 def test_swatched_time_gradient_entries_are_retained(tmp_path: Path):
