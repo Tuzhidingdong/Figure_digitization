@@ -107,6 +107,7 @@ def test_primary_pdf_is_indexed_before_si_when_si_filename_sorts_first(
     paper_dir = tmp_path / "paper"
     output_dir = tmp_path / "context"
     paper_dir.mkdir()
+    (paper_dir / "000_corrupt.pdf").write_bytes(b"not a valid PDF")
     _write_pdf(paper_dir / "aaa_SI.pdf", ["Supplementary note: 99 units."])
     _write_pdf(paper_dir / "zzz_main.pdf", ["Primary article statement."])
 
