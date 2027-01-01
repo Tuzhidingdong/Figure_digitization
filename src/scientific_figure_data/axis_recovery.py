@@ -339,9 +339,10 @@ def run_figure_outer_margin_tick_rescue(
                 bands.append((f"Y_{side}", tuple(bounds)))
         if "x" in requested:
             x_pad = max(4, round(0.035 * (gx1 - gx0)))
+            downward_pad = min(75, max(1, round(0.25 * panel_height)))
             bounds = [
                 max(0, gx0 - x_pad), cy1,
-                min(width, gx1 + x_pad), min(height, cy1 + 75),
+                min(width, gx1 + x_pad), min(height, cy1 + downward_pad),
             ]
             for sx0, sy0, sx1, sy1 in siblings:
                 if sy0 >= cy1 and min(bounds[2], sx1) > max(bounds[0], sx0):
