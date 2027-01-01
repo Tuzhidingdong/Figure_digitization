@@ -210,7 +210,7 @@ def test_series_identity_disambiguates_multiple_condition_values():
     bound = bind_conditions(
         [{
             "name": "additive_concentration",
-            "regex": r"(?P<value>\\d+(?:\\.\\d+)?)\\s*(?P<unit>mM)",
+            "regex": r"(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mM)",
             "inheritance_scope": "none",
         }],
         {
@@ -231,10 +231,10 @@ def test_cycle_count_can_be_derived_from_calibrated_x_axis_max():
     bound = bind_conditions(
         [{
             "name": "cycle_count",
-            "regex": r"(?P<value>\\d+)\\s*cycles?",
+            "regex": r"(?P<value>\d+)\s*cycles?",
             "inheritance_scope": "none",
             "derive_from_x_axis_max": True,
-            "x_axis_patterns": [r"(?i)cycle\\s+(?:number|index)"],
+            "x_axis_patterns": [r"(?i)cycle\s+(?:number|index)"],
         }],
         {
             "X_AXIS_TITLE": "Cycle number",
