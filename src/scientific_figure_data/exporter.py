@@ -1607,6 +1607,14 @@ def export_causal_ready_bundle(
             panel_series, profile_target_selection,
             multi_panel_figure=is_multi_panel_figure,
         )
+        if (
+            any(
+                item.get("quarantine_reason") == "CALIBRATION_AXIS_SIDE_MISMATCH"
+                for item in quarantined_out_of_bounds_series
+            )
+            and "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED" not in profile_gate_reasons
+        ):
+            profile_gate_reasons.append("DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED")
         for item in panel_series:
             curve = item.get("raw_curve") or {}
             points = curve.get("points") or []
