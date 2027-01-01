@@ -289,3 +289,64 @@ def test_example_profile_contains_required_slot_expansions():
     assert "℃" in temperature_patterns
     assert "º" in temperature_patterns
     assert slots["additive_concentration"]["context_anchor_patterns"]
+
+
+
+def test_example_profile_recovers_temperature_and_voltage_expressions():
+    from scientific_figure_data.profiles import load_task_profile
+
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    profile = load_task_profile(profile_path)
+    slots = {item["slot_name"]: item for item in profile["condition_slots"]}
+
+    for unit in ("℃", "ºC", "oC"):
+        condition = bind_conditions(
+            [slots["temperature"]],
+            {"PAPER": f"The cell was tested during cycling at 25 {unit}."},
+        )["temperature"]
+        assert condition["status"] == "REPORTED", (unit, condition)
+        assert condition["value"] == 25
+
+    voltage_examples = (
+        "The cell was cycling over 0.2–1.6 V.",
+        "The cell was cycling over 0.2 to 1.6 V.",
+        "The cell was cycling between 0.2 and 1.6 V.",
+        "The cell was tested at a cut-off voltage of 1.6 V.",
+    )
+    for text in voltage_examples:
+        condition = bind_conditions(
+            [slots["voltage_window"]],
+            {"PAPER": text},
+        )["voltage_window"]
+        assert condition["status"] == "REPORTED", (text, condition)
+
+
+def test_example_profile_additive_regex_accepts_electrolyte_context():
+    from scientific_figure_data.profiles import load_task_profile
+
+    profile_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs" / "profiles" / "example_azib_ce.yaml"
+    )
+    profile = load_task_profile(profile_path)
+    slot = next(
+        item for item in profile["condition_slots"]
+        if item["slot_name"] == "additive_concentration"
+    )
+    condition = bind_conditions(
+        [slot],
+        {
+            "PANEL": (
+                "The electrolyte solution containing 10 mM additive was used "
+                "during cycling."
+            ),
+            "SERIES": "10 mM",
+        },
+    )["additive_concentration"]
+
+    assert condition["status"] == "REPORTED"
+    assert condition["value"] == 10
+    assert condition["unit"] == "mM"
