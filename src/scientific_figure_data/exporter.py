@@ -1608,7 +1608,8 @@ def export_causal_ready_bundle(
             multi_panel_figure=is_multi_panel_figure,
         )
         if (
-            any(
+            not panel_series
+            and any(
                 item.get("quarantine_reason") == "CALIBRATION_AXIS_SIDE_MISMATCH"
                 for item in quarantined_out_of_bounds_series
             )
