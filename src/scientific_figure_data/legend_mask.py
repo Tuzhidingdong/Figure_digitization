@@ -393,12 +393,11 @@ def _candidate_box(
         right = max(right, swatch_box[2])
         bottom = max(bottom, swatch_box[3])
     # A legend swatch is a compound visual: short line, marker and antialiased
-    # shoulders can extend beyond the high-confidence OCR polygon. Mask a
-    # bounded same-row neighbourhood around the complete text+swatch pair.
-    # The long-stroke guard in detect_inplot_legend_exclusion remains the
-    # authority preventing this margin from erasing a real plot-spanning trace.
-    pad_x = max(2, round(text_height * 1.65))
-    pad_y = max(2, round(text_height * 0.75))
+    # shoulders can extend beyond the OCR polygon and detected swatch bounds.
+    # Add a compact same-row safety margin while retaining the independent
+    # 8% safe-area and long-plot-stroke guards below.
+    pad_x = max(1, round(text_height * 0.35))
+    pad_y = max(1, round(text_height * 0.25))
     return [
         max(x0, math.floor(left) - pad_x),
         max(y0, math.floor(top) - pad_y),
