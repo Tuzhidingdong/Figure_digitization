@@ -4193,11 +4193,28 @@ def _extract_panel(
         outer_deficient_axes = []
         if x_cal is None:
             outer_deficient_axes.append("x")
-        if (
-            y_cal is None and not relative_signal and not explicit_relative_signal
-            and not any(_valid_calibration_dict(value) is not None for value in y_axis_calibrations.values())
-        ):
-            outer_deficient_axes.append("y")
+        if not relative_signal and not explicit_relative_signal:
+            y_left_declared = bool(
+                (axis_label_evidence or {}).get("y_left_label")
+                or panel.get("y_left_label") or panel.get("y_left")
+                or definition.get("y_left_label") or definition.get("y_left")
+            )
+            y_right_declared = bool(
+                (axis_label_evidence or {}).get("y_right_label")
+                or panel.get("y_right_label") or panel.get("y_right")
+                or definition.get("y_right_label") or definition.get("y_right")
+            )
+            missing_declared_side = (
+                y_left_declared and len(y_axis_anchors_by_side.get("LEFT", [])) < 2
+            ) or (
+                y_right_declared and len(y_axis_anchors_by_side.get("RIGHT", [])) < 2
+            )
+            no_numeric_side = not any(
+                _valid_calibration_dict(value) is not None
+                for value in y_axis_calibrations.values()
+            )
+            if (y_cal is None and no_numeric_side) or missing_declared_side:
+                outer_deficient_axes.append("y")
         if (
             ocr_enabled and figure_image_path is not None
             and figure_crop_bbox is not None and plot_box_pixels
