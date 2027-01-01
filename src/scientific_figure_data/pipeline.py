@@ -8382,6 +8382,28 @@ def _panel_was_explicitly_excluded_by_profile(panel: Any) -> bool:
     )
 
 
+def _profile_selects_panel_for_extracted_records(
+    records: list[SeriesRecord],
+    *,
+    figure_level_selected: bool,
+    panel_count: int,
+    panel_label_profile_selected: bool,
+) -> bool:
+    """Select a figure-matched Panel when any extracted curve can be semantically resolved."""
+    dual_axis_profile_rescue = bool(
+        figure_level_selected
+        and any(
+            _has_calibrated_physical_xy(record)
+            or has_vlm_axis_side_candidates(record)
+            for record in records
+        )
+    )
+    return bool(
+        (figure_level_selected and (panel_count <= 1 or panel_label_profile_selected))
+        or dual_axis_profile_rescue
+    )
+
+
 def _read_and_apply_panel_semantics(
     records: list[SeriesRecord],
     provider: Any,
@@ -8519,9 +8541,14 @@ def _read_and_apply_panel_semantics(
             if not explicitly_excluded and len(compact_title) <= 4:
                 short_axis_title_needs_rescue = True
                 break
+    unresolved_y_candidates = any(
+        has_vlm_axis_side_candidates(record)
+        and not _has_calibrated_physical_xy(record)
+        for record in valid_records
+    )
     if not (
         anonymous or missing_unit or dual_axis_ambiguity or missing_panel_condition
-        or short_axis_title_needs_rescue
+        or short_axis_title_needs_rescue or unresolved_y_candidates
     ):
         result["reason"] = "NO_SEMANTIC_GAP"
         return finish()
@@ -9970,18 +9997,6 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     ),
                 )
             )
-            expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
-                task_profile
-            )
-            extracted = _stitch_calibrated_branch_series(
-                extracted, expected_x_range, expected_y_range,
-            )
-            _bind_panel_legend_identities_to_records(
-                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
-            )
-            extracted = _dedupe_same_named_branch_records(
-                extracted, expected_x_range, expected_y_range,
-            )
             figure_axis_geometry = figure_axis_recovery_geometry(
                 panel, crop_mapping, extracted,
             )
@@ -9999,6 +10014,18 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                         inherited_record.metadata = inherited_metadata
             register_figure_axis_donor(
                 figure_axis_donors, extracted, figure_axis_geometry,
+            )
+            expected_x_range, expected_y_range = _task_profile_expected_axis_ranges(
+                task_profile
+            )
+            extracted = _stitch_calibrated_branch_series(
+                extracted, expected_x_range, expected_y_range,
+            )
+            _bind_panel_legend_identities_to_records(
+                extracted, saved_crop, ocr_evidence, task_profile=task_profile,
+            )
+            extracted = _dedupe_same_named_branch_records(
+                extracted, expected_x_range, expected_y_range,
             )
             for item in extracted:
                 if (
@@ -10090,14 +10117,11 @@ def process_paper(input_root: Path, paper_relative: Path, output_root: Path,
                     profile_matched_panel_labels
                     if isinstance(profile_matched_panel_labels, set) else set()
                 )
-                dual_axis_profile_rescue = bool(
-                    figure_level_selected
-                    and any(_has_calibrated_physical_xy(record) for record in extracted)
-                )
-                profile_selected_for_panel = bool(
-                    (figure_level_selected
-                     and (len(panel_sources) <= 1 or panel_label_profile_selected))
-                    or dual_axis_profile_rescue
+                profile_selected_for_panel = _profile_selects_panel_for_extracted_records(
+                    extracted,
+                    figure_level_selected=figure_level_selected,
+                    panel_count=len(panel_sources),
+                    panel_label_profile_selected=panel_label_profile_selected,
                 )
                 panel_profile_excluded = (
                     _panel_was_explicitly_excluded_by_profile(panel)
