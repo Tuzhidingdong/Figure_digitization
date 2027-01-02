@@ -109,9 +109,9 @@ condition_slots:
       - '(?i)\b(?:synthesis|synthesized|precursor|drying|dried|annealing|annealed|calcination|calcined)\b'
   - slot_name: electrolyte_concentration
     value_type: number
-    unit_patterns: ['(?i)mol\s*/\s*L', '(?i)M\b', '(?i)m\b']
-    extraction_regexes: ['(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mol\s*/\s*L|M\b|m\b)']
-    inheritance_scope: paper
+    unit_patterns: ['(?i)mol\s*/\s*L', '(?-i:M)\b']
+    extraction_regexes: ['(?i)(?P<value>\d+(?:\.\d+)?)\s*(?P<unit>mol\s*/\s*L|(?-i:M)\b)']
+    inheritance_scope: figure
     required: false
     explicit_absent_patterns: ['(?i)concentration not specified']
     context_anchor_patterns:

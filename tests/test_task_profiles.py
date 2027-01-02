@@ -388,7 +388,7 @@ def test_example_ce_profile_regexes_cover_common_unicode_units_and_values():
         ("current_density", "5 mA·cm-2"),
         ("areal_capacity", "1 mAh cm-2"),
         ("areal_capacity", "1 mAh cm⁻²"),
-        ("electrolyte_concentration", "2 m ZnSO4"),
+        ("electrolyte_concentration", "2 M ZnSO4"),
         ("electrolyte_concentration", "0.1 M"),
         ("temperature", "25 °C"),
         ("temperature", "300 K"),
@@ -400,6 +400,36 @@ def test_example_ce_profile_regexes_cover_common_unicode_units_and_values():
             re.search(pattern, sample, flags=re.IGNORECASE)
             for pattern in slot["extraction_regexes"]
         ), (slot_name, sample)
+
+
+
+def test_example_ce_electrolyte_concentration_requires_case_sensitive_molar_units():
+    profile = load_task_profile("example_azib_ce")
+    slot = next(
+        item for item in profile["condition_slots"]
+        if item["slot_name"] == "electrolyte_concentration"
+    )
+
+    assert slot["inheritance_scope"] == "figure"
+    assert slot["unit_patterns"] == [r"(?i)mol\s*/\s*L", r"(?-i:M)\b"]
+
+    def matches(text):
+        return [
+            match
+            for pattern in slot["extraction_regexes"]
+            for match in re.finditer(pattern, text, flags=re.IGNORECASE)
+        ]
+
+    molar_matches = matches("2 M ZnSO4")
+    assert len(molar_matches) == 1
+    assert molar_matches[0].group("value") == "2"
+    assert molar_matches[0].group("unit") == "M"
+
+    for non_molar_sample in ("10 m", "10 m/min", "10 nm"):
+        assert matches(non_molar_sample) == [], non_molar_sample
+
+    assert re.search(slot["unit_patterns"][1], "M", flags=re.IGNORECASE)
+    assert re.search(slot["unit_patterns"][1], "m", flags=re.IGNORECASE) is None
 
 
 def test_scheduler_windows_path_helper_uses_extended_drive_and_unc_prefixes(monkeypatch):
