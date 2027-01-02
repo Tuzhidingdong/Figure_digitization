@@ -1,0 +1,41 @@
+{
+ "schema_version": "1.0",
+ "task": "B30B main V8.0-P3 Stage 1 gate-stop (3 papers)",
+ "locked_sha": "3ac11b17e519a572120139f875e052cae2ffe706",
+ "semantic_provider": "openai-compatible",
+ "semantic_model": "qwen2.5vl:3b",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "input_lock": {
+  "reference": "B22/B28/B29c/B30_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "verdict": "NO-GO",
+ "stage1": {
+  "papers": [
+   "B2-P03",
+   "B2-P12",
+   "B2-P13"
+  ],
+  "gate_a_mis_axis_quarantine": "PASS (6 CALIBRATION_AXIS_SIDE_MISMATCH + 2 others quarantined; active_xy=0)",
+  "gate_b_time_gradient_legend": "FAIL (1/2 active calibrated XY with non-empty label: 5 min only; 10 min missing)",
+  "gate_c_condition_slots": "PASS (cycle_count 29/39 AXIS_RANGE_DERIVED, voltage_window 21/39, additive_concentration 2/39, temperature 0/39 -> 3/...",
+  "gate_d_health": "PASS (0 failed / 0 retries / 0 BrokenProcessPool)",
+  "context_index_entries": {
+   "B2-P03": 1341,
+   "B2-P12": 1004,
+   "B2-P13": 1323
+  },
+  "p03_auto_frame02_quarantined": 8,
+  "p13_auto_frame06_labels": [
+   null,
+   "5 min"
+  ]
+ },
+ "stage2_started": false,
+ "note": "Hard stop rule enforced: no Stage 2, no full 30-paper run"
+}
