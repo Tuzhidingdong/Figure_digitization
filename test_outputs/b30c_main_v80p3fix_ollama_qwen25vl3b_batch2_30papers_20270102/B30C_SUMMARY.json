@@ -1,0 +1,286 @@
+{
+ "schema_version": "1.0",
+ "task": "B30C main V8.0-P3-fix Batch 2 full 30 papers (local Ollama 3B)",
+ "locked_sha": "b16c243bb1785c7a3dbe5ebfa2056cc3bdb47d52",
+ "pytest_legend_mask": "16 passed",
+ "semantic_provider": "openai-compatible",
+ "semantic_model": "qwen2.5vl:3b",
+ "semantic_base_url": "http://127.0.0.1:11434/v1",
+ "local_gpu": {
+  "model_dir": "E-drive OllamaModels",
+  "gpu": "NVIDIA GeForce GTX 1660 Ti",
+  "external_api_calls": 0,
+  "opencode_cli_calls": 0
+ },
+ "input_lock": {
+  "reference": "B22/B28/B29c/B30/B30b_EVIDENCE_SHA256",
+  "main": "30/30",
+  "si": "10/10"
+ },
+ "storage": {
+  "temp": "E-drive",
+  "c_drive_writes": 0
+ },
+ "verdict": "GO",
+ "stage1_gate": {
+  "a": "PASS",
+  "b": "PASS (10 min + 5 min both bound)",
+  "c": "PASS (3/4 slots)",
+  "d": "PASS",
+  "context_entries": {
+   "B2-P03": 1341,
+   "B2-P12": 1004,
+   "B2-P13": 1323
+  }
+ },
+ "run": {
+  "elapsed_s": 14315.5,
+  "avg_s_per_paper": 477.1,
+  "max_paper_s": 1977.0,
+  "max_paper_id": "B2-P17",
+  "peak_rss_mib": 7215.6,
+  "completed": 12,
+  "needs_review": 18,
+  "failed": 0,
+  "permanently_failed": 0,
+  "retries": 0,
+  "skipped": 0,
+  "broken_process_pool": 0,
+  "leftover_segmentation_dirs": 0
+ },
+ "funnel_b29c_b30c": {
+  "ce_candidate_papers": [
+   12,
+   12
+  ],
+  "papers_with_physical_series": [
+   12,
+   12
+  ],
+  "ready_papers": [
+   6,
+   8
+  ],
+  "ready_panels": [
+   11,
+   16
+  ],
+  "si_ready_panels": [
+   9,
+   12
+  ],
+  "physical_series": [
+   103,
+   79
+  ],
+  "physical_points": [
+   21669,
+   10367
+  ]
+ },
+ "vlm_b29c_b30c": {
+  "READ": [
+   26,
+   28
+  ],
+  "INVALID_RESPONSE": [
+   0,
+   0
+  ],
+  "FAILED": [
+   0,
+   0
+  ],
+  "SKIPPED": [
+   44,
+   34
+  ],
+  "elapsed_mean_s": [
+   18.792,
+   20.968
+  ],
+  "elapsed_median_s": [
+   16.71,
+   19.449
+  ],
+  "elapsed_max_s": [
+   48.429,
+   33.65
+  ]
+ },
+ "core_metrics_b29c_b30c": {
+  "ready_yunit": [
+   "38/47",
+   "51/59"
+  ],
+  "anon_no_legend_pct": [
+   73.9,
+   65.0
+  ],
+  "calibration_loss_pct": [
+   66.8,
+   68.8
+  ],
+  "quarantine_total": [
+   45,
+   85
+  ],
+  "quarantine_by_reason": {
+   "CALIBRATION_AXIS_SIDE_MISMATCH": 25,
+   "UNSPECIFIED": 29,
+   "NON_TARGET_Y_AXIS_SERIES": 31
+  },
+  "vlm_bound": [
+   23,
+   21
+  ],
+  "distinct_ge_2_ready": [
+   9,
+   9
+  ],
+  "interpolated_point_count": 0
+ },
+ "slots4_active_dual_xy": {
+  "b29c": {
+   "cycle_count": {
+    "reported": 9,
+    "total": 98,
+    "pct": 9.2,
+    "RULE_EXTRACTED": 9,
+    "AXIS_RANGE_DERIVED": 0
+   },
+   "additive_concentration": {
+    "reported": 10,
+    "total": 98,
+    "pct": 10.2,
+    "RULE_EXTRACTED": 10,
+    "AXIS_RANGE_DERIVED": 0
+   },
+   "temperature": {
+    "reported": 0,
+    "total": 98,
+    "pct": 0.0,
+    "RULE_EXTRACTED": 0,
+    "AXIS_RANGE_DERIVED": 0
+   },
+   "voltage_window": {
+    "reported": 1,
+    "total": 98,
+    "pct": 1.0,
+    "RULE_EXTRACTED": 1,
+    "AXIS_RANGE_DERIVED": 0
+   }
+  },
+  "b30c": {
+   "cycle_count": {
+    "reported": 45,
+    "total": 74,
+    "pct": 60.8,
+    "RULE_EXTRACTED": 1,
+    "AXIS_RANGE_DERIVED": 44
+   },
+   "additive_concentration": {
+    "reported": 7,
+    "total": 74,
+    "pct": 9.5,
+    "RULE_EXTRACTED": 7,
+    "AXIS_RANGE_DERIVED": 0
+   },
+   "temperature": {
+    "reported": 5,
+    "total": 74,
+    "pct": 6.8,
+    "RULE_EXTRACTED": 5,
+    "AXIS_RANGE_DERIVED": 0
+   },
+   "voltage_window": {
+    "reported": 22,
+    "total": 74,
+    "pct": 29.7,
+    "RULE_EXTRACTED": 22,
+    "AXIS_RANGE_DERIVED": 0
+   }
+  }
+ },
+ "named_checks": {
+  "B2-P03/auto-frame-02": {
+   "readiness": "NOT_READY_UNRESOLVED_CONDITIONS",
+   "blocking": [
+    "NO_REPORTED_CONDITIONS",
+    "CURVES_MISSING_OR_UNCALIBRATED"
+   ],
+   "active": 1,
+   "dual_xy": 0,
+   "quarantined": 7,
+   "quarantine_reasons": {
+    "CALIBRATION_AXIS_SIDE_MISMATCH": 6,
+    "None": 1
+   },
+   "active_y_units": {
+    "None": 1
+   },
+   "labels": []
+  },
+  "B2-P03/auto-frame-03": {
+   "readiness": "READY_FOR_CAUSAL_REVIEW",
+   "blocking": [],
+   "active": 6,
+   "dual_xy": 6,
+   "quarantined": 0,
+   "quarantine_reasons": {},
+   "active_y_units": {
+    "%": 6
+   },
+   "labels": [
+    "BE/10Cor",
+    "BE/1Cor",
+    "BE/5Cor"
+   ]
+  },
+  "B2-P12/auto-frame-03": {
+   "readiness": "READY_FOR_CAUSAL_REVIEW",
+   "blocking": [],
+   "active": 11,
+   "dual_xy": 9,
+   "quarantined": 0,
+   "quarantine_reasons": {},
+   "active_y_units": {
+    "%": 9,
+    "None": 2
+   },
+   "labels": [
+    "BE",
+    "BE+BT"
+   ]
+  },
+  "B2-P10/auto-02": {
+   "readiness": "NOT_READY_PROFILE_PANEL_GATE",
+   "blocking": [
+    "DUAL_Y_AXIS_CURVE_SIDE_UNRESOLVED",
+    "NO_REPORTED_CONDITIONS",
+    "CURVES_MISSING_OR_UNCALIBRATED"
+   ],
+   "active": 0,
+   "dual_xy": 0,
+   "quarantined": 4,
+   "quarantine_reasons": {
+    "CALIBRATION_AXIS_SIDE_MISMATCH": 4
+   },
+   "active_y_units": {},
+   "labels": []
+  }
+ },
+ "purity": {
+  "marker_placeholders": 0,
+  "dangling_series_ids": 0,
+  "by_series_refs": 2049,
+  "flagged_series": 0,
+  "fake_ready": 0,
+  "bare_color_words": 0,
+  "prompt_echo": 0,
+  "average_stats_misbind": 0,
+  "series_01": 0,
+  "pure_duration_legend_labels": 3,
+  "note": "3 pure-duration labels are legitimate time-gradient series identities (e.g. 5 min/10 min)"
+ }
+}

@@ -1,0 +1,134 @@
+{
+ "schema_version": "1.0",
+ "note": "Redacted READY panel sample (V8.0-P3-fix); no caption, title, paper text or local path.",
+ "ready_panels": [
+  {
+   "paper_id": "B2-P03",
+   "figure_id": "SI_01_FIG_P0009_001",
+   "panel_id": "auto-frame-03",
+   "reported": 24,
+   "dual_xy": 6,
+   "physical_points": 141
+  },
+  {
+   "paper_id": "B2-P03",
+   "figure_id": "SI_01_FIG_P0016_003",
+   "panel_id": "auto-02",
+   "reported": 6,
+   "dual_xy": 3,
+   "physical_points": 768
+  },
+  {
+   "paper_id": "B2-P10",
+   "figure_id": "MAIN_FIG_P0010_001",
+   "panel_id": "auto-05",
+   "reported": 2,
+   "dual_xy": 1,
+   "physical_points": 789
+  },
+  {
+   "paper_id": "B2-P12",
+   "figure_id": "MAIN_FIG_P0009_001",
+   "panel_id": "auto-frame-03",
+   "reported": 42,
+   "dual_xy": 9,
+   "physical_points": 454
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0014_001",
+   "panel_id": "auto-single-frame",
+   "reported": 16,
+   "dual_xy": 3,
+   "physical_points": 1257
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0015_001",
+   "panel_id": "auto-frame-06",
+   "reported": 8,
+   "dual_xy": 2,
+   "physical_points": 607
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0020_001",
+   "panel_id": "auto-frame-02",
+   "reported": 11,
+   "dual_xy": 2,
+   "physical_points": 649
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0021_001",
+   "panel_id": "auto-frame-01",
+   "reported": 16,
+   "dual_xy": 8,
+   "physical_points": 570
+  },
+  {
+   "paper_id": "B2-P13",
+   "figure_id": "SI_01_FIG_P0021_001",
+   "panel_id": "auto-frame-03",
+   "reported": 19,
+   "dual_xy": 4,
+   "physical_points": 280
+  },
+  {
+   "paper_id": "B2-P15",
+   "figure_id": "SI_01_FIG_P0030_001",
+   "panel_id": "auto-frame-01",
+   "reported": 27,
+   "dual_xy": 6,
+   "physical_points": 753
+  },
+  {
+   "paper_id": "B2-P15",
+   "figure_id": "SI_01_FIG_P0030_001",
+   "panel_id": "auto-frame-02",
+   "reported": 20,
+   "dual_xy": 4,
+   "physical_points": 267
+  },
+  {
+   "paper_id": "B2-P17",
+   "figure_id": "SI_01_FIG_P0015_001",
+   "panel_id": "auto-frame-03",
+   "reported": 9,
+   "dual_xy": 3,
+   "physical_points": 164
+  },
+  {
+   "paper_id": "B2-P17",
+   "figure_id": "SI_01_FIG_P0015_001",
+   "panel_id": "auto-frame-04",
+   "reported": 11,
+   "dual_xy": 2,
+   "physical_points": 697
+  },
+  {
+   "paper_id": "B2-P17",
+   "figure_id": "SI_01_FIG_P0016_001",
+   "panel_id": "auto-frame-09",
+   "reported": 1,
+   "dual_xy": 0,
+   "physical_points": 12
+  },
+  {
+   "paper_id": "B2-P19",
+   "figure_id": "MAIN_FIG_P0010_001",
+   "panel_id": "auto-frame-01",
+   "reported": 1,
+   "dual_xy": 1,
+   "physical_points": 456
+  },
+  {
+   "paper_id": "B2-P21",
+   "figure_id": "MAIN_FIG_P0018_001",
+   "panel_id": "auto-frame-06",
+   "reported": 10,
+   "dual_xy": 5,
+   "physical_points": 389
+  }
+ ]
+}
