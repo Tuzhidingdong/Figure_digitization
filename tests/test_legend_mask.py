@@ -428,3 +428,95 @@ def test_contiguous_vertical_swatch_rows_use_compact_text_band_fallback(
     assert [entry["color_rgb"] for entry in legend_entries] == [
         list(color) for color in expected
     ]
+
+
+def test_adjacent_ocr_annotation_is_not_mistaken_for_right_swatch(
+    tmp_path: Path,
+):
+    image = Image.new("RGB", (500, 220), "white")
+    draw = ImageDraw.Draw(image)
+    expected = [
+        (150, 150, 150),
+        (230, 70, 130),
+        (40, 100, 220),
+    ]
+    text_boxes = [
+        (180, 50, 260, 64),
+        (180, 80, 260, 94),
+        (180, 110, 260, 124),
+    ]
+    annotation_boxes = [
+        (264, 56, 380, 70),
+        (264, 86, 380, 100),
+        (264, 116, 380, 130),
+    ]
+    ocr_rows = []
+    for index, (color, text_box, annotation_box) in enumerate(
+        zip(expected, text_boxes, annotation_boxes)
+    ):
+        center_y = (text_box[1] + text_box[3]) // 2
+        # Keep the true marker just inside the left adjacency limit. Its
+        # confidence is intentionally lower than the nearby black annotation.
+        draw.ellipse(
+            (158, center_y - 4, 166, center_y + 4),
+            fill=color,
+        )
+        draw.text(
+            (annotation_box[0], annotation_box[1] + 1),
+            "Mean: 97.8%",
+            fill=(20, 20, 20),
+        )
+        ocr_rows.extend([
+            _row(f"Series {chr(ord('A') + index)}", text_box),
+            _row("Mean: 97.8%", annotation_box),
+        ])
+
+    source = tmp_path / "legend_with_adjacent_ocr_annotation.png"
+    image.save(source)
+    rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    plot_box = (20, 20, 480, 200)
+
+    left = _find_adjacent_swatch(
+        rgb, plot_box, text_boxes[0], 14.0, "left"
+    )
+    right = _find_adjacent_swatch(
+        rgb, plot_box, text_boxes[0], 14.0, "right"
+    )
+    assert left is not None
+    assert right is not None
+    assert right["confidence"] > left["confidence"]
+    protected_right = _find_adjacent_swatch(
+        rgb,
+        plot_box,
+        text_boxes[0],
+        14.0,
+        "right",
+        exclude_text_boxes=[annotation_boxes[0]],
+    )
+    assert protected_right is None
+
+    exclusion = detect_inplot_legend_exclusion(
+        source, plot_box, ocr_rows=ocr_rows,
+    )
+    accepted = [
+        item for item in exclusion["candidates"] if item["accepted"]
+    ]
+    assert len(accepted) == 3
+    assert [item["swatch"]["side"] for item in accepted] == [
+        "left", "left", "left",
+    ]
+
+    legend_entries = extract_panel_legend_entries(
+        source, plot_box, ocr_rows,
+    )
+    series_entries = [
+        entry for entry in legend_entries
+        if entry["text"].startswith("Series ")
+    ]
+    assert [entry["text"] for entry in series_entries] == [
+        "Series A", "Series B", "Series C",
+    ]
+    assert [entry["color_rgb"] for entry in series_entries] == [
+        list(color) for color in expected
+    ]
+

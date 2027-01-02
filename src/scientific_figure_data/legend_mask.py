@@ -3,7 +3,7 @@ from __future__ import annotations
 import math
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .errors import OptionalDependencyError
 
@@ -232,6 +232,7 @@ def _find_adjacent_swatch(
     side: str,
     *,
     search_bounds: tuple[int, int, int, int] | None = None,
+    exclude_text_boxes: Sequence[tuple[float, float, float, float]] | None = None,
 ) -> dict[str, Any] | None:
     import numpy as np
 
@@ -372,6 +373,32 @@ def _find_adjacent_swatch(
 
         absolute_top = y_start + selected_y_offset + int(rows.min())
         absolute_bottom = y_start + selected_y_offset + int(rows.max()) + 1
+        candidate_area = max(
+            1.0,
+            float(absolute_right - absolute_left)
+            * float(absolute_bottom - absolute_top),
+        )
+        overlaps_other_text = False
+        for excluded_box in exclude_text_boxes or ():
+            exclude_left, exclude_top, exclude_right, exclude_bottom = (
+                float(value) for value in excluded_box
+            )
+            intersection_width = max(
+                0.0,
+                min(float(absolute_right), exclude_right)
+                - max(float(absolute_left), exclude_left),
+            )
+            intersection_height = max(
+                0.0,
+                min(float(absolute_bottom), exclude_bottom)
+                - max(float(absolute_top), exclude_top),
+            )
+            if intersection_width * intersection_height / candidate_area >= 0.25:
+                overlaps_other_text = True
+                break
+        if overlaps_other_text:
+            continue
+
         density_score = min(1.0, float(active_fraction) / 0.65)
         gap_score = max(0.0, 1.0 - gap / max(1.0, adjacency_limit))
         width_ratio = swatch_width / max(1.0, text_height)
@@ -635,11 +662,18 @@ def detect_inplot_legend_exclusion(
         left, top, right, bottom = text_row["box"]
         text_box = (left, top, right, bottom)
         text_height = max(1.0, bottom - top)
+        exclude_text_boxes = [
+            tuple(other_row["box"])
+            for other_row in text_rows
+            if other_row is not text_row
+        ]
         left_swatch = _find_adjacent_swatch(
-            rgb, (x0, y0, x1, y1), text_box, text_height, "left"
+            rgb, (x0, y0, x1, y1), text_box, text_height, "left",
+            exclude_text_boxes=exclude_text_boxes,
         )
         right_swatch = _find_adjacent_swatch(
-            rgb, (x0, y0, x1, y1), text_box, text_height, "right"
+            rgb, (x0, y0, x1, y1), text_box, text_height, "right",
+            exclude_text_boxes=exclude_text_boxes,
         )
         swatch = max(
             (item for item in (left_swatch, right_swatch) if item is not None),
@@ -991,11 +1025,19 @@ def extract_panel_legend_entries(
         left, top, right, bottom = box
         if right - left < bottom - top:
             continue
+        exclude_text_boxes = [
+            tuple(other_box)
+            for other_row in raw_rows
+            if other_row is not row and isinstance(other_row, dict)
+            for other_box in (row_box(other_row),)
+            if other_box is not None
+        ]
         adjacent = [
             _find_adjacent_swatch(
                 rgb, panel_box or full_bounds,
                 (left, top, right, bottom), max(3.0, bottom - top),
                 side, search_bounds=full_bounds,
+                exclude_text_boxes=exclude_text_boxes,
             )
             for side in ("left", "right")
         ]
@@ -1131,6 +1173,13 @@ def extract_panel_legend_entries(
             panel_box is not None and center_x > panel_box[2] and horizontal
         )
 
+        exclude_text_boxes = [
+            tuple(other_box)
+            for other_row in raw_rows
+            if other_row is not row and isinstance(other_row, dict)
+            for other_box in (row_box(other_row),)
+            if other_box is not None
+        ]
         adjacent = []
         if horizontal:
             for side in ("left", "right"):
@@ -1141,6 +1190,7 @@ def extract_panel_legend_entries(
                     max(3.0, height),
                     side,
                     search_bounds=full_bounds,
+                    exclude_text_boxes=exclude_text_boxes,
                 )
                 if swatch is not None:
                     adjacent.append(swatch)
